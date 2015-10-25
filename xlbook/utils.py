@@ -1,0 +1,196 @@
+import logging
+import re
+import wx
+import wx.grid
+from xlrd import xldate_as_tuple
+from .defs import XLGRID_CELL_NUMBER, XLGRID_CELL_ERROR, XLGRID_CELL_DATE, LOCALE_DECIMAL_POINT, XF2WX_FONT_FAMILY, \
+    XF2WX_FONT_WEIGHT
+
+
+__author__ = 'topic'
+
+
+logger = logging.getLogger('xlbook')
+logger.debug('importing %s' % __file__)
+
+
+def FormatValue(cell):
+    cell_type = cell.type
+    #logger.debug('cell type: %s' % cell_type)
+    #logger.debug('cell value: %s' % repr(value))
+    #logger.debug('format type: %s' % XLGRID_FORMAT_TYPE[format_type])
+    #logger.debug('format string xl: %s' % format_str)
+
+    if cell_type == XLGRID_CELL_NUMBER:
+        text = FormatNumber(cell.value, cell.format_str)[0]
+    elif cell_type == XLGRID_CELL_ERROR:
+        text = '### CELL_ERROR ###'
+    elif cell_type == XLGRID_CELL_DATE:
+        #print(XLGRID_CELL_TYPE[cell.type], type(cell.value), cell.value, cell.dt_format_str, cell.format_str, cell.format_type)
+        if isinstance(cell.value, wx.DateTime):
+            text = cell.value.Format(cell.dt_format_str)
+        else:
+            text = '### Datum ###'
+    else:
+        # XLGRID_CELL_EMPTY, XLGRID_CELL_TEXT, XLGRID_CELL_BLANK
+        text = cell.value
+    return text
+
+def WxDateTimeFromXlDateTime(value, datemode):
+    #print xldate_as_datetime(value, datemode)
+    t = xldate_as_tuple(value, datemode)
+    dt = wx.DateTime().FromDMY(t[2],t[1]-1,t[0],t[3],t[4],t[5])
+    #logger.debug('wxDT von xlDT : %s' % dt)
+    return dt
+
+def FormatDate(dt, format_str):
+    dt_format = GetDtFormatStrFromXlFormatStr(dt, format_str)
+    return dt.Format(dt, dt_format)
+
+def GetDtFormatStrFromXlFormatStr(dt, format_str):
+    format_str = format_str.split(';',1)[0].upper()
+    y = dt.GetYear()
+    if dt.IsBetween(wx.DateTime().FromDMY(1,0,y), wx.DateTime().FromDMY(31,2,y)):
+        quarter = '1. Quartal'
+    elif dt.IsBetween( wx.DateTime().FromDMY(1,3,y), wx.DateTime().FromDMY(30,5,y)):
+        quarter = '2. Quartal'
+    elif dt.IsBetween( wx.DateTime().FromDMY(1,6,y), wx.DateTime().FromDMY(30,8,y)):
+        quarter = '3. Quartal'
+    elif dt.IsBetween( wx.DateTime().FromDMY(1,9,y), wx.DateTime().FromDMY(31,11,y)):
+        quarter = '4. Quartal'
+
+    if format_str.strip().upper() == 'GENERAL':
+        return '%d.%m.%Y'
+
+    pos = format_str.find('HH')
+    if pos > -1:
+        s1 = format_str[:pos]
+        s2 = format_str[pos+2:].replace('MM','%M',1)
+        format_str = s1+'%H'+s2
+    format_str = format_str.replace('SS','%S')
+    format_str = format_str.replace('DDDD','%A')
+    format_str = format_str.replace('DDD','%a')
+    format_str = format_str.replace('DD','%d')
+    #format_str = format_str.replace('D','%e') # crash
+    format_str = format_str.replace('D','%d')
+    format_str = format_str.replace('MMMM','%B')
+    format_str = format_str.replace('MMM','%b')
+    format_str = format_str.replace('MM','%m')
+    format_str = format_str.replace('M','%m')
+    format_str = format_str.replace('YYYY','%Y')
+    format_str = format_str.replace('YY','%y')
+    format_str = format_str.replace('\\','')
+    format_str = format_str.replace('/', LOCALE_DECIMAL_POINT)
+    #format_str = format_str.replace('/', LOCALE_SEP)
+    format_str = format_str.replace('"','')
+    format_str = format_str.replace('QQ', quarter)
+    format_str = format_str.replace('WW','%W')
+    #logger.debug('--------- FormatDate ---------')
+    #logger.debug('format string wx: %s' % format_str)
+    #logger.debug('DateTime: %s' % dt)
+    #logger.debug('result: %s' % text)
+    #logger.debug('------------------------------')
+    return format_str
+
+def GetXlFormatStrFromDtFormatStr(format_str):
+    format_str = format_str.replace('%H','HH')
+    format_str = format_str.replace('%M','MM')
+    format_str = format_str.replace('%S','SS')
+    format_str = format_str.replace('%A','DDD')
+    format_str = format_str.replace('%a','DDD')
+    format_str = format_str.replace('%d','DD')
+    #format_str = format_str.replace('%e','D') # crash
+    #format_str = format_str.replace('%d','D')
+    format_str = format_str.replace('%B','MMMM')
+    format_str = format_str.replace('%b','MMM')
+    format_str = format_str.replace('%m','MM')
+    #format_str = format_str.replace('%m','M')
+    format_str = format_str.replace('%Y','YYYY')
+    format_str = format_str.replace('%y','YY')
+    format_str = format_str.replace('%x','DD/MM/YYYY')
+    format_str = format_str.replace('%Y','HH:MM:SS')
+    format_str = format_str.replace(LOCALE_DECIMAL_POINT,'/')
+    #format_str = format_str.replace(LOCALE_SEP,'/')
+    format_str = format_str.replace('1. Quartal', 'QQ')
+    format_str = format_str.replace('2. Quartal', 'QQ')
+    format_str = format_str.replace('3. Quartal', 'QQ')
+    format_str = format_str.replace('4. Quartal', 'QQ')
+    format_str = format_str.replace('%W','WW')
+    return format_str
+
+def FormatNumber(value, formatStr):
+    #print 'FormatNumber', type(value), repr(formatStr)
+    results = []
+    if not formatStr:
+        return [str(int(float(value)))]
+
+    tempStr = formatStr.split(';')
+
+    for tmp in tempStr:
+        thousands = True if ',' in tmp else False
+        floatnumb = True if '.' in tmp else False
+
+        r = re.search('(0*)([.]?)', tmp)
+        if r:
+            preceedingNull = len(r.groups()[0])
+        else:
+            preceedingNull = 0
+
+        width = 0
+        pattern = '{:'
+        if preceedingNull > 0:
+            pattern += '0'
+            width = preceedingNull
+            if thousands:
+                w = len(str(int(float(value))))
+                w = (w - 1)/3
+                width += w
+            pattern += str(width)
+        if thousands: pattern += ','
+        pattern += 'd}'
+
+        if floatnumb:
+            r0 = re.search('\.(0*)', tmp)
+            r1 = re.search('\.(#*)', tmp)
+            g0 = len(r0.group(1))
+            prec = len(r1.group(1))
+        if floatnumb and g0+prec > 0:
+            pattern += '.{:'
+            if g0 > 0:
+                pattern += '0<' + str(g0)
+                prec = g0
+            value = round(float(value), prec)
+            v1 = int(value)
+            v2 = int(str(value).split('.')[1])
+            pattern += 'd}'
+
+            result = pattern.format(v1, v2)
+        else:
+            result = pattern.format(int(round(float(value))))
+        results.append(result)
+    return results
+
+def GetFactorFromXlFont(xlFont):
+    family = XF2WX_FONT_FAMILY[xlFont.family]
+    name = xlFont.name
+    size = int(round(xlFont.height/20.0))
+    weight = XfFontWeight2wx(xlFont.weight)
+    style = wx.FONTSTYLE_ITALIC if xlFont.italic else wx.FONTSTYLE_NORMAL
+    underline = True if xlFont.underlined else False
+    wxFont = wx.Font(size, family, style, weight, underline, name)
+    if xlFont.struck_out: wxFont.SetStrikethrough(True)
+    return GetFactorFromWxFont(wxFont)
+
+def GetFactorFromWxFont(wxFont):
+    dc = wx.ClientDC(wx.GetApp().GetTopWindow())
+    dc.SetFont(wxFont)
+    txtWidth, txtHeight, descent, leading = dc.GetFullTextExtent('0', wxFont)
+    height = txtHeight + descent - leading
+    wFactor = txtWidth/256.0
+    hFactor = height/256.0
+    return wFactor, hFactor
+
+def XfFontWeight2wx(weight):
+    idx = (weight - 100) // 225
+    return XF2WX_FONT_WEIGHT[idx]
+
