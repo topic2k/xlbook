@@ -17,15 +17,16 @@ from .sheet import Sheet
 from .cell import XLGridCellAttr
 from .utils import GetFactorFromWxFont, GetFactorFromXlFont, WxDateTimeFromXlDateTime, \
     GetDtFormatStrFromXlFormatStr, XfFontWeight2wx, GetXlFormatStrFromDtFormatStr
-from .gridmisc import XLDateEditor
-
-
+from .gridmisc import XLDateEditor, XLNumberEditor
+from wx.tools.dbg import Logger
 __author__ = 'topic'
 
 
 logger = logging.getLogger('xlbook.book')
 logger.debug('importing %s' % __file__)
-
+#dbg = Logger()
+#dbg(enable=1)
+#dbg('logtext')
 
 class Book(wx.lib.agw.aui.AuiNotebook):
     def __init__(self, parent, id=wx.ID_ANY, size=wx.DefaultSize,
@@ -308,9 +309,10 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             cellAttr.SetEditor(None) #XLBoolEditor())
             #cellAttr.SetRenderer(XLBoolRenderer(newSheet._table, row, col))
         elif cell_type == XLGRID_CELL_NUMBER:
-            cellAttr.SetEditor(wx.grid.GridCellFloatEditor(format=wx.grid.GRID_FLOAT_FORMAT_COMPACT))
+            #cellAttr.SetRenderer(wx.grid.GridCellNumberRenderer())
+            cellAttr.SetEditor(XLNumberEditor())
+            #cellAttr.SetEditor(wx.grid.GridCellFloatEditor(format=wx.grid.GRID_FLOAT_FORMAT_COMPACT))
             #cellAttr.SetRenderer(wx.grid.GridCellFloatRenderer())
-
 
         newSheet._table.SetType(row, col, cell_type)
         newSheet._table.SetValue(row, col, value)

@@ -4,6 +4,7 @@ import wx.adv
 import wx.grid
 import wx.lib.agw.aui
 import wx.lib.newevent
+import wx.lib.masked
 from .defs import XLGRID_LINE_STYLE_NO_LINE, XLGRID_BORDER_TOP, XLGRID_BORDER_RIGHT, XLGRID_BORDER_BOTTOM, XLGRID_BORDER_LEFT, \
     XLGRID_BORDER_DIAG_UP, XLGRID_BORDER_DIAG_DOWN, XLGRID_ALIGN_RIGHT, XLGRID_ALIGN_CENTER, XLGRID_ALIGN_BOTTOM
 
@@ -271,7 +272,7 @@ class XLDateEditor(wx.grid.GridCellEditor):
     
     def BeginEdit(self, row, col, grid):
         logger.debug('XLDateEditor BeginEdit')
-        self._startValue = grid.GetTable().GetValue(row, col)
+        self._startValue = grid.GetTable().GetValueAsDateTime(row, col)
         self._dtpicker.SetValue(self._startValue)
         self._dtpicker.SetFocus()
         
@@ -299,6 +300,62 @@ class XLDateEditor(wx.grid.GridCellEditor):
     def Clone(self):
         logger.debug('XLDateEditor Clone')
         return XLDateEditor()
+
+class XLNumberEditor(wx.grid.GridCellEditor):
+    def __init__(self):
+        super(XLNumberEditor, self).__init__()
+        logger.debug('XLNumberEditor init')
+        self._handler = None
+
+    def Create(self, parent, id, evtHandler):
+        logger.debug('XLNumberEditor Create')
+        self._nmbCtrl = wx.lib.masked.NumCtrl(parent, id) #, value=None, allowNone=True, groupDigits=True, groupChar='.', decimalChar = ',',)
+        self.SetControl(self._nmbCtrl)
+        if evtHandler:
+            self._handler = evtHandler
+            self._nmbCtrl.PushEventHandler(evtHandler)
+
+    def Destroy(self):
+        if self._handler:
+            self._nmbCtrl.RemoveEventHandler(self._handler)
+            self._handler = None
+        wx.grid.GridCellEditor.Destroy(self)
+
+    def SetSize(self, rect):
+        logger.debug('XLNumberEditor SetSize')
+        self._nmbCtrl.SetSize(rect.x, rect.y,
+            rect.width+2, rect.height+2, wx.SIZE_AUTO)
+
+    def BeginEdit(self, row, col, grid):
+        logger.debug('XLNumberEditor BeginEdit')
+        self._startValue = grid.GetTable().GetValueAsLong(row, col)
+        self._nmbCtrl.SetValue(self._startValue)
+        self._nmbCtrl.SetFocus()
+
+    def EndEdit(self, row, col, grid, oldVal):
+        logger.debug('XLNumberEditor EndEdit')
+        val = self._nmbCtrl.GetValue()
+        if self._handler:
+            self._nmbCtrl.RemoveEventHandler(self._handler)
+            self._handler = None
+        if val != self._startValue:
+            return val
+        else:
+            return None
+
+    def ApplyEdit(self, row, col, grid):
+        logger.debug('XLNumberEditor ApplyEdit')
+        val = self._nmbCtrl.GetValue()
+        grid.GetTable().SetValue(row, col, val)
+        self._startValue = 0
+
+    def Reset(self):
+        logger.debug('XLNumberEditor Reset')
+        self._nmbCtrl.SetValue(self._startValue)
+
+    def Clone(self):
+        logger.debug('XLNumberEditor Clone')
+        return XLNumberEditor()
 
 
 

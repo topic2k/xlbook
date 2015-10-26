@@ -7,8 +7,7 @@ from .defs import GridXlColDeleted, GridXlColAppended, GridXlRowInserted, GridXl
     GridXlRowDeleted, WXGRID_TYPE_TO_XLGRID_TYPE, XLGRID_CELL_EMPTY, XLGRID_CELL_TEXT, XLGRID_CELL_NUMBER, \
     XLGRID_CELL_DATE, XLGRID_CELL_BOOLEAN, GridXlCellChanged, XLGRID_CELL_BLANK, XLGRID_CELL_ERROR
 from .utils import FormatValue
-from .gridmisc import XLDateEditor, XLCellRenderer
-
+from .gridmisc import XLDateEditor, XLCellRenderer, XLNumberEditor
 
 __author__ = 'topic'
 
@@ -276,15 +275,16 @@ class XLGridTable(wx.grid.GridTableBase):
 
     def GetValueAsDouble(self, row, col):
         logger.debug('XLGridTable GetValueAsDouble')
-        return self.GetValue(row, col)
+        return float(self.cells[row][col].value)
 
     def GetValueAsLong(self, row, col):
         logger.debug('XLGridTable GetValueAsLong')
-        return int(self.GetValue(row, col))
+        return float(self.cells[row][col].value)
 
     def GetValueAsDateTime(self, row, col):
         logger.debug('XLGridTable GetValueAsDateTime')
-        return self.GetValue(row, col)
+        # TODO; prüfen ob 'value' wirklich 'DateTime' ist.
+        return self.cells[row][col].value
 
     def SetValueAs(self, row, col, value):
         logger.debug('XLGridTable SetValueAs')
@@ -336,13 +336,14 @@ class XLGridTable(wx.grid.GridTableBase):
             #if self.GetFormatStr(row, col) == u'@':
             #self.SetFormatStr(row, col, 'DD/MM/YYYY')
             attr.SetEditor(XLDateEditor())
+            attr.SetRenderer(None)
             #attr.SetRenderer(wx.grid.GridCellDateTimeRenderer('%x'))
         elif cell_type == XLGRID_CELL_BOOLEAN:
             attr.SetReadOnly(True)
             attr.SetEditor(None)
             #attr.SetRenderer(XLBoolRenderer(self.GetView(), row, col))
         elif cell_type == XLGRID_CELL_NUMBER:
-            attr.SetEditor(wx.grid.GridCellFloatEditor(format=wx.grid.GRID_FLOAT_FORMAT_COMPACT))
+            attr.SetEditor(XLNumberEditor())
             attr.SetRenderer(None)
         elif cell_type in (XLGRID_CELL_EMPTY, XLGRID_CELL_BLANK, XLGRID_CELL_TEXT, XLGRID_CELL_ERROR):
             attr.SetEditor(None)
