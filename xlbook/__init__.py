@@ -1,3 +1,5 @@
+# -*- coding: utf-8 -*-
+
 import logging
 from .defs import *
 from .book import Book

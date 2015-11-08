@@ -194,3 +194,7 @@ def XfFontWeight2wx(weight):
     idx = (weight - 100) // 225
     return XF2WX_FONT_WEIGHT[idx]
 
+
+
+def test_XfFontWeight2wx():
+    assert XfFontWeight2wx(650) == 2

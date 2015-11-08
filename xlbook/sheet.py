@@ -280,6 +280,9 @@ class Sheet(wx.grid.Grid):
     def AddCell(self, row, col):
         self._table.AddCell(row, col)
 
+    def GetCell(self, row, col):
+        return self._table.GetCell(row, col)
+
     def GetCellBorder(self, row, col, border):
         logger.debug('Sheet GetCellBorder')
         attr = self.GetTable().GetAttr(row, col)
@@ -310,6 +313,9 @@ class Sheet(wx.grid.Grid):
         logger.debug('Sheet GetCellValueAsString')
         logger.debug('Sheet GetCellBorder')
         return self._table.GetValueAsString(row, col)
+
+    def GetCellValueAsCustom(self, row, col, typeName):
+        return self._table.GetValueAsCustom(row, col, typeName)
 
     def SetColAlignment(self, col, horiz, vert):
         logger.debug('Sheet SetColAlignment')

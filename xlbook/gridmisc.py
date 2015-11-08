@@ -1,4 +1,6 @@
-﻿import logging
+﻿# -*- coding: utf-8 -*-
+
+import logging
 import wx
 import wx.adv
 import wx.grid
@@ -51,7 +53,10 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         #print('row', row, 'col', col, 'x', x, 'y', y, 'w', w, 'h', h)
 
         dc.SetBackgroundMode(wx.SOLID)
-        colour = attr.GetBackgroundColour()
+        try:
+            colour = attr.GetBackgroundColour()
+        except AssertionError:
+            print(row, col)
         dc.SetBrush(wx.Brush(colour, wx.SOLID))
         #dc.SetPen(wx.TRANSPARENT_PEN)
         dc.DrawRectangle(x, y, w-1, h-1)

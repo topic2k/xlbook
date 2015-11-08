@@ -26,10 +26,10 @@ class XLGridTable(wx.grid.GridTableBase):
     def DeleteCols(self, pos=0, numCols=1):
         logger.debug('XLGridTable DeleteCols')
         try:
-            cols = len(self.cells[0]) #  self.GetNumberCols()
+            cols = len(self.cells[0])
         except (KeyError, IndexError):
             return False
-        rows = len(self.cells) #  self.GetNumberRows()
+        rows = len(self.cells)
         for row in range(rows):
             for col in range(pos, pos+numCols):
                 self.cells[row].pop(pos)
@@ -87,7 +87,6 @@ class XLGridTable(wx.grid.GridTableBase):
     def _AppendOrInsertRows(self, pos=0, numRows=1):
         logger.debug('XLGridTable AppendOrInsertRows')
         cols = self.GetNumberCols()
-        #if cols == 0: cols = 1
         if not self.cells:
             self.cells = []
 
@@ -97,56 +96,17 @@ class XLGridTable(wx.grid.GridTableBase):
                 row.append(Cell())
             self.cells.insert(pos, row)
 
+    def GetCell(self, row, col):
+        return self.cells[row][col]
+
     def AddCell(self, row, col):
         logger.debug('XLGridTable AddCell')
         ncols = self.GetNumberCols()
         if ncols < col+1:
             self.AppendCols(col-ncols+1)
-            #self.AppendOrInsertCols(ncols, col-ncols+1)
         nrows = self.GetNumberRows()
         if nrows < row+1:
             self.AppendRows(row-nrows+1)
-            #self._AppendOrInsertRows(nrows, row-nrows+1)
-
-    '''
-    def AddCell(self, row, col):
-        row -= 1
-        col -= 1
-        logger.debug('XLGridTable AddCell')
-        ncols = self.GetNumberCols() - 1
-        nrows = self.GetNumberRows() - 1
-        cdiff = ncols - col
-        rdiff = nrows - row
-
-        if not self.cells:
-            self.cells = []
-
-        if cdiff > 0 and rdiff > 0:
-            new_row = []
-            for c in range(cdiff):
-                new_row.append(Cell())
-            for r in range(rdiff):
-                self.cells.append(new_row)
-        elif cdiff > 0:
-            new_row = []
-            for c in range(cdiff):
-                new_row.append(Cell())
-            for r in range(nrows):
-                self.cells[r].append(new_row)
-        elif rdiff > 0:
-            new_row = []
-            for c in range(ncols):
-                new_row.append(Cell())
-            for r in range(rdiff):
-                self.cells.append(new_row)
-        else:
-            # Zellen nach rechts verschieben in der Zeile, bei anderen anhängen
-            self.cells.insert[row](col, Cell())
-            for r in range(nrows):
-                if r == row:
-                    continue
-                self.cells.append(Cell())
-    '''
 
     def InsertRows(self, pos=0, numRows=1):
         logger.debug('XLGridTable InsertRows')
@@ -270,8 +230,8 @@ class XLGridTable(wx.grid.GridTableBase):
         return self.GetValue(row, col)
 
     def GetValueAsCustom(self, row, col, typeName):
-        logger.debug('XLGridTable GetValueAsCustom')
-        return 'CustomValue: '+str(typeName)
+        logger.debug('XLGridTable GetValueAsCustom (typeName=%s' % typeName)
+        return self.cells[row][col].value
 
     def GetValueAsDouble(self, row, col):
         logger.debug('XLGridTable GetValueAsDouble')
