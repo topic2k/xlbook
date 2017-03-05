@@ -156,8 +156,8 @@ class BaseDevice(wx.EvtHandler):
         self.PostNewEntry(self.evententry)
 
     def PostNewEntry(self, new_entry):
+        logger.debug("PostNewEntry: " + repr(new_entry))
         wx.PostEvent(self.parent, atlevents.NewEntryEvent(item=new_entry))
-        #print("PostNewEntry:", new_entry['raw_event'])
         self.Reset()
 
     def PostAppMsg(self, app_msg):

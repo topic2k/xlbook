@@ -12,8 +12,10 @@ from wx.lib.inspection import InspectionTool
 
 from . import atlevents
 from .device_NF3000 import Device as Nf3000
-from .comport import SerialThread
+from .comport import SerialProcess
+from .logbook import Logbook
 from .parser import ParserThread
+
 
 logger = logging.getLogger("atl")
 logger.setLevel(logging.DEBUG)
@@ -35,7 +37,7 @@ logger.addHandler(sh)
 class ATLogger(wx.App):
     def __init__(self, redirect=None, filename=None):
         self.parser_thread = None
-        self.serial_thread = None
+        self.serial_proc = None
         self.serial_queue = None
         super().__init__(redirect=None, filename=None)
 
@@ -49,17 +51,17 @@ class ATLogger(wx.App):
         self.parser_thread.start()
 
         # start the serial receiver process
-        proc = SerialThread(serial_queue)
-        self.serial_thread = proc
-        win = MainFrame(None, self.parser_thread, self.serial_thread)
+        self.serial_proc = SerialProcess(serial_queue)
+
+        win = MainFrame(self.parser_thread, self.serial_proc)
         win.Show()
 
         return True
 
     def OnExit(self):
-        self.serial_thread.close_comport()
-        self.serial_thread.stop()
-        self.serial_thread.process.join()
+        self.serial_proc.close_comport()
+        self.serial_proc.stop()
+        self.serial_proc.process.join()
 
         self.parser_thread.stop()
         self.parser_thread.join()
@@ -71,10 +73,10 @@ class ATLogger(wx.App):
 
 
 class MainFrame(wx.Frame):
-    def __init__(self, comport, parser_thread, serial_thread):
-        super().__init__(None)
+    def __init__(self, parser_thread, serial_proc):
+        super().__init__(None, size=(800, 600))
         logger.info('MainFrame init')
-        self.serial_thread = serial_thread
+        self.serial_proc = serial_proc
         self.parser_thread = parser_thread
         self.aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
@@ -89,7 +91,7 @@ class MainFrame(wx.Frame):
         self.aui_mgr.Update()
         self.Refresh()
         self.Bind(wx.EVT_CLOSE, self.on_close)
-        #if parser:
+
         parser_thread.set_device(Nf3000(self))
         InspectionTool().Show()
 
@@ -100,7 +102,7 @@ class MainFrame(wx.Frame):
     def create_mainbook_pane(self):
 
         self.create_logbook_pane()
-        self.create_loglist_pane()
+        #self.create_loglist_pane()
         # lb = self.aui_mgr.GetPaneByName('EreignisspeicherPane')
         #ll = self.aui_mgr.GetPaneByName('EreignislistePane')
         # nbid = self.aui_mgr.CreateNotebookBase([ll, lb], lb)
@@ -126,7 +128,7 @@ class MainFrame(wx.Frame):
             .Caption('Ereignisspeicher')
             .Name('EreignisspeicherPane')
             .CaptionVisible(True)
-            .Floatable(True)
+            .Floatable(False)
             .Center()
             #.NotebookControl(0)
         )
@@ -167,24 +169,6 @@ class Mainbook(aui.AuiNotebook):
         )
 
 
-class Logbook(wx.TextCtrl):
-    def __init__(self, parent):
-        super().__init__(
-            parent=parent,
-            id=wx.ID_ANY,
-            style=wx.TE_MULTILINE
-                  | wx.TE_READONLY
-                  | wx.TE_NOHIDESEL
-                  | wx.TE_DONTWRAP
-                  | wx.TE_RICH2,
-            name='Loogbook'
-        )
-        wx.GetTopLevelParent(self).Bind(atlevents.EVT_NEW_ENTRY, self.on_new_entry)
-
-    def on_new_entry(self, event):
-        for line in event.item['raw_event']:
-            self.AppendText(line + '\n')
-        self.AppendText('\n')
 
 
 class Loglist(ObjectListView):

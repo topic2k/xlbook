@@ -1052,7 +1052,6 @@ class Device(base_device.BaseDevice):
         self._PrepareEntry()
         self.PostNewEntry(self.evententry)
 
-
     def _PrepareEntry(self):
         logger.debug('_PrepareEntry() called')
         # MG ohne führende Nullen
