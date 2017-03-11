@@ -6,41 +6,88 @@
 #
 
 import logging
-import os
+from os import makedirs, remove, rmdir, stat, walk
+from os.path import exists, join
 
 import fpdf
 import wx
-from PyPDF2 import PdfFileMerger, PdfFileReader, PdfFileWriter
-import pdfminer
-
 from pubsub import pub
 
 from atl.version import APPNAME, VENDOR, VERSION
 
-
 logger = logging.getLogger('atl.logbook')
 
 
-def make_filename1():
-    dt = wx.DateTime()
-    y = str(dt.GetCurrentYear())
-    m = "{0:02} {1}".format(
-        dt.GetCurrentMonth(),
-        dt.GetMonthName(dt.GetCurrentMonth())
-    )
-    path = os.path.join(y, m)
-    if not os.path.exists(path):
-        os.makedirs(path)
+def cleanup(path, span):
+    logger.info("cleaning up cache")
+    cdate = wx.DateTime().Now()
+    for (dirpath, dirnames, filenames) in walk(path, topdown=False):
+        # delete files in dirs
+        for fname in filenames:
+            f = join(dirpath, fname)
+            fdate = wx.DateTime().FromTimeT(stat(f).st_mtime)
+            if cdate - fdate >= wx.TimeSpan().Days(span):
+                try:
+                    remove(f)
+                except OSError:
+                    pass
+                else:
+                    logger.info(f"deleted file {f}")
+        # now delete empty dirs
+        try:
+            rmdir(dirpath)
+        except OSError:
+            pass
+            # if sys.exc_info()[1].errno == errno.ENOTEMPTY:
+            #     pass
+            # else:
+            #     raise
+        else:
+            logger.info(f"deleted dir {dirpath}")
+    logger.info("cache cleanup done")
 
-    d1 = d2 = "{0:02} {1}".format(
-        dt.Today().GetDay(),
-        dt.GetWeekDayName(dt.Today().GetDay())
+
+def make_path(path, dt):
+    y = str(dt.GetCurrentYear())
+    m = "{0:02}_{1}".format(
+        dt.GetMonth(),
+        dt.GetMonthName(dt.GetMonth())
     )
+    newpath = join(path, y, m)
+    if not exists(newpath):
+        makedirs(newpath)
+    return newpath
+
+
+def make_daily_filename(path, ext, dt):
+    d1 = d2 = "{0:02}_{1}".format(
+        dt.GetDay(),
+        dt.GetWeekDayName(dt.GetWeekDay())
+    )
+
+    fpath = join(make_path(path, dt), d1 + ext)
     nr = 0
-    while os.path.exists(os.path.join(path, d1 + ".pdf")):
+    while exists(fpath):
         nr += 1
         d1 = "{0}-{1:02}".format(d2, nr)
-    return os.path.join(path, d1 + ".pdf")
+        fpath = join(make_path(path, dt), d1 + ext)
+    return fpath
+
+
+def make_monthly_filename(path, ext, dt):
+    y = str(dt.GetCurrentYear())
+    m = "{0:02}_{1}".format(
+        dt.GetMonth(),
+        dt.GetMonthName(dt.GetMonth())
+    )
+    fname = join(path, y, m + ext)
+
+    nr = 0
+    while exists(fname):
+        nr += 1
+        m2 = f"{m}-{nr:02}{ext}"
+        fname = join(path, y, m2)
+    return fname
 
 
 def make_filename2():
@@ -56,173 +103,131 @@ class PdfSaver(object):
         self.logbook = logbook
         self._content = ''
         pub.subscribe(self.on_new_entry, 'NewEntry')
-        pub.subscribe(self.on_save_daily, 'SaveTimer')
+        pub.subscribe(self.on_timer, 'DailyTimer')
+        self._last_dt = wx.DateTime().Today()
 
     def on_new_entry(self):
         for line in self.logbook[-1]['raw_event']:
             self._content += line + '\n'
         self._content += '\n'
+        # TODO: create temp cache file and check on startup if exists
+        #       could happen in case of app crash
 
-    def on_save_daily(self):
-        pdf_file = make_filename1()
-        logger.debug(f"on_save_daily, file: {pdf_file}")
-        # TODO: Sicherstellen das Ereignisse nicht auf nächste Seite überlaufen
+    def on_timer(self):
+        logger.debug('on_timer')
+        dt = wx.DateTime().Today()
 
-        pdf = LogPrinter('P', 'mm', 'A4')
-        pdf.set_author(u'{0} {1}'.format(APPNAME, VERSION))
-        pdf.set_creator(u'{0} {1} {2}'.format(APPNAME, VERSION, VENDOR))
-        # pdf.set_subject(
-        #     u'Ereignisspeicher der Brandmeldeanlage Werk Bremervörde'
-        # )
-        pdf.set_title(
-            u'Ereignisspeicher der Brandmeldeanlage Werk Bremervörde')
-        pdf.set_keywords(u'BMA Brandmeldeanlage Ereignisspeicher')
-        pdf.set_margins(left=30, top=20, right=20)
-        pdf.alias_nb_pages()
-        pdf.add_page()
-        # pdf.cell(w=160, h=250)
-        pdf.set_font("Courier", style='', size=8)
-        pdf.multi_cell(w=0, h=3, txt=self._content, border=0)
-        # pdf.write(3, self._content)
-        pdf.output(pdf_file, 'F')
+        if self._content:
+            # create a daily cache file
+            txt_file = make_daily_filename('.cache', '.log', dt)
+            with open(txt_file, 'w', encoding='utf8') as fh:
+                fh.writelines(self._content)
 
-        self._content = ''
-        self._dirty = False
+            # create daily pdf
+            self.daily_pdf(dt)
 
-    def merge(self):
-        from os import walk
-        from os.path import join
+        # create a monthly pdf if we have a month(/year) change
+        if (
+            dt.GetMonth() > self._last_dt.GetMonth() or
+            (
+                dt.GetYear() > self._last_dt.GetYear() and
+                dt.GetMonth() > self._last_dt.GetMonth() - 12
+            )
+        ):
+            self._last_dt = wx.DateTime().Today()
+            # pepare a monthly_pdf document
+            self.monthly_pdf(dt)
+
+        # delete files older than x days
+        cleanup("./.output", 33)  # TODO: make span configurable
+        cleanup("./.cache", 33)  # keep at least 31 days for monthly
+
+    @staticmethod
+    def monthly_pdf(dt):
+        logger.debug('monthly_pdf')
+        # obj.pdfsaver.monthly_pdf(wx.DateTime().Today()+wx.DateSpan(months=1))
+        # obj.pdfsaver._last_dt -= wx.DateSpan(months=1)
+        dt -= wx.DateSpan(months=1)
+        src_path = make_path('.cache', dt)
+        pdf_file = make_monthly_filename('.output', '.pdf', dt)
 
         files = []
-        for (dirpath, dirnames, filenames) in walk("2017/02 March"):
+        for (dirpath, dirnames, filenames) in walk(src_path):
             files.extend(filenames)
             break
+        content = ''
+        for fname in files:
+            with open(join(src_path, fname), 'r', encoding='utf8') as fh:
+                txt = fh.read()
+                content += txt
+        title = f"Ereignisspeicher " \
+                f"{dt.GetMonthName(dt.GetMonth())} {dt.GetYear()}"
+        create_pdf(pdf_file, title, content)
+
+    def daily_pdf(self, dt):
+        logger.debug('daily_pdf')
+        pdf_file = make_daily_filename('.output', '.pdf', dt)
+
+        # TODO: Sicherstellen das Ereignisse nicht auf nächste Seite überlaufen
+        date = dt - wx.DateSpan(days=1)
+        title = f'Ereignisspeicher vom {date.FormatDate()}'
+        create_pdf(pdf_file, title, self._content)
+        self._content = ''
 
 
-        contents = ''
-        for filename in files:
-            fname = join("2017/02 March", filename)
-            reader = PdfFileReader(fname)
-            for page_nr in range(reader.getNumPages()):
-                page = reader.getPage(page_nr)
-                txt = page.extractText()
-                contents += txt
+def create_pdf(fname, title, content):
+    pdf = LogPrinter('P', 'mm', 'A4')
+    pdf.set_author('{0} {1}'.format(APPNAME, VERSION))
+    pdf.set_creator('{0} {1} {2}'.format(APPNAME, VERSION, VENDOR))
+    # pdf.set_subject(
+    #     u'Ereignisspeicher der Brandmeldeanlage Werk Bremervörde'
+    # )
 
-        # merger = PdfFileMerger()
-        # for filename in files:
-        #     fname = join("2017/02 March", filename)
-        #     merger.append(PdfFileReader(open(fname, 'rb')))
-        # merger.write("document-output.pdf")
-        #
+    pdf.set_title(title)
+    pdf.set_keywords('BMA,Brandmeldeanlage,Ereignisspeicher')
+    pdf.set_margins(left=30, top=20, right=20)
+    pdf.alias_nb_pages()
+    pdf.add_page()
+    # pdf.cell(w=160, h=250)
+    pdf.set_font('Courier', style='', size=8)
+    pdf.multi_cell(w=0, h=3, txt=content, border=0)
+    # pdf.write(3, self._content)
+    pdf.output(fname, 'F')
+    logger.debug(f"pdf written to {fname}")
 
-        pdf_file = make_filename2()
-        logger.debug(f"on_save_monthly, file: {pdf_file}")
-
-        pdf = LogPrinter('P', 'mm', 'A4')
-        pdf.set_author(u'{0} {1}'.format(APPNAME, VERSION))
-        pdf.set_creator(u'{0} {1} {2}'.format(APPNAME, VERSION, VENDOR))
-        # pdf.set_subject(
-        #     u'Ereignisspeicher der Brandmeldeanlage Werk Bremervörde'
-        # )
-        pdf.set_title(
-            u'Ereignisspeicher der Brandmeldeanlage Werk Bremervörde')
-        pdf.set_keywords(u'BMA Brandmeldeanlage Ereignisspeicher')
-        pdf.set_margins(left=30, top=20, right=20)
-        pdf.alias_nb_pages()
-        pdf.add_page()
-        # pdf.cell(w=160, h=250)
-        pdf.set_font("Courier", style='', size=8)
-        pdf.multi_cell(w=0, h=3, txt=contents, border=0)
-        # pdf.write(3, self._content)
-        pdf.output(pdf_file, 'F')
-
-def pdf_to_csv(filename):
-    from io import StringIO
-    from pdfminer.converter import LTChar, TextConverter
-    from pdfminer.layout import LAParams
-    from pdfminer.pdfparser import PDFDocument, PDFParser
-    from pdfminer.pdfinterp import PDFResourceManager, PDFPageInterpreter
-
-    class CsvConverter(TextConverter):
-        def __init__(self, *args, **kwargs):
-            TextConverter.__init__(self, *args, **kwargs)
-
-        def end_page(self, i):
-            from collections import defaultdict
-            lines = defaultdict(lambda : {})
-            for child in self.cur_item._objs:                #<-- changed
-                if isinstance(child, LTChar):
-                    (_,_,x,y) = child.bbox
-                    line = lines[int(-y)]
-                    line[x] = child._text.encode(self.codec) #<-- changed
-
-            for y in sorted(lines.keys()):
-                line = lines[y]
-                self.outfp.write(";".join(line[x] for x in sorted(line.keys())))
-                self.outfp.write("\n")
-
-    # ... the following part of the code is a remix of the
-    # convert() function in the pdfminer/tools/pdf2text module
-    rsrc = PDFResourceManager()
-    outfp = StringIO()
-    device = CsvConverter(rsrc, outfp, codec="utf-8", laparams=LAParams())
-        # becuase my test documents are utf-8 (note: utf-8 is the default codec)
-
-    doc = PDFDocument()
-    fp = open(filename, 'rb')
-    parser = PDFParser(fp)
-    parser.set_document(doc)
-    doc.set_parser(parser)
-    doc.initialize('')
-
-    interpreter = PDFPageInterpreter(rsrc, device)
-
-    for i, page in enumerate(doc.get_pages()):
-        outfp.write("START PAGE %d\n" % i)
-        if page is not None:
-            interpreter.process_page(page)
-        outfp.write("END PAGE %d\n" % i)
-
-    device.close()
-    fp.close()
-
-    return outfp.getvalue()
 
 class LogPrinter(fpdf.FPDF):
     def __init__(self, *args, **kwargs):
         super(LogPrinter, self).__init__(*args, **kwargs)
 
     def header(self):
-        return
-        # self.set_y(5)
-        # self.set_font('Arial', style='', size=8)
-        # self.cell(
-        #     w=0,
-        #     h=10,
-        #     txt='Ereignisspeicher vom '
-        #         + wx.DateTime().Today().FormatDate(),
-        #     border=0,
-        #     ln=0,
-        #     align='C',
-        #     fill=0,
-        #     link=''
-        # )
-        # self.line(0, 18, 210, 18)
-        # self.ln(18)
+        self.set_y(5)
+        self.set_font('Arial', style='', size=8)
+        self.cell(
+            w=0,
+            h=10,
+            txt='Ereignisspeicher vom '
+                + wx.DateTime().Today().FormatDate(),
+            border=0,
+            ln=0,
+            align='C',
+            fill=0,
+            link=''
+        )
+        self.line(0, 18, 210, 18)
+        self.ln(18)
 
     def footer(self):
-        return
-        # self.set_y(-13)
-        # self.set_font('Arial', style='', size=8)
-        # self.cell(
-        #     w=0,
-        #     h=10,
-        #     txt='Seite ' + str(self.page_no()) + '/{nb}',
-        #     border=0,
-        #     ln=0,
-        #     align='C',
-        #     fill=0,
-        #     link=''
-        # )
-        # self.line(0, 280, 210, 280)
-
+        self.set_y(-13)
+        self.set_font('Arial', style='', size=8)
+        self.cell(
+            w=0,
+            h=10,
+            txt='Seite ' + str(self.page_no()) + '/{nb}',
+            border=0,
+            ln=0,
+            align='C',
+            fill=0,
+            link=''
+        )
+        self.line(0, 280, 210, 280)

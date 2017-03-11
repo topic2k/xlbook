@@ -23,7 +23,7 @@ from ObjectListView import ColumnDefn
 
 
 logger = logging.getLogger("atl.devices.NF3000")
-#logger.setLevel(logging.DEBUG)
+logger.setLevel(logging.WARN)
 
 
 def wxTime2String(wxtime):

@@ -43,9 +43,11 @@ class ATLogger(InspectableApp):
         self.serial_proc = None
         self.serial_queue = None
         super().__init__(redirect=None, filename=None)
+        self.locale = wx.Locale(wx.LANGUAGE_GERMAN)
 
     def OnInit(self):
         logger.info('OnInit')
+
 
         self.logbook = []
         self.pdfsaver = PdfSaver(self.logbook)
@@ -59,7 +61,12 @@ class ATLogger(InspectableApp):
         # start the serial receiver process
         self.serial_proc = SerialProcess(serial_queue)
 
-        win = MainFrame(self.parser_thread, self.serial_proc, self.logbook)
+        win = MainFrame(
+            self.parser_thread,
+            self.serial_proc,
+            self.logbook,
+            self.pdfsaver
+        )
         win.Show()
         win.init_timer()  # start timer for pdf save
 
@@ -80,13 +87,18 @@ class ATLogger(InspectableApp):
 
 
 class MainFrame(wx.Frame, CreateGui):
-    def __init__(self, parser_thread, serial_proc, logbook):
-        super().__init__(None, size=(800, 600))
+    def __init__(self, parser_thread, serial_proc, logbook, pdfsaver):
+        super().__init__(
+            parent=None,
+            title="ATLogger 3.0",
+            size=(800, 600)
+        )
         logger.info('MainFrame init')
 
         self.logbook = logbook
         self.serial_proc = serial_proc
         self.parser_thread = parser_thread
+        self.pdfsaver = pdfsaver
 
         self.create_gui()
         self.Refresh()
@@ -106,23 +118,23 @@ class MainFrame(wx.Frame, CreateGui):
 
     def init_timer(self):
         logger.debug("init save timer")
-        self.saveTimer = wx.Timer(self, id=ID_SAVE_TIMER)
+        self.dailyTimer = wx.Timer(self, id=ID_SAVE_TIMER)
         self.Bind(wx.EVT_TIMER, self.on_timer)
-        self.on_timer(self.saveTimer)
+        self.on_timer(self.dailyTimer)
 
     def on_timer(self, event=None):
         logger.debug("on timer")
         if event and event.GetId() == ID_SAVE_TIMER:
             if isinstance(event, wx.TimerEvent):
-                pub.sendMessage('SaveTimer')
+                pub.sendMessage('DailyTimer')
             ms = (
                 # alle x Sekunden
                 wx.TimeSpan().Seconds(30)
 
                 # Täglich um 00:00 Uhr
-                # (wx.DateTime().Now().SetHMS(00, 00, 00))
-                # + wx.DateSpan().Day()
+                # wx.DateTime().Today()
+                # + wx.DateSpan(days=1)
                 # - wx.DateTime().Now()
             )
-            self.saveTimer.Start(ms.GetMilliseconds(), wx.TIMER_ONE_SHOT)
+            self.dailyTimer.Start(ms.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
