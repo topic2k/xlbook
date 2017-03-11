@@ -12,7 +12,7 @@ from wx.lib.agw import aui
 from .loglist import Loglist
 from .mainbook import Mainbook
 from .logctrl import LogCtrl
-
+from .toolbar import CreateDebugPane
 
 logger = logging.getLogger("atl.gui")
 
@@ -21,15 +21,15 @@ class CreateGui(object):
     def create_gui(self):
         logger.debug("create_gui")
 
-        self.aui_mgr = aui.AuiManager_DCP(
+        self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
                 aui.AUI_MGR_ALLOW_FLOATING
                 | aui.AUI_MGR_ALLOW_ACTIVE_PANE
                 | aui.AUI_MGR_AUTONB_NO_CAPTION
             )
         )
-        self.aui_mgr.SetManagedWindow(self)
-        atexit.register(self.aui_mgr.UnInit)
+        aui_mgr.SetManagedWindow(self)
+        atexit.register(aui_mgr.UnInit)
 
         self.logctrl = LogCtrl(self, self.logbook)
         pane_info = (
@@ -44,7 +44,7 @@ class CreateGui(object):
             window=self.logctrl,
             arg1=pane_info,
         )
-        self.aui_mgr.Update()
+        # aui_mgr.Update()
 
         # def create_loglist_pane():
         #     loglist = Loglist(self)
@@ -62,6 +62,7 @@ class CreateGui(object):
         #     )
         #     self.aui_mgr.Update()
 
+        self.tb_debug = CreateDebugPane(self, aui_mgr)
 
-        self.aui_mgr.Update()
+        aui_mgr.Update()
 

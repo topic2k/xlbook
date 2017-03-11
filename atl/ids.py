@@ -8,3 +8,4 @@
 from wx import ID_HIGHEST
 
 ID_SAVE_TIMER = ID_HIGHEST + 1
+ID_WIT = ID_HIGHEST + 2

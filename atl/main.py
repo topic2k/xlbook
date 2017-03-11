@@ -48,7 +48,7 @@ class ATLogger(InspectableApp):
         logger.info('OnInit')
 
         self.logbook = []
-        self.pfdsaver = PdfSaver(self.logbook)
+        self.pdfsaver = PdfSaver(self.logbook)
 
         self.serial_queue = serial_queue = multiprocessing.Queue()
 
