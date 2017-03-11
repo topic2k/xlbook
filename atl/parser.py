@@ -1,10 +1,15 @@
 # -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
 
 import logging
 import threading
 
 logger = logging.getLogger('atl.parser')
-logger.setLevel(logging.DEBUG)
+#logger.setLevel(logging.DEBUG)
 
 
 class ParserThread(threading.Thread):

@@ -1,4 +1,9 @@
 # -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
 
 import logging
 import multiprocessing
@@ -32,7 +37,7 @@ class SerialProcess(object):
             # TODO: load settings from file
             try:
                 com = serial.Serial(
-                    port='COM4:',
+                    port='COM6:',
                     baudrate=9600,
                     bytesize=serial.EIGHTBITS,
                     parity=serial.PARITY_NONE,
@@ -45,7 +50,7 @@ class SerialProcess(object):
                 )
             except serial.SerialException:
                 import sys
-                logger.info('comport opened: {}'.format(sys.exc_info()))
+                logger.error('ERROR on comport open: {}'.format(sys.exc_info()))
                 com = None
             else:
                 if not com.isOpen():
@@ -67,6 +72,10 @@ class SerialProcess(object):
 
             if comport and not comport.isOpen():
                 continue
+            else:
+                pass
+                # error on comport open
+                # try to reopen, show dialog, etc...
 
             try:
                 text = comport.read(1)

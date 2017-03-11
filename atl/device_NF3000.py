@@ -1,4 +1,9 @@
 ﻿# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
 
 import re
 import wx
@@ -18,7 +23,7 @@ from ObjectListView import ColumnDefn
 
 
 logger = logging.getLogger("atl.devices.NF3000")
-logger.setLevel(logging.DEBUG)
+#logger.setLevel(logging.DEBUG)
 
 
 def wxTime2String(wxtime):

@@ -1,4 +1,9 @@
 ﻿# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
 
 import codecs
 import logging
@@ -8,6 +13,7 @@ from collections import OrderedDict
 
 import wx
 from ObjectListView import ColumnDefn
+from pubsub import pub
 
 from . import atlevents
 

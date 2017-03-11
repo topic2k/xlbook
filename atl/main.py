@@ -1,21 +1,24 @@
 # -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
 
 import logging
-import threading
 import multiprocessing
 
-import atexit
 import wx
-from ObjectListView import ObjectListView
-from wx.lib.agw import aui
-from wx.lib.inspection import InspectionTool
+from pubsub import pub
+from wx.lib.mixins.inspection import InspectableApp
 
-from . import atlevents
-from .device_NF3000 import Device as Nf3000
+from .atlevents import EVT_NEW_ENTRY
 from .comport import SerialProcess
-from .logbook import Logbook
+from .device_NF3000 import Device as Nf3000
+from .gui import CreateGui
+from .ids import ID_SAVE_TIMER
 from .parser import ParserThread
-
+from .pdfsaver import PdfSaver
 
 logger = logging.getLogger("atl")
 logger.setLevel(logging.DEBUG)
@@ -34,8 +37,8 @@ sh.setFormatter(formatter)
 logger.addHandler(sh)
 
 
-class ATLogger(wx.App):
-    def __init__(self, redirect=None, filename=None):
+class ATLogger(InspectableApp):
+    def __init__(self):
         self.parser_thread = None
         self.serial_proc = None
         self.serial_queue = None
@@ -43,7 +46,10 @@ class ATLogger(wx.App):
 
     def OnInit(self):
         logger.info('OnInit')
-        _prog_stop = threading.Event()
+
+        self.logbook = []
+        self.pfdsaver = PdfSaver(self.logbook)
+
         self.serial_queue = serial_queue = multiprocessing.Queue()
 
         # start the thread for device event parsing
@@ -53,8 +59,9 @@ class ATLogger(wx.App):
         # start the serial receiver process
         self.serial_proc = SerialProcess(serial_queue)
 
-        win = MainFrame(self.parser_thread, self.serial_proc)
+        win = MainFrame(self.parser_thread, self.serial_proc, self.logbook)
         win.Show()
+        win.init_timer()  # start timer for pdf save
 
         return True
 
@@ -72,106 +79,50 @@ class ATLogger(wx.App):
         return super().OnExit()
 
 
-class MainFrame(wx.Frame):
-    def __init__(self, parser_thread, serial_proc):
+class MainFrame(wx.Frame, CreateGui):
+    def __init__(self, parser_thread, serial_proc, logbook):
         super().__init__(None, size=(800, 600))
         logger.info('MainFrame init')
+
+        self.logbook = logbook
         self.serial_proc = serial_proc
         self.parser_thread = parser_thread
-        self.aui_mgr = aui.AuiManager_DCP(
-            agwFlags=(
-                aui.AUI_MGR_ALLOW_FLOATING
-                | aui.AUI_MGR_ALLOW_ACTIVE_PANE
-                | aui.AUI_MGR_AUTONB_NO_CAPTION
-            )
-        )
-        self.aui_mgr.SetManagedWindow(self)
-        atexit.register(self.aui_mgr.UnInit)
-        self.create_mainbook_pane()
-        self.aui_mgr.Update()
+
+        self.create_gui()
         self.Refresh()
+
         self.Bind(wx.EVT_CLOSE, self.on_close)
+        self.Bind(EVT_NEW_ENTRY, self.on_new_event)
 
         parser_thread.set_device(Nf3000(self))
-        InspectionTool().Show()
 
     def on_close(self, event):
         self.aui_mgr.UnInit()
         event.Skip()
 
-    def create_mainbook_pane(self):
+    def on_new_event(self, event):
+        self.logbook.append(event.item)
+        pub.sendMessage(topicName='NewEntry')
 
-        self.create_logbook_pane()
-        #self.create_loglist_pane()
-        # lb = self.aui_mgr.GetPaneByName('EreignisspeicherPane')
-        #ll = self.aui_mgr.GetPaneByName('EreignislistePane')
-        # nbid = self.aui_mgr.CreateNotebookBase([ll, lb], lb)
-        #ll.NotebookPage(0)
-        #lb.NotebookPage(nbid)
-        # mainbook = Mainbook(self)
-        # mainbook.AddPage(Logbook(mainbook), 'Ereignisspeicher', True)
-        # mainbook.AddPage(Loglist(mainbook), 'Ereignisliste')
-        # self.aui_mgr.AddPane1(
-        #     window=mainbook,
-        #     pane_info=aui.AuiPaneInfo()
-        #         .Name('MainbookPane')
-        #         .CaptionVisible(False)
-        #         .Floatable(True)
-        #         .CenterPane()
-        # )
+    def init_timer(self):
+        logger.debug("init save timer")
+        self.saveTimer = wx.Timer(self, id=ID_SAVE_TIMER)
+        self.Bind(wx.EVT_TIMER, self.on_timer)
+        self.on_timer(self.saveTimer)
 
-    def create_logbook_pane(self):
-        #self.aui_mgr.CreateNotebook()
-        logbook = Logbook(self)
-        pane_info = (
-            aui.AuiPaneInfo()
-            .Caption('Ereignisspeicher')
-            .Name('EreignisspeicherPane')
-            .CaptionVisible(True)
-            .Floatable(False)
-            .Center()
-            #.NotebookControl(0)
-        )
-        self.lb = self.aui_mgr.AddPane(
-            window=logbook,
-            arg1=pane_info,
-        )
-        self.aui_mgr.Update()
+    def on_timer(self, event=None):
+        logger.debug("on timer")
+        if event and event.GetId() == ID_SAVE_TIMER:
+            if isinstance(event, wx.TimerEvent):
+                pub.sendMessage('SaveTimer')
+            ms = (
+                # alle x Sekunden
+                wx.TimeSpan().Seconds(30)
 
-    def create_loglist_pane(self):
-        loglist = Loglist(self)
-        self.aui_mgr.AddPane(
-            window=loglist,
-            arg1=aui.AuiPaneInfo()
-                .Caption('Ereignisliste')
-                .Name('EreignislistePane')
-                .CaptionVisible(True)
-                .Floatable(True)
-                #.NotebookControl(0)
-                # .CenterPane()
-            ,
-            target=self.lb
-        )
-        self.aui_mgr.Update()
-
-
-class Mainbook(aui.AuiNotebook):
-    def __init__(self, parent):
-        super().__init__(
-            parent=parent,
-            id=wx.ID_ANY,
-            agwStyle=aui.AUI_NB_TOP
-                     | aui.AUI_NB_TAB_SPLIT
-                     | aui.AUI_NB_TAB_MOVE
-                     | aui.AUI_NB_SMART_TABS
-                     | aui.AUI_NB_TAB_FLOAT,
-            name='Mainbook'
-        )
-
-
-
-
-class Loglist(ObjectListView):
-    def __init__(self, parent):
-        super().__init__(parent=parent, id=wx.ID_ANY, name='Loglist')
+                # Täglich um 00:00 Uhr
+                # (wx.DateTime().Now().SetHMS(00, 00, 00))
+                # + wx.DateSpan().Day()
+                # - wx.DateTime().Now()
+            )
+            self.saveTimer.Start(ms.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
