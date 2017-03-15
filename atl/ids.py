@@ -7,5 +7,24 @@
 
 from wx import ID_HIGHEST
 
-ID_SAVE_TIMER = ID_HIGHEST + 1
-ID_WIT = ID_HIGHEST + 2
+
+def enum(*sequential, **named):
+    enums = dict(
+        zip(
+            sequential,
+            range(
+                ID_HIGHEST + 1,
+                ID_HIGHEST + 1 + len(sequential),
+                1
+            )
+        ),
+        **named
+    )
+    return type('Enum', (), enums)
+
+ids = enum(
+    "ID_SAVE_TIMER",
+    "ID_PANE_DEBUG",
+    "ID_PANE_DEVICE",
+    "ID_WIT",
+)

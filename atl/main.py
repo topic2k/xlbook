@@ -16,7 +16,7 @@ from .atlevents import EVT_NEW_ENTRY
 from .comport import SerialProcess
 from .device_NF3000 import Device as Nf3000
 from .gui import CreateGui
-from .ids import ID_SAVE_TIMER
+from .ids import ids
 from .parser import ParserThread
 from .pdfsaver import PdfSaver
 
@@ -47,7 +47,6 @@ class ATLogger(InspectableApp):
 
     def OnInit(self):
         logger.info('OnInit')
-
 
         self.logbook = []
         self.pdfsaver = PdfSaver(self.logbook)
@@ -118,13 +117,13 @@ class MainFrame(wx.Frame, CreateGui):
 
     def init_timer(self):
         logger.debug("init save timer")
-        self.dailyTimer = wx.Timer(self, id=ID_SAVE_TIMER)
+        self.dailyTimer = wx.Timer(self, id=ids.ID_SAVE_TIMER)
         self.Bind(wx.EVT_TIMER, self.on_timer)
         self.on_timer(self.dailyTimer)
 
     def on_timer(self, event=None):
         logger.debug("on timer")
-        if event and event.GetId() == ID_SAVE_TIMER:
+        if event and event.GetId() == ids.ID_SAVE_TIMER:
             if isinstance(event, wx.TimerEvent):
                 pub.sendMessage('DailyTimer')
             ms = (

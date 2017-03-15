@@ -12,7 +12,7 @@ from wx.lib.agw import aui
 from .loglist import Loglist
 from .mainbook import Mainbook
 from .logctrl import LogCtrl
-from .toolbar import CreateDebugPane
+from .toolbar import create_debug_pane, create_device_pane
 
 logger = logging.getLogger("atl.gui")
 
@@ -62,7 +62,8 @@ class CreateGui(object):
         #     )
         #     self.aui_mgr.Update()
 
-        self.tb_debug = CreateDebugPane(self, aui_mgr)
+        self.tb_debug = create_debug_pane(self, aui_mgr)
+        self.tb_device = create_device_pane(self, aui_mgr)
 
         aui_mgr.Update()
 

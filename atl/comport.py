@@ -7,7 +7,7 @@
 
 import logging
 import multiprocessing
-
+from pubsub import pub
 import serial
 
 logger = logging.getLogger('atl.comport')
@@ -25,6 +25,8 @@ class SerialProcess(object):
             args=(serial_queue,),
         )
         self.process.start()
+        pub.subscribe(self.on_comport_toggle, 'ToggleComport')
+        pub.subscribe(self.get_comport_status, 'GetComportStatus')
 
     def serial_process(self, serqueue):
         logger.info('running serial process')
@@ -33,8 +35,16 @@ class SerialProcess(object):
         __close_comport = self.__close_comport
         __open_comport = self.__open_comport
 
-        def open_com():
+        def open_com(com):
+            pub.sendMessage('ComportStatus', state=False)
             # TODO: load settings from file
+            if com and com.isOpen():
+                pub.sendMessage('ComportStatus', state=True)
+                return com
+            elif com and not com.isOpen():
+                com.open()
+                pub.sendMessage('ComportStatus', state=True)
+                return com
             try:
                 com = serial.Serial(
                     port='COM6:',
@@ -55,27 +65,33 @@ class SerialProcess(object):
             else:
                 if not com.isOpen():
                     com.open()
+                    pub.sendMessage('ComportStatus', state=True)
                 logger.info('comport opened')
             return com
-        comport = open_com()
+
+        comport = open_com(None)
+
 
         while not stop_serial.is_set():
             if __close_comport.is_set():
                 __close_comport.clear()
                 if comport:
                     comport.close()
+                    pub.sendMessage('ComportStatus', state=False)
                     logger.info('comport closed')
             if __open_comport.is_set():
                 __open_comport.clear()
-                comport = open_com()
+                comport = open_com(comport)
                 logger.info('comport opened')
 
             if comport and not comport.isOpen():
+                pub.sendMessage('ComportStatus', state=False)
                 continue
-            else:
-                pass
-                # error on comport open
-                # try to reopen, show dialog, etc...
+            # else:
+            #     pub.sendMessage('ComportStatus', state=False)
+            #     pass
+            #     # error on comport open
+            #     # try to reopen, show dialog, etc...
 
             try:
                 text = comport.read(1)
@@ -89,6 +105,7 @@ class SerialProcess(object):
 
         if comport and comport.isOpen():
             comport.close()
+            pub.sendMessage('ComportStatus', state=False)
             logger.info('comport closed')
         logger.info('serial process ended')
 
@@ -103,3 +120,17 @@ class SerialProcess(object):
     def open_comport(self):
         logger.info('open comport requested')
         self.__open_comport.set()
+
+    def on_comport_toggle(self, state):
+        logger.info('toggle comport requested')
+        if state:
+            self.open_comport()
+        else:
+            self.close_comport()
+
+    def get_comport_status(self):
+        print("get comport status")
+        # if comport:
+        #     pub.sendMessage('ComportStatus', state=comport.isOpen())
+        # else:
+        #     pub.sendMessage('ComportStatus', state=False)
