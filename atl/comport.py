@@ -5,132 +5,131 @@
 # All Rights Reserved.
 #
 
-import logging
 import multiprocessing
-from pubsub import pub
 import serial
 
-logger = logging.getLogger('atl.comport')
-logger.setLevel(logging.DEBUG)
+
+try:
+    from .logger import get_logger
+except ImportError:
+    from logger import get_logger
 
 
-class SerialProcess(object):
-    def __init__(self, serial_queue):
+class SerialProcess(multiprocessing.Process):
+    def __init__(self, serial_queue, cmd_queue=None):
+        super().__init__(name='SerialProcess')
+        self.serial_queue = serial_queue
+        self.cmd_queue = cmd_queue
+        self.com = None
         self.__stop_serial = multiprocessing.Event()
-        self.__close_comport = multiprocessing.Event()
-        self.__open_comport = multiprocessing.Event()
-        self.process = multiprocessing.Process(
-            target=self.serial_process,
-            name='SerialProcess',
-            args=(serial_queue,),
-        )
-        self.process.start()
-        pub.subscribe(self.on_comport_toggle, 'ToggleComport')
-        pub.subscribe(self.get_comport_status, 'GetComportStatus')
 
-    def serial_process(self, serqueue):
-        logger.info('running serial process')
+    def error(self):
+        self.log.warning("Something is wrong")
 
-        stop_serial = self.__stop_serial
-        __close_comport = self.__close_comport
-        __open_comport = self.__open_comport
-
-        def open_com(com):
-            pub.sendMessage('ComportStatus', state=False)
-            # TODO: load settings from file
-            if com and com.isOpen():
-                pub.sendMessage('ComportStatus', state=True)
-                return com
-            elif com and not com.isOpen():
+    def open_comport(self):
+        self.log.info('open comport requested')
+        #self.cmd_queue.send(('on_comport_status', False))
+        # TODO: load settings from file
+        com = self.com
+        if com and com.isOpen():
+            self.cmd_queue.send(('on_comport_status', True))
+            return
+        elif com and not com.isOpen():
+            com.open()
+            self.cmd_queue.send(('on_comport_status', True))
+            return
+        try:
+            self.com = com = serial.Serial(
+                port='COM6:',
+                baudrate=9600,
+                bytesize=serial.EIGHTBITS,
+                parity=serial.PARITY_NONE,
+                stopbits=serial.STOPBITS_ONE,
+                timeout=0.5,
+                rtscts=False,
+                write_timeout=None,
+                dsrdtr=False,
+                inter_byte_timeout=None,
+            )
+        except serial.SerialException:
+            import sys
+            self.log.error(f'ERROR on comport open: {sys.exc_info()}')
+            self.com = None
+        else:
+            if not com.isOpen():
                 com.open()
-                pub.sendMessage('ComportStatus', state=True)
-                return com
-            try:
-                com = serial.Serial(
-                    port='COM6:',
-                    baudrate=9600,
-                    bytesize=serial.EIGHTBITS,
-                    parity=serial.PARITY_NONE,
-                    stopbits=serial.STOPBITS_ONE,
-                    timeout=0.5,
-                    rtscts=False,
-                    write_timeout=None,
-                    dsrdtr=False,
-                    inter_byte_timeout=None,
-                )
-            except serial.SerialException:
-                import sys
-                logger.error('ERROR on comport open: {}'.format(sys.exc_info()))
-                com = None
-            else:
-                if not com.isOpen():
-                    com.open()
-                    pub.sendMessage('ComportStatus', state=True)
-                logger.info('comport opened')
-            return com
+                self.cmd_queue.send(('on_comport_status', True))
+            self.log.info('comport opened')
+        return
 
-        comport = open_com(None)
+    def run(self):
+        self.log = log = get_logger()
+        log.info(f'running serial process with PID {self.pid}')
+        
+        cmd_queue = self.cmd_queue
+        stop_serial = self.__stop_serial
+        serial_read = self.serial_read
+        self.open_comport()
 
-
+        log.info("starting main comport loop")
         while not stop_serial.is_set():
-            if __close_comport.is_set():
-                __close_comport.clear()
-                if comport:
-                    comport.close()
-                    pub.sendMessage('ComportStatus', state=False)
-                    logger.info('comport closed')
-            if __open_comport.is_set():
-                __open_comport.clear()
-                comport = open_com(comport)
-                logger.info('comport opened')
+            if cmd_queue.poll():
+                cmd = cmd_queue.recv()
+                if isinstance(cmd, (list, tuple)):
+                    cmd, args = cmd[0], cmd[1:]
+                else:
+                    args = []
+                func = getattr(self, cmd, self.error)
+                func(*args)
+            serial_read()
+        self.close_comport()
+        log.info('serial process ended')
 
-            if comport and not comport.isOpen():
-                pub.sendMessage('ComportStatus', state=False)
-                continue
-            # else:
-            #     pub.sendMessage('ComportStatus', state=False)
-            #     pass
-            #     # error on comport open
-            #     # try to reopen, show dialog, etc...
-
-            try:
-                text = comport.read(1)
-            except (AttributeError, TypeError, serial.SerialException):
-                pass
-            else:
-                if text:
-                    if comport.inWaiting():
-                        text += comport.read(comport.inWaiting())
-                    serqueue.put_nowait(text)
-
-        if comport and comport.isOpen():
-            comport.close()
-            pub.sendMessage('ComportStatus', state=False)
-            logger.info('comport closed')
-        logger.info('serial process ended')
+    def serial_read(self):
+        com = self.com
+        try:
+            text = com.read(1)
+        except (AttributeError, TypeError, serial.SerialException):
+            # TODO: check for com error and give a message (dialog)
+            pass
+        else:
+            if text:
+                if com.inWaiting():
+                    text += com.read(com.inWaiting())
+                self.serial_queue.put_nowait(text)
 
     def stop(self):
-        logger.info('stop serial process requested')
+        self.log.info('stop serial process requested')
         self.__stop_serial.set()
 
     def close_comport(self):
-        logger.info('close comport requested')
-        self.__close_comport.set()
-
-    def open_comport(self):
-        logger.info('open comport requested')
-        self.__open_comport.set()
-
-    def on_comport_toggle(self, state):
-        logger.info('toggle comport requested')
-        if state:
-            self.open_comport()
-        else:
-            self.close_comport()
+        self.log.info('close comport requested')
+        if self.com and self.com.isOpen():
+            self.com.close()
+            self.cmd_queue.send(('on_comport_status', False))
+            self.log.info('comport closed')
 
     def get_comport_status(self):
-        print("get comport status")
-        # if comport:
-        #     pub.sendMessage('ComportStatus', state=comport.isOpen())
-        # else:
-        #     pub.sendMessage('ComportStatus', state=False)
+        self.log.info("comport status requested")
+        if self.com:
+            self.cmd_queue.send(('on_comport_status', self.com.isOpen()))
+        else:
+            self.cmd_queue.send(('on_comport_status', False))
+
+
+if __name__ == '__main__':
+    #multiprocessing.log_to_stderr()
+    logger = get_logger()
+    logger.info(f"starting main")
+
+    serial_queue = multiprocessing.Queue()
+    cmd_main, cmd_comport = multiprocessing.Pipe()
+
+    proc = SerialProcess(serial_queue, cmd_comport)
+    proc.start()
+    cmd_main.send("get_comport_status")
+    cmd_main.send("stop")
+    proc.join()
+    while cmd_main.poll():
+        cmd = cmd_main.recv()
+        print(cmd)

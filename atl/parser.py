@@ -5,11 +5,13 @@
 # All Rights Reserved.
 #
 
-import logging
+
 import threading
 
-logger = logging.getLogger('atl.parser')
-#logger.setLevel(logging.DEBUG)
+from .logger import get_logger
+
+
+logger = get_logger()
 
 
 class ParserThread(threading.Thread):

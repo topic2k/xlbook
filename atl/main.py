@@ -19,22 +19,10 @@ from .gui import CreateGui
 from .ids import ids
 from .parser import ParserThread
 from .pdfsaver import PdfSaver
+from .logger import get_logger
 
-logger = logging.getLogger("atl")
-logger.setLevel(logging.DEBUG)
 
-formatter = logging.Formatter(
-    '%(asctime)s - %(filename)s:%(lineno)d - %(processName)s:%(threadName)s - '
-    '%(levelname)s - %(message)s'
-)
-
-# fh = logging.FileHandler("threading.log")
-# fh.setFormatter(formatter)
-# logger.addHandler(fh)
-
-sh = logging.StreamHandler()
-sh.setFormatter(formatter)
-logger.addHandler(sh)
+logger = get_logger()
 
 
 class ATLogger(InspectableApp):
@@ -58,7 +46,9 @@ class ATLogger(InspectableApp):
         self.parser_thread.start()
 
         # start the serial receiver process
-        self.serial_proc = SerialProcess(serial_queue)
+        self.serial_proc_cmd, cmd_comport = multiprocessing.Pipe()
+        self.serial_proc = SerialProcess(serial_queue, cmd_comport)
+        self.serial_proc.start()
 
         win = MainFrame(
             self.parser_thread,
@@ -72,9 +62,8 @@ class ATLogger(InspectableApp):
         return True
 
     def OnExit(self):
-        self.serial_proc.close_comport()
-        self.serial_proc.stop()
-        self.serial_proc.process.join()
+        self.serial_proc_cmd.send("stop")
+        self.serial_proc.join()
 
         self.parser_thread.stop()
         self.parser_thread.join()

@@ -66,4 +66,3 @@ class CreateGui(object):
         self.tb_device = create_device_pane(self, aui_mgr)
 
         aui_mgr.Update()
-

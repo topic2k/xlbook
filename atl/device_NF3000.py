@@ -8,7 +8,6 @@
 import re
 import wx
 import collections
-import logging
 
 
 from . import atlevents
@@ -18,13 +17,12 @@ from . import atlevents
 from . import base_device
 import adodbapi
 import wx.lib.agw.ultimatelistctrl as ulc
+from .logger import get_logger
 
 from ObjectListView import ColumnDefn
 
 
-logger = logging.getLogger("atl.devices.NF3000")
-logger.setLevel(logging.WARN)
-
+logger = get_logger()
 
 def wxTime2String(wxtime):
     return ("{0:02}:{1:02}:{2:02}.{3:03}".format(

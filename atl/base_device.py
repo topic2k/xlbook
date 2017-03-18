@@ -6,20 +6,18 @@
 #
 
 import codecs
-import logging
 import os
 import re
 from collections import OrderedDict
 
 import wx
 from ObjectListView import ColumnDefn
-from pubsub import pub
 
 from . import atlevents
+from .logger import get_logger
 
-logger = logging.getLogger('atl.devices.base_device')
-logger.setLevel(logging.DEBUG)
-logger.debug('importing: base_device.py')
+logger = get_logger()
+
 
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
@@ -168,7 +166,7 @@ class BaseDevice(wx.EvtHandler):
 
     def PostAppMsg(self, app_msg):
         #wx.PostEvent(self.parent, AppMsgEvent(text=app_msg))
-        print("AppMsg: ", app_msg)
+        logger.warning(f"{str(self)}: {app_msg}")
         self.Reset()
 
     def OnBeforeReadLogFile(self, filename):
