@@ -23,8 +23,22 @@ class SerialProcess(multiprocessing.Process):
         self.com = None
         self.__stop_serial = multiprocessing.Event()
 
+    def close_comport(self):
+        self.log.info('close comport requested')
+        if self.com and self.com.isOpen():
+            self.com.close()
+        self.cmd_queue.send(('on_comport_status', False))
+        self.log.info('comport closed')
+
     def error(self):
         self.log.warning("Something is wrong")
+
+    def get_comport_status(self):
+        self.log.info("comport status requested")
+        if self.com:
+            self.cmd_queue.send(('on_comport_status', self.com.isOpen()))
+        else:
+            self.cmd_queue.send(('on_comport_status', False))
 
     def open_comport(self):
         self.log.info('open comport requested')
@@ -33,10 +47,12 @@ class SerialProcess(multiprocessing.Process):
         com = self.com
         if com and com.isOpen():
             self.cmd_queue.send(('on_comport_status', True))
+            self.log.info('comport opened')
             return
         elif com and not com.isOpen():
             com.open()
             self.cmd_queue.send(('on_comport_status', True))
+            self.log.info('comport opened')
             return
         try:
             self.com = com = serial.Serial(
@@ -60,7 +76,6 @@ class SerialProcess(multiprocessing.Process):
                 com.open()
                 self.cmd_queue.send(('on_comport_status', True))
             self.log.info('comport opened')
-        return
 
     def run(self):
         self.log = log = get_logger()
@@ -74,14 +89,23 @@ class SerialProcess(multiprocessing.Process):
         log.info("starting main comport loop")
         while not stop_serial.is_set():
             if cmd_queue.poll():
+                args = []
                 cmd = cmd_queue.recv()
                 if isinstance(cmd, (list, tuple)):
                     cmd, args = cmd[0], cmd[1:]
+                if callable(cmd):
+                    if type(cmd) == type:
+                        # cmd is a class
+                        self.device = cmd()
+                        self.device.prt()
+                    else:
+                        # cmd is a function
+                        func = cmd
                 else:
-                    args = []
-                func = getattr(self, cmd, self.error)
+                    func = getattr(self, cmd, self.error)
                 func(*args)
             serial_read()
+
         self.close_comport()
         log.info('serial process ended')
 
@@ -98,27 +122,34 @@ class SerialProcess(multiprocessing.Process):
                     text += com.read(com.inWaiting())
                 self.serial_queue.put_nowait(text)
 
+    def set_comport_status(self, status):
+        if status:
+            self.open_comport()
+        else:
+            self.close_comport()
+
     def stop(self):
         self.log.info('stop serial process requested')
         self.__stop_serial.set()
 
-    def close_comport(self):
-        self.log.info('close comport requested')
-        if self.com and self.com.isOpen():
-            self.com.close()
-            self.cmd_queue.send(('on_comport_status', False))
-            self.log.info('comport closed')
 
-    def get_comport_status(self):
-        self.log.info("comport status requested")
-        if self.com:
-            self.cmd_queue.send(('on_comport_status', self.com.isOpen()))
-        else:
-            self.cmd_queue.send(('on_comport_status', False))
+# ### the following code is just for testing ### #
+
+def tst():
+    import os
+    print("Test", os.getpid())
+
+
+class Device:
+    def __init__(self):
+        import os
+        print("new device", os.getpid())
+
+    def prt(self):
+        print("printing")
 
 
 if __name__ == '__main__':
-    #multiprocessing.log_to_stderr()
     logger = get_logger()
     logger.info(f"starting main")
 
@@ -127,9 +158,14 @@ if __name__ == '__main__':
 
     proc = SerialProcess(serial_queue, cmd_comport)
     proc.start()
+
     cmd_main.send("get_comport_status")
+    cmd_main.send(tst)
+    cmd_main.send(Device)
     cmd_main.send("stop")
-    proc.join()
+
     while cmd_main.poll():
         cmd = cmd_main.recv()
         print(cmd)
+
+    proc.join()

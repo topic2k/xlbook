@@ -20,6 +20,7 @@ from .ids import ids
 from .parser import ParserThread
 from .pdfsaver import PdfSaver
 from .logger import get_logger
+from.events import ComportStatusEvent
 
 
 logger = get_logger()
@@ -53,6 +54,7 @@ class ATLogger(InspectableApp):
         win = MainFrame(
             self.parser_thread,
             self.serial_proc,
+            self.serial_proc_cmd,
             self.logbook,
             self.pdfsaver
         )
@@ -75,7 +77,14 @@ class ATLogger(InspectableApp):
 
 
 class MainFrame(wx.Frame, CreateGui):
-    def __init__(self, parser_thread, serial_proc, logbook, pdfsaver):
+    def __init__(
+            self,
+            parser_thread,  # parser thread
+            serial_proc,  # serial process
+            serial_proc_cmd,  # command pipe to serial process
+            logbook,  # list of events
+            pdfsaver  # class to save eventlist as pdf
+    ):
         super().__init__(
             parent=None,
             title="ATLogger 3.0",
@@ -85,16 +94,47 @@ class MainFrame(wx.Frame, CreateGui):
 
         self.logbook = logbook
         self.serial_proc = serial_proc
+        self.serial_proc_cmd = serial_proc_cmd
         self.parser_thread = parser_thread
         self.pdfsaver = pdfsaver
+        self.__stop_main = multiprocessing.Event()
 
         self.create_gui()
         self.Refresh()
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(EVT_NEW_ENTRY, self.on_new_event)
+        self.Bind(wx.EVT_IDLE, self.main)
+        self.parser_thread.set_device(Nf3000(self))
+        serial_proc_cmd.send("get_comport_status")
 
-        parser_thread.set_device(Nf3000(self))
+    def error(self):
+        self.log.warning("Something is wrong")
+
+    def main(self, event):
+        if self.serial_proc_cmd.poll():
+            func = None
+            args = []
+            cmd = self.serial_proc_cmd.recv()
+            if isinstance(cmd, (list, tuple)):
+                cmd, args = cmd[0], cmd[1:]
+            if callable(cmd):
+                if type(cmd) == type:
+                    # cmd is a class
+                    pass
+                else:
+                    # cmd is a function
+                    func = cmd
+            else:
+                func = getattr(self, cmd, self.error)
+            if func:
+                func(*args)
+
+    def on_comport_status(self, status):
+        logger.info("on_comport_status")
+        #pub.sendMessage("comport_status", status=status)
+        wx.PostEvent(self, ComportStatusEvent(status=status))
+
 
     def on_close(self, event):
         self.aui_mgr.UnInit()

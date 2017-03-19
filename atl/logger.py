@@ -18,7 +18,7 @@ def get_logger():
     logger = multiprocessing.get_logger()
     if not logger.handlers:
         multiprocessing.log_to_stderr()
-    logger.setLevel(logging.INFO)
+    logger.setLevel(LOGLEVEL)
     pid = f'PID:{os.getpid()}'
     fmt = '%(asctime)s - %(filename)s:%(lineno)d - ' + pid
     fmt += ' - %(processName)s:%(threadName)s - %(levelname)s - %(message)s'

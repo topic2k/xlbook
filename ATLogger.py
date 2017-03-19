@@ -6,8 +6,6 @@
 #
 
 # import signal  # wenn ohne GUI protokolliert werden soll
-import multiprocessing
-from atl import ATLogger
 
 
 def main():
@@ -26,7 +24,9 @@ def main():
 
 if __name__ == '__main__':
     # Need to call this to freeze the app (py2exe, PyInstaller)
+    import multiprocessing
     multiprocessing.freeze_support()
 
     # run the app
+    from atl import ATLogger
     main()

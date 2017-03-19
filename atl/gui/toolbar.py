@@ -12,6 +12,7 @@ import wx.lib.agw.aui as aui
 from pubsub import pub
 
 from ..ids import ids
+from ..events import EVT_COMPORT_STATUS
 
 
 logger = logging.getLogger('atl.toolbar')
@@ -53,6 +54,10 @@ def create_debug_pane(parent, aui_mgr):
     return tb
 
 
+class DevicePane(aui.AuiToolBar):
+    pass
+
+
 def create_device_pane(parent, aui_mgr):
     tb = aui.AuiToolBar(
         parent,
@@ -61,20 +66,8 @@ def create_device_pane(parent, aui_mgr):
     )
     tb.SetName(u"Toolbar_Device")
 
-    def on_checkbox(event):
-        pub.sendMessage(topicName='ToggleComport', state=event.IsChecked())
-
-    btn = wx.CheckBox(tb, label="ComportOnOff")
-    btn.Bind(wx.EVT_CHECKBOX, on_checkbox)
+    btn = add_comport_onoff(parent, tb)
     tb.AddControl(btn, "Comport On Off")
-
-    def on_comport_status(state):
-        print("comport state is now "+ str(state))
-        btn.SetValue(state)
-
-    pub.subscribe(on_comport_status, "ComportStatus")
-    pub.sendMessage('GetComportStatus')
-
     tb.Realize()
 
     aui_mgr.AddPane(
@@ -89,3 +82,16 @@ def create_device_pane(parent, aui_mgr):
             Floatable(False)
     )
     return tb
+
+
+def add_comport_onoff(parent, tb):
+    def on_checkbox(event):
+        parent.serial_proc_cmd.send(("set_comport_status", event.IsChecked()))
+
+    def on_comport_status(event):
+        btn.SetValue(event.status)
+
+    parent.btn = btn = wx.CheckBox(tb, label="ComportOnOff")
+    btn.Bind(wx.EVT_CHECKBOX, on_checkbox)
+    parent.Bind(EVT_COMPORT_STATUS, on_comport_status)
+    return btn
