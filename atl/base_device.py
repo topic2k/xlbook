@@ -16,7 +16,6 @@ from ObjectListView import ColumnDefn
 from . import atlevents
 from .logger import get_logger
 
-logger = get_logger()
 
 
 
@@ -40,11 +39,13 @@ class BaseDevice(wx.EvtHandler):
     def __repr__(self):
         return 'Base Device'
 
-    def __init__(self, parent):
-        super(BaseDevice, self).__init__()
+    def __init__(self, parent, event_queue):
+        super().__init__()
 
+        self.event_queue = event_queue
         self.parent = parent
         self.deviceMenu = None
+        self.logger = get_logger()
 
         self.codepage = "cp850"
         self.has_fill_service = False
@@ -87,7 +88,7 @@ class BaseDevice(wx.EvtHandler):
         self.do_eval = self.event_start
 
     def Disable(self):
-        logger.info('Disable Device')
+        self.logger.info('Disable Device')
         if self.deviceMenu:
             for item in self.deviceMenu.GetMenuItems():
                 self.deviceMenu.Remove(item.GetId())
@@ -95,7 +96,7 @@ class BaseDevice(wx.EvtHandler):
         # wx.PostEvent(self.parent, DeviceDisabledEvent())
 
     def Enable(self, deviceMenu=None):
-        logger.info('Enable Device')
+        self.logger.info('Enable Device')
         # self.Bind(EVT_EVALUATE, self.GetEventEntry)
         # if deviceMenu:
         #     self.deviceMenu = deviceMenu
@@ -124,7 +125,7 @@ class BaseDevice(wx.EvtHandler):
         self.Evaluate(remove_control_chars(event))
 
     def Evaluate(self, eventstring):
-        logger.debug('EventString: %s' % eventstring)
+        self.logger.debug('EventString: %s' % eventstring)
         self.FinalizeEntry()
 
     def event_start(self):
@@ -160,13 +161,14 @@ class BaseDevice(wx.EvtHandler):
         self.PostNewEntry(self.evententry)
 
     def PostNewEntry(self, new_entry):
-        logger.debug("PostNewEntry: " + repr(new_entry))
-        wx.PostEvent(self.parent, atlevents.NewEntryEvent(item=new_entry))
+        self.logger.debug("PostNewEntry: " + repr(new_entry))
+        #wx.PostEvent(self.parent, atlevents.NewEntryEvent(item=new_entry))
+        self.event_queue.put_nowait(new_entry)
         self.Reset()
 
     def PostAppMsg(self, app_msg):
         #wx.PostEvent(self.parent, AppMsgEvent(text=app_msg))
-        logger.warning(f"{str(self)}: {app_msg}")
+        self.logger.warning(f"{str(self)}: {app_msg}")
         self.Reset()
 
     def OnBeforeReadLogFile(self, filename):
@@ -183,7 +185,7 @@ class BaseDevice(wx.EvtHandler):
         # self.relativ_to_date = wx.DateTimeFromTimeT(os.path.getctime(filename))
         mode, ino, dev, nlink, uid, gid, size, atime, mtime, ctime = os.stat(filename)
         self.relativ_to_date = wx.DateTimeFromTimeT(mtime)
-        logger.info("relativ_to_date: %s" % repr(self.relativ_to_date))
+        self.logger.info("relativ_to_date: %s" % repr(self.relativ_to_date))
 
     def OpenLog(self, logfile, codec='utf16'):
         _statusbar = wx.GetApp().GetTopWindow().GetStatusBar()
@@ -198,32 +200,32 @@ class BaseDevice(wx.EvtHandler):
             return
         _statusbar.SetGaugeRange(size)
         self.OnBeforeReadLogFile(logfile)
-        logger.debug(u'OpenLog()')
+        self.logger.debug(u'OpenLog()')
         wx.BeginBusyCursor()
         disable_app_window = wx.WindowDisabler()
         size = 0
         ca = chr(27) + "`"
         cb = chr(27) + "a"
         # default codec: "utf16"
-        logger.debug(u'try with given codec: %s' % codec)
+        self.logger.debug(u'try with given codec: %s' % codec)
         f = codecs.open(logfile, "r", codec)
         try:
             f.readline()
         except (UnicodeError, UnicodeDecodeError):
             f.close()
-            logger.debug(u'try codec utf8')
+            self.logger.debug(u'try codec utf8')
             f = codecs.open(logfile, "r", "utf8")
             try:
                 f.readline()
             except (UnicodeError, UnicodeDecodeError):
                 f.close()
-                logger.debug(u'try codec latin1')
+                self.logger.debug(u'try codec latin1')
                 f = codecs.open(logfile, "r", "latin1")
                 try:
                     f.readline()
                 except (UnicodeError, UnicodeDecodeError):
                     f.close()
-                    logger.debug(u'Fehler beim lesen der Datei.')
+                    self.logger.debug(u'Fehler beim lesen der Datei.')
                     _statusbar.StopPulse()
                     dlg = wx.MessageDialog(self.parent,
                                            u"Fehler beim lesen der Datei.",
@@ -237,7 +239,7 @@ class BaseDevice(wx.EvtHandler):
             txt = f.readline()
         except UnicodeDecodeError:
             f.close()
-            logger.debug(u'second try with latin1')
+            self.logger.debug(u'second try with latin1')
             f = codecs.open(logfile, "r", "latin1")
             txt = f.readline()
         while txt:
@@ -258,7 +260,7 @@ class BaseDevice(wx.EvtHandler):
                 f.close()
                 self.parent.ClearLogbook()
                 self.Reset()
-                logger.debug(u'decode error while reading. Try latin1')
+                self.logger.debug(u'decode error while reading. Try latin1')
                 self.OpenLog(logfile, codec="latin1")
                 break
             wx.Yield()
@@ -423,7 +425,7 @@ class BaseDevice(wx.EvtHandler):
         return extra_items
 
     def MG_EM_From_Entry(self, entry):
-        logger.debug('MG_EM_From_Entry called')
+        self.logger.debug('MG_EM_From_Entry called')
         if 'MG' in entry:
             mg = entry["MG"]
             if mg and isinstance(mg, basestring):

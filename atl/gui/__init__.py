@@ -16,7 +16,7 @@ from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
 from .toolbar import create_debug_pane, create_device_pane
-from ..atlevents import ComportStatusEvent, EVT_NEW_ENTRY
+from ..atlevents import ComportStatusEvent, EVT_NEW_ENTRY, NewEntryEvent
 from ..device_NF3000 import Device as Nf3000
 from ..ids import ids
 from ..logger import get_logger
@@ -27,9 +27,11 @@ logger = get_logger()
 class MainFrame(wx.Frame):
     def __init__(
             self,
-            parser_thread,  # parser thread
+            parser_proc,  # parser thread
+            parser_proc_cmd,  # command pipe to parser process
             serial_proc,  # serial process
             serial_proc_cmd,  # command pipe to serial process
+            event_queue,  # queue for getting evententries from parser process
             logbook,  # list of events
             pdfsaver  # class to save eventlist as pdf
     ):
@@ -41,29 +43,46 @@ class MainFrame(wx.Frame):
         logger.info('MainFrame init')
 
         self.logbook = logbook
+        self.event_queue = event_queue
         self.serial_proc = serial_proc
         self.serial_proc_cmd = serial_proc_cmd
-        self.parser_thread = parser_thread
+        self.parser_proc = parser_proc
+        self.parser_proc_cmd = parser_proc_cmd
         self.pdfsaver = pdfsaver
-        self.__stop_main = multiprocessing.Event()
+        self.__stop_main__ = multiprocessing.Event()
 
         self.create_gui()
         self.Refresh()
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
-        self.Bind(EVT_NEW_ENTRY, self.on_new_event)
+        #self.Bind(EVT_NEW_ENTRY, self.on_new_event)
         self.Bind(wx.EVT_IDLE, self.main)
-        self.parser_thread.set_device(Nf3000(self))
+
+        parser_proc_cmd.send(("set_device", Nf3000))
         serial_proc_cmd.send("get_comport_status")
 
-    def error(self):
-        self.log.warning("Something is wrong")
-
     def main(self, event):
-        if self.serial_proc_cmd.poll():
+        self.check_cmd_pipe(self.serial_proc_cmd)
+        self.check_cmd_pipe(self.parser_proc_cmd)
+        self.check_event_queue()
+
+    def check_event_queue(self):
+        if self.event_queue.empty():
+            return
+        new_event = self.event_queue.get_nowait()
+        if not new_event:
+            return
+        self.logbook.append(new_event)
+        wx.PostEvent(self, NewEntryEvent())
+
+    def error(self):
+        logger.warning("Something is wrong")
+
+    def check_cmd_pipe(self, cmd_pipe):
+        if cmd_pipe.poll():
             func = None
             args = []
-            cmd = self.serial_proc_cmd.recv()
+            cmd = cmd_pipe.recv()
             if isinstance(cmd, (list, tuple)):
                 cmd, args = cmd[0], cmd[1:]
             if callable(cmd):
@@ -83,14 +102,13 @@ class MainFrame(wx.Frame):
         #pub.sendMessage("comport_status", status=status)
         wx.PostEvent(self, ComportStatusEvent(status=status))
 
-
     def on_close(self, event):
         self.aui_mgr.UnInit()
         event.Skip()
 
-    def on_new_event(self, event):
-        self.logbook.append(event.item)
-        pub.sendMessage(topicName='NewEntry')
+    # def on_new_event(self, event):
+    #     self.logbook.append(event.item)
+    #     pub.sendMessage(topicName='NewEntry')
 
     def init_timer(self):
         logger.debug("init save timer")

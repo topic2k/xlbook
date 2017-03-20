@@ -7,11 +7,93 @@
 
 
 import threading
+import multiprocessing
 
 from .logger import get_logger
 
 
-logger = get_logger()
+class ParserProcess(multiprocessing.Process):
+
+    # ----- methods for process -----
+
+    def __init__(self, serial_queue, cmd_pipe, event_queue):
+        super().__init__(name='ParserProcess')
+        self.serial_queue = serial_queue
+        self.cmd_pipe = cmd_pipe
+        self.event_queue = event_queue
+        self.__stop_process__ = multiprocessing.Event()
+        self.device = None
+        self.buffer = ''
+
+    def run(self):
+        self.log = log = get_logger()
+        log.info(f'running parser process with PID {self.pid}')
+
+        __stop_process__ = self.__stop_process__
+        check_cmd_pipe = self.check_cmd_pipe
+        parser = self.parser
+
+        log.info("starting parser loop")
+        while not __stop_process__.is_set():
+            check_cmd_pipe()
+            parser()
+
+        log.info('parser process ended')
+
+    def check_cmd_pipe(self):
+        if self.cmd_pipe.poll():
+            args = []
+            cmd = self.cmd_pipe.recv()
+            if isinstance(cmd, (list, tuple)):
+                cmd, args = cmd[0], cmd[1:]
+            if callable(cmd):
+                if type(cmd) == type:
+                    # cmd is a class
+                    self.device = cmd()
+                    self.device.prt()
+                else:
+                    # cmd is a function
+                    func = cmd
+            else:
+                func = getattr(self, cmd, self.error)
+            func(*args)
+
+    def error(self):
+        self.log.warning("Something is wrong")
+
+    def stop(self):
+        self.log.info('stop parser process requested')
+        self.__stop_process__.set()
+
+    def parser(self):
+        serqueue = self.serial_queue
+        device = self.device
+        if not device or serqueue.empty():
+            return
+
+        text = serqueue.get_nowait()
+        if not text:
+            return
+
+        buffer = self.buffer
+        text = device.DecodeStr(text)
+        buffer += text
+        pos = buffer.find('\n')
+        while pos != -1:
+            line = buffer[:pos]
+            buffer = buffer[pos + 1:]
+            pos = buffer.find('\n')
+            self.log.debug(line)
+            device.GetEventEntry(line)
+        self.buffer = buffer
+
+    # ----- commands (executed through command pipe) -----
+
+    def set_device(self, device):
+        if self.device:
+            self.device.Disable()
+        self.device = device(None, self.event_queue)
+        self.device.Enable()
 
 
 class ParserThread(threading.Thread):

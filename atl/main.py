@@ -12,7 +12,7 @@ from wx.lib.mixins.inspection import InspectableApp
 
 from .comport import SerialProcess
 from .logger import get_logger
-from .parser import ParserThread
+from .parser import ParserProcess
 from .pdfsaver import PdfSaver
 from .gui import MainFrame
 
@@ -34,10 +34,12 @@ class ATLogger(InspectableApp):
         self.pdfsaver = PdfSaver(self.logbook)
 
         self.serial_queue = serial_queue = multiprocessing.Queue()
+        self.event_queue = event_queue = multiprocessing.Queue()
 
         # start the thread for device event parsing
-        self.parser_thread = ParserThread(serial_queue)
-        self.parser_thread.start()
+        self.parser_proc_cmd, cmd_parser = multiprocessing.Pipe()
+        self.parser_proc = ParserProcess(serial_queue, cmd_parser, event_queue)
+        self.parser_proc.start()
 
         # start the serial receiver process
         self.serial_proc_cmd, cmd_comport = multiprocessing.Pipe()
@@ -45,9 +47,11 @@ class ATLogger(InspectableApp):
         self.serial_proc.start()
 
         win = MainFrame(
-            self.parser_thread,
+            self.parser_proc,
+            self.parser_proc_cmd,
             self.serial_proc,
             self.serial_proc_cmd,
+            event_queue,
             self.logbook,
             self.pdfsaver
         )
@@ -60,8 +64,11 @@ class ATLogger(InspectableApp):
         self.serial_proc_cmd.send("stop")
         self.serial_proc.join()
 
-        self.parser_thread.stop()
-        self.parser_thread.join()
+        self.parser_proc_cmd.send("stop")
+        self.parser_proc.join()
+
+        self.event_queue.close()
+        self.event_queue.join_thread()
 
         self.serial_queue.close()
         self.serial_queue.join_thread()

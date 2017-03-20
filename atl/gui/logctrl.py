@@ -7,12 +7,13 @@
 
 
 import wx
-from pubsub import pub
 
 from ..logger import get_logger
+from ..atlevents import EVT_NEW_ENTRY
 
 logger = get_logger()
 
+# TODO: make MAX_LEN configurable (respecting os max length)
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
 
 
@@ -29,17 +30,14 @@ class LogCtrl(wx.TextCtrl):
             name='Loogbook'
         )
         self.logbook = logbook
-        self._dirty = False
-        pub.subscribe(self.on_new_entry, 'NewEntry')
+        parent.Bind(EVT_NEW_ENTRY, self.on_new_entry)
 
-    def on_new_entry(self):
+    def on_new_entry(self, event):
         for line in self.logbook[-1]['raw_event']:
             self.append(line + '\n')
         self.append('\n')
 
     def append(self, line):
-        self._dirty = True
-
         current_text = self.GetValue()
         len_new_text = len(line)
         if len(current_text) + len_new_text >= MAX_LEN:

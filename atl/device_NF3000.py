@@ -58,8 +58,8 @@ class Device(base_device.BaseDevice):
     def __repr__(self):
         return 'NF 300-5000'
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, event_queue):
+        super().__init__(parent, event_queue)
         self.has_fill_service = True
         self.has_reviewer_report = True
         self.has_seriell_support = True
@@ -1047,7 +1047,6 @@ class Device(base_device.BaseDevice):
         self.special = False
         self.specialend = True
         self.evententry = dict(raw_event=list())
-        #self.raw_event = []
         self.do_eval = self.event_start
 
     def FinalizeEntry(self):
@@ -1070,10 +1069,11 @@ class Device(base_device.BaseDevice):
             self.evententry['MG'] = None
 
         # Datums-Anzeigeformat anpassen
-        if isinstance(self.evententry['Datum'], str):
-            self.Datestring2wxDate()
-        if isinstance(self.evententry['Uhrzeit'], str):
-            self.Timestring2wxDate()
+        # TODO: move str to wxDateTime converting to main (on_new_entry)
+        # if isinstance(self.evententry['Datum'], str):
+        #     self.Datestring2wxDate()
+        # if isinstance(self.evententry['Uhrzeit'], str):
+        #     self.Timestring2wxDate()
 
     def Timestring2wxDate(self):
         try:

@@ -98,6 +98,28 @@ def make_filename2():
            f".pdf"
 
 
+def create_pdf(fname, title, content):
+    pdf = LogPrinter('P', 'mm', 'A4')
+    pdf.set_author('{0} {1}'.format(APPNAME, VERSION))
+    pdf.set_creator('{0} {1} {2}'.format(APPNAME, VERSION, VENDOR))
+    # pdf.set_subject(
+    #     u'Ereignisspeicher der Brandmeldeanlage Werk Bremervörde'
+    # )
+
+    pdf.set_title(title)
+    pdf.set_keywords('BMA,Brandmeldeanlage,Ereignisspeicher')
+    pdf.set_margins(left=30, top=20, right=20)
+    pdf.alias_nb_pages()
+    pdf.add_page()
+    # pdf.cell(w=160, h=250)
+    pdf.set_font('Courier', style='', size=8)
+    pdf.multi_cell(w=0, h=3, txt=content, border=0)
+    # pdf.write(3, self._content)
+    pdf.output(fname, 'F')
+    logger.debug(f"pdf written to {fname}")
+
+
+
 class PdfSaver(object):
     def __init__(self, logbook):
         self.logbook = logbook
@@ -173,27 +195,6 @@ class PdfSaver(object):
         title = f'Ereignisspeicher vom {date.FormatDate()}'
         create_pdf(pdf_file, title, self._content)
         self._content = ''
-
-
-def create_pdf(fname, title, content):
-    pdf = LogPrinter('P', 'mm', 'A4')
-    pdf.set_author('{0} {1}'.format(APPNAME, VERSION))
-    pdf.set_creator('{0} {1} {2}'.format(APPNAME, VERSION, VENDOR))
-    # pdf.set_subject(
-    #     u'Ereignisspeicher der Brandmeldeanlage Werk Bremervörde'
-    # )
-
-    pdf.set_title(title)
-    pdf.set_keywords('BMA,Brandmeldeanlage,Ereignisspeicher')
-    pdf.set_margins(left=30, top=20, right=20)
-    pdf.alias_nb_pages()
-    pdf.add_page()
-    # pdf.cell(w=160, h=250)
-    pdf.set_font('Courier', style='', size=8)
-    pdf.multi_cell(w=0, h=3, txt=content, border=0)
-    # pdf.write(3, self._content)
-    pdf.output(fname, 'F')
-    logger.debug(f"pdf written to {fname}")
 
 
 class LogPrinter(fpdf.FPDF):
