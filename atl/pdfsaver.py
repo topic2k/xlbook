@@ -5,7 +5,6 @@
 # All Rights Reserved.
 #
 
-import logging
 from os import makedirs, remove, rmdir, stat, walk
 from os.path import exists, join
 
@@ -14,8 +13,9 @@ import wx
 from pubsub import pub
 
 from atl.version import APPNAME, VENDOR, VERSION
+from .logger import get_logger
 
-logger = logging.getLogger('atl.logbook')
+logger = get_logger()
 
 
 def cleanup(path, span):

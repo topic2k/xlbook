@@ -5,13 +5,12 @@
 # All Rights Reserved.
 #
 
-import logging
-
 import wx
 from ObjectListView import ObjectListView
 
+from ..logger import get_logger
 
-logger = logging.getLogger("atl.loglist")
+logger = get_logger()
 
 
 class Loglist(ObjectListView):

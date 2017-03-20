@@ -5,17 +5,14 @@
 # All Rights Reserved.
 #
 
-import logging
-
 import wx
 import wx.lib.agw.aui as aui
-from pubsub import pub
 
+from ..atlevents import EVT_COMPORT_STATUS
 from ..ids import ids
-from ..events import EVT_COMPORT_STATUS
+from ..logger import get_logger
 
-
-logger = logging.getLogger('atl.toolbar')
+logger = get_logger()
 
 
 def create_debug_pane(parent, aui_mgr):

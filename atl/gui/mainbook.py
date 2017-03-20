@@ -4,13 +4,13 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-import logging
 
 import wx
 from wx.lib.agw import aui
 
+from ..logger import get_logger
 
-logger = logging.getLogger("atl.mainbook")
+logger = get_logger()
 
 
 class Mainbook(aui.AuiNotebook):

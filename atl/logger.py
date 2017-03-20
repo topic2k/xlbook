@@ -11,7 +11,7 @@ import multiprocessing
 import os
 
 
-LOGLEVEL = logging.DEBUG
+LOGLEVEL = logging.INFO
 
 
 def get_logger():
@@ -23,6 +23,6 @@ def get_logger():
     fmt = '%(asctime)s - %(filename)s:%(lineno)d - ' + pid
     fmt += ' - %(processName)s:%(threadName)s - %(levelname)s - %(message)s'
     formatter = logging.Formatter(fmt)
-    sh = logger.handlers[0] #logging.StreamHandler()
+    sh = logger.handlers[0]
     sh.setFormatter(formatter)
     return logger

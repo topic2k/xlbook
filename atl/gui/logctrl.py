@@ -5,13 +5,13 @@
 # All Rights Reserved.
 #
 
-import logging
 
 import wx
 from pubsub import pub
 
+from ..logger import get_logger
 
-logger = logging.getLogger('atl.logbook')
+logger = get_logger()
 
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
 
