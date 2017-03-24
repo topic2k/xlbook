@@ -55,7 +55,6 @@ class MainFrame(wx.Frame):
         self.Refresh()
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
-        #self.Bind(EVT_NEW_ENTRY, self.on_new_event)
         self.Bind(wx.EVT_IDLE, self.main)
 
         parser_proc_cmd.send(("set_device", Nf3000))

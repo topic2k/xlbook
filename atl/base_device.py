@@ -32,7 +32,7 @@ def remove_control_chars(s):
     return control_char_re.sub('', s)
 
 
-class BaseDevice(wx.EvtHandler):
+class GenericDeviceBase(wx.EvtHandler):
     def __str__(self):
         return 'Base Device'
 

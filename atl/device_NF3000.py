@@ -14,7 +14,7 @@ from . import atlevents
 # import atl.gui as gui
 # import atl.gui.dialogs as dialogs
 # import atl.excel as excel
-from . import base_device
+from .base_device import GenericDeviceBase
 import adodbapi
 import wx.lib.agw.ultimatelistctrl as ulc
 from .logger import get_logger
@@ -50,13 +50,20 @@ NETWORK_TYPES = {
 }
 
 
-# noinspection PyMethodOverriding
-class Device(base_device.BaseDevice):
+class NF3000Base(GenericDeviceBase):
+    pass
+
+
+class NF3000UI():
+    pass
+
+
+class Device(GenericDeviceBase):
     def __str__(self):
         return 'NF 300-5000'
 
     def __repr__(self):
-        return 'NF 300-5000'
+        return 'Notifier NF300 - NF5000'
 
     def __init__(self, parent, event_queue):
         super().__init__(parent, event_queue)
