@@ -9,9 +9,13 @@ import logging
 
 import multiprocessing
 import os
+import sys
 
 
-LOGLEVEL = logging.INFO
+if hasattr(sys, 'frozen'):
+    LOGLEVEL = logging.NOTSET
+else:
+    LOGLEVEL = logging.INFO
 
 
 def get_logger():
