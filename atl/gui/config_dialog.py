@@ -1,0 +1,341 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+
+import wx
+import wx.lib.agw.labelbook as LB
+import wx.propgrid
+import serial
+from serial.tools.list_ports import comports as list_ports
+
+from ..logger import get_logger
+
+logger = get_logger()
+
+
+class ConfigDialog(wx.Dialog):
+    def __init__(self, parent, serialcfg):
+        super().__init__(
+            parent=parent,
+            id=wx.ID_ANY,
+            title='Einstellungen',
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+            name='ConfigDialog',
+        )
+
+        self.book = LB.LabelBook(
+            parent=self,
+            id=wx.ID_ANY,
+            agwStyle=LB.INB_LEFT
+            | LB.INB_FIT_LABELTEXT
+            | LB.INB_NO_RESIZE
+            | LB.INB_SHOW_ONLY_TEXT
+            | LB.INB_USE_PIN_BUTTON,
+            name="PrefsBook"
+        )
+        self.page_general = GeneralPage(self.book)
+        self.book.AddPage(
+            self.page_general,
+            'Allgemein',
+            select=True,
+            imageId=-1
+        )
+        self.page_comport = ComPortPage(self.book, serialcfg)
+        self.book.AddPage(
+            self.page_comport,
+            'Schnittstelle',
+            select=False,
+            imageId=-1
+        )
+
+        # std dialog buttons
+        btn_cancel = wx.Button(self, id=wx.ID_CANCEL, label="&Abbruch")
+        btn_ok = wx.Button(self, id=wx.ID_OK, label="&OK")
+        # self.Bind(wx.EVT_BUTTON, self.OnLeaveDialog, btn_ok)
+        # self.Bind(wx.EVT_BUTTON, self.OnLeaveDialog, btn_cancel)
+        # self.Bind(wx.EVT_CLOSE, self.OnLeaveDialog)
+
+        # Sizer fuer die Buttons
+        hbox_buttons = wx.BoxSizer(wx.HORIZONTAL)
+        hbox_buttons.AddStretchSpacer()
+        hbox_buttons.Add(btn_cancel, 0, wx.ALL, 5)
+        hbox_buttons.Add(btn_ok, 0, wx.ALL, 5)
+
+        # Book sizer
+        szrBook = wx.BoxSizer(wx.HORIZONTAL)
+        szrBook.Add(self.book, 1, wx.EXPAND)
+
+        # Haupt-Sizer
+        szr_main = wx.BoxSizer(wx.VERTICAL)
+        szr_main.Add(szrBook, 1, wx.EXPAND)
+        szr_main.Add(wx.StaticLine(self), 0, wx.EXPAND)
+        szr_main.Add(hbox_buttons, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Layout
+        self.SetSizerAndFit(szr_main)
+        self.SetMinSize((650, 460))
+        self.SetSize((650, 460))
+        self.CenterOnParent()
+
+
+class BasePage(wx.Panel):
+    def __init__(self, parent):
+        wx.Panel.__init__(self, parent)
+
+        self.infotext = wx.TextCtrl(
+            self,
+            wx.ID_ANY,
+            size=(-1, 60),
+            style=wx.TE_READONLY | wx.TE_MULTILINE  # |wx.TE_NO_VSCROLL
+        )
+        self.infotext.SetMaxSize((-1, 60))
+
+        self.prefsarea = wx.BoxSizer(wx.VERTICAL)
+        page_sizer = wx.BoxSizer(wx.VERTICAL)
+        page_sizer.Add(
+            self.prefsarea, 1,
+            wx.EXPAND | wx.LEFT | wx.TOP | wx.RIGHT, 5
+        )
+        page_sizer.Add(self.infotext, 0, wx.EXPAND | wx.ALL, 10)
+        self.SetSizer(page_sizer)
+
+    def do_layout(self):
+        self.Layout()
+        self.Fit()
+
+
+class ItemsPage(BasePage):
+    def __init__(self, parent, devices, filter_items, infotext):
+        super(ItemsPage, self).__init__(parent)
+
+        self.devices = devices
+        self.filterItems = filter_items
+        self.device = devices.current
+
+        devs = devices.keys()
+
+        btnDevice = wx.Choice(self, wx.ID_ANY, choices=devs)
+        try:
+            btnDevice.SetStringSelection(self.device)
+        except TypeError:
+            btnDevice.SetSelection(0)
+        btnDevice.Bind(wx.EVT_CHOICE, self.OnDeviceChanged)
+
+        self.itemspicker = IP.ItemsPicker(self,
+                                          choices=devices[
+                                              self.device].eventList,
+                                          ipStyle=IP.IP_SORT_CHOICES | IP.IP_SORT_SELECTED |
+                                                  IP.IP_REMOVE_FROM_CHOICES,
+                                          selectedLabel=u'ausgewählte Elemente',
+                                          label=u'verfügbare Elemente',
+                                          initSelections=filter_items[
+                                              self.device], )
+        # size=(150,200))
+
+        self.infotext.SetValue(infotext)
+
+        self.prefsarea.Add(btnDevice, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
+        self.prefsarea.Add(self.itemspicker, 1, wx.EXPAND)
+        self.do_layout()
+
+    def OnDeviceChanged(self, event):
+        # aktuelle Liste übernehmen
+        self.filterItems[self.device] = self.itemspicker.GetSelections()
+        # Liste aus neuem Device anzeigen
+        self.device = event.GetString()
+        lst = list(set(self.devices[self.device].eventList) -
+                   set(self.filterItems[self.device]))
+        self.itemspicker.SetItems(lst)
+        self.itemspicker.SetSelections(self.filterItems[self.device])
+
+    def GetItemsSelected(self):
+        # letzte Änderungen übernehmen
+        self.filterItems[self.device] = self.itemspicker.GetSelections()
+        # apply changes to devices
+        return self.filterItems
+
+
+class ComPortPage(BasePage):
+    def __init__(self, parent, comport):
+        BasePage.__init__(self, parent)
+
+        self.infotext.SetValue(
+            "Einstellungen für die serielle Schnittstelle, um"
+            " eine Verbindung mit der Anlage herzustellen."
+        )
+        self.serialConfig = SerialConfig(self, serialport=comport)
+        self.prefsarea.Add(self.serialConfig, 1, wx.EXPAND)
+        self.do_layout()
+
+
+class GeneralPage(BasePage):
+    def __init__(self, parent):
+        BasePage.__init__(self, parent)
+
+        # _config = wx.GetApp()._config
+        # _config.SetPath('/')
+        # updateCheck = _config.ReadBool('CheckForUpdate', True)
+        # updateIntervall = _config.ReadInt('UpdateChekIntervall', 14)
+
+        self.infotext.SetValue(u"Ein paar allgemeine Einstellungen.")
+
+        self.pdf_dir = wx.DirPickerCtrl(self)
+        box = wx.StaticBox(self, wx.ID_ANY, label='Ordner für PDF-Dateien')
+        box_pdf = wx.StaticBoxSizer(box, wx.VERTICAL)
+        box_pdf.Add(self.pdf_dir, 0, wx.EXPAND)
+
+        # box = wx.StaticBox(self, wx.ID_ANY, label='Updates')
+        # update_box = wx.StaticBoxSizer(box, wx.VERTICAL)
+        # self.check_update = wx.CheckBox(self, wx.ID_ANY,
+        #                                 u'Bei Programmstart auf neue Version prüfen.',
+        #                                 style=wx.CHK_2STATE,
+        #                                 name='CheckForUpdate')
+        # self.check_update.SetValue(updateCheck)
+        # txt = wx.StaticText(self, wx.ID_ANY, u'Abstand der Prüfung in Tagen:')
+        # self.intervall = wx.SpinCtrl(self, wx.ID_ANY, min=1, max=999,
+        #                              initial=updateIntervall,
+        #                              name='UpdateIntervall',
+        #                              style=wx.SP_ARROW_KEYS | wx.SP_WRAP)
+        # update_box.Add(self.check_update, 0, wx.ALL, 5)
+        # update_box.Add(txt, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
+        # update_box.Add(self.intervall, 0, wx.ALL, 5)
+        #
+        # choices = []
+        # box = wx.StaticBox(self, wx.ID_ANY, label='Dialoge an-/abschalten')
+        # dialogs_box = wx.StaticBoxSizer(box, wx.VERTICAL)
+        # self.checklist = UltimateChecklist(self, wx.ID_ANY,
+        #                                    columns=['Dialog anzeigen'])
+        # dialogs_box.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
+        #
+        # # col = self.checklist.GetColumn(0)
+        # # col.SetWidth(ULC.ULC_AUTOSIZE)
+        # self.checklist.SetColumnWidth(0, ULC.ULC_AUTOSIZE_FILL)
+        #
+        # # selections = []
+        # for dlg in ids.dialogConfigs:
+        #     _config.SetPath(
+        #         '/Dialoge/%s' % ids.dialogConfigs[dlg]['ConfigPath'])
+        #     showAgain = _config.ReadBool('ShowAgain', True)
+        #     self.checklist.AddChoice(checked=showAgain, itemData=dlg,
+        #                              choice=ids.dialogConfigs[dlg][
+        #                                  'Description'])
+        # self.checklist.AutoSizeColumns()
+        # self.checklist.SetDefaultSize()
+        #
+        # _config.SetPath('/')
+        #
+        self.prefsarea.Add(box_pdf, 0, wx.ALL, 5)
+        # self.prefsarea.Add(update_box, 0, wx.ALL, 5)
+        # self.prefsarea.Add(dialogs_box, 1, wx.ALL | wx.EXPAND, 5)
+        # self.prefsarea.AddStretchSpacer()
+        # self.do_layout()
+
+    def GetSettings(self):
+        _config = wx.GetApp()._config
+        for idx in range(self.checklist.GetItemCount()):
+            showAgain = self.checklist.IsItemChecked(idx)
+            dlg = self.checklist.GetItemPyData(idx)
+            _config.SetPath(
+                '/Dialoge/%s' % ids.dialogConfigs[dlg]['ConfigPath'])
+            _config.WriteBool("ShowAgain", showAgain)
+
+        _config.SetPath('/Update')
+        _config.WriteInt("Intervall", self.intervall.GetValue())
+        _config.WriteBool("CheckForUpdate", self.check_update.IsChecked())
+        _config.SetPath('/')
+        _config.Flush()
+
+
+class SerialConfig(wx.Panel):
+    def __init__(self, parent, serialport):
+        self.serialport = serialport
+        self.parent = parent
+        wx.Panel.__init__(self, parent)
+        self.__create_controls()
+        self.__do_layout()
+        self.__set_values()
+
+    def __create_controls(self):
+
+        self.prop = wx.propgrid.PropertyGrid(self,
+                                             style=wx.propgrid.PG_SPLITTER_AUTO_CENTER)
+        self.prop.Append(wx.propgrid.PropertyCategory("Basics"))
+        self.pg_port = self.prop.Append(
+            wx.propgrid.EnumProperty("Port", "Port"))
+        self.pg_baud = self.prop.Append(
+            wx.propgrid.EnumProperty("Baudrate", "Baudrate"))
+        self.prop.Append(wx.propgrid.PropertyCategory("Data Format"))
+        self.pg_data = self.prop.Append(
+            wx.propgrid.EnumProperty("Data Bits", "Databits"))
+        self.pg_stop = self.prop.Append(
+            wx.propgrid.EnumProperty("Stop Bits", "Stopbits"))
+        self.pg_parity = self.prop.Append(
+            wx.propgrid.EnumProperty("Parity", "Parity"))
+        self.prop.Append(wx.propgrid.PropertyCategory("FlowControl"))
+        self.pg_rts = self.prop.Append(
+            wx.propgrid.BoolProperty("RTS/CTS", "RTS_CTS", False))
+        self.pg_xon = self.prop.Append(
+            wx.propgrid.BoolProperty("Xon/Xoff", "Xon_Xoff", False))
+        self.prop.SetPropertyAttribute("RTS_CTS", "UseCheckbox", True)
+        self.prop.SetPropertyAttribute("Xon_Xoff", "UseCheckbox", True)
+
+    def __do_layout(self):
+        sizer_main = wx.BoxSizer()
+        sizer_main.Add(self.prop, 1, wx.EXPAND)
+        self.SetSizer(sizer_main)
+
+    def __set_values(self):
+        ports = [i for i, j, k in list_ports()]
+        self.pg_port.SetChoices(wx.propgrid.PGChoices(sorted(ports)))
+        if self.serialport['port'] in ports:
+            self.pg_port.SetValueFromString(self.serialport['port'])
+        self.__set_property(
+            self.pg_baud,
+            serial.Serial.BAUDRATES,
+            self.serialport['baudrate']
+        )
+        self.__set_property(
+            self.pg_data,
+            serial.Serial.BYTESIZES,
+            self.serialport['bytesize']
+        )
+        self.__set_property(
+            self.pg_stop,
+            serial.Serial.STOPBITS,
+            self.serialport['stopbits']
+        )
+        self.pg_parity.SetChoices(wx.propgrid.PGChoices(list(serial.PARITY_NAMES.values())))
+        if self.serialport['parity'] in serial.Serial.PARITIES:
+            self.pg_parity.SetValueFromString(
+                serial.PARITY_NAMES[self.serialport['parity']]
+            )
+        else:
+            self.pg_parity.SetChoiceSelection(0)
+        self.pg_rts.SetValue(self.serialport['rtscts'])
+        self.pg_xon.SetValue(self.serialport['xonxoff'])
+
+    def __set_property(self, pg_property, choices, value):
+        labels = []
+        values = []
+        for val in choices:
+            labels.append(str(val))
+            values.append(val)
+        pgchoices = wx.propgrid.PGChoices()
+        pgchoices.Set(labels, values)
+        pg_property.SetChoices(wx.propgrid.PGChoices(pgchoices))
+        if value in choices:
+            pg_property.SetValue(value)
+        else:
+            pg_property.SetChoiceSelection(0)
+
+    def GetSerial(self, comport):
+        comport.port = self.pg_port.GetValueAsString()
+        comport.baudrate = self.pg_baud.GetValue()
+        comport.bytesize = self.pg_data.GetValue()
+        comport.stopbits = self.pg_stop.GetValue()
+        comport.parity = self.pg_parity.GetValueAsString()[0]
+        comport.rtscts = self.pg_rts.GetValue()
+        comport.xonxoff = self.pg_xon.GetValue()

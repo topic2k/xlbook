@@ -7,6 +7,14 @@
 
 from wx import ID_HIGHEST
 
+__all__ = [
+    "ID_SAVE_TIMER",
+    "ID_PANE_DEBUG",
+    "ID_PANE_DEVICE",
+    "ID_WIT",
+    "ID_MN_CONFIG"
+]
+
 
 def enum(*sequential, **named):
     enums = dict(
@@ -22,9 +30,4 @@ def enum(*sequential, **named):
     )
     return type('Enum', (), enums)
 
-ids = enum(
-    "ID_SAVE_TIMER",
-    "ID_PANE_DEBUG",
-    "ID_PANE_DEVICE",
-    "ID_WIT",
-)
+ids = enum(*__all__)

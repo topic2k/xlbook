@@ -6,13 +6,50 @@
 #
 
 import multiprocessing
-import serial
+import os
+import sys
 
+import serial
 
 try:
     from .logger import get_logger
 except ImportError:
     from logger import get_logger
+
+
+# Module multiprocessing is organized differently in Python 3.4+
+try:
+    # Python 3.4+
+    if sys.platform.startswith('win'):
+        import multiprocessing.popen_spawn_win32 as forking
+    else:
+        import multiprocessing.popen_fork as forking
+except ImportError:
+    import multiprocessing.forking as forking
+
+if sys.platform.startswith('win'):
+    # First define a modified version of Popen.
+    class _Popen(forking.Popen):
+        def __init__(self, *args, **kw):
+            if hasattr(sys, 'frozen'):
+                # We have to set original _MEIPASS2 value from sys._MEIPASS
+                # to get --onefile mode working.
+                os.putenv('_MEIPASS2', sys._MEIPASS)
+            try:
+                super(_Popen, self).__init__(*args, **kw)
+            finally:
+                if hasattr(sys, 'frozen'):
+                    # On some platforms (e.g. AIX) 'os.unsetenv()' is not
+                    # available. In those cases we cannot delete the variable
+                    # but only set it to the empty string. The bootloader
+                    # can handle this case.
+                    if hasattr(os, 'unsetenv'):
+                        os.unsetenv('_MEIPASS2')
+                    else:
+                        os.putenv('_MEIPASS2', '')
+
+    # Second override 'Popen' class with our modified version.
+    forking.Popen = _Popen
 
 
 class SerialProcess(multiprocessing.Process):
@@ -24,12 +61,12 @@ class SerialProcess(multiprocessing.Process):
         self.serial_queue = serial_queue
         self.cmd_queue = cmd_queue
         self.com = None
-        self.__stop_process__ = multiprocessing.Event()
 
     def run(self):
         self.log = log = get_logger()
         log.info(f'running serial process with PID {self.pid}')
 
+        self.__stop_process__ = multiprocessing.Event()
         __stop_process__ = self.__stop_process__
         check_cmd_pipe = self.check_cmd_pipe
         serial_read = self.serial_read
@@ -91,6 +128,13 @@ class SerialProcess(multiprocessing.Process):
         self.cmd_queue.send(('on_comport_status', False))
         self.log.info('comport closed')
 
+    def get_comport_config(self):
+        cfg = self.com.get_settings()
+        cfg['port'] = self.com.port.strip(':')
+        self.cmd_queue.send(
+            ('on_config2', cfg)
+        )
+
     def get_comport_status(self):
         self.log.info("comport status requested")
         if self.com:
@@ -114,7 +158,7 @@ class SerialProcess(multiprocessing.Process):
             return
         try:
             self.com = com = serial.Serial(
-                port='COM6:',
+                port='COM4:',
                 baudrate=9600,
                 bytesize=serial.EIGHTBITS,
                 parity=serial.PARITY_NONE,

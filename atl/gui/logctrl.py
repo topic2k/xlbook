@@ -11,7 +11,9 @@ import wx
 from ..logger import get_logger
 from ..atlevents import EVT_NEW_ENTRY
 
+
 logger = get_logger()
+
 
 # TODO: make MAX_LEN configurable (respecting os max length)
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen

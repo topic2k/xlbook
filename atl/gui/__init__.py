@@ -15,11 +15,13 @@ from wx.lib.agw import aui
 from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
+from .menu import CreateMenu
 from .toolbar import create_debug_pane, create_device_pane
-from ..atlevents import ComportStatusEvent, EVT_NEW_ENTRY, NewEntryEvent
+from ..atlevents import ComportStatusEvent, NewEntryEvent
 from ..device_NF3000 import Device as Nf3000
 from ..ids import ids
 from ..logger import get_logger
+from .config_dialog import ConfigDialog
 
 logger = get_logger()
 
@@ -27,6 +29,7 @@ logger = get_logger()
 class MainFrame(wx.Frame):
     def __init__(
             self,
+            args,
             parser_proc,  # parser thread
             parser_proc_cmd,  # command pipe to parser process
             serial_proc,  # serial process
@@ -51,16 +54,21 @@ class MainFrame(wx.Frame):
         self.pdfsaver = pdfsaver
         self.__stop_main__ = multiprocessing.Event()
 
+        self.cfgdlg = None
+        self.serialcfg = None
+
         self.create_gui()
         self.Refresh()
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.main)
+        self.Bind(wx.EVT_MENU, self.on_config)
 
         parser_proc_cmd.send(("set_device", Nf3000))
         serial_proc_cmd.send("get_comport_status")
 
     def main(self, event):
+        """ will be called on idle """
         self.check_cmd_pipe(self.serial_proc_cmd)
         self.check_cmd_pipe(self.parser_proc_cmd)
         self.check_event_queue()
@@ -98,24 +106,27 @@ class MainFrame(wx.Frame):
 
     def on_comport_status(self, status):
         logger.info("on_comport_status")
-        #pub.sendMessage("comport_status", status=status)
         wx.PostEvent(self, ComportStatusEvent(status=status))
 
     def on_close(self, event):
         self.aui_mgr.UnInit()
         event.Skip()
 
-    # def on_new_event(self, event):
-    #     self.logbook.append(event.item)
-    #     pub.sendMessage(topicName='NewEntry')
-
     def init_timer(self):
+        """ Start timer for PDF save. """
         logger.debug("init save timer")
         self.dailyTimer = wx.Timer(self, id=ids.ID_SAVE_TIMER)
+        # call the timer method on each timer event...
         self.Bind(wx.EVT_TIMER, self.on_timer)
+        # and on start of the app.
         self.on_timer(self.dailyTimer)
 
     def on_timer(self, event=None):
+        """
+        Will be called from timer event and on first start.
+        On each call calculate the time till 00:00 and start
+        a timer with that value as intervall.
+        """
         logger.debug("on timer")
         if event and event.GetId() == ids.ID_SAVE_TIMER:
             if isinstance(event, wx.TimerEvent):
@@ -177,5 +188,20 @@ class MainFrame(wx.Frame):
 
         self.tb_debug = create_debug_pane(self, aui_mgr)
         self.tb_device = create_device_pane(self, aui_mgr)
-
         aui_mgr.Update()
+        CreateMenu(self)
+
+    def on_config(self, event):
+        if not self.cfgdlg:
+            # sending the following cmd will in return call on_config2
+            self.serial_proc_cmd.send("get_comport_config")
+
+    def on_config2(self, serialcfg):
+        self.cfgdlg = ConfigDialog(self, serialcfg)
+        self.cfgdlg.Bind(wx.EVT_CLOSE, self.on_config_close)
+        self.cfgdlg.Show()
+
+    def on_config_close(self, event):
+        if self.cfgdlg:
+            self.cfgdlg.Unbind(wx.EVT_CLOSE)
+            self.cfgdlg = None
