@@ -7,7 +7,7 @@
 
 import wx
 import wx.lib.agw.labelbook as LB
-import wx.propgrid
+import wx.propgrid as pg
 import serial
 from serial.tools.list_ports import comports as list_ports
 
@@ -53,9 +53,9 @@ class ConfigDialog(wx.Dialog):
 
         # std dialog buttons
         btn_cancel = wx.Button(self, id=wx.ID_CANCEL, label="&Abbruch")
-        btn_ok = wx.Button(self, id=wx.ID_OK, label="&OK")
-        # self.Bind(wx.EVT_BUTTON, self.OnLeaveDialog, btn_ok)
         # self.Bind(wx.EVT_BUTTON, self.OnLeaveDialog, btn_cancel)
+        btn_ok = wx.Button(self, id=wx.ID_OK, label="&OK")
+        # btn_ok.Bind(wx.EVT_BUTTON, self.on_ok)
         # self.Bind(wx.EVT_CLOSE, self.OnLeaveDialog)
 
         # Sizer fuer die Buttons
@@ -79,7 +79,6 @@ class ConfigDialog(wx.Dialog):
         self.SetMinSize((650, 460))
         self.SetSize((650, 460))
         self.CenterOnParent()
-
 
 class BasePage(wx.Panel):
     def __init__(self, parent):
@@ -166,7 +165,7 @@ class ComPortPage(BasePage):
             "Einstellungen für die serielle Schnittstelle, um"
             " eine Verbindung mit der Anlage herzustellen."
         )
-        self.serialConfig = SerialConfig(self, serialport=comport)
+        self.serialConfig = SerialConfig(self, serialcfg=comport)
         self.prefsarea.Add(self.serialConfig, 1, wx.EXPAND)
         self.do_layout()
 
@@ -250,8 +249,8 @@ class GeneralPage(BasePage):
 
 
 class SerialConfig(wx.Panel):
-    def __init__(self, parent, serialport):
-        self.serialport = serialport
+    def __init__(self, parent, serialcfg):
+        self.serialcfg = serialcfg
         self.parent = parent
         wx.Panel.__init__(self, parent)
         self.__create_controls()
@@ -259,28 +258,20 @@ class SerialConfig(wx.Panel):
         self.__set_values()
 
     def __create_controls(self):
-
-        self.prop = wx.propgrid.PropertyGrid(self,
-                                             style=wx.propgrid.PG_SPLITTER_AUTO_CENTER)
-        self.prop.Append(wx.propgrid.PropertyCategory("Basics"))
-        self.pg_port = self.prop.Append(
-            wx.propgrid.EnumProperty("Port", "Port"))
-        self.pg_baud = self.prop.Append(
-            wx.propgrid.EnumProperty("Baudrate", "Baudrate"))
-        self.prop.Append(wx.propgrid.PropertyCategory("Data Format"))
-        self.pg_data = self.prop.Append(
-            wx.propgrid.EnumProperty("Data Bits", "Databits"))
-        self.pg_stop = self.prop.Append(
-            wx.propgrid.EnumProperty("Stop Bits", "Stopbits"))
-        self.pg_parity = self.prop.Append(
-            wx.propgrid.EnumProperty("Parity", "Parity"))
-        self.prop.Append(wx.propgrid.PropertyCategory("FlowControl"))
-        self.pg_rts = self.prop.Append(
-            wx.propgrid.BoolProperty("RTS/CTS", "RTS_CTS", False))
-        self.pg_xon = self.prop.Append(
-            wx.propgrid.BoolProperty("Xon/Xoff", "Xon_Xoff", False))
-        self.prop.SetPropertyAttribute("RTS_CTS", "UseCheckbox", True)
-        self.prop.SetPropertyAttribute("Xon_Xoff", "UseCheckbox", True)
+        self.prop = pg.PropertyGrid(self, style=pg.PG_SPLITTER_AUTO_CENTER)
+        add = self.prop.Append
+        add(pg.PropertyCategory("Basics"))
+        self.pg_port = add(pg.EnumProperty("Port", "port"))
+        self.pg_baud = add(pg.EnumProperty("Baudrate", "baudrate"))
+        add(pg.PropertyCategory("Data Format"))
+        self.pg_data = add(pg.EnumProperty("Data Bits", "bytesize"))
+        self.pg_stop = add(pg.EnumProperty("Stop Bits", "stopbits"))
+        self.pg_parity = add(pg.EnumProperty("Parity", "parity"))
+        add(pg.PropertyCategory("FlowControl"))
+        self.pg_rts = add(pg.BoolProperty("RTS/CTS", "rtscts", False))
+        self.pg_xon = add(pg.BoolProperty("XON/XOFF", "xonxoff", False))
+        self.prop.SetPropertyAttribute("rtscts", "UseCheckbox", True)
+        self.prop.SetPropertyAttribute("xonxoff", "UseCheckbox", True)
 
     def __do_layout(self):
         sizer_main = wx.BoxSizer()
@@ -289,33 +280,38 @@ class SerialConfig(wx.Panel):
 
     def __set_values(self):
         ports = [i for i, j, k in list_ports()]
-        self.pg_port.SetChoices(wx.propgrid.PGChoices(sorted(ports)))
-        if self.serialport['port'] in ports:
-            self.pg_port.SetValueFromString(self.serialport['port'])
+        self.pg_port.SetChoices(pg.PGChoices(sorted(ports)))
+        if self.serialcfg['port'] in ports:
+            self.pg_port.SetValueFromString(self.serialcfg['port'])
         self.__set_property(
             self.pg_baud,
             serial.Serial.BAUDRATES,
-            self.serialport['baudrate']
+            self.serialcfg['baudrate']
         )
         self.__set_property(
             self.pg_data,
             serial.Serial.BYTESIZES,
-            self.serialport['bytesize']
+            self.serialcfg['bytesize']
         )
         self.__set_property(
             self.pg_stop,
             serial.Serial.STOPBITS,
-            self.serialport['stopbits']
+            self.serialcfg['stopbits']
         )
-        self.pg_parity.SetChoices(wx.propgrid.PGChoices(list(serial.PARITY_NAMES.values())))
-        if self.serialport['parity'] in serial.Serial.PARITIES:
+        self.pg_parity.SetChoices(
+            wx.propgrid.PGChoices(
+                labels=list(serial.PARITY_NAMES.values()),
+                values=[ord(k) for k in serial.PARITY_NAMES.keys()]
+            )
+        )
+        if self.serialcfg['parity'] in serial.PARITY_NAMES:
             self.pg_parity.SetValueFromString(
-                serial.PARITY_NAMES[self.serialport['parity']]
+                serial.PARITY_NAMES[self.serialcfg['parity']]
             )
         else:
             self.pg_parity.SetChoiceSelection(0)
-        self.pg_rts.SetValue(self.serialport['rtscts'])
-        self.pg_xon.SetValue(self.serialport['xonxoff'])
+        self.pg_rts.SetValue(self.serialcfg['rtscts'])
+        self.pg_xon.SetValue(self.serialcfg['xonxoff'])
 
     def __set_property(self, pg_property, choices, value):
         labels = []
@@ -323,19 +319,21 @@ class SerialConfig(wx.Panel):
         for val in choices:
             labels.append(str(val))
             values.append(val)
-        pgchoices = wx.propgrid.PGChoices()
+        pgchoices = pg.PGChoices()
         pgchoices.Set(labels, values)
-        pg_property.SetChoices(wx.propgrid.PGChoices(pgchoices))
+        pg_property.SetChoices(pg.PGChoices(pgchoices))
         if value in choices:
             pg_property.SetValue(value)
         else:
             pg_property.SetChoiceSelection(0)
 
-    def GetSerial(self, comport):
-        comport.port = self.pg_port.GetValueAsString()
-        comport.baudrate = self.pg_baud.GetValue()
-        comport.bytesize = self.pg_data.GetValue()
-        comport.stopbits = self.pg_stop.GetValue()
-        comport.parity = self.pg_parity.GetValueAsString()[0]
-        comport.rtscts = self.pg_rts.GetValue()
-        comport.xonxoff = self.pg_xon.GetValue()
+    def get_serial_config(self):
+        return dict(
+            port=self.pg_port.GetValueAsString(),
+            baudrate=self.pg_baud.GetValue(),
+            bytesize=self.pg_data.GetValue(),
+            stopbits=self.pg_stop.GetValue(),
+            parity=chr(self.pg_parity.GetValue()),
+            rtscts=self.pg_rts.GetValue(),
+            xonxoff=self.pg_xon.GetValue(),
+        )

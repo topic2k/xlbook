@@ -7,51 +7,115 @@
 
 import atexit
 import multiprocessing
+import os
+import sys
 
 import wx
 from pubsub import pub
 from wx.lib.agw import aui
 
+from .config_dialog import ConfigDialog
 from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
 from .menu import CreateMenu
 from .toolbar import create_debug_pane, create_device_pane
+from .. import __app__, __copyright__, __vendor__, __version__
 from ..atlevents import ComportStatusEvent, NewEntryEvent
+from ..comport import SerialProcess
 from ..device_NF3000 import Device as Nf3000
 from ..ids import ids
 from ..logger import get_logger
-from .config_dialog import ConfigDialog
+from ..parser import ParserProcess
+from ..pdfsaver import PdfSaver
+
 
 logger = get_logger()
 
 
+# Module multiprocessing is organized differently in Python 3.4+
+try:
+    # Python 3.4+
+    if sys.platform.startswith('win'):
+        import multiprocessing.popen_spawn_win32 as forking
+    else:
+        import multiprocessing.popen_fork as forking
+except ImportError:
+    import multiprocessing.forking as forking
+
+if sys.platform.startswith('win'):
+    # First define a modified version of Popen.
+    class _Popen(forking.Popen):
+        def __init__(self, *args, **kw):
+            if hasattr(sys, 'frozen'):
+                # We have to set original _MEIPASS2 value from sys._MEIPASS
+                # to get --onefile mode working.
+                os.putenv('_MEIPASS2', sys._MEIPASS)
+            try:
+                super(_Popen, self).__init__(*args, **kw)
+            finally:
+                if hasattr(sys, 'frozen'):
+                    # On some platforms (e.g. AIX) 'os.unsetenv()' is not
+                    # available. In those cases we cannot delete the variable
+                    # but only set it to the empty string. The bootloader
+                    # can handle this case.
+                    if hasattr(os, 'unsetenv'):
+                        os.unsetenv('_MEIPASS2')
+                    else:
+                        os.putenv('_MEIPASS2', '')
+
+    # Second override 'Popen' class with our modified version.
+    forking.Popen = _Popen
+
+
 class MainFrame(wx.Frame):
-    def __init__(
-            self,
-            args,
-            parser_proc,  # parser thread
-            parser_proc_cmd,  # command pipe to parser process
-            serial_proc,  # serial process
-            serial_proc_cmd,  # command pipe to serial process
-            event_queue,  # queue for getting evententries from parser process
-            logbook,  # list of events
-            pdfsaver  # class to save eventlist as pdf
-    ):
+    def __init__(self):
         super().__init__(
             parent=None,
-            title="ATLogger 3.0",
+            title=f"{__app__} {__version__} {__copyright__}",
             size=(800, 600)
         )
         logger.info('MainFrame init')
 
-        self.logbook = logbook
-        self.event_queue = event_queue
-        self.serial_proc = serial_proc
-        self.serial_proc_cmd = serial_proc_cmd
-        self.parser_proc = parser_proc
-        self.parser_proc_cmd = parser_proc_cmd
-        self.pdfsaver = pdfsaver
+        cfg_dir = wx.StandardPaths.Get().GetConfigDir()
+        if (
+            not os.path.exists(cfg_dir)
+            or os.path.isfile(cfg_dir)
+        ):
+            try:
+                os.makedirs(cfg_dir, exist_ok=True)
+            except FileExistsError:
+                nr = 0
+                while os.path.exists(cfg_dir):
+                    nr += 1
+                    cfg_dir = f'{wx.StandardPaths.Get().GetUserConfigDir()}' \
+                              f' ({nr:02})'
+                os.makedirs(cfg_dir, exist_ok=True)
+
+        self.app_cfg_dir = cfg_dir
+        self.app_cfg_name = os.path.join(cfg_dir, 'config')
+        self.app_cfg = wx.FileConfig(
+            appName=__app__,
+            vendorName=__vendor__,
+            localFilename=self.app_cfg_name
+        )
+
+        self.logbook = []
+        self.pdfsaver = PdfSaver(self.logbook, cfg_dir)
+
+        self.serial_queue = serial_queue = multiprocessing.Queue()
+        self.event_queue = event_queue = multiprocessing.Queue()
+
+        # start the thread for device event parsing
+        self.parser_proc_cmd, cmd_parser = multiprocessing.Pipe()
+        self.parser_proc = ParserProcess(serial_queue, cmd_parser, event_queue)
+        self.parser_proc.start()
+
+        # start the serial receiver process
+        self.serial_proc_cmd, cmd_comport = multiprocessing.Pipe()
+        self.serial_proc = SerialProcess(serial_queue, cmd_comport)
+        self.serial_proc.start()
+
         self.__stop_main__ = multiprocessing.Event()
 
         self.cfgdlg = None
@@ -62,10 +126,11 @@ class MainFrame(wx.Frame):
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.main)
-        self.Bind(wx.EVT_MENU, self.on_config)
+        self.Bind(wx.EVT_MENU, self.on_pre_config)
 
-        parser_proc_cmd.send(("set_device", Nf3000))
-        serial_proc_cmd.send("get_comport_status")
+        self.load_serial_config()
+        self.parser_proc_cmd.send(('set_device', Nf3000))
+        self.serial_proc_cmd.send('get_status')
 
     def main(self, event):
         """ will be called on idle """
@@ -82,7 +147,8 @@ class MainFrame(wx.Frame):
         self.logbook.append(new_event)
         wx.PostEvent(self, NewEntryEvent())
 
-    def error(self):
+    @staticmethod
+    def error():
         logger.warning("Something is wrong")
 
     def check_cmd_pipe(self, cmd_pipe):
@@ -106,11 +172,25 @@ class MainFrame(wx.Frame):
 
     def on_comport_status(self, status):
         logger.info("on_comport_status")
+        logger.info(f"comport is open? {status}")
         wx.PostEvent(self, ComportStatusEvent(status=status))
 
     def on_close(self, event):
-        self.aui_mgr.UnInit()
         event.Skip()
+        self.aui_mgr.UnInit()
+        self.serial_proc_cmd.send("stop")
+        if self.serial_proc:
+            self.serial_proc.join()
+
+        self.parser_proc_cmd.send("stop")
+        if self.parser_proc:
+            self.parser_proc.join()
+
+        self.event_queue.close()
+        self.event_queue.join_thread()
+
+        self.serial_queue.close()
+        self.serial_queue.join_thread()
 
     def init_timer(self):
         """ Start timer for PDF save. """
@@ -191,17 +271,50 @@ class MainFrame(wx.Frame):
         aui_mgr.Update()
         CreateMenu(self)
 
-    def on_config(self, event):
+    def on_pre_config(self, event):
         if not self.cfgdlg:
-            # sending the following cmd will in return call on_config2
-            self.serial_proc_cmd.send("get_comport_config")
+            self.serial_proc_cmd.send(('get_config', 'on_config'))
 
-    def on_config2(self, serialcfg):
+    def on_config(self, serialcfg):
         self.cfgdlg = ConfigDialog(self, serialcfg)
-        self.cfgdlg.Bind(wx.EVT_CLOSE, self.on_config_close)
+        #self.cfgdlg.Bind(wx.EVT_CLOSE, self.on_config_close)
+        self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
+        self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
         self.cfgdlg.Show()
 
     def on_config_close(self, event):
         if self.cfgdlg:
             self.cfgdlg.Unbind(wx.EVT_CLOSE)
             self.cfgdlg = None
+        event.Skip()
+
+    def on_config_ok(self, event):
+        serialcfg = self.cfgdlg.page_comport.serialConfig.get_serial_config()
+        self.serial_proc_cmd.send(('set_config', serialcfg))
+        self.save_serial_config(serialcfg)
+        self.on_config_close(event)
+
+    def load_serial_config(self):
+        self.app_cfg.SetPath('/Serial-Settings')
+        serialcfg = dict(
+            port=self.app_cfg.Read('port', 'COM1'),
+            baudrate=self.app_cfg.ReadInt('baudrate', 9600),
+            bytesize=self.app_cfg.ReadInt('bytesize', 8),
+            stopbits=self.app_cfg.ReadFloat('stopbits', 1),
+            parity=self.app_cfg.Read('parity', 'N'),
+            rtscts=self.app_cfg.ReadBool('rtscts', False),
+            xonxoff=self.app_cfg.ReadBool('xonxoff', False)
+        )
+        self.serial_proc_cmd.send(('set_config', serialcfg))
+
+    def save_serial_config(self, serialcfg):
+        self.app_cfg.SetPath('/Serial-Settings')
+        self.app_cfg.Write('port', serialcfg['port']),
+        self.app_cfg.WriteInt('baudrate', serialcfg['baudrate'])
+        self.app_cfg.WriteInt('bytesize', serialcfg['bytesize'])
+        self.app_cfg.WriteFloat('stopbits', serialcfg['stopbits'])
+        self.app_cfg.Write('parity', serialcfg['parity'])
+        self.app_cfg.WriteBool('rtscts', serialcfg['rtscts'])
+        self.app_cfg.WriteBool('xonxoff', serialcfg['xonxoff'])
+        self.app_cfg.Flush()
+

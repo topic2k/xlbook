@@ -17,6 +17,8 @@ if __name__ == '__main__':
     import sys
     from atl.cli import argparser
     args = argparser.parse_args(sys.argv[1:])
-    from atl import ATLogger
+    from atl.main import ATLogger, MainFrame
     app = ATLogger()
+    win = MainFrame()
+    win.Show()
     app.MainLoop()

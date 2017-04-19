@@ -5,6 +5,14 @@
 # All Rights Reserved.
 #
 
+"""
+This file defines some constants with unique numbers. The numbers
+begin with wx.ID_HIGHEST+1 and then increment.
+
+To add a new constant, just add it to the `__all__`-list. A unique
+number will then automatically be assigned on module import.
+"""
+
 from wx import ID_HIGHEST
 
 __all__ = [

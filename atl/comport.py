@@ -14,6 +14,7 @@ import serial
 try:
     from .logger import get_logger
 except ImportError:
+    # noinspection PyUnresolvedReferences,PyPackageRequirements
     from logger import get_logger
 
 
@@ -25,11 +26,13 @@ try:
     else:
         import multiprocessing.popen_fork as forking
 except ImportError:
+    # noinspection PyUnresolvedReferences
     import multiprocessing.forking as forking
 
 if sys.platform.startswith('win'):
     # First define a modified version of Popen.
     class _Popen(forking.Popen):
+        # noinspection PyUnresolvedReferences,PyProtectedMember
         def __init__(self, *args, **kw):
             if hasattr(sys, 'frozen'):
                 # We have to set original _MEIPASS2 value from sys._MEIPASS
@@ -56,28 +59,28 @@ class SerialProcess(multiprocessing.Process):
 
     # ----- methods for process -----
 
-    def __init__(self, serial_queue, cmd_queue=None):
+    def __init__(self, serial_queue, cmd_queue):
         super().__init__(name='SerialProcess')
-        self.serial_queue = serial_queue
+        self.__stop_process__ = None
         self.cmd_queue = cmd_queue
         self.com = None
+        self.log = None
+        self.serial_queue = serial_queue
 
     def run(self):
         self.log = log = get_logger()
         log.info(f'running serial process with PID {self.pid}')
 
-        self.__stop_process__ = multiprocessing.Event()
-        __stop_process__ = self.__stop_process__
+        __stop_process__ = self.__stop_process__ = multiprocessing.Event()
         check_cmd_pipe = self.check_cmd_pipe
         serial_read = self.serial_read
-        self.open_comport()
+        self.com = serial.Serial()
 
         log.info("starting main comport loop")
         while not __stop_process__.is_set():
             check_cmd_pipe()
             serial_read()
-
-        self.close_comport()
+        self.close()
         log.info('serial process ended')
 
     def check_cmd_pipe(self):
@@ -90,12 +93,12 @@ class SerialProcess(multiprocessing.Process):
             if callable(cmd):
                 if type(cmd) == type:
                     # cmd is a class
-                    self.device = cmd()
-                    self.device.prt()
+                    return
                 else:
                     # cmd is a function
                     func = cmd
             else:
+                # noinspection PyTypeChecker
                 func = getattr(self, cmd, self.error)
             func(*args)
 
@@ -109,6 +112,8 @@ class SerialProcess(multiprocessing.Process):
     def serial_read(self):
         com = self.com
         try:
+            if not com.inWaiting():
+                return
             text = com.read(1)
         except (AttributeError, TypeError, serial.SerialException):
             # TODO: check for com error and give a message (dialog)
@@ -121,44 +126,51 @@ class SerialProcess(multiprocessing.Process):
 
     # ----- commands (executed through command pipe) -----
 
-    def close_comport(self):
+    def close(self):
         self.log.info('close comport requested')
         if self.com and self.com.isOpen():
             self.com.close()
         self.cmd_queue.send(('on_comport_status', False))
         self.log.info('comport closed')
 
-    def get_comport_config(self):
-        cfg = self.com.get_settings()
-        cfg['port'] = self.com.port.strip(':')
-        self.cmd_queue.send(
-            ('on_config2', cfg)
-        )
+    def get_config(self, return_cmd: str):
+        """
 
-    def get_comport_status(self):
+        :param str return_cmd: The command that will be called with the 
+                               comport settings dict as parameter.
+        """
+        serialcfg = self.com.get_settings()
+        serialcfg['port'] = self.com.port
+        self.cmd_queue.send((return_cmd, serialcfg))
+
+    def get_status(self):
         self.log.info("comport status requested")
         if self.com:
             self.cmd_queue.send(('on_comport_status', self.com.isOpen()))
         else:
             self.cmd_queue.send(('on_comport_status', False))
 
-    def open_comport(self):
+    def open(self):
         self.log.info('open comport requested')
-        #self.cmd_pipe.send(('on_comport_status', False))
-        # TODO: load settings from file
         com = self.com
         if com and com.isOpen():
             self.cmd_queue.send(('on_comport_status', True))
             self.log.info('comport opened')
             return
         elif com and not com.isOpen():
-            com.open()
-            self.cmd_queue.send(('on_comport_status', True))
-            self.log.info('comport opened')
+            try:
+                com.open()
+            except serial.SerialException:
+                # TODO: beep, info statusbar
+                # import sys
+                self.log.info(f'problem opening comport: {sys.exc_info()}')
+                pass
+            self.get_status()
             return
         try:
+            self.log.info("######## new Serial instance")
             self.com = com = serial.Serial(
-                port='COM4:',
+                port='COM4',
                 baudrate=9600,
                 bytesize=serial.EIGHTBITS,
                 parity=serial.PARITY_NONE,
@@ -179,11 +191,23 @@ class SerialProcess(multiprocessing.Process):
                 self.cmd_queue.send(('on_comport_status', True))
             self.log.info('comport opened')
 
-    def set_comport_status(self, status):
+    def set_config(self, serialcfg):
+        """
+
+        :param dict serialcfg:
+        """
+        self.com.apply_settings(serialcfg)
+        self.com.setPort(serialcfg['port'])
+
+    def set_status(self, status: bool) -> None:
+        """
+
+        :param bool status: 
+        """
         if status:
-            self.open_comport()
+            self.open()
         else:
-            self.close_comport()
+            self.close()
 
 
 # ### the following code is just for testing ### #
@@ -198,7 +222,8 @@ class Device:
         import os
         print("new device", os.getpid())
 
-    def prt(self):
+    @staticmethod
+    def prt():
         print("printing")
 
 
@@ -206,19 +231,19 @@ if __name__ == '__main__':
     logger = get_logger()
     logger.info(f"starting main")
 
-    serial_queue = multiprocessing.Queue()
+    ser_queue = multiprocessing.Queue()
     cmd_main, cmd_comport = multiprocessing.Pipe()
 
-    proc = SerialProcess(serial_queue, cmd_comport)
+    proc = SerialProcess(ser_queue, cmd_comport)
     proc.start()
 
-    cmd_main.send("get_comport_status")
+    cmd_main.send("get_status")
     cmd_main.send(tst)
     cmd_main.send(Device)
     cmd_main.send("stop")
 
     while cmd_main.poll():
-        cmd = cmd_main.recv()
-        print(cmd)
+        cmmd = cmd_main.recv()
+        print(cmmd)
 
     proc.join()

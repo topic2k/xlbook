@@ -4,7 +4,7 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import os
 from os import makedirs, remove, rmdir, stat, walk
 from os.path import exists, join
 
@@ -119,14 +119,17 @@ def create_pdf(fname, title, content):
     logger.debug(f"pdf written to {fname}")
 
 
-
 class PdfSaver(object):
-    def __init__(self, logbook):
+    def __init__(self, logbook, data_dir):
         self.logbook = logbook
         self._content = ''
+        self._last_dt = wx.DateTime().Today()
+        self.cache_dir = os.path.join(
+            wx.StandardPaths.Get().GetTempDir(), '.atl-cache'
+        )
+        self.pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
         pub.subscribe(self.on_new_entry, 'NewEntry')
         pub.subscribe(self.on_timer, 'DailyTimer')
-        self._last_dt = wx.DateTime().Today()
 
     def on_new_entry(self):
         for line in self.logbook[-1]['raw_event']:
@@ -141,7 +144,7 @@ class PdfSaver(object):
 
         if self._content:
             # create a daily cache file
-            txt_file = make_daily_filename('.cache', '.log', dt)
+            txt_file = make_daily_filename(self.cache_dir, '.log', dt)
             with open(txt_file, 'w', encoding='utf8') as fh:
                 fh.writelines(self._content)
 
@@ -161,17 +164,16 @@ class PdfSaver(object):
             self.monthly_pdf(dt)
 
         # delete files older than x days
-        cleanup("./.output", 33)  # TODO: make span configurable
-        cleanup("./.cache", 33)  # keep at least 31 days for monthly
+        cleanup(self.pdf_dir, 33)  # TODO: make span configurable
+        cleanup(self.cache_dir, 33)  # keep at least 31 days for monthly
 
-    @staticmethod
-    def monthly_pdf(dt):
+    def monthly_pdf(self, dt):
         logger.debug('monthly_pdf')
         # obj.pdfsaver.monthly_pdf(wx.DateTime().Today()+wx.DateSpan(months=1))
         # obj.pdfsaver._last_dt -= wx.DateSpan(months=1)
         dt -= wx.DateSpan(months=1)
-        src_path = make_path('.cache', dt)
-        pdf_file = make_monthly_filename('.output', '.pdf', dt)
+        src_path = make_path(self.cache_dir, dt)
+        pdf_file = make_monthly_filename(self.pdf_dir, '.pdf', dt)
 
         files = []
         for (dirpath, dirnames, filenames) in walk(src_path):
@@ -188,7 +190,7 @@ class PdfSaver(object):
 
     def daily_pdf(self, dt):
         logger.debug('daily_pdf')
-        pdf_file = make_daily_filename('.output', '.pdf', dt)
+        pdf_file = make_daily_filename(self.pdf_dir, '.pdf', dt)
 
         # TODO: Sicherstellen das Ereignisse nicht auf nächste Seite überlaufen
         date = dt - wx.DateSpan(days=1)

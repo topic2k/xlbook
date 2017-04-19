@@ -83,7 +83,7 @@ def create_device_pane(parent, aui_mgr):
 
 def add_comport_onoff(parent, tb):
     def on_checkbox(event):
-        parent.serial_proc_cmd.send(("set_comport_status", event.IsChecked()))
+        parent.serial_proc_cmd.send(("set_status", event.IsChecked()))
 
     def on_comport_status(event):
         btn.SetValue(event.status)
