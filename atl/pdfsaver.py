@@ -123,7 +123,7 @@ class PdfSaver(object):
     def __init__(self, logbook, data_dir):
         self.logbook = logbook
         self._content = ''
-        self._last_dt = wx.DateTime().Today()
+        self._last_dt = wx.DateTime().Today()  # date of last saving
         self.cache_dir = os.path.join(
             wx.StandardPaths.Get().GetTempDir(), '.atl-cache'
         )
