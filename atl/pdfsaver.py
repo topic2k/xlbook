@@ -4,6 +4,7 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+import datetime
 import os
 from os import makedirs, remove, rmdir, stat, walk
 from os.path import exists, join
@@ -12,21 +13,24 @@ import fpdf
 import wx
 from pubsub import pub
 
-from atl.version import APPNAME, VENDOR, VERSION
+from .atlevents import EVT_NEW_ENTRY
 from .logger import get_logger
+from .version import APPNAME, VENDOR, VERSION
 
 logger = get_logger()
 
 
 def cleanup(path, span):
     logger.info("cleaning up cache")
-    cdate = wx.DateTime().Now()
+    cdate = datetime.datetime.now()
     for (dirpath, dirnames, filenames) in walk(path, topdown=False):
         # delete files in dirs
         for fname in filenames:
             f = join(dirpath, fname)
-            fdate = wx.DateTime().FromTimeT(stat(f).st_mtime)
-            if cdate - fdate >= wx.TimeSpan().Days(span):
+            stat_result = stat(f)
+            mtime = stat_result.st_mtime
+            fdate = datetime.datetime.fromtimestamp(mtime)
+            if cdate - fdate >= datetime.timedelta(days=span):
                 try:
                     remove(f)
                 except OSError:
@@ -48,7 +52,7 @@ def cleanup(path, span):
 
 
 def make_path(path, dt):
-    y = str(dt.GetCurrentYear())
+    y = str(datetime.datetime.now().year)
     m = "{0:02}_{1}".format(
         dt.GetMonth(),
         dt.GetMonthName(dt.GetMonth())
@@ -116,11 +120,12 @@ def create_pdf(fname, title, content):
     pdf.multi_cell(w=0, h=3, txt=content, border=0)
     # pdf.write(3, self._content)
     pdf.output(fname, 'F')
-    logger.debug(f"pdf written to {fname}")
+    logger.info(f"pdf written to {fname}")
 
 
 class PdfSaver(object):
-    def __init__(self, logbook, data_dir):
+    def __init__(self, parent, logbook, data_dir):
+        self.parent = parent
         self.logbook = logbook
         self._content = ''
         self._last_dt = wx.DateTime().Today()  # date of last saving
@@ -128,19 +133,20 @@ class PdfSaver(object):
             wx.StandardPaths.Get().GetTempDir(), '.atl-cache'
         )
         self.pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
-        pub.subscribe(self.on_new_entry, 'NewEntry')
-        pub.subscribe(self.on_timer, 'DailyTimer')
+        parent.Bind(EVT_NEW_ENTRY, self.on_new_entry)
+        pub.subscribe(self.save_and_cleanup_when_needed, 'DailyTimer')
 
-    def on_new_entry(self):
+    def on_new_entry(self, event):
+        event.Skip()
         for line in self.logbook[-1]['raw_event']:
             self._content += line + '\n'
         self._content += '\n'
-        # TODO: create temp cache file and check on startup if exists
-        #       could happen in case of app crash
+        # TODO: create temp cache file and check on startup if it exists
+        #       (could happen in case of app crash)
 
-    def on_timer(self):
-        logger.debug('on_timer')
-        dt = wx.DateTime().Today()
+    def save_and_cleanup_when_needed(self):
+        logger.debug('save_and_cleanup_when_needed')
+        dt = wx.DateTime().Now()
 
         if self._content:
             # create a daily cache file
@@ -160,7 +166,7 @@ class PdfSaver(object):
             )
         ):
             self._last_dt = wx.DateTime().Today()
-            # pepare a monthly_pdf document
+            # pepare the monthly pdf document
             self.monthly_pdf(dt)
 
         # delete files older than x days
@@ -169,8 +175,6 @@ class PdfSaver(object):
 
     def monthly_pdf(self, dt):
         logger.debug('monthly_pdf')
-        # obj.pdfsaver.monthly_pdf(wx.DateTime().Today()+wx.DateSpan(months=1))
-        # obj.pdfsaver._last_dt -= wx.DateSpan(months=1)
         dt -= wx.DateSpan(months=1)
         src_path = make_path(self.cache_dir, dt)
         pdf_file = make_monthly_filename(self.pdf_dir, '.pdf', dt)

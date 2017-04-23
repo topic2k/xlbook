@@ -17,7 +17,7 @@ args = argparser.parse_args(sys.argv[1:])
 if hasattr(sys, 'frozen') and not args.debug:
     LOGLEVEL = logging.NOTSET
 else:
-    LOGLEVEL = logging.DEBUG
+    LOGLEVEL = logging.INFO
 
 
 def get_logger():

@@ -7,6 +7,7 @@
 
 import wx
 import wx.lib.agw.aui as aui
+from pubsub import pub
 
 from ..atlevents import EVT_COMPORT_STATUS
 from ..ids import ids
@@ -34,6 +35,12 @@ def create_debug_pane(parent, aui_mgr):
     btn = wx.Button(tb, label="merge pdf")
     btn.Bind(wx.EVT_BUTTON, on_button)
     tb.AddControl(btn, "PDF merge")
+
+    def on_button(event):
+        pub.sendMessage('DailyTimer')
+    btn = wx.Button(tb, label="save pdf")
+    btn.Bind(wx.EVT_BUTTON, on_button)
+    tb.AddControl(btn, "save PDF")
 
     tb.Realize()
 

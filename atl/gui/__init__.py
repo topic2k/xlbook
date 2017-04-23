@@ -101,7 +101,7 @@ class MainFrame(wx.Frame):
         )
 
         self.logbook = []
-        self.pdfsaver = PdfSaver(self.logbook, cfg_dir)
+        self.pdfsaver = PdfSaver(self, self.logbook, cfg_dir)
 
         self.serial_queue = serial_queue = multiprocessing.Queue()
         self.event_queue = event_queue = multiprocessing.Queue()
@@ -118,8 +118,14 @@ class MainFrame(wx.Frame):
 
         self.__stop_main__ = multiprocessing.Event()
 
+        self.aui_mgr = None
         self.cfgdlg = None
+        self.dailyTimer = None
+        self.logbook_pane = None
+        self.logctrl = None
         self.serialcfg = None
+        self.tb_debug = None
+        self.tb_device = None
 
         self.create_gui()
         self.Refresh()
@@ -145,7 +151,7 @@ class MainFrame(wx.Frame):
         if not new_event:
             return
         self.logbook.append(new_event)
-        wx.PostEvent(self, NewEntryEvent())
+        wx.PostEvent(self, NewEntryEvent(item=new_event))
 
     @staticmethod
     def error():
@@ -177,6 +183,10 @@ class MainFrame(wx.Frame):
 
     def on_close(self, event):
         event.Skip()
+
+        # make sure every received logs are saved
+        self.pdfsaver.save_and_cleanup_when_needed()
+
         self.aui_mgr.UnInit()
         self.serial_proc_cmd.send("stop")
         if self.serial_proc:
@@ -277,7 +287,7 @@ class MainFrame(wx.Frame):
 
     def on_config(self, serialcfg):
         self.cfgdlg = ConfigDialog(self, serialcfg)
-        #self.cfgdlg.Bind(wx.EVT_CLOSE, self.on_config_close)
+        # self.cfgdlg.Bind(wx.EVT_CLOSE, self.on_config_close)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
         self.cfgdlg.Show()

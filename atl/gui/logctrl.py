@@ -32,10 +32,12 @@ class LogCtrl(wx.TextCtrl):
             name='Loogbook'
         )
         self.logbook = logbook
+        self._last_evt = None
         parent.Bind(EVT_NEW_ENTRY, self.on_new_entry)
 
     def on_new_entry(self, event):
-        for line in self.logbook[-1]['raw_event']:
+        event.Skip()
+        for line in event.item['raw_event']:  # self.logbook[-1]['raw_event']:
             self.append(line + '\n')
         self.append('\n')
 
