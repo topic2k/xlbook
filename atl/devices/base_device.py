@@ -13,11 +13,10 @@ from collections import OrderedDict
 import wx
 from ObjectListView import ColumnDefn
 
-from . import atlevents
-from .logger import get_logger
+from atl.atlevents import EvaluateEvent
+from ..logger import get_logger
 
-
-
+logger = get_logger()
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
 # control_chars = ''.join(c for c in all_chars if unicodedata.category(c) == 'Cc')
@@ -32,6 +31,37 @@ def remove_control_chars(s):
     return control_char_re.sub('', s)
 
 
+class GenericBase:
+    def __init__(self, event_queue, cmd_pipe):
+        self.event_queue = event_queue
+        self.cmd_pipe = cmd_pipe
+        self.codepage = 'cp850'
+        self.parent = None
+
+    def decode_text(self, text):
+        try:
+            return text.decode(self.codepage)
+        except UnicodeDecodeError:
+            self.post_app_msg(f'Decodierfehler: {repr(text)}')
+            return repr(text)
+
+    def post_new_entry(self, new_entry):
+        logger.debug("post_new_entry: " + repr(new_entry))
+        self.event_queue.put_nowait(new_entry)
+
+    def post_app_msg(self, app_msg):
+        logger.warning(f"{str(self)}: {app_msg}")
+        self.cmd_pipe.send(('on_app_message', app_msg))
+        self.reset_parser()
+
+    def reset_parser(self):
+        pass
+
+
+class GenericParser(GenericBase):
+    pass
+
+
 class GenericDeviceBase(wx.EvtHandler):
     def __str__(self):
         return 'Base Device'
@@ -39,13 +69,11 @@ class GenericDeviceBase(wx.EvtHandler):
     def __repr__(self):
         return 'Base Device'
 
-    def __init__(self, parent, event_queue):
+    def __init__(self, parent):
         super().__init__()
 
-        self.event_queue = event_queue
         self.parent = parent
         self.deviceMenu = None
-        self.logger = get_logger()
 
         self.codepage = "cp850"
         self.has_fill_service = False
@@ -73,22 +101,22 @@ class GenericDeviceBase(wx.EvtHandler):
 
         self.loglistEventFilterColumn = 0
         self.serviceFilter = None
-        self.Reset()
+        # self.Reset()
 
     def PostInit(self):
         self.columnList = [col.title for col in self.columns]
-        self.eventList = [v[0] for v in self.atlevents.itervalues()]
+        self.eventList = [v[0] for v in self.events.values()]
         self.eventList.sort()
         self.loglistFilter = self.eventList[:]
-        self.Reset()
+    #     self.Reset()
 
-    def Reset(self):
-        self.evententry = {}
-        self.raw_event = []
-        self.do_eval = self.event_start
+    # def Reset(self):
+    #     self.evententry = {}
+    #     self.raw_event = []
+    #     self.do_eval = self.event_start
 
     def Disable(self):
-        self.logger.info('Disable Device')
+        logger.info('Disable Device')
         if self.deviceMenu:
             for item in self.deviceMenu.GetMenuItems():
                 self.deviceMenu.Remove(item.GetId())
@@ -96,7 +124,7 @@ class GenericDeviceBase(wx.EvtHandler):
         # wx.PostEvent(self.parent, DeviceDisabledEvent())
 
     def Enable(self, deviceMenu=None):
-        self.logger.info('Enable Device')
+        logger.info('Enable Device')
         # self.Bind(EVT_EVALUATE, self.GetEventEntry)
         # if deviceMenu:
         #     self.deviceMenu = deviceMenu
@@ -113,19 +141,12 @@ class GenericDeviceBase(wx.EvtHandler):
         return False
         #return self.extrainfoItems
 
-    def DecodeStr(self, text):
-        try:
-            return text.decode(self.codepage)
-        except:
-            wx.PostEvent(self.parent, atlevents.AppMsgEvent(
-                text='Decodierfehler: '+repr(text)))
-            return text
 
     def GetEventEntry(self, event):
         self.Evaluate(remove_control_chars(event))
 
     def Evaluate(self, eventstring):
-        self.logger.debug('EventString: %s' % eventstring)
+        logger.debug('EventString: %s' % eventstring)
         self.FinalizeEntry()
 
     def event_start(self):
@@ -160,17 +181,6 @@ class GenericDeviceBase(wx.EvtHandler):
         # "Liste" informieren
         self.PostNewEntry(self.evententry)
 
-    def PostNewEntry(self, new_entry):
-        self.logger.debug("PostNewEntry: " + repr(new_entry))
-        #wx.PostEvent(self.parent, atlevents.NewEntryEvent(item=new_entry))
-        self.event_queue.put_nowait(new_entry)
-        self.Reset()
-
-    def PostAppMsg(self, app_msg):
-        #wx.PostEvent(self.parent, AppMsgEvent(text=app_msg))
-        self.logger.warning(f"{str(self)}: {app_msg}")
-        self.Reset()
-
     def OnBeforeReadLogFile(self, filename):
         '''
         Wird aufgerufen bevor ein Ereignisspeicher aus einer Datei geladen wird.
@@ -200,32 +210,32 @@ class GenericDeviceBase(wx.EvtHandler):
             return
         _statusbar.SetGaugeRange(size)
         self.OnBeforeReadLogFile(logfile)
-        self.logger.debug(u'OpenLog()')
+        logger.debug(u'OpenLog()')
         wx.BeginBusyCursor()
         disable_app_window = wx.WindowDisabler()
         size = 0
         ca = chr(27) + "`"
         cb = chr(27) + "a"
         # default codec: "utf16"
-        self.logger.debug(u'try with given codec: %s' % codec)
+        logger.debug(u'try with given codec: %s' % codec)
         f = codecs.open(logfile, "r", codec)
         try:
             f.readline()
         except (UnicodeError, UnicodeDecodeError):
             f.close()
-            self.logger.debug(u'try codec utf8')
+            logger.debug(u'try codec utf8')
             f = codecs.open(logfile, "r", "utf8")
             try:
                 f.readline()
             except (UnicodeError, UnicodeDecodeError):
                 f.close()
-                self.logger.debug(u'try codec latin1')
+                logger.debug(u'try codec latin1')
                 f = codecs.open(logfile, "r", "latin1")
                 try:
                     f.readline()
                 except (UnicodeError, UnicodeDecodeError):
                     f.close()
-                    self.logger.debug(u'Fehler beim lesen der Datei.')
+                    logger.debug(u'Fehler beim lesen der Datei.')
                     _statusbar.StopPulse()
                     dlg = wx.MessageDialog(self.parent,
                                            u"Fehler beim lesen der Datei.",
@@ -239,7 +249,7 @@ class GenericDeviceBase(wx.EvtHandler):
             txt = f.readline()
         except UnicodeDecodeError:
             f.close()
-            self.logger.debug(u'second try with latin1')
+            logger.debug(u'second try with latin1')
             f = codecs.open(logfile, "r", "latin1")
             txt = f.readline()
         while txt:
@@ -251,7 +261,7 @@ class GenericDeviceBase(wx.EvtHandler):
             txt = txt.replace(u'\ufeff', '')
             self.parent.FillLogbook(txt)
             #self.Evaluate(txt.strip())
-            wx.PostEvent(self, atlevents.EvaluateEvent(eventstring=txt.strip()))
+            wx.PostEvent(self, EvaluateEvent(eventstring=txt.strip()))
             _statusbar.SetGaugeValue(size)
             wx.Yield()
             try:
@@ -260,7 +270,7 @@ class GenericDeviceBase(wx.EvtHandler):
                 f.close()
                 self.parent.ClearLogbook()
                 self.Reset()
-                self.logger.debug(u'decode error while reading. Try latin1')
+                logger.debug(u'decode error while reading. Try latin1')
                 self.OpenLog(logfile, codec="latin1")
                 break
             wx.Yield()
@@ -425,7 +435,7 @@ class GenericDeviceBase(wx.EvtHandler):
         return extra_items
 
     def MG_EM_From_Entry(self, entry):
-        self.logger.debug('MG_EM_From_Entry called')
+        logger.debug('MG_EM_From_Entry called')
         if 'MG' in entry:
             mg = entry["MG"]
             if mg and isinstance(mg, basestring):
@@ -530,6 +540,3 @@ class GenericDeviceBase(wx.EvtHandler):
         )
         dlg.ShowModal()
         dlg.Destroy()
-
-
-# EOF

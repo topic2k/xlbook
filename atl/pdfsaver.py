@@ -6,11 +6,11 @@
 #
 import datetime
 import os
+import tempfile
 from os import makedirs, remove, rmdir, stat, walk
 from os.path import exists, join
 
 import fpdf
-import wx
 from pubsub import pub
 
 from .atlevents import EVT_NEW_ENTRY
@@ -53,10 +53,7 @@ def cleanup(path, span):
 
 def make_path(path, dt):
     y = str(datetime.datetime.now().year)
-    m = "{0:02}_{1}".format(
-        dt.GetMonth(),
-        dt.GetMonthName(dt.GetMonth())
-    )
+    m = "{0:02}_{1}".format(dt.month, dt.strftime('%B'))
     newpath = join(path, y, m)
     if not exists(newpath):
         makedirs(newpath)
@@ -65,8 +62,9 @@ def make_path(path, dt):
 
 def make_daily_filename(path, ext, dt):
     d1 = d2 = "{0:02}_{1}".format(
-        dt.GetDay(),
-        dt.GetWeekDayName(dt.GetWeekDay())
+        dt.day
+        ,
+        dt.strftime('%A')
     )
 
     fpath = join(make_path(path, dt), d1 + ext)
@@ -79,11 +77,8 @@ def make_daily_filename(path, ext, dt):
 
 
 def make_monthly_filename(path, ext, dt):
-    y = str(dt.GetCurrentYear())
-    m = "{0:02}_{1}".format(
-        dt.GetMonth(),
-        dt.GetMonthName(dt.GetMonth())
-    )
+    y = str(datetime.datetime.now().year)
+    m = "{0:02}_{1}".format(dt.month, dt.strftime("%B"))
     fname = join(path, y, m + ext)
 
     nr = 0
@@ -95,10 +90,10 @@ def make_monthly_filename(path, ext, dt):
 
 
 def make_filename2():
-    dt = wx.DateTime()
-    return f"{dt.GetCurrentYear()} " \
-           f"{dt.GetCurrentMonth():02} " \
-           f"{dt.GetMonthName(dt.GetCurrentMonth())}" \
+    dt = datetime.datetime.now()
+    return f"{dt.year} " \
+           f"{dt.month:02} " \
+           f"{dt.strftime('%B')}" \
            f".pdf"
 
 
@@ -128,10 +123,8 @@ class PdfSaver(object):
         self.parent = parent
         self.logbook = logbook
         self._content = ''
-        self._last_dt = wx.DateTime().Today()  # date of last saving
-        self.cache_dir = os.path.join(
-            wx.StandardPaths.Get().GetTempDir(), '.atl-cache'
-        )
+        self._last_dt = datetime.datetime.now()  # date of last saving
+        self.cache_dir = os.path.join(tempfile.gettempdir(), '.atl-cache')
         self.pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
         parent.Bind(EVT_NEW_ENTRY, self.on_new_entry)
         pub.subscribe(self.save_and_cleanup_when_needed, 'DailyTimer')
@@ -140,13 +133,12 @@ class PdfSaver(object):
         event.Skip()
         for line in self.logbook[-1]['raw_event']:
             self._content += line + '\n'
-        self._content += '\n'
         # TODO: create temp cache file and check on startup if it exists
         #       (could happen in case of app crash)
 
     def save_and_cleanup_when_needed(self):
         logger.debug('save_and_cleanup_when_needed')
-        dt = wx.DateTime().Now()
+        dt = datetime.datetime.now()
 
         if self._content:
             # create a daily cache file
@@ -159,13 +151,13 @@ class PdfSaver(object):
 
         # create a monthly pdf if we have a month(/year) change
         if (
-            dt.GetMonth() > self._last_dt.GetMonth() or
+            dt.month > self._last_dt.month or
             (
-                dt.GetYear() > self._last_dt.GetYear() and
-                dt.GetMonth() > self._last_dt.GetMonth() - 12
+                dt.year > self._last_dt.year and
+                dt.month > self._last_dt.month - 12
             )
         ):
-            self._last_dt = wx.DateTime().Today()
+            self._last_dt = datetime.datetime.now()
             # pepare the monthly pdf document
             self.monthly_pdf(dt)
 
@@ -175,9 +167,10 @@ class PdfSaver(object):
 
     def monthly_pdf(self, dt):
         logger.debug('monthly_pdf')
-        dt -= wx.DateSpan(months=1)
-        src_path = make_path(self.cache_dir, dt)
-        pdf_file = make_monthly_filename(self.pdf_dir, '.pdf', dt)
+        mdt = dt.replace(month=dt.month-1)
+
+        src_path = make_path(self.cache_dir, mdt)
+        pdf_file = make_monthly_filename(self.pdf_dir, '.pdf', mdt)
 
         files = []
         for (dirpath, dirnames, filenames) in walk(src_path):
@@ -189,7 +182,7 @@ class PdfSaver(object):
                 txt = fh.read()
                 content += txt
         title = f"Ereignisspeicher " \
-                f"{dt.GetMonthName(dt.GetMonth())} {dt.GetYear()}"
+                f"{mdt.strftime('%B')} {mdt.year}"
         create_pdf(pdf_file, title, content)
 
     def daily_pdf(self, dt):
@@ -197,8 +190,8 @@ class PdfSaver(object):
         pdf_file = make_daily_filename(self.pdf_dir, '.pdf', dt)
 
         # TODO: Sicherstellen das Ereignisse nicht auf nächste Seite überlaufen
-        date = dt - wx.DateSpan(days=1)
-        title = f'Ereignisspeicher vom {date.FormatDate()}'
+        date = dt - datetime.timedelta(days=1)
+        title = f'Ereignisspeicher vom {date.strftime("%x")}'
         create_pdf(pdf_file, title, self._content)
         self._content = ''
 
@@ -214,7 +207,7 @@ class LogPrinter(fpdf.FPDF):
             w=0,
             h=10,
             txt='Ereignisspeicher vom '
-                + wx.DateTime().Today().FormatDate(),
+                + datetime.date.today().strftime("%x"),
             border=0,
             ln=0,
             align='C',

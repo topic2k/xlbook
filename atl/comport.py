@@ -18,6 +18,10 @@ except ImportError:
     from logger import get_logger
 
 
+# ----------------------------------------------------------------------------
+# The following code is needed for pyinstaller --onefile
+# https://github.com/pyinstaller/pyinstaller/wiki/Recipe-Multiprocessing
+#
 # Module multiprocessing is organized differently in Python 3.4+
 try:
     # Python 3.4+
@@ -53,6 +57,7 @@ if sys.platform.startswith('win'):
 
     # Second override 'Popen' class with our modified version.
     forking.Popen = _Popen
+# ----------------------------------------------------------------------------
 
 
 class SerialProcess(multiprocessing.Process):
@@ -105,10 +110,6 @@ class SerialProcess(multiprocessing.Process):
     def error(self):
         self.log.warning("Something is wrong")
 
-    def stop(self):
-        self.log.info('stop serial process requested')
-        self.__stop_process__.set()
-
     def serial_read(self):
         com = self.com
         try:
@@ -125,6 +126,10 @@ class SerialProcess(multiprocessing.Process):
                 self.serial_queue.put_nowait(text)
 
     # ----- commands (executed through command pipe) -----
+
+    def stop(self):
+        self.log.info('stop serial process requested')
+        self.__stop_process__.set()
 
     def close(self):
         self.log.info('close comport requested')

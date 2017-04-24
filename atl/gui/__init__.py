@@ -19,20 +19,24 @@ from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
 from .menu import CreateMenu
-from .toolbar import create_debug_pane, create_device_pane
+from .toolbar import create_toolbar_debug, create_toolbar_device
 from .. import __app__, __copyright__, __vendor__, __version__
 from ..atlevents import ComportStatusEvent, NewEntryEvent
 from ..comport import SerialProcess
-from ..device_NF3000 import Device as Nf3000
+from ..devices import Devices
+from ..devices.device_NF3000 import Parser as Nf3000
 from ..ids import ids
 from ..logger import get_logger
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
 
-
 logger = get_logger()
 
 
+# ----------------------------------------------------------------------------
+# The following code is needed for pyinstaller --onefile
+# https://github.com/pyinstaller/pyinstaller/wiki/Recipe-Multiprocessing
+#
 # Module multiprocessing is organized differently in Python 3.4+
 try:
     # Python 3.4+
@@ -66,6 +70,25 @@ if sys.platform.startswith('win'):
 
     # Second override 'Popen' class with our modified version.
     forking.Popen = _Popen
+# ----------------------------------------------------------------------------
+
+
+def get_config_dir():
+    paths = wx.StandardPaths.Get()
+    cfg_dir = paths.GetConfigDir()
+    if (
+        not os.path.exists(cfg_dir)
+        or os.path.isfile(cfg_dir)
+    ):
+        try:
+            os.makedirs(cfg_dir, exist_ok=True)
+        except FileExistsError:
+            nr = 0
+            while os.path.exists(cfg_dir):
+                nr += 1
+                cfg_dir = f'{wpaths.GetUserConfigDir()} ({nr:02})'
+            os.makedirs(cfg_dir, exist_ok=True)
+    return cfg_dir
 
 
 class MainFrame(wx.Frame):
@@ -77,23 +100,8 @@ class MainFrame(wx.Frame):
         )
         logger.info('MainFrame init')
 
-        cfg_dir = wx.StandardPaths.Get().GetConfigDir()
-        if (
-            not os.path.exists(cfg_dir)
-            or os.path.isfile(cfg_dir)
-        ):
-            try:
-                os.makedirs(cfg_dir, exist_ok=True)
-            except FileExistsError:
-                nr = 0
-                while os.path.exists(cfg_dir):
-                    nr += 1
-                    cfg_dir = f'{wx.StandardPaths.Get().GetUserConfigDir()}' \
-                              f' ({nr:02})'
-                os.makedirs(cfg_dir, exist_ok=True)
-
-        self.app_cfg_dir = cfg_dir
-        self.app_cfg_name = os.path.join(cfg_dir, 'config')
+        self.app_cfg_dir = get_config_dir()
+        self.app_cfg_name = os.path.join(self.app_cfg_dir, 'config')
         self.app_cfg = wx.FileConfig(
             appName=__app__,
             vendorName=__vendor__,
@@ -101,7 +109,7 @@ class MainFrame(wx.Frame):
         )
 
         self.logbook = []
-        self.pdfsaver = PdfSaver(self, self.logbook, cfg_dir)
+        self.pdfsaver = PdfSaver(self, self.logbook, self.app_cfg_dir)
 
         self.serial_queue = serial_queue = multiprocessing.Queue()
         self.event_queue = event_queue = multiprocessing.Queue()
@@ -121,8 +129,10 @@ class MainFrame(wx.Frame):
         self.aui_mgr = None
         self.cfgdlg = None
         self.dailyTimer = None
-        self.logbook_pane = None
         self.logctrl = None
+        self.logctrl_pane = None
+        self.loglist = None
+        self.loglist_pane = None
         self.serialcfg = None
         self.tb_debug = None
         self.tb_device = None
@@ -135,7 +145,8 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self.on_pre_config)
 
         self.load_serial_config()
-        self.parser_proc_cmd.send(('set_device', Nf3000))
+        self.device = Devices(self)
+        self.parser_proc_cmd.send(('set_device', self.device.get_parser()))
         self.serial_proc_cmd.send('get_status')
 
     def main(self, event):
@@ -154,7 +165,7 @@ class MainFrame(wx.Frame):
         wx.PostEvent(self, NewEntryEvent(item=new_event))
 
     @staticmethod
-    def error():
+    def error(*args):
         logger.warning("Something is wrong")
 
     def check_cmd_pipe(self, cmd_pipe):
@@ -172,18 +183,19 @@ class MainFrame(wx.Frame):
                     # cmd is a function
                     func = cmd
             else:
-                func = getattr(self, cmd, self.error)
+                func = getattr(self, cmd)
             if func:
                 func(*args)
 
+    def device_cmd(self, cmd, *args):
+        print("DEVICE COMMAND:", cmd, args)
+
     def on_comport_status(self, status):
         logger.info("on_comport_status")
-        logger.info(f"comport is open? {status}")
+        logger.info(f"is comport open? {status}")
         wx.PostEvent(self, ComportStatusEvent(status=status))
 
     def on_close(self, event):
-        event.Skip()
-
         # make sure every received logs are saved
         self.pdfsaver.save_and_cleanup_when_needed()
 
@@ -201,6 +213,7 @@ class MainFrame(wx.Frame):
 
         self.serial_queue.close()
         self.serial_queue.join_thread()
+        event.Skip()
 
     def init_timer(self):
         """ Start timer for PDF save. """
@@ -254,32 +267,34 @@ class MainFrame(wx.Frame):
             .Floatable(False)
             .Center()
         )
-        self.logbook_pane = self.aui_mgr.AddPane(
+        self.logctrl_pane = self.aui_mgr.AddPane(
             window=self.logctrl,
             arg1=pane_info,
         )
-        # aui_mgr.Update()
 
-        # def create_loglist_pane():
-        #     loglist = Loglist(self)
-        #     self.aui_mgr.AddPane(
-        #         window=loglist,
-        #         arg1=aui.AuiPaneInfo()
-        #             .Caption('Ereignisliste')
-        #             .Name('EreignislistePane')
-        #             .CaptionVisible(True)
-        #             .Floatable(True)
-        #             #.NotebookControl(0)
-        #             # .CenterPane()
-        #         ,
-        #         target=self.lb
-        #     )
-        #     self.aui_mgr.Update()
+        self.loglist = Loglist(self)
+        pane_info = (
+            aui.AuiPaneInfo()
+            .Caption('Ereignisliste')
+            .Name('EreignislistePane')
+            .CaptionVisible(True)
+            .Floatable(True)
+            # .NotebookControl(0)
+            .Center()
+        )
+        self.loglist_pane = self.aui_mgr.AddPane(
+            window=self.loglist,
+            arg1=pane_info,
+        )
 
-        self.tb_debug = create_debug_pane(self, aui_mgr)
-        self.tb_device = create_device_pane(self, aui_mgr)
+        self.tb_debug = create_toolbar_debug(self, aui_mgr)
+        self.tb_device = create_toolbar_device(self, aui_mgr)
         aui_mgr.Update()
         CreateMenu(self)
+
+    @staticmethod
+    def on_app_message(msg):
+        print("APP-MESSAGE: ", msg)
 
     def on_pre_config(self, event):
         if not self.cfgdlg:
@@ -287,7 +302,6 @@ class MainFrame(wx.Frame):
 
     def on_config(self, serialcfg):
         self.cfgdlg = ConfigDialog(self, serialcfg)
-        # self.cfgdlg.Bind(wx.EVT_CLOSE, self.on_config_close)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
         self.cfgdlg.Show()
@@ -328,3 +342,7 @@ class MainFrame(wx.Frame):
         self.app_cfg.WriteBool('xonxoff', serialcfg['xonxoff'])
         self.app_cfg.Flush()
 
+    def set_device(self, device):
+        # disable current device
+        self.device.disable()
+        self.parser_proc_cmd.send(('set_device', Nf3000))

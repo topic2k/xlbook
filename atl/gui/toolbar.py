@@ -16,7 +16,7 @@ from ..logger import get_logger
 logger = get_logger()
 
 
-def create_debug_pane(parent, aui_mgr):
+def create_toolbar_debug(parent, aui_mgr):
     tb = aui.AuiToolBar(
         parent,
         ids.ID_PANE_DEBUG,
@@ -58,11 +58,7 @@ def create_debug_pane(parent, aui_mgr):
     return tb
 
 
-class DevicePane(aui.AuiToolBar):
-    pass
-
-
-def create_device_pane(parent, aui_mgr):
+def create_toolbar_device(parent, aui_mgr):
     tb = aui.AuiToolBar(
         parent,
         ids.ID_PANE_DEVICE,
@@ -70,7 +66,7 @@ def create_device_pane(parent, aui_mgr):
     )
     tb.SetName(u"Toolbar_Device")
 
-    btn = add_comport_onoff(parent, tb)
+    btn = tool_comport_onoff(parent, tb)
     tb.AddControl(btn, "Comport On Off")
     tb.Realize()
 
@@ -88,7 +84,7 @@ def create_device_pane(parent, aui_mgr):
     return tb
 
 
-def add_comport_onoff(parent, tb):
+def tool_comport_onoff(parent, tb):
     def on_checkbox(event):
         parent.serial_proc_cmd.send(("set_status", event.IsChecked()))
 

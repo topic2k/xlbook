@@ -10,7 +10,7 @@ import multiprocessing
 import os
 import sys
 
-from atl.cli import argparser
+from .cli import argparser
 
 
 args = argparser.parse_args(sys.argv[1:])

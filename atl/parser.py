@@ -14,6 +14,10 @@ import threading
 from .logger import get_logger
 
 
+# ----------------------------------------------------------------------------
+# The following code is needed for pyinstaller --onefile
+# https://github.com/pyinstaller/pyinstaller/wiki/Recipe-Multiprocessing
+#
 # Module multiprocessing is organized differently in Python 3.4+
 try:
     # Python 3.4+
@@ -47,6 +51,7 @@ if sys.platform.startswith('win'):
 
     # Second override 'Popen' class with our modified version.
     forking.Popen = _Popen
+# ----------------------------------------------------------------------------
 
 
 class ParserProcess(multiprocessing.Process):
@@ -60,9 +65,11 @@ class ParserProcess(multiprocessing.Process):
         self.event_queue = event_queue
         self.device = None
         self.buffer = ''
+        self.__stop_process__ = None
+        self.logger = None
 
     def run(self):
-        self.log = log = get_logger()
+        self.logger = log = get_logger()
         log.info(f'running parser process with PID {self.pid}')
 
         self.__stop_process__ = multiprocessing.Event()
@@ -79,32 +86,40 @@ class ParserProcess(multiprocessing.Process):
 
     def check_cmd_pipe(self):
         if self.cmd_pipe.poll():
-            args = []
             cmd = self.cmd_pipe.recv()
             if isinstance(cmd, (list, tuple)):
-                cmd, args = cmd[0], cmd[1:]
-            if callable(cmd):
-                if type(cmd) == type:
-                    # cmd is a class
-                    self.device = cmd()
-                    self.device.prt()
-                else:
-                    # cmd is a function
-                    func = cmd
-            else:
+                func, args = cmd[0], cmd[1:]
+            elif isinstance(cmd, str):
                 func = getattr(self, cmd, self.error)
-            func(*args)
+                func()
+                return
+            else:
+                return
+            if callable(func):
+                if type(func) == type:
+                    # func is a class
+                    pass
+                else:
+                    # func is a function
+                    func(*args)
+            else:
+                func = getattr(self, func, None)
+                if func:
+                    func(*args)
+                else:
+                    self.error()
 
-    def error(self):
-        self.log.warning("Something is wrong")
+    def error(self, *args):
+        self.logger.warning("Something is wrong")
 
     def stop(self):
-        self.log.info('stop parser process requested')
+        self.logger.info('stop parser process requested')
         self.__stop_process__.set()
 
     def parser(self):
         serqueue = self.serial_queue
         device = self.device
+        logger = self.logger
         if not device or serqueue.empty():
             return
 
@@ -113,24 +128,21 @@ class ParserProcess(multiprocessing.Process):
             return
 
         buffer = self.buffer
-        text = device.DecodeStr(text)
+        text = device.decode_text(text)
         buffer += text
         pos = buffer.find('\n')
         while pos != -1:
             line = buffer[:pos]
             buffer = buffer[pos + 1:]
             pos = buffer.find('\n')
-            self.log.debug(line)
-            device.GetEventEntry(line)
+            logger.debug(line)
+            device.parse_line(line)
         self.buffer = buffer
 
     # ----- commands (executed through command pipe) -----
 
     def set_device(self, device):
-        if self.device:
-            self.device.Disable()
-        self.device = device(None, self.event_queue)
-        self.device.Enable()
+        self.device = device(self.event_queue, self.cmd_pipe)
 
 
 class ParserThread(threading.Thread):
@@ -144,9 +156,11 @@ class ParserThread(threading.Thread):
         self.device = None
         self.__stop_parser = threading.Event()
         self.buffer = ''
+        self.logger = get_logger()
 
     def run(self):
         serqueue = self.queue
+        logger = self.logger
         logger.info('running parser thread')
         __stop_parser = self.__stop_parser
 
@@ -165,12 +179,12 @@ class ParserThread(threading.Thread):
                 line = self.buffer[:pos]
                 self.buffer = self.buffer[pos + 1:]
                 pos = self.buffer.find('\n')
-                logger.debug(line)
+                self.logger.debug(line)
                 self.device.GetEventEntry(line)
         logger.info('parser thread ended')
 
     def stop(self):
-        logger.info('stop parser thread requested')
+        self.logger.info('stop parser thread requested')
         self.__stop_parser.set()
 
     def set_device(self, device):
