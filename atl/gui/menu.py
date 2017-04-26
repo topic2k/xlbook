@@ -4,25 +4,24 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import logging
 import wx
 
-from ..logger import get_logger
-from .. import ids
-
-logger = get_logger()
+from .. import logger
+from ..ids import ids
 
 
-def CreateMenu(parent):
-    mnuBar = wx.MenuBar()
+def create_menu(parent):
+    menubar = wx.MenuBar()
 
-    # mnuBar.Append(CreateFileMenu(), u'&Datei')
-    # mnuBar.Append(CreateEditMenu(), u'&Bearbeiten')
-    # mnuBar.Append(CreateViewMenu(), u'&Ansicht')
-    mnuBar.Append(CreateToolsMenu(), u'&Tools')
-    # mnuBar.Append(CreateDeviceMenu(parent), u'Anla&ge')
-    # mnuBar.Append(CreateHelpMenu(), u'&Hilfe')
-    parent.SetMenuBar(mnuBar)
+    # menubar.Append(CreateFileMenu(), u'&Datei')
+    # menubar.Append(CreateEditMenu(), u'&Bearbeiten')
+    # menubar.Append(CreateViewMenu(), u'&Ansicht')
+    menubar.Append(create_menu_tools(), u'&Tools')
+    menubar.Append(create_menu_device(parent), u'Anla&ge')
+    # menubar.Append(CreateHelpMenu(), u'&Hilfe')
+    parent.SetMenuBar(menubar)
+
 
 def CreateFileMenu():
     submenu = wx.Menu()
@@ -50,7 +49,8 @@ def CreateFileMenu():
     mnu.AppendSeparator()
     mnu.Append(wx.ID_CLOSE, u"Beenden", u"Programm beenden")
     return mnu
-    
+
+
 def CreateEditMenu():
     mnu = wx.Menu()
     mnu.Append(ids.ID_FILL_SERVICE, u"&Wartungstabelle ausfüllen...", u"Wartungstabelle ausfüllen")
@@ -71,6 +71,7 @@ def CreateEditMenu():
     mnu.Append(ids.ID_SEARCH_PREV, u'Rückwärts weitersuchen\tShift-F3')
     #mnu.Append(wx.NewId(), u'Ersetzen\tStrg+H')
     return mnu
+
 
 def CreateViewMenu():
     submenu = wx.Menu()
@@ -94,20 +95,29 @@ def CreateViewMenu():
     mnu.Enable(ids.ID_MN_COLUMNS_SERVICE, False)
     return mnu
 
-def CreateToolsMenu():
+
+def create_menu_tools():
     mnu = wx.Menu()
-    # mnu.Append(ids.ID_ACCUCALC, u"Akkurechner", u"Akkurechner")
-    # mnu.AppendSeparator()
-    mnu.Append(wx.ID_PREFERENCES, u"Einstellun&gen", u"Einstellungen-Dialog öffnen")
-    # if ids.DEBUG:
+    mnu.Append(
+        id=ids.ID_ACCUCALC,
+        item='Akkurechner',
+        helpString='Akkurechner'
+    )
+    mnu.AppendSeparator()
+    mnu.Append(
+        wx.ID_PREFERENCES, 'Einstellun&gen', 'Einstellungen-Dialog öffnen'
+    )
+    # if logger.LOGLEVEL in (logging.DEBUG, logging.INFO):
     #     mnu.AppendSeparator()
-    #     mnu.Append(ids.ID_PYCRUST, u"PyCrust", u"Python Shell")
-    #     mnu.Append(ids.ID_WIT, u"WidgetInspectionTool", u"Baumstruktur der GUI")
+    #     mnu.Append(ids.ID_PYCRUST, 'PyCrust', 'Python Shell')
+    #     mnu.Append(ids.WIT, 'WidgetInspectionTool', 'Baumstruktur der GUI')
     return mnu
 
-def CreateDeviceMenu(parent):
-    mn = parent.deviceMenu = wx.Menu()
+
+def create_menu_device(parent):
+    mn = parent.device_menu = wx.Menu()
     return mn
+
 
 def CreateHelpMenu():
     mnu = wx.Menu()

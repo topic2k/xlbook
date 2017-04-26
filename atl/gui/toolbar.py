@@ -7,29 +7,51 @@
 
 import wx
 import wx.lib.agw.aui as aui
-from pubsub import pub
-
+from wx.adv import DatePickerCtrl, DP_DROPDOWN
+from xlrd.formatting import excel_default_palette_b8
+from .colourchoice import ColourChoice
 from ..atlevents import EVT_COMPORT_STATUS
 from ..ids import ids
-from ..logger import get_logger
 from ..images import get_bitmap
+from ..logger import get_logger
 
 logger = get_logger()
 
 
 def create_toolbar_debug(parent, aui_mgr):
     tb = aui.AuiToolBar(
-        parent,
-        ids.ID_TB_DEBUG,
+        parent=parent,
+        id=ids.ID_TB_DEBUG,
         agwStyle=aui.AUI_TB_OVERFLOW
     )
     tb.SetName('Toolbar_Debug')
 
     def on_button(event):
+        event.Skip()
         wx.GetApp().ShowInspectionTool()
-    btn = wx.Button(tb, label='WIT')
-    btn.Bind(wx.EVT_BUTTON, on_button)
-    tb.AddControl(control=btn, label='Widget Inspection Tool')
+    tb.Bind(wx.EVT_TOOL, on_button, id=ids.ID_WIT)
+
+    hlpbtn = wx.ContextHelpButton(tb, id=wx.ID_CONTEXT_HELP)
+
+    tb.AddSimpleTool(
+        tool_id=ids.ID_PYCRUST,
+        label='PyCrust',
+        bitmap=get_bitmap('PyCrust.ico'),
+        short_help_string='PyCrust'
+    )
+    tb.AddSimpleTool(
+        tool_id=ids.ID_WIT,
+        label='Widget Inspection Tool',
+        bitmap=get_bitmap('WIT'),
+        short_help_string='Widget Inspection Tool'
+    )
+    tb.AddSimpleTool(
+        tool_id=ids.ID_TEST,
+        label='Test',
+        bitmap=get_bitmap('wizard-256.png'),
+        short_help_string='Test'
+    )
+    tb.AddControl(control=hlpbtn, label='Hilfe-Button')
 
     tb.Realize()
     aui_mgr.AddPane(
@@ -41,15 +63,15 @@ def create_toolbar_debug(parent, aui_mgr):
         ToolbarPane().
         Gripper(True).
         CloseButton(False).
-        Floatable(False)
+        Floatable(True)
     )
     return tb
 
 
 def create_toolbar_device(parent, aui_mgr):
     tb = aui.AuiToolBar(
-        parent,
-        ids.ID_TB_DEVICE,
+        parent=parent,
+        id=ids.ID_TB_DEVICE,
         agwStyle=aui.AUI_TB_OVERFLOW
     )
     tb.SetName('Toolbar_Device')
@@ -102,15 +124,15 @@ def create_toolbar_device(parent, aui_mgr):
         ToolbarPane().
         Gripper(True).
         CloseButton(False).
-        Floatable(False)
+        Floatable(True)
     )
     return tb
 
 
 def create_toolbar_logbook(parent, aui_mgr):
     tb = aui.AuiToolBar(
-        parent,
-        ids.ID_TB_LOGBOOK,
+        parent=parent,
+        id=ids.ID_TB_LOGBOOK,
         agwStyle=aui.AUI_TB_OVERFLOW
     )
     tb.SetName('Toolbar_Logbook')
@@ -122,17 +144,24 @@ def create_toolbar_logbook(parent, aui_mgr):
         short_help_string='Ereignisspeicher/-Liste löschen',
     )
     tb.AddSimpleTool(
-        tool_id=ids.ID_OPEN_LOGFILE,
+        tool_id=ids.ID_OPEN_LOG,
         label='Ereignisspeicher laden...',
         bitmap=get_bitmap('document_open.png'),
         short_help_string='Ereignisspeicher laden...',
     )
     tb.AddSimpleTool(
-        tool_id=ids.ID_SAVE_LOGFILE,
-        bitmap=get_bitmap('document_save_as.png'),
-        short_help_string='Logbuch speichern...',
-        label='Logbuch speichern...',
+        tool_id=ids.ID_SAVE_LOG,
+        label='Ereignisspeicher sichern',
+        bitmap=get_bitmap('document_save.png'),
+        short_help_string='Ereignisspeicher sichern'
     )
+    tool = tb.AddSimpleTool(
+        tool_id=ids.ID_SAVE_AS_LOG,
+        bitmap=get_bitmap('document_save_as.png'),
+        short_help_string='Ereignisspeicher sichern als...',
+        label='Ereignisspeicher sichern als...',
+    )
+    tool.SetHasDropDown(True)
 
     tb.Realize()
     aui_mgr.AddPane(
@@ -144,6 +173,195 @@ def create_toolbar_logbook(parent, aui_mgr):
         ToolbarPane().
         Gripper(True).
         CloseButton(False).
-        Floatable(False)
+        Floatable(True)
     )
     return tb
+
+
+def create_toolbar_service(parent, aui_mgr):
+    tb = aui.AuiToolBar(
+        parent=parent,
+        id=ids.ID_TB_SERVICE,
+        agwStyle=aui.AUI_TB_OVERFLOW
+    )
+    tb.SetName('Toolbar_Service')
+
+    items = [repr(item) for item in excel_default_palette_b8]
+    row_colour = ColourChoice(
+        parent=tb,
+        id=ids.ID_MG_COLOUR,
+        choices=items,
+        size=(50, 24),
+        name='ServiceMGColor'
+    )
+    row_colour.SetToolTip(wx.ToolTip('Farbe für MG-Markierung'))
+    row_colour.SetValue(items[0])
+
+    tool = tb.AddSimpleTool(
+        tool_id=ids.ID_NEW_SHEET,
+        label='Neue Tabelle',
+        bitmap=get_bitmap('empty.png'),
+        short_help_string='Neue Tabelle'
+    )
+    tool.SetHasDropDown(True)
+    tb.AddSimpleTool(
+        tool_id=ids.ID_LOAD_SERVICE,
+        label='Tabelle laden...',
+        bitmap=get_bitmap('document_open.png'),
+        short_help_string='Tabelle laden...'
+    )
+    tb.AddSimpleTool(
+        tool_id=ids.ID_CLOSE_SERVICE,
+        label='Tabelle schließen',
+        bitmap=get_bitmap('fileclose.png'),
+        short_help_string='Tabelle schließen'
+    )
+    tb.AddSimpleTool(
+        tool_id=ids.ID_SAVE_SERVICE,
+        label='Tabelle speichern',
+        bitmap=get_bitmap('document_save.png'),
+        short_help_string='Tabelle speichern'
+    )
+    tool = tb.AddSimpleTool(
+        tool_id=ids.ID_SAVE_AS_SERVICE,
+        label='Tabelle speichern als...',
+        bitmap=get_bitmap('document_save_as.png'),
+        short_help_string='Tabelle speichern als...'
+    )
+    tool.SetHasDropDown(True)
+    tb.AddSeparator()
+    tb.AddSimpleTool(
+        tool_id=ids.ID_FILL_SERVICE,
+        label='Wartungstabelle ausfüllen...',
+        bitmap=get_bitmap('Spreadsheet.png'),
+        short_help_string='Wartungstabelle ausfüllen...'
+    )
+    tb.AddSeparator()
+    tb.AddControl(control=row_colour, label='Farbe für MG-Markierung')
+    tb.AddSimpleTool(
+        tool_id=ids.ID_COLOURIZE_MG,
+        label='MG farblich markieren',
+        bitmap=get_bitmap('table_colored_rows.png'),
+        short_help_string='MG farblich markieren'
+    )
+
+    tb.Realize()
+    aui_mgr.AddPane(
+        tb,
+        aui.AuiPaneInfo().
+        Name('Pane_Service').
+        Caption('Service').
+        Top().
+        ToolbarPane().
+        Gripper(True).
+        CloseButton(False).
+        Floatable(True)
+    )
+    return tb
+
+
+def create_toolbar_search(parent, aui_mgr):
+    tb = aui.AuiToolBar(
+        parent=parent,
+        id=ids.ID_TB_SEARCH,
+        agwStyle=aui.AUI_TB_OVERFLOW
+    )
+    tb.SetName('Toolbar_Search')
+
+    ctrl = wx.TextCtrl(
+        parent=tb,
+        id=ids.ID_SEARCH_STRING,
+        style=wx.TE_PROCESS_ENTER,
+        size=(200, -1),
+        name='SearchString'
+    )
+
+    tb.AddSimpleTool(
+        tool_id=ids.ID_SEARCH_DLG,
+        label='Suchen-Dialog',
+        bitmap=get_bitmap('search_field.png'),
+        short_help_string='Suchen-Dialog'
+    )
+    tb.AddSeparator()
+    tb.AddSimpleTool(
+        tool_id=ids.ID_SEARCH_NEXT,
+        label='Suche vorwärts',
+        bitmap=get_bitmap('search_plus.png'),
+        short_help_string='Suche vorwärts'
+    )
+    tb.AddSimpleTool(
+        tool_id=ids.ID_SEARCH_PREV,
+        label='Suche rückwärts',
+        bitmap=get_bitmap('search_minus.png'),
+        short_help_string='Suche rückwärts'
+    )
+    tb.AddControl(control=ctrl, label='SuchString')
+
+    tb.Realize()
+    aui_mgr.AddPane(
+        tb,
+        aui.AuiPaneInfo().
+        Name('Pane_Search').
+        Caption('Search').
+        Top().Row(1).
+        ToolbarPane().
+        Gripper(True).
+        CloseButton(False).
+        Floatable(True)
+    )
+    return tb
+
+
+def create_toolbar_tools(parent, aui_mgr):
+    tb = aui.AuiToolBar(
+        parent=parent,
+        id=ids.ID_TB_TOOLS,
+        agwStyle=aui.AUI_TB_OVERFLOW
+    )
+    tb.SetName('Toolbar_Tools')
+
+    ctrl = DatePickerCtrl(
+        parent=tb,
+        id=ids.ID_SERVICE_DATE,
+        style=DP_DROPDOWN,
+        name='ServiceCalendar'
+    )
+    ctrl.SetToolTip(wx.ToolTip('Datum der (PVO-)Prüfung'))
+
+    tb.AddControl(control=ctrl, label='Datum der Prüfung')
+    tb.AddSimpleTool(
+        tool_id=ids.ID_CHECKLIST,
+        label='Prüfliste erstellen...',
+        bitmap=get_bitmap('to_do_list_cheked_all.png'),
+        short_help_string='Prüfliste erstellen...'
+    )
+    tb.AddSeparator()
+    tb.AddSimpleTool(
+        tool_id=ids.ID_ACCUCALC,
+        label='Akku-Rechner',
+        bitmap=get_bitmap('calculator.png'),
+        short_help_string='Akku-Rechner'
+    )
+    tb.AddSeparator()
+    tb.AddSimpleTool(
+        tool_id=ids.ID_EMAIL,
+        label='Hinweise versenden',
+        bitmap=get_bitmap('email_attach.png'),
+        short_help_string='Inhalt der Hinweise-Seite an Entwickler senden'
+    )
+
+
+    tb.Realize()
+    aui_mgr.AddPane(
+        tb,
+        aui.AuiPaneInfo().
+        Name('Pane_Tools').
+        Caption('Tools').
+        Top().Row(1).
+        ToolbarPane().
+        Gripper(True).
+        CloseButton(False).
+        Floatable(True)
+    )
+    return tb
+

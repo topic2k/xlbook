@@ -5,3 +5,4 @@ fpdf==1.7.2
 pypiwin32==220
 pyserial==3.3
 wx==3.0.3
+xlrd==1.0.0

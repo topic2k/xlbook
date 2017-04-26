@@ -41,22 +41,23 @@ class Devices(dict):
     def get_parser(self):
         return self.current.parser
 
-    def enable(self, dvc_menu=None):
+    def enable(self, menubar=None):
         if self.current:
-            self.current.Enable(dvc_menu)
+            self.current.Enable(menubar)
 
     def disable(self):
         if self.current:
             self.current.disable()
 
-    def activate(self, device, dvc_menu=None):
+    def activate(self, device, menubar=None):
         """
         Set current Device. Disable previous device and enable the new.
         
         :param device: The device to set as current device
         :type device: str, Device
-        :param dvc_menu: optional menu with device dependend menues
-        :type dvc_menu: wx.Menu
+        :param menubar: Menubar where optional menu with device dependend 
+                        menues should be added to
+        :type menubar: wx.Menu
         """
         if self.current:
             self.disable()
@@ -64,7 +65,7 @@ class Devices(dict):
             self.current = self[device]
         else:
             self.current = device
-        self.enable(dvc_menu=dvc_menu)
+        self.enable(menubar=menubar)
 
     def get_columns(self):
         return self.current.columns

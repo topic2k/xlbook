@@ -5,10 +5,6 @@
 # All Rights Reserved.
 #
 
-#from .main import ATLogger
-
-# __all__ = ['ATLogger']
-
 __app__ = 'ATLogger'
 __author__ = 'Torsten Pieper'
 __vendor__ = 'ALARM-TEC GmbH'

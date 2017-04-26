@@ -8,10 +8,9 @@
 import wx
 from wx.lib.mixins.inspection import InspectableApp
 
-from .gui import MainFrame
+#from .gui import MainFrame
 from .logger import get_logger
 
-__all__ = ['ATLogger', 'MainFrame']
 logger = get_logger()
 
 

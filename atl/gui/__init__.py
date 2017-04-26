@@ -18,11 +18,14 @@ from .config_dialog import ConfigDialog
 from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
-from .menu import CreateMenu
+from .menu import create_menu
 from .toolbar import (
     create_toolbar_debug,
     create_toolbar_device,
     create_toolbar_logbook,
+    create_toolbar_service,
+    create_toolbar_search,
+    create_toolbar_tools,
 )
 from .. import __app__, __copyright__, __vendor__, __version__
 from ..atlevents import ComportStatusEvent, NewEntryEvent
@@ -42,14 +45,10 @@ logger = get_logger()
 # https://github.com/pyinstaller/pyinstaller/wiki/Recipe-Multiprocessing
 #
 # Module multiprocessing is organized differently in Python 3.4+
-try:
-    # Python 3.4+
-    if sys.platform.startswith('win'):
-        import multiprocessing.popen_spawn_win32 as forking
-    else:
-        import multiprocessing.popen_fork as forking
-except ImportError:
-    import multiprocessing.forking as forking
+if sys.platform.startswith('win'):
+    import multiprocessing.popen_spawn_win32 as forking
+else:
+    import multiprocessing.popen_fork as forking
 
 if sys.platform.startswith('win'):
     # First define a modified version of Popen.
@@ -58,7 +57,7 @@ if sys.platform.startswith('win'):
             if hasattr(sys, 'frozen'):
                 # We have to set original _MEIPASS2 value from sys._MEIPASS
                 # to get --onefile mode working.
-                os.putenv('_MEIPASS2', sys._MEIPASS)
+                os.putenv('_MEIPASS2', getattr(sys, '_MEIPASS'))
             try:
                 super(_Popen, self).__init__(*args, **kw)
             finally:
@@ -90,7 +89,7 @@ def get_config_dir():
             nr = 0
             while os.path.exists(cfg_dir):
                 nr += 1
-                cfg_dir = f'{wpaths.GetUserConfigDir()} ({nr:02})'
+                cfg_dir = f'{paths.GetUserConfigDir()} ({nr:02})'
             os.makedirs(cfg_dir, exist_ok=True)
     return cfg_dir
 
@@ -140,6 +139,10 @@ class MainFrame(wx.Frame):
         self.serialcfg = None
         self.tb_debug = None
         self.tb_device = None
+        self.tb_logbook = None
+        self.tb_search = None
+        self.tb_service = None
+        self.tb_tools = None
 
         self.device = Devices(self)
         self.create_gui()
@@ -171,7 +174,7 @@ class MainFrame(wx.Frame):
         wx.PostEvent(self, NewEntryEvent(item=new_event))
 
     @staticmethod
-    def error(*args):
+    def error():
         logger.warning("Something is wrong")
 
     def check_cmd_pipe(self, cmd_pipe):
@@ -193,7 +196,8 @@ class MainFrame(wx.Frame):
             if func:
                 func(*args)
 
-    def device_cmd(self, cmd, *args):
+    @staticmethod
+    def device_cmd(cmd, *args):
         print("DEVICE COMMAND:", cmd, args)
 
     def on_comport_status(self, status):
@@ -253,6 +257,7 @@ class MainFrame(wx.Frame):
 
     def create_gui(self):
         logger.debug("create_gui")
+        create_menu(self)
 
         self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
@@ -294,16 +299,19 @@ class MainFrame(wx.Frame):
         )
 
         self.tb_device = create_toolbar_device(self, aui_mgr)
-        self.tb_debug = create_toolbar_debug(self, aui_mgr)
         self.tb_logbook = create_toolbar_logbook(self, aui_mgr)
+        self.tb_service = create_toolbar_service(self, aui_mgr)
+        self.tb_debug = create_toolbar_debug(self, aui_mgr)
+        self.tb_search = create_toolbar_search(self, aui_mgr)
+        self.tb_tools = create_toolbar_tools(self, aui_mgr)
         aui_mgr.Update()
-        CreateMenu(self)
 
     @staticmethod
     def on_app_message(msg):
         print("APP-MESSAGE: ", msg)
 
     def on_pre_config(self, event):
+        event.Skip()
         if not self.cfgdlg:
             self.serial_proc_cmd.send(('get_config', 'on_config'))
 
@@ -353,3 +361,5 @@ class MainFrame(wx.Frame):
         # disable current device
         self.device.disable()
         self.parser_proc_cmd.send(('set_device', Nf3000))
+        self.device.enable(self.device_menu)
+        str(device)
