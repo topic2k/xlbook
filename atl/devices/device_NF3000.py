@@ -28,19 +28,11 @@ DEVICE_EVENTS = {
     #     Alarm von Backup-Modul
     #     Alarmverzögerung verändert
     #     Empfindlichkeit/Typ verändert
-    #     Erstes fehlendes Element
     #     Gestörte Messwerte
-    #     Inkomp. für synchronisierten Puls
-    #     Inkompatibler oder fehlerhafter Melder
-    #     Melder ersetzt
+    #     Inkomp. für synchronisierten Puls
     #     Modul Netzteil-Störung
     #     Name Ringelement geändert
     #     Neue Gruppenzuweisung
-    #     Neues Ringelement ENTFERNT
-    #     Neues Ringelement HINZUGEFÜGT
-    #     Störung Leitung
-    #     Störung Löschanlage
-    #     SYSTEM-STÖRUNG
     #     Technischer Alarm
     #     TEST de-aktiviert
     # ^^^^  'mögliche weitere Meldungen Variante 2 (nicht getestet)?:'
@@ -49,7 +41,6 @@ DEVICE_EVENTS = {
     # '* ALARM *  Virtueller Eingang' : ('* ALARM *  Virtueller Eingang', False),
     # 'Abschalten Virtueller Ausgang' : ('Abschalten Virtueller Ausgang', False),
     # 'Abschalten Virtueller Eingang' : ('Abschalten Virtueller Eingang', False),
-    # 'Abschaltung: Brandfall-Steuerungen' : ('Abschaltung: Brandfall-Steuerungen', False),
     # 'ALLGEMEINE STÖRUNGEN' : ('ALLGEMEINE STÖRUNGEN', False),
     # 'ANDERE EREIGNISSE' : ('ANDERE EREIGNISSE', False),
     # 'AUX Virt. Eingang setzten' : ('AUX Virt. Eingang setzten', False),
@@ -58,7 +49,6 @@ DEVICE_EVENTS = {
     # 'BEDINGTES RÜCKSETZEN' : ('BEDINGTES RÜCKSETZEN', False),
     # 'Einschalten Virtueller Ausgang' : ('Einschalten Virtueller Ausgang', False),
     # 'Einschalten Virtueller Eingang' : ('Einschalten Virtueller Eingang', False),
-    # 'Einschaltung: Brandfall-Steuerungen' : ('Einschaltung: Brandfall-Steuerungen', False),
     # 'EVAKUIERUNG' : ('EVAKUIERUNG', False),
     # 'Fehler Sektorzuweisung, Zentrale' : ('Fehler Sektorzuweisung, Zentrale', False),
     # 'Fehlerhafter CPU-Befehl' : ('Fehlerhafter CPU-Befehl', False),
@@ -72,7 +62,6 @@ DEVICE_EVENTS = {
     # 'ID²net Störung Unterbrechung/Kurzschluss' : ('ID²net Störung Unterbrechung/Kurzschluss', False),
     # 'ID²net: Fehler beim Start des Netzwerks' : ('ID²net: Fehler beim Start des Netzwerks', False),
     # 'ID²net: FEHLER FLASH Checksumme' : ('ID²net: FEHLER FLASH Checksumme', False),
-    # 'ID²net: Fehler Verbindung Kanal 2' : ('ID²net: Fehler Verbindung Kanal 2', False),
     # 'ID²net: Netzwerkplatine nicht vorhanden' : ('ID²net: Netzwerkplatine nicht vorhanden', False),
     # 'Inkomp.Zentralen/Netzwerkgr.-Kombination' : ('Inkomp.Zentralen/Netzwerkgr.-Kombination', False),
     # 'Inkompatibele LIB-Platine eingebaut' : ('Inkompatibele LIB-Platine eingebaut', False),
@@ -83,51 +72,41 @@ DEVICE_EVENTS = {
     # 'LIB-Platine nicht vorhanden' : ('LIB-Platine nicht vorhanden', False),
     # 'NAME GEÄNDERT' : ('NAME GEÄNDERT', False),
     # 'NETZWERKFUNKTION AUFGEHOBEN' : ('NETZWERKFUNKTION AUFGEHOBEN', False),
-    # 'NEUSTART-AKUSTIK' : ('NEUSTART-AKUSTIK', False),
     # 'NOTREDUNDANZ-SAMMELALARM AKTIVIERT' : ('NOTREDUNDANZ-SAMMELALARM AKTIVIERT', False),
     # 'PROGRAMMIERUNG NETZWERK: GEÄNDERT' : ('PROGRAMMIERUNG NETZWERK: GEÄNDERT', False),
     # 'RS232 KOMMUNIKATION UNTERBROCHEN' : ('RS232 KOMMUNIKATION UNTERBROCHEN', False),
     # 'RS232 KOMMUNIKATION WIEDERAUFGENOMMEN' : ('RS232 KOMMUNIKATION WIEDERAUFGENOMMEN', False),
-    # 'Schnittstelle Löschen AB' : ('Schnittstelle Löschen AB', False),
-    # 'Schnittstelle Löschen AN' : ('Schnittstelle Löschen AN', False),
     # 'Schreibfehler FLASH-Speicher E-LIB' : ('Schreibfehler FLASH-Speicher E-LIB', False),
     # 'Signalgeber auf "SOFORT" gesetzt' : ('Signalgeber auf "SOFORT" gesetzt', False),
     # 'Signalgeber auf "VERZÖGERT" gesetzt' : ('Signalgeber auf "VERZÖGERT" gesetzt', False),
     # 'START/ENDE TEST' : ('START/ENDE TEST', False),
-    # 'STEUERMATRIX: EINTRAG AUFGEHOBEN' : ('STEUERMATRIX: EINTRAG AUFGEHOBEN', False),
     # 'Störung CPU-ROM' : ('Störung CPU-ROM', False),
-    # 'Störung Datenbertragung zur E-LIB' : ('Störung Datenübertragung zur E-LIB', False),
+    # 'Störung Datenübertragung zur E-LIB' : ('Störung Datenübertragung zur E-LIB', False),
     # 'Störung Spannung ID²net Node' : ('Störung Spannung ID²net Node', False),
-    # 'Störung Übertragungsweg zum Netzteil' : ('Störung Übertragungsweg zum Netzteil', False),
     # 'STÖRUNG, Virtueller Eingang' : ('STÖRUNG, Virtueller Eingang', False),
     # 'Störung: AKUSTIK-RELAIS' : ('Störung: AKUSTIK-RELAIS', False),
     # 'Störung: ALARM-RELAIS' : ('Störung: ALARM-RELAIS', False),
     # 'Störung: CPU.Watchdog war aktiv (COP)' : ('Störung: CPU.Watchdog war aktiv (COP)', False),
-    # 'Störung: CPU.Watchdog war aktiv' : ('Störung: CPU.Watchdog war aktiv', False),
-    # 'Störung: Notstromversorgung' : ('Störung: Notstromversorgung', False),
     # 'STÖRUNG: RINGENDE (B)' : ('STÖRUNG: RINGENDE (B)', False),
     # 'Störung: RS232-Fremd' : ('Störung: RS232-Fremd', False),
     # 'Störung: STÖRUNGS-RELAIS' : ('Störung: STÖRUNGS-RELAIS', False),
     # 'Störung: Watchdog-Timer' : ('Störung: Watchdog-Timer', False),
-    # 'Störung: Übertragungspegel' : ('Störung: Übertragungspegel', False),
     # 'STÖRUNGEN KATEGORIE 2' : ('STÖRUNGEN KATEGORIE 2', False),
-    # 'Taste blockiert' : ('Taste blockiert', False),
     # 'TEST Aktivierung Virtueller Ausgang' : ('TEST Aktivierung Virtueller Ausgang', False),
     # 'TEST de-aktiviert: AE-Akustik' : ('TEST de-aktiviert: AE-Akustik', False),
     # 'TEST de-aktiviert: Relais' : ('TEST de-aktiviert: Relais', False),
     # 'TEST de-aktiviert: ÜE' : ('TEST de-aktiviert: ÜE', False),
     # 'TEST Deaktivierung Virtueller Ausg.' : ('TEST Deaktivierung Virtueller Ausg.', False),
     # 'TEST DURCH ANDERE ZENTR.,GRUPPE' : ('TEST DURCH ANDERE ZENTR.,GRUPPE', False),
-    # 'Test gesamte Alarmgeber, Ring' : ('Test gesamte Alarmgeber, Ring', False),
     # 'Uhr eingestellt nach dem Jahr 2099' : ('Uhr eingestellt nach dem Jahr 2099', False),
     # 'VAP Anst. gestört, Virt. Ausg.' : ('VAP Anst. gestört, Virt. Ausg.', False),
     # 'VAP Störung, Virtueller Ausg.' : ('VAP Störung, Virtueller Ausg.', False),
     # 'VORALARM, Virt. Eingang' : ('VORALARM, Virt. Eingang', False),
     # 'Watchdog fehlerhaft' : ('Watchdog fehlerhaft', False),
     # 'Wieder unter Alarm Virtueller Eing.' : ('Wieder unter Alarm Virtueller Eing.', False),
-    # 'Wieder über Störung, Virtueller Eing.' : ('Wieder über Störung, Virtueller Eing.', False),
+    # 'Wieder über Störung, Virtueller Eing.' : ('Wieder über Störung, Virtueller Eing.', False),
     # 'ZENTRALE NOCH NICHT KONFIGURIERT **' : ('ZENTRALE NOCH NICHT KONFIGURIERT **', False),
-    # 'ÜE-Rückmeldung gestört' : ('ÜE-Rückmeldung gestört', False),
+    # 'ÜE-Rückmeldung gestört' : ('ÜE-Rückmeldung gestört', False),
     # ^^^^  'mögliche weitere Meldungen Variante 1 (nicht getestet)?'
 
     # ------------  Bekannte Meldungen  ------------
@@ -216,6 +195,7 @@ DEVICE_EVENTS = {
     'Einschaltung: ÜE': ('Einschaltung ÜE', False),
     'Element wieder unter ALARMWERT': ('Element wieder unter ALARMWERT', True, 'parsing_stage4'),
     'Element wieder über Störungswert': ('Element wieder über Störungswert', True, 'parsing_stage4'),
+    'Element/Test: Event-Test': ('Element/Test: Event-Test', True, 'parsing_stage4'),
     'Erdschluß': ('Erdschluß', False),
     'Erkundung': ('Erkundung', False),
     'Erstes fehlendes Element': ('Erstes fehlendes Element', True, 'parsing_stage4'),
@@ -247,14 +227,16 @@ DEVICE_EVENTS = {
     'Kurzschluß: ÜE-Ausgang 4': ('Kurzschluß: ÜE-Ausgang 4', False),
     'Löschanlage ausgelöst': ('Löschanlage ausgelöst', True, 'parsing_stage5'),
     'Melder ABGESCHALTET': ('Melder abgeschaltet', True, 'parsing_stage4'),
+    'Melder ersetzt': ('Melder ersetzt', True, 'parsing_stage4'),
     'Melder wieder EINGESCHALTET': ('Melder eingeschaltet', True, 'parsing_stage4'),
     'Melderanzahl der Gruppe fehlerhaft': ('Melderanzahl einer Gruppe fehlerhaft', False),
     'Meldernummerzuweisung fehlerhaft': ('Meldernummerzuweisung fehlerhaft', False),
     'Meldertest über Zentrale: FEHLER': ('Meldertest Fehler', True, 'parsing_stage4'),
     'MODUL NICHT ABGESCHLOSSEN/STÖRUNG': ('Störung Element', True, 'parsing_stage4'),
-    'Neues Ringelement HINZUGEFÜGT': ('Neues Ringelement hinzugefügt', False),
+    'Neues Ringelement HINZUGEFÜGT': ('Neues Ringelement hinzugefügt', True, 'parsing_stage4'),
+    'Neues Ringelement ENTFERNT': ('Neues Ringelement entfernt', True, 'parsing_stage4'),
     'NEUSTART-AKUSTIK': ('Neustart Akustik', False),
-    'Niedrige Spannung Akk': ('niedrige Akkuspannung', False),
+    'Niedrige Spannung Akku': ('niedrige Akkuspannung', False),
     'Niedrige Spannung externes Netzteil': ('Niedrige Spannung externes Netzteil', False),
     'PASSWORT-MISSBRAUCH': ('Passwort-Missbrauch', False),
     'PROZESSOR-NEUSTART': ('Prozessor-Neustart', False),
@@ -300,12 +282,13 @@ DEVICE_EVENTS = {
     'Schnittstelle Löschen AB': ('Schnittstelle Löschen AB', False),
     'Schnittstelle Löschen AN': ('Schnittstelle Löschen AN', False),
     'STEUERMATRIX: EINTRAG HINZUGEFÜGT': ('Steuermatrix: Eintrag hinzugefügt', False),
+    'STEUERMATRIX: EINTRAG AUFGEHOBEN': ('Steuermatrix: Eintrag aufgehoben', False),
     'STEUERVERKNÜPFUNG: GRUPPE AUFGEHOBEN': ('Steuerverknüpfung: Gruppe aufgehoben', False),
     'STEUERVERKNÜPFUNG: GRUPPE HINZUGEFÜGT': ('Steuerverknüpfung: Gruppe hinzugefügt', False),
-    'Störung Akk': ('Akkustoerung', False),
+    'Störung Akku': ('Akkustoerung', False),
     'Störung Ausgang Aux. 1': ('Störung Ausgang Aux. 1', False),
     'Störung Ausgang Aux. 2': ('Störung Ausgang Aux. 2', False),
-    'Störung Leitung Löschanlage': ('Störung Leitung Löschanlage', False),
+    'Störung Leitung': ('Störung Leitung', False),
     'Störung Löschanlage': ('Störung Löschanlage', False),
     'Störung Netzteil: AUX-Spannung zu hoch': ('Störung Netzteil: AUX-Spannung zu hoch', False),
     'Störung Ringleitungstreibermodul': ('Störung Ringleitungstreibermodul', True, 'parsing_stage4'),
@@ -462,7 +445,10 @@ class Parser(GenericParser):
         Parse a received line. Depending of the stage of parsing,
         the corresponding method will be called (stored in self.parse)
         """
-        if not eventstring.strip():
+        eventstring = eventstring.strip().replace('\x05', '')
+        eventstring = eventstring.replace('\x1ba', '')
+        eventstring = eventstring.replace('\x1b`', '')
+        if not eventstring:
             self.post_new_entry(dict(raw_event=('',)))
             return
         logger.debug(f'self.parse = {self.parse.__name__}')
@@ -475,7 +461,8 @@ class Parser(GenericParser):
             self.parse = self.vdu_menu
         elif inputstr.startswith('->'):
             self.parse = self.parsing_stage1
-            self.parsing_stage1(inputstr[2:].strip())
+            if inputstr[2:].strip():
+                self.parsing_stage1(inputstr[2:].strip())
         elif (
             inputstr.startswith('NOTIFIER NF3000          Version')
             or inputstr.startswith('3 = Ringelement:')
@@ -501,7 +488,7 @@ class Parser(GenericParser):
             try:
                 self.evententry['Event'] = DEVICE_EVENTS[event][0]
             except KeyError:
-                self.post_app_msg(f'Unbekannte Meldung: {event} ||| {repr(inputstr)}')
+                self.post_app_msg(f'Unbekannte Meldung: {repr(event)} ||| {repr(inputstr)}')
             else:
                 if self.evententry['ValueEvent']:
                     if event.startswith('AUSDRUCK:'):
@@ -548,7 +535,8 @@ class Parser(GenericParser):
                 try:
                     self.evententry['Event'] = DEVICE_EVENTS[event][0]
                 except KeyError:
-                    self.parsing_stage1(inputstr)
+                    if inputstr:
+                        self.parsing_stage1(inputstr)
                 else:
                     if self.evententry['MeG']:
                         self.evententry['MG'] = self.evententry['MeG']
@@ -590,7 +578,8 @@ class Parser(GenericParser):
             logger.debug('parsing_stage6: match pattern 0: {repr(mtch.groupdict())}')
             self.evententry.update(mtch.groupdict())
             self.post_event()
-            self.parsing_stage1(inputstr)
+            if inputstr:
+                self.parsing_stage1(inputstr)
             return
 
         mtch = PATTERN[2].match(inputstr)
@@ -703,7 +692,8 @@ class Parser(GenericParser):
         # VDU-Menü... <- folgende Zeilen überspringen
         if inputstr.startswith('->'):
             self.reset_parser()
-            self.parsing_stage1(inputstr[2:].strip())
+            if inputstr[2:].strip():
+                self.parsing_stage1(inputstr[2:].strip())
 
     def post_event(self):
         logger.debug('post_event()')
@@ -774,9 +764,9 @@ class Device(GenericDeviceBase):
             ColumnDefn('Wochentag', valueGetter='Wochentag', width=40,
                        minimumWidth=40),
             ColumnDefn('Datum', valueGetter='Datum', width=50,
-                       minimumWidth=40, stringConverter="%x"),
+                       minimumWidth=40),  # , stringConverter="%x"),
             ColumnDefn('Uhrzeit', valueGetter='Uhrzeit', width=50,
-                       minimumWidth=40, stringConverter=wxTime2String,
+                       minimumWidth=40,  # stringConverter=wxTime2String,
                        # sortFunc=sortByTime
                        ),
             ColumnDefn('Ereignis', valueGetter='Event', width=140,
