@@ -16,11 +16,17 @@ number will then automatically be assigned on module import.
 from wx import ID_HIGHEST
 
 __all__ = [
-    "ID_SAVE_TIMER",
-    "ID_PANE_DEBUG",
-    "ID_PANE_DEVICE",
-    "ID_WIT",
-    "ID_MN_CONFIG"
+    'ID_CLEAR_LOG',
+    'ID_LOGGING_ON_OFF',
+    'ID_MN_CONFIG',
+    'ID_MN_CONFIG',
+    'ID_OPEN_LOGFILE',
+    'ID_SAVE_LOGFILE',
+    'ID_SAVE_TIMER',
+    'ID_TB_DEBUG',
+    'ID_TB_DEVICE',
+    'ID_TB_LOGBOOK',
+    'ID_WIT',
 ]
 
 

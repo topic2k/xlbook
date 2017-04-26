@@ -19,7 +19,11 @@ from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
 from .menu import CreateMenu
-from .toolbar import create_toolbar_debug, create_toolbar_device
+from .toolbar import (
+    create_toolbar_debug,
+    create_toolbar_device,
+    create_toolbar_logbook,
+)
 from .. import __app__, __copyright__, __vendor__, __version__
 from ..atlevents import ComportStatusEvent, NewEntryEvent
 from ..comport import SerialProcess
@@ -137,15 +141,15 @@ class MainFrame(wx.Frame):
         self.tb_debug = None
         self.tb_device = None
 
+        self.device = Devices(self)
         self.create_gui()
         self.Refresh()
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.main)
-        self.Bind(wx.EVT_MENU, self.on_pre_config)
+        self.Bind(wx.EVT_MENU, self.on_pre_config, id=ids.ID_MN_CONFIG)
 
         self.load_serial_config()
-        self.device = Devices(self)
         self.loglist.SetColumns(self.device.get_columns())
         self.parser_proc_cmd.send(('set_device', self.device.get_parser()))
         self.serial_proc_cmd.send('get_status')
@@ -289,8 +293,9 @@ class MainFrame(wx.Frame):
             arg1=pane_info,
         )
 
-        self.tb_debug = create_toolbar_debug(self, aui_mgr)
         self.tb_device = create_toolbar_device(self, aui_mgr)
+        self.tb_debug = create_toolbar_debug(self, aui_mgr)
+        self.tb_logbook = create_toolbar_logbook(self, aui_mgr)
         aui_mgr.Update()
         CreateMenu(self)
 
