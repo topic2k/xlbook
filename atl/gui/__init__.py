@@ -146,6 +146,7 @@ class MainFrame(wx.Frame):
 
         self.load_serial_config()
         self.device = Devices(self)
+        self.loglist.SetColumns(self.device.get_columns())
         self.parser_proc_cmd.send(('set_device', self.device.get_parser()))
         self.serial_proc_cmd.send('get_status')
 
@@ -154,6 +155,7 @@ class MainFrame(wx.Frame):
         self.check_cmd_pipe(self.serial_proc_cmd)
         self.check_cmd_pipe(self.parser_proc_cmd)
         self.check_event_queue()
+        event.RequestMore()
 
     def check_event_queue(self):
         if self.event_queue.empty():
