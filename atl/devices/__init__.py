@@ -25,6 +25,7 @@ class Devices(dict):
         super(Devices, self).__init__()
         self.current = None
 
+        device = 'NF 300-5000'
         for dev in dev_modules:
             logger.debug(f'setup device: {str(dev)}')
             device = dev(parent)
@@ -32,10 +33,10 @@ class Devices(dict):
             self.update({str(device): device})
         self.activate(device)
 
-    def keys(self):
-        l = list(dict.keys(self))
-        l.sort(key=str.lower)
-        return l
+    # def keys(self):
+    #     l = list(dict.keys(self))
+    #     l.sort(key=str.lower)
+    #     return l
 
     def get_parser(self):
         return self.current.parser
@@ -65,39 +66,41 @@ class Devices(dict):
             self.current = device
         self.enable(dvc_menu=dvc_menu)
 
-    def GetCurrentDevice(self):
-        return self.current
-
-    def GetCurrentDeviceStr(self):
-        return str(self.current)
-
-    def DecodeStr(self, text):
-        return self.current.DecodeStr(text)
-
-    @property
-    def has_fill_service(self):
-        return self.current.has_fill_service
-
-    @property
-    def has_reviewer_report(self):
-        return self.current.has_reviewer_report
-
-    @property
-    def has_seriell_support(self):
-        return self.current.has_seriell_support
-
-    @property
-    def can_create_servicefile(self):
-        return self.current.can_create_servicefile
-
-    def OpenLog(self, logfile, codec='utf16'):
-        self.current.OpenLog(logfile, codec)
-
-    def CreateServiceFile(self, *args, **kw):
-        return self.current.CreateServiceFile(*args, **kw)
-
-    def FillServiceFile(self, *args, **kw):
-        return self.current.FillServiceFile(*args, **kw)
-
-    def ReviewerReport(self, *args, **kw):
-        return self.current.ReviewerReport(*args, **kw)
+    def get_columns(self):
+        return self.current.columns
+    # def GetCurrentDevice(self):
+    #     return self.current
+    #
+    # def GetCurrentDeviceStr(self):
+    #     return str(self.current)
+    #
+    # def DecodeStr(self, text):
+    #     return self.current.DecodeStr(text)
+    #
+    # @property
+    # def has_fill_service(self):
+    #     return self.current.has_fill_service
+    #
+    # @property
+    # def has_reviewer_report(self):
+    #     return self.current.has_reviewer_report
+    #
+    # @property
+    # def has_seriell_support(self):
+    #     return self.current.has_seriell_support
+    #
+    # @property
+    # def can_create_servicefile(self):
+    #     return self.current.can_create_servicefile
+    #
+    # def OpenLog(self, logfile, codec='utf16'):
+    #     self.current.OpenLog(logfile, codec)
+    #
+    # def CreateServiceFile(self, *args, **kw):
+    #     return self.current.CreateServiceFile(*args, **kw)
+    #
+    # def FillServiceFile(self, *args, **kw):
+    #     return self.current.FillServiceFile(*args, **kw)
+    #
+    # def ReviewerReport(self, *args, **kw):
+    #     return self.current.ReviewerReport(*args, **kw)
