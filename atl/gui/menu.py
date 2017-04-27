@@ -5,22 +5,22 @@
 # All Rights Reserved.
 #
 import logging
+
+import sys
 import wx
 
 from .. import logger
 from ..ids import ids
 
 
-def create_menu(parent):
+def get_menubar():
     menubar = wx.MenuBar()
-
-    # menubar.Append(CreateFileMenu(), u'&Datei')
-    # menubar.Append(CreateEditMenu(), u'&Bearbeiten')
-    # menubar.Append(CreateViewMenu(), u'&Ansicht')
-    menubar.Append(create_menu_tools(), u'&Tools')
-    menubar.Append(create_menu_device(parent), u'Anla&ge')
-    # menubar.Append(CreateHelpMenu(), u'&Hilfe')
-    parent.SetMenuBar(menubar)
+    # menubar.Append(CreateFileMenu(), '&Datei')
+    # menubar.Append(CreateEditMenu(), '&Bearbeiten')
+    # menubar.Append(CreateViewMenu(), '&Ansicht')
+    menubar.Append(get_menu_tools(), '&Tools')
+    menubar.Append(get_menu_help(), '&Hilfe')
+    return menubar
 
 
 def CreateFileMenu():
@@ -96,7 +96,7 @@ def CreateViewMenu():
     return mnu
 
 
-def create_menu_tools():
+def get_menu_tools():
     mnu = wx.Menu()
     mnu.Append(
         id=ids.ID_ACCUCALC,
@@ -105,7 +105,9 @@ def create_menu_tools():
     )
     mnu.AppendSeparator()
     mnu.Append(
-        wx.ID_PREFERENCES, 'Einstellun&gen', 'Einstellungen-Dialog öffnen'
+        id=ids.ID_CONFIG,
+        item='Einstellun&gen',
+        helpString='Einstellungen-Dialog öffnen'
     )
     # if logger.LOGLEVEL in (logging.DEBUG, logging.INFO):
     #     mnu.AppendSeparator()
@@ -114,17 +116,32 @@ def create_menu_tools():
     return mnu
 
 
-def create_menu_device(parent):
-    mn = parent.device_menu = wx.Menu()
-    return mn
-
-
-def CreateHelpMenu():
+def get_menu_help():
     mnu = wx.Menu()
-    mnu.Append(wx.ID_HELP, u"&Hilfe", u"Anleitung für das Programm.")
-    mnu.Append(ids.ID_EMAIL, u"Inhalt von Hinweise an Entwickler senden", u"Inhalt von Hinweise an Entwickler senden")
-    mnu.Append(ids.ID_HISTORY, u"&Änderungsgeschichte", u"Die Geschichte des Programmes.")
-    if hasattr(ids.sys, 'frozen'):
-        mnu.Append(ids.ID_APPUPDATE, u"Auf &Aktualisierung prüfen", u"Prüfen, ob es eine neue Programmversion gibt.")
-    mnu.Append(wx.ID_ABOUT, u"&Über", u"Informationen über das Programm.")
+    mnu.Append(
+        id=wx.ID_HELP,
+        item='&Hilfe',
+        helpString='Anleitung für das Programm.'
+    )
+    mnu.Append(
+        id=ids.ID_EMAIL,
+        item='Inhalt von Hinweise an Entwickler senden',
+        helpString='Inhalt von Hinweise an Entwickler senden'
+    )
+    mnu.Append(
+        id=ids.ID_HISTORY,
+        item='&Änderungsgeschichte',
+        helpString='Die Geschichte des Programmes.'
+    )
+    if hasattr(sys, 'frozen'):
+        mnu.Append(
+            id=ids.ID_APPUPDATE,
+            item='Auf &Aktualisierung prüfen',
+            helpString='Prüfen, ob es eine neue Programmversion gibt.'
+        )
+    mnu.Append(
+        id=wx.ID_ABOUT,
+        item='&Über',
+        helpString='Informationen über das Programm.'
+    )
     return mnu

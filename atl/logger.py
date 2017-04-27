@@ -14,10 +14,12 @@ from .cli import argparser
 
 
 args = argparser.parse_args(sys.argv[1:])
-if hasattr(sys, 'frozen') and not args.debug:
-    LOGLEVEL = logging.NOTSET
-else:
+if args.debug:
+    LOGLEVEL = logging.DEBUG
+elif args.verbose:
     LOGLEVEL = logging.INFO
+else:
+    LOGLEVEL = logging.NOTSET
 
 
 def get_logger():

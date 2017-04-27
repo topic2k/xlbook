@@ -18,7 +18,7 @@ from .config_dialog import ConfigDialog
 from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
-from .menu import create_menu
+from .menu import get_menubar
 from .toolbar import (
     create_toolbar_debug,
     create_toolbar_device,
@@ -31,7 +31,6 @@ from .. import __app__, __copyright__, __vendor__, __version__
 from ..atlevents import ComportStatusEvent, NewEntryEvent
 from ..comport import SerialProcess
 from ..devices import Devices
-from ..devices.device_NF3000 import Parser as Nf3000
 from ..ids import ids
 from ..logger import get_logger
 from ..parser import ParserProcess
@@ -95,7 +94,7 @@ def get_config_dir():
 
 
 class MainFrame(wx.Frame):
-    def __init__(self):
+    def __init__(self, cli_args):
         super().__init__(
             parent=None,
             title=f"{__app__} {__version__} {__copyright__}",
@@ -103,6 +102,7 @@ class MainFrame(wx.Frame):
         )
         logger.info('MainFrame init')
 
+        self.cli_args = cli_args
         self.app_cfg_dir = get_config_dir()
         self.app_cfg_name = os.path.join(self.app_cfg_dir, 'config')
         self.app_cfg = wx.FileConfig(
@@ -112,7 +112,9 @@ class MainFrame(wx.Frame):
         )
 
         self.logbook = []
-        self.pdfsaver = PdfSaver(self, self.logbook, self.app_cfg_dir)
+        if cli_args.pdf:
+            self.pdfsaver = PdfSaver(self, self.logbook, self.app_cfg_dir)
+            wx.CallAfter(self.init_timer)
 
         self.serial_queue = serial_queue = multiprocessing.Queue()
         self.event_queue = event_queue = multiprocessing.Queue()
@@ -144,18 +146,17 @@ class MainFrame(wx.Frame):
         self.tb_service = None
         self.tb_tools = None
 
+        self.SetMenuBar(get_menubar())
         self.device = Devices(self)
         self.create_gui()
         self.Refresh()
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.main)
-        self.Bind(wx.EVT_MENU, self.on_pre_config, id=ids.ID_MN_CONFIG)
+        self.Bind(wx.EVT_MENU, self.on_pre_config, id=ids.ID_CONFIG)
 
         self.load_serial_config()
-        self.loglist.SetColumns(self.device.get_columns())
-        self.parser_proc_cmd.send(('set_device', self.device.get_parser()))
-        self.serial_proc_cmd.send('get_status')
+        self.set_device(self.device[0])
 
     def main(self, event):
         """ will be called on idle """
@@ -194,7 +195,7 @@ class MainFrame(wx.Frame):
             else:
                 func = getattr(self, cmd)
             if func:
-                func(*args)
+                wx.CallAfter(func, *args)
 
     @staticmethod
     def device_cmd(cmd, *args):
@@ -207,7 +208,8 @@ class MainFrame(wx.Frame):
 
     def on_close(self, event):
         # make sure every received logs are saved
-        self.pdfsaver.save_and_cleanup_when_needed()
+        if self.cli_args.pdf:
+            self.pdfsaver.save_and_cleanup_when_needed()
 
         self.aui_mgr.UnInit()
         self.serial_proc_cmd.send("stop")
@@ -230,34 +232,34 @@ class MainFrame(wx.Frame):
         logger.debug("init save timer")
         self.dailyTimer = wx.Timer(self, id=ids.ID_SAVE_TIMER)
         # call the timer method on each timer event...
-        self.Bind(wx.EVT_TIMER, self.on_timer)
+        self.Bind(wx.EVT_TIMER, self.on_timer) #, id=ids.ID_SAVE_TIMER)
         # and on start of the app.
         self.on_timer(self.dailyTimer)
 
     def on_timer(self, event=None):
         """
         Will be called from timer event and on first start.
-        On each call calculate the time till 00:00 and start
+        On each call, calculate the time till 00:00 and start
         a timer with that value as intervall.
         """
         logger.debug("on timer")
-        if event and event.GetId() == ids.ID_SAVE_TIMER:
-            if isinstance(event, wx.TimerEvent):
-                pub.sendMessage('DailyTimer')
-            ms = (
-                # alle x Sekunden
-                wx.TimeSpan().Seconds(30)
+        if not event:  # and event.GetId():  # == ids.ID_SAVE_TIMER:
+            return
+        if isinstance(event, wx.TimerEvent):
+            pub.sendMessage('DailyTimer')
+        span = (
+            # alle x Sekunden
+            wx.TimeSpan().Seconds(5)
 
-                # Täglich um 00:00 Uhr
-                # wx.DateTime().Today()
-                # + wx.DateSpan(days=1)
-                # - wx.DateTime().Now()
-            )
-            self.dailyTimer.Start(ms.GetMilliseconds(), wx.TIMER_ONE_SHOT)
+            # Täglich um 00:00 Uhr
+            # wx.DateTime().Today()
+            # + wx.DateSpan(days=1)
+            # - wx.DateTime().Now()
+        )
+        self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
     def create_gui(self):
         logger.debug("create_gui")
-        create_menu(self)
 
         self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
@@ -313,9 +315,11 @@ class MainFrame(wx.Frame):
     def on_pre_config(self, event):
         event.Skip()
         if not self.cfgdlg:
-            self.serial_proc_cmd.send(('get_config', 'on_config'))
+            #self.serial_proc_cmd.send(('get_config', 'on_config'))
+            self.on_config(None)
 
     def on_config(self, serialcfg):
+        serialcfg = {'baudrate': 9600, 'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'xonxoff': False, 'dsrdtr': False, 'rtscts': False, 'timeout': None, 'write_timeout': None, 'inter_byte_timeout': None, 'port': 'COM6'}
         self.cfgdlg = ConfigDialog(self, serialcfg)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
@@ -358,8 +362,8 @@ class MainFrame(wx.Frame):
         self.app_cfg.Flush()
 
     def set_device(self, device):
-        # disable current device
-        self.device.disable()
-        self.parser_proc_cmd.send(('set_device', Nf3000))
-        self.device.enable(self.device_menu)
-        str(device)
+        dev = self.device
+        dev.activate(device)
+        self.loglist.SetColumns(dev.get_columns())
+        self.parser_proc_cmd.send(('set_device', dev.get_parser()))
+        self.serial_proc_cmd.send('get_status')

@@ -43,6 +43,7 @@ class ConfigDialog(wx.Dialog):
             select=True,
             imageId=-1
         )
+
         self.page_comport = ComPortPage(self.book, serialcfg)
         self.book.AddPage(
             self.page_comport,
@@ -79,6 +80,7 @@ class ConfigDialog(wx.Dialog):
         self.SetMinSize((650, 460))
         self.SetSize((650, 460))
         self.CenterOnParent()
+
 
 class BasePage(wx.Panel):
     def __init__(self, parent):
@@ -250,14 +252,15 @@ class GeneralPage(BasePage):
 
 class SerialConfig(wx.Panel):
     def __init__(self, parent, serialcfg):
+        super().__init__(parent)
         self.serialcfg = serialcfg
         self.parent = parent
-        wx.Panel.__init__(self, parent)
         self.__create_controls()
         self.__do_layout()
         self.__set_values()
 
     def __create_controls(self):
+        logger.debug("Creating Property Grid")
         self.prop = pg.PropertyGrid(self, style=pg.PG_SPLITTER_AUTO_CENTER)
         add = self.prop.Append
         add(pg.PropertyCategory("Basics"))

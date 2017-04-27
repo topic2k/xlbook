@@ -14,4 +14,15 @@ argparser.add_argument(
     '--debug',
     action='store_true',
 )
+argparser.add_argument(
+    '-v',
+    '--verbose',
+    action='store_true',
+)
+argparser.add_argument(
+    '-p',
+    '--create-pdf',
+    dest='pdf',
+    action='store_true',
+)
 

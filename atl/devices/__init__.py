@@ -16,7 +16,16 @@ from .device_NF3000 import Device as Nf3000
 # from .device_integral_log import Device as IntegralLog
 
 logger = get_logger()
-dev_modules = [Nf3000, ]  # Nf30, IQ8csv, Complex, Comfire, ABIcsv, IntegralRevi, IntegralLog]
+dev_modules = [
+    # ABIcsv,
+    # Comfire,
+    # Complex,
+    # IntegralLog,
+    # IntegralRevi,
+    # IQ8csv,
+    # Nf30,
+    Nf3000,
+]
 # dev_modules.sort()
 
 
@@ -25,56 +34,38 @@ class Devices(dict):
         super(Devices, self).__init__()
         self.current = None
 
-        device = 'NF 300-5000'
         for dev in dev_modules:
             logger.debug(f'setup device: {str(dev)}')
             device = dev(parent)
-            device.PostInit()
+            device.post_init()
             self.update({str(device): device})
-        self.activate(device)
 
-    # def keys(self):
-    #     l = list(dict.keys(self))
-    #     l.sort(key=str.lower)
-    #     return l
+    def __getitem__(self, item):
+        if isinstance(item, str):
+            return self.get(item)
+        return self.get(list(self.keys())[item])
 
     def get_parser(self):
         return self.current.parser
 
-    def enable(self, menubar=None):
-        if self.current:
-            self.current.Enable(menubar)
-
-    def disable(self):
-        if self.current:
-            self.current.disable()
-
-    def activate(self, device, menubar=None):
+    def activate(self, device):
         """
         Set current Device. Disable previous device and enable the new.
         
         :param device: The device to set as current device
         :type device: str, Device
-        :param menubar: Menubar where optional menu with device dependend 
-                        menues should be added to
-        :type menubar: wx.Menu
         """
         if self.current:
-            self.disable()
+            self.current.disable()
         if isinstance(device, str):
             self.current = self[device]
         else:
             self.current = device
-        self.enable(menubar=menubar)
+        self.current.enable()
 
     def get_columns(self):
         return self.current.columns
-    # def GetCurrentDevice(self):
-    #     return self.current
-    #
-    # def GetCurrentDeviceStr(self):
-    #     return str(self.current)
-    #
+
     # def DecodeStr(self, text):
     #     return self.current.DecodeStr(text)
     #

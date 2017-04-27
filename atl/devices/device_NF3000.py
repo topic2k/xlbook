@@ -14,6 +14,7 @@ from atl import atlevents
 # import atl.gui as gui
 # import atl.gui.dialogs as dialogs
 # import atl.excel as excel
+from ..ids import ids
 from .base_device import GenericDeviceBase, GenericParser
 import adodbapi
 import wx.lib.agw.ultimatelistctrl as ulc
@@ -22,6 +23,129 @@ from atl.logger import get_logger
 from ObjectListView import ColumnDefn
 
 logger = get_logger()
+
+COLUMNS = [
+    ColumnDefn(
+        title='LogNr',
+        valueGetter='LogNr',
+        width=80,
+        minimumWidth=40
+    ),
+    ColumnDefn(
+        title='Wochentag',
+        valueGetter='Wochentag',
+        width=40,
+        minimumWidth=40
+    ),
+    ColumnDefn(
+        title='Datum',
+        valueGetter='Datum',
+        width=50,
+        minimumWidth=40,
+        # stringConverter="%x"
+    ),
+    ColumnDefn(
+        title='Uhrzeit',
+        valueGetter='Uhrzeit',
+        width=50,
+        minimumWidth=40,
+        # stringConverter=wxTime2String,
+        # sortFunc=sortByTime
+    ),
+    ColumnDefn(
+        title='Ereignis',
+        valueGetter='Event',
+        width=140,
+        minimumWidth=40
+    ),
+    ColumnDefn(
+        title='MG',
+        valueGetter='MG',
+        width=40,
+        minimumWidth=40,
+        align='center'
+    ),
+    ColumnDefn(
+        title='EM',
+        valueGetter='EM',
+        width=40,
+        minimumWidth=40,
+        align='center'
+    ),
+    ColumnDefn(
+        title='Typ',
+        valueGetter='Typ',
+        width=50,
+        minimumWidth=40,
+        align='center'
+    ),
+    ColumnDefn(
+        title='HWTyp',
+        valueGetter='HWTyp',
+        width=40,
+        minimumWidth=40,
+        align='center'
+    ),
+    ColumnDefn(
+        title='Ring',
+        valueGetter='Loop',
+        width=40,
+        minimumWidth=40,
+        align='center'
+    ),
+    ColumnDefn(
+        title='Adresse',
+        valueGetter='Adr',
+        width=40,
+        minimumWidth=40,
+        align='center'
+    ),
+    ColumnDefn(
+        title='Gruppentext',
+        valueGetter='MGText',
+        width=140,
+        minimumWidth=40
+    ),
+    ColumnDefn(
+        title='Meldertext',
+        valueGetter='EMText',
+        width=140,
+        minimumWidth=40
+    ),
+    ColumnDefn(
+        title='Meßwert',
+        valueGetter='MW',
+        width=40,
+        minimumWidth=40,
+        align='center'
+    ),
+    ColumnDefn(
+        title='HZ/UZ',
+        valueGetter='Node',
+        width=40,
+        minimumWidth=40
+    ),
+    ColumnDefn(
+        'HZ/UZ-Nr',
+        valueGetter='NodeNr',
+        width=40,
+        minimumWidth=40,
+        align='center'
+    ),
+    ColumnDefn(
+        title='HZ/UZ-Text',
+        valueGetter='NodeText',
+        width=80,
+        minimumWidth=40
+    ),
+    ColumnDefn(
+        title='zusätzliche Infos',
+        valueGetter='Info',
+        width=100,
+        minimumWidth=40,
+        # font=wx.SystemSettings_GetFont(wx.SYS_ANSI_FIXED_FONT)
+    ),
+]
 
 DEVICE_EVENTS = {
     # vvvv  'mögliche weitere Meldungen Variante 2 (nicht getestet)?:'
@@ -392,19 +516,19 @@ PATTERN = (
 )
 
 
-def wxTime2String(wxtime):
-    return ("{0:02}:{1:02}:{2:02}.{3:03}".format(
-        wxtime.GetHour(),
-        wxtime.GetMinute(),
-        wxtime.GetSecond(),
-        wxtime.GetMillisecond()
-    ))
+# def wxTime2String(wxtime):
+#     return ("{0:02}:{1:02}:{2:02}.{3:03}".format(
+#         wxtime.GetHour(),
+#         wxtime.GetMinute(),
+#         wxtime.GetSecond(),
+#         wxtime.GetMillisecond()
+#     ))
 
 
-def sortByTime(value1, value2):
-    a = wxTime2String(value1)
-    b = wxTime2String(value2)
-    return (a > b) - (a < b)
+# def sortByTime(value1, value2):
+#     a = wxTime2String(value1)
+#     b = wxTime2String(value2)
+#     return (a > b) - (a < b)
 
 
 class Parser(GenericParser):
@@ -416,15 +540,14 @@ class Parser(GenericParser):
 
     def __init__(self, event_queue, cmd_pipe):
         super().__init__(event_queue, cmd_pipe)
+        self.buffer = ''
         self.evententry = None
+        self.items = []
         self.parse = None
-        self.printoutMW = None
-        self.reset_parser()
-
+        self.printout_mw = None
         self.special = False
         self.specialend = False
-        self.buffer = ''
-        self.items = []
+        self.reset_parser()
 
         self.addinfo = {
             '%': '',
@@ -492,7 +615,7 @@ class Parser(GenericParser):
             else:
                 if self.evententry['ValueEvent']:
                     if event.startswith('AUSDRUCK:'):
-                        self.evententry['MW'] = self.printoutMW = self.evententry['Value']
+                        self.evententry['MW'] = self.printout_mw = self.evententry['Value']
                         self.evententry['ValueEvent'] = f'Ausdruck: Meßwerte über {self.evententry["Value"]}%%'
                     elif event.startswith('TEST aktiviert: AE-Akustik'):
                         self.evententry['MG'] = 'intern'
@@ -608,8 +731,8 @@ class Parser(GenericParser):
             self.parse = self.parsing_printout
             mtch = PATTERN[6].match(inputstr)
             if mtch:
-                self.printoutMW = mtch.group('MW')
-                self.evententry['MW'] = self.printoutMW
+                self.printout_mw = mtch.group('MW')
+                self.evententry['MW'] = self.printout_mw
             return
         self.parse = self.parse_printout
         self.special = True
@@ -629,8 +752,8 @@ class Parser(GenericParser):
         self.evententry['Node'] = None
         self.evententry['NodeNr'] = None
         self.evententry['NodeText'] = None
-        self.evententry['MW'] = self.printoutMW
-        self.printoutMW = None
+        self.evententry['MW'] = self.printout_mw
+        self.printout_mw = None
 
     def parse_printout(self, inputstr):
         logger.debug(f'parse_printout({repr(inputstr)})')
@@ -727,11 +850,10 @@ class Device(GenericDeviceBase):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.has_fill_service = True
-        self.has_reviewer_report = True
-        self.has_seriell_support = True
-        self.can_create_servicefile = True
-        self.printoutMW = None
+        # self.has_fill_service = True
+        # self.has_reviewer_report = True
+        # self.has_seriell_support = True
+        # self.can_create_servicefile = True
 
         self.parser = Parser
 
@@ -758,48 +880,8 @@ class Device(GenericDeviceBase):
         })
 
         # Liste der Spalten
-        self.columns = [
-            ColumnDefn('LogNr', valueGetter='LogNr', width=80,
-                       minimumWidth=40),
-            ColumnDefn('Wochentag', valueGetter='Wochentag', width=40,
-                       minimumWidth=40),
-            ColumnDefn('Datum', valueGetter='Datum', width=50,
-                       minimumWidth=40),  # , stringConverter="%x"),
-            ColumnDefn('Uhrzeit', valueGetter='Uhrzeit', width=50,
-                       minimumWidth=40,  # stringConverter=wxTime2String,
-                       # sortFunc=sortByTime
-                       ),
-            ColumnDefn('Ereignis', valueGetter='Event', width=140,
-                       minimumWidth=40),
-            ColumnDefn('MG', valueGetter='MG', width=40, minimumWidth=40,
-                       align='center'),
-            ColumnDefn('EM', valueGetter='EM', width=40, minimumWidth=40,
-                       align='center'),
-            ColumnDefn('Typ', valueGetter='Typ', width=50, minimumWidth=40,
-                       align='center'),
-            ColumnDefn('HWTyp', valueGetter='HWTyp', width=40,
-                       minimumWidth=40, align='center'),
-            ColumnDefn('Ring', valueGetter='Loop', width=40, minimumWidth=40,
-                       align='center'),
-            ColumnDefn('Adresse', valueGetter='Adr', width=40,
-                       minimumWidth=40, align='center'),
-            ColumnDefn('Gruppentext', valueGetter='MGText', width=140,
-                       minimumWidth=40),
-            ColumnDefn('Meldertext', valueGetter='EMText', width=140,
-                       minimumWidth=40),
-            ColumnDefn('Meßwert', valueGetter='MW', width=40, minimumWidth=40,
-                       align='center'),
-            ColumnDefn('HZ/UZ', valueGetter='Node', width=40,
-                       minimumWidth=40),
-            ColumnDefn('HZ/UZ-Nr', valueGetter='NodeNr', width=40,
-                       minimumWidth=40, align='center'),
-            ColumnDefn('HZ/UZ-Text', valueGetter='NodeText', width=80,
-                       minimumWidth=40),
-            ColumnDefn('zusätzliche Infos', valueGetter='Info', width=100,
-                       minimumWidth=40,
-                       #font=wx.SystemSettings_GetFont(wx.SYS_ANSI_FIXED_FONT)
-            ),
-        ]
+        self.columns = COLUMNS
+
         self.loglistEventFilterColumn = 4
 
         '''
@@ -932,41 +1014,21 @@ class Device(GenericDeviceBase):
             'A': 'Element ist abgeschaltet'
         }
 
-    def enable(self, deviceMenu=None):
-        super().Enable(deviceMenu)
-        #self.Bind(atlevents.EVT_MG_FROM_PRINT, self.OnMGFromPrint)
-
-    def disable(self):
-        super().Disable()
-        #self.Unbind(atlevents.EVT_MG_FROM_PRINT)
-
-    def SetupDeviceMenu(self):
-        mnu = self.deviceMenu
-        mi = mnu.Append(ID_NEW_SHEET_DEVICE,
-                        'Wartungstabelle aus Anlagenprogrammierung erstellen')
-        mi = mnu.Append(wx.ID_ANY,
-                        'Gruppenübersicht aus Anlagenprogrammierung erstellen')
-        mi = mnu.Append(wx.ID_ANY,
-                        'Statistik aus Anlagenprogrammierung erstellen')
-        # mnu.AppendSeparator()
-
-
-    # def PostPrintoutEntry(self, info=''):
-    #     logger.debug('PostPrintoutEntry() called')
-    #     self._PrepareEntry()
-    #     t = wx.DateTime(self.evententry['Uhrzeit'])
-    #     t.SetMillisecond(t.GetMillisecond() + 1)
-    #     self.evententry['Uhrzeit'] = t
-    #     new_entry = self.evententry.copy()
-    #     new_entry['Info'] = info
-    #     wx.PostEvent(self.parent, atlevents.NewEntryEvent(item=new_entry))
-
-
-    # def Reset(self):
-    #     self.special = False
-    #     self.specialend = True
-    #     self.evententry = dict(raw_event=list())
-    #     self.parse = self.parsing_stage1
+    def get_device_menu(self):
+        mnu = wx.Menu()
+        mnu.Append(
+            id=ids.ID_NEW_SHEET_DEVICE,
+            item='Wartungstabelle aus Anlagenprogrammierung erstellen'
+        )
+        mnu.Append(
+            id=wx.ID_ANY,
+            item='Gruppenübersicht aus Anlagenprogrammierung erstellen'
+        )
+        mnu.Append(
+            id=wx.ID_ANY,
+            item='Statistik aus Anlagenprogrammierung erstellen'
+        )
+        return mnu
 
 
     # def Timestring2wxDate(self):
@@ -993,320 +1055,320 @@ class Device(GenericDeviceBase):
     #         self.evententry['Datum'] = wx.DateTime.FromDMY(
     #             int(d), self.monthnames.index(m), y)
 
-    def _GetElements(self, database):
-        # connect to the database
-        constr = 'Provider=Microsoft.Jet.OLEDB.4.0; Data Source=%s' % database
-        conn = adodbapi.connect(constr)
+    # def _GetElements(self, database):
+    #     # connect to the database
+    #     constr = 'Provider=Microsoft.Jet.OLEDB.4.0; Data Source=%s' % database
+    #     conn = adodbapi.connect(constr)
+    #
+    #     # create a cursor
+    #     tbl_panel_header = conn.cursor()
+    #
+    #     # Datenbank version prüfen
+    #     sql = 'SELECT DbVersion FROM tblDbVersion'
+    #     try:
+    #         tbl_panel_header.execute(sql)
+    #     except adodbapi.DatabaseError:
+    #         logger.info(
+    #             "Keine Versionsinfo in Programmierdatei %s" % repr(database))
+    #         pass
+    #     else:
+    #         dbver = tbl_panel_header.fetchone()
+    #         if dbver.DbVersion != '1.1':
+    #             dlg = wx.MessageDialog(self.parent,
+    #                                    'Die Funktion wurde mit dieser Version der Datenbank'
+    #                                    ' nicht geprüft. Es könnte zu Fehlfunktionen kommen.',
+    #                                    style=wx.OK | wx.CANCEL | wx.ICON_INFORMATION)
+    #             rc = dlg.ShowModal()
+    #             if rc == wx.ID_CANCEL:
+    #                 return rc
+    #
+    #     # Informationen über Anlagen holen
+    #     sql = 'SELECT PanelId, Description, NetworkType, UseNetworkZones FROM tblPanelHeader'
+    #     tbl_panel_header.execute(sql)
+    #
+    #     sheets = {}
+    #     if tbl_panel_header.rowcount == 0:
+    #         # Keine Anlagendaten vorhanden !?
+    #         # close the cursor and connection
+    #         tbl_panel_header.close()
+    #         conn.close()
+    #         del conn
+    #         return wx.NOT_FOUND
+    #     elif tbl_panel_header.rowcount > 1:
+    #         # Mehr als eine Anlage, also abfragen welche Anlagendaten und ob
+    #         # eine Tabelle oder eine per Anlage erstellt werden soll.
+    #         panel_headers = tbl_panel_header.fetchall()
+    #         panels, one_sheet = self._PanelMultipleChoiceDialog(conn,
+    #                                                             panel_headers)
+    #
+    #         if panels == wx.ID_CANCEL or not panels:
+    #             # close the cursor and connection
+    #             tbl_panel_header.close()
+    #             conn.close()
+    #             del conn
+    #             return wx.ID_CANCEL
+    #
+    #         sheet_label = panels[0]['Bezeichnung']
+    #         for panel in panels:
+    #             elements, zones = self._GetElementsFromPanel(tbl_panel_header,
+    #                                                          panel['PanelId'],
+    #                                                          panel[
+    #                                                              'NetworkType'],
+    #                                                          panel[
+    #                                                              'UseNetworkZones'])
+    #             if one_sheet:
+    #                 v = sheets.get(sheet_label)
+    #                 if v:
+    #                     all_elements = v[0]
+    #                     all_elements.extend(elements)
+    #                     all_elements.sort()
+    #                     all_zones = v[1]
+    #                     all_zones.update(zones)
+    #                     sheets.update({sheet_label: [all_elements, all_zones]})
+    #                 else:
+    #                     sheets.update({sheet_label: [elements, zones]})
+    #             else:
+    #                 sheets.update({panel['Bezeichnung']: [elements, zones]})
+    #     else:
+    #         # Nur eine Anlage in der Datei vorhanden
+    #         panel_headers = tbl_panel_header.fetchone()
+    #         elements, zones = self._GetElementsFromPanel(tbl_panel_header,
+    #                                                      panel_headers.PanelId,
+    #                                                      panel_headers.NetworkType,
+    #                                                      panel_headers.UseNetworkZones)
+    #         sheets.update({panel_headers.Description: [elements, zones]})
+    #
+    #     # close the cursor and connection
+    #     tbl_panel_header.close()
+    #     conn.close()
+    #     del conn
+    #     logger.debug('All elements read.')
+    #     return sheets
 
-        # create a cursor
-        tbl_panel_header = conn.cursor()
+    # def _GetElementsFromPanel(self, cur, panel_nr, nwType, network_zones):
+    #     # Melder/-gruppen auslesen
+    #     if network_zones:
+    #         sql = 'SELECT * FROM tblDevices WHERE PanelId=%d AND NetworkType=%d ORDER BY NetworkZoneNum, ZoneRefNum' % (
+    #             panel_nr, nwType)
+    #     else:
+    #         sql = 'SELECT * FROM tblDevices WHERE PanelId=%d AND NetworkType=%d ORDER BY InternalZoneNum, DeviceID' % (
+    #             panel_nr, nwType)
+    #     cur.execute(sql)
+    #     if cur.rowcount == 0:
+    #         # Keine Ringelemente vorhanden in der Anlage
+    #         return [], {}
+    #     devs = cur.fetchall()
+    #     elements = []
+    #     for dev in devs:
+    #         ring = dev.DeviceID / 100 + 1
+    #         adr = dev.DeviceID % 100
+    #         mg = dev.NetworkZoneNum if network_zones else dev.InternalZoneNum
+    #         em = dev.ZoneRefNum if network_zones else adr
+    #         # MG, EM, UMG, Typ, Ring, Adr, Meldertext
+    #         elements.append((mg, em, dev.CellNumber, dev.PhysicalDevType, ring,
+    #                          adr, dev.Description))
+    #
+    #     if network_zones:
+    #         sql = 'SELECT Description, NetworkZoneID FROM tblZoneReference WHERE PanelId=%d AND NetworkType=%d ORDER BY NetworkZoneId' % (
+    #             panel_nr, nwType)
+    #     else:
+    #         sql = 'SELECT Description, LocalZoneID FROM tblZoneReference WHERE PanelId=%d AND NetworkType=%d ORDER BY LocalZoneID' % (
+    #             panel_nr, nwType)
+    #
+    #     cur.execute(sql)
+    #     all_mg = cur.fetchall()
+    #     zones = {}
+    #     for mg in all_mg:
+    #         txt = mg.Description if mg.Description else ''
+    #         nr = mg.NetworkZoneID if network_zones else mg.LocalZoneID
+    #         # MG: Gruppentext
+    #         zones.update({nr: txt})
+    #
+    #     return elements, zones
 
-        # Datenbank version prüfen
-        sql = 'SELECT DbVersion FROM tblDbVersion'
-        try:
-            tbl_panel_header.execute(sql)
-        except adodbapi.DatabaseError:
-            logger.info(
-                "Keine Versionsinfo in Programmierdatei %s" % repr(database))
-            pass
-        else:
-            dbver = tbl_panel_header.fetchone()
-            if dbver.DbVersion != '1.1':
-                dlg = wx.MessageDialog(self.parent,
-                                       'Die Funktion wurde mit dieser Version der Datenbank'
-                                       ' nicht geprüft. Es könnte zu Fehlfunktionen kommen.',
-                                       style=wx.OK | wx.CANCEL | wx.ICON_INFORMATION)
-                rc = dlg.ShowModal()
-                if rc == wx.ID_CANCEL:
-                    return rc
+    # def _PanelMultipleChoiceDialog(self, conn, panel_headers):
+    #     tbl_net_settings = conn.cursor()
+    #     panels = []
+    #     for panel in panel_headers:
+    #         sql = 'SELECT StationName, Address FROM tblNetworkSetting WHERE PanelId=%d AND NetworkType=%d' % (
+    #             panel.PanelId, panel.NetworkType)
+    #         tbl_net_settings.execute(sql)
+    #         net_settings = tbl_net_settings.fetchall()
+    #         if tbl_net_settings.rowcount > 1 and panel.NetworkType == 1:
+    #             sql = 'SELECT StationName, Address FROM tblNetworkSetting WHERE PanelId=%d AND NetworkType=%d AND Address=0' % (
+    #                 panel.PanelId, panel.NetworkType)
+    #             tbl_net_settings.execute(sql)
+    #             net_settings = tbl_net_settings.fetchall()
+    #         if tbl_net_settings.rowcount > 0:
+    #             nwname = net_settings[0].StationName
+    #             nwaddress = str(net_settings[0].Address)
+    #         else:
+    #             nwname = nwaddress = ''
+    #
+    #         panels.append({
+    #             'PanelId': panel.PanelId,
+    #             'Bezeichnung': panel.Description,
+    #             'NetworkType': panel.NetworkType,
+    #             'Netzwerk-Typ': NETWORK_TYPES[panel.NetworkType],
+    #             'UseNetworkZones': bool(panel.UseNetworkZones),
+    #             'Bezeichnung im Netzwerk': nwname,
+    #             'Adresse': nwaddress,
+    #         })
+    #     tbl_net_settings.close()
+    #
+    #     columns = [
+    #         ['Bezeichnung', ulc.ULC_FORMAT_LEFT],
+    #         ['Netzwerk-Typ', ulc.ULC_FORMAT_LEFT],
+    #         ['Bezeichnung im Netzwerk', ulc.ULC_FORMAT_LEFT],
+    #         ['Adresse', ulc.ULC_FORMAT_CENTER],
+    #         ['PanelId', ulc.ULC_FORMAT_CENTER],
+    #     ]
+    #     dlg = PanelsDialog(None, columns, panels, title='ATLogger',
+    #                        message='In der Datenbank sind mehrere Anlagen vorhanden.'
+    #                                '\nWählen sie eine oder mehrere aus.')
+    #     rc = dlg.ShowModal()
+    #     if rc == wx.ID_OK:
+    #         return dlg.GetChecked(), dlg.GetValue()
+    #     else:
+    #         return wx.ID_CANCEL, False
 
-        # Informationen über Anlagen holen
-        sql = 'SELECT PanelId, Description, NetworkType, UseNetworkZones FROM tblPanelHeader'
-        tbl_panel_header.execute(sql)
+    # def CreateServiceFile(self, gridxl, gauge=None):
+    #     wildcard = "NF300-5000 Konfiguration (*.mdb)|*.mdb"
+    #     dlg = wx.FileDialog(self.parent,
+    #                         message="NF-Konfigurationsdatei auswählen...",
+    #                         wildcard=wildcard,
+    #                         style=wx.OPEN | wx.FD_FILE_MUST_EXIST)
+    #     if dlg.ShowModal() != wx.ID_OK:
+    #         if gauge:
+    #             gauge.StopPulse()
+    #         if gridxl.IsFrozen():
+    #             gridxl.Thaw()
+    #         return False
+    #     database = dlg.GetPath()
+    #     dlg.Destroy()
+    #
+    #     gridxl.Freeze()
+    #     sheets = self._GetElements(database)
+    #     if not sheets or sheets == wx.ID_CANCEL:
+    #         if gauge:
+    #             gauge.StopPulse()
+    #         if gridxl.IsFrozen():
+    #             gridxl.Thaw()
+    #         return False
+    #     elif sheets == wx.NOT_FOUND:
+    #         dlg = wx.MessageDialog(gridxl,
+    #                                'Die Datei enthält keine Anlagendaten oder ist defekt.',
+    #                                'Fehler',
+    #                                style=wx.OK | wx.ICON_EXCLAMATION)
+    #         dlg.ShowModal()
+    #         if gauge:
+    #             gauge.StopPulse()
+    #         if gridxl.IsFrozen():
+    #             gridxl.Thaw()
+    #         return False
+    #     for label in sheets:
+    #         sheet = sheets[label]
+    #         gridxl.AddSheet(label, len(sheet[0]) + 1, 15)
+    #         row = 1
+    #         year = wx.DateTime.GetCurrentYear()
+    #         gridxl.SetCellValueAs(0, 0, 'MG')
+    #         gridxl.SetCellValueAs(0, 1, 'EM')
+    #         gridxl.SetCellValueAs(0, 2, 'Untergruppe')
+    #         gridxl.SetCellValueAs(0, 3, 'Typ')
+    #         gridxl.SetCellValueAs(0, 4, 'Ring')
+    #         gridxl.SetCellValueAs(0, 5, 'Adresse')
+    #         gridxl.SetCellValueAs(0, 6, 'Gruppentext')
+    #         gridxl.SetCellValueAs(0, 7, 'Meldertext')
+    #         gridxl.SetCellValueAs(0, 8, '1.Q %d' % year)
+    #         gridxl.SetCellValueAs(0, 9, '2.Q %d' % year)
+    #         gridxl.SetCellValueAs(0, 10, '3.Q %d' % year)
+    #         gridxl.SetCellValueAs(0, 11, '4.Q %d' % year)
+    #         gridxl.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(8, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(9, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         gridxl.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+    #         for item in sheet[0]:
+    #             gridxl.SetCellValueAs(row, 0, item[0])  # MG
+    #             gridxl.SetCellValueAs(row, 1, item[1])  # EM
+    #             gridxl.SetCellValueAs(row, 2, item[2])  # Untergruppe
+    #             gridxl.SetCellValueAs(row, 3, item[3])  # Typ
+    #             gridxl.SetCellValueAs(row, 4, item[4])  # Ring
+    #             gridxl.SetCellValueAs(row, 5, item[5])  # Adresse
+    #             try:
+    #                 gridxl.SetCellValueAs(row, 6,
+    #                                       sheet[1][item[0]])  # Gruppentext
+    #             except KeyError:
+    #                 # kein Gruppentext
+    #                 pass
+    #             try:
+    #                 gridxl.SetCellValueAs(row, 7, item[6])  # Meldertext
+    #             except KeyError:
+    #                 # kein Meldertext
+    #                 pass
+    #             row += 1
+    #         gridxl.AutoSizeColumns()
+    #     if gauge:
+    #         gauge.StopPulse()
+    #     if gridxl.IsFrozen():
+    #         gridxl.Thaw()
+    #     return True
 
-        sheets = {}
-        if tbl_panel_header.rowcount == 0:
-            # Keine Anlagendaten vorhanden !?
-            # close the cursor and connection
-            tbl_panel_header.close()
-            conn.close()
-            del conn
-            return wx.NOT_FOUND
-        elif tbl_panel_header.rowcount > 1:
-            # Mehr als eine Anlage, also abfragen welche Anlagendaten und ob
-            # eine Tabelle oder eine per Anlage erstellt werden soll.
-            panel_headers = tbl_panel_header.fetchall()
-            panels, one_sheet = self._PanelMultipleChoiceDialog(conn,
-                                                                panel_headers)
+    # def OnMGFromPrint(self, event):
+    #     items = event.items
+    #     if len(items) == 0:
+    #         return
+    #     aname = wx.GetApp().GetAppName()
+    #     dlg = gui.MGListDialog(self.parent,
+    #                            'Sollen die ausgedruckten Melder in die Tabelle übernommen'
+    #                            ' werden?\n(Ist keine Tabelle geladen, wird eine erstellt.)',
+    #                            aname + ' ' + wx.Now(), msg2=items,
+    #                            style=wx.OK | wx.CANCEL | wx.ICON_NONE,
+    #                            icon=None)
+    #     dlg.items = items
+    #     dlg.Bind(wx.EVT_BUTTON, self.MGFromPrint)
+    #     dlg.Show()
 
-            if panels == wx.ID_CANCEL or not panels:
-                # close the cursor and connection
-                tbl_panel_header.close()
-                conn.close()
-                del conn
-                return wx.ID_CANCEL
-
-            sheet_label = panels[0]['Bezeichnung']
-            for panel in panels:
-                elements, zones = self._GetElementsFromPanel(tbl_panel_header,
-                                                             panel['PanelId'],
-                                                             panel[
-                                                                 'NetworkType'],
-                                                             panel[
-                                                                 'UseNetworkZones'])
-                if one_sheet:
-                    v = sheets.get(sheet_label)
-                    if v:
-                        all_elements = v[0]
-                        all_elements.extend(elements)
-                        all_elements.sort()
-                        all_zones = v[1]
-                        all_zones.update(zones)
-                        sheets.update({sheet_label: [all_elements, all_zones]})
-                    else:
-                        sheets.update({sheet_label: [elements, zones]})
-                else:
-                    sheets.update({panel['Bezeichnung']: [elements, zones]})
-        else:
-            # Nur eine Anlage in der Datei vorhanden
-            panel_headers = tbl_panel_header.fetchone()
-            elements, zones = self._GetElementsFromPanel(tbl_panel_header,
-                                                         panel_headers.PanelId,
-                                                         panel_headers.NetworkType,
-                                                         panel_headers.UseNetworkZones)
-            sheets.update({panel_headers.Description: [elements, zones]})
-
-        # close the cursor and connection
-        tbl_panel_header.close()
-        conn.close()
-        del conn
-        logger.debug('All elements read.')
-        return sheets
-
-    def _GetElementsFromPanel(self, cur, panel_nr, nwType, network_zones):
-        # Melder/-gruppen auslesen
-        if network_zones:
-            sql = 'SELECT * FROM tblDevices WHERE PanelId=%d AND NetworkType=%d ORDER BY NetworkZoneNum, ZoneRefNum' % (
-                panel_nr, nwType)
-        else:
-            sql = 'SELECT * FROM tblDevices WHERE PanelId=%d AND NetworkType=%d ORDER BY InternalZoneNum, DeviceID' % (
-                panel_nr, nwType)
-        cur.execute(sql)
-        if cur.rowcount == 0:
-            # Keine Ringelemente vorhanden in der Anlage
-            return [], {}
-        devs = cur.fetchall()
-        elements = []
-        for dev in devs:
-            ring = dev.DeviceID / 100 + 1
-            adr = dev.DeviceID % 100
-            mg = dev.NetworkZoneNum if network_zones else dev.InternalZoneNum
-            em = dev.ZoneRefNum if network_zones else adr
-            # MG, EM, UMG, Typ, Ring, Adr, Meldertext
-            elements.append((mg, em, dev.CellNumber, dev.PhysicalDevType, ring,
-                             adr, dev.Description))
-
-        if network_zones:
-            sql = 'SELECT Description, NetworkZoneID FROM tblZoneReference WHERE PanelId=%d AND NetworkType=%d ORDER BY NetworkZoneId' % (
-                panel_nr, nwType)
-        else:
-            sql = 'SELECT Description, LocalZoneID FROM tblZoneReference WHERE PanelId=%d AND NetworkType=%d ORDER BY LocalZoneID' % (
-                panel_nr, nwType)
-
-        cur.execute(sql)
-        all_mg = cur.fetchall()
-        zones = {}
-        for mg in all_mg:
-            txt = mg.Description if mg.Description else ''
-            nr = mg.NetworkZoneID if network_zones else mg.LocalZoneID
-            # MG: Gruppentext
-            zones.update({nr: txt})
-
-        return elements, zones
-
-    def _PanelMultipleChoiceDialog(self, conn, panel_headers):
-        tbl_net_settings = conn.cursor()
-        panels = []
-        for panel in panel_headers:
-            sql = 'SELECT StationName, Address FROM tblNetworkSetting WHERE PanelId=%d AND NetworkType=%d' % (
-                panel.PanelId, panel.NetworkType)
-            tbl_net_settings.execute(sql)
-            net_settings = tbl_net_settings.fetchall()
-            if tbl_net_settings.rowcount > 1 and panel.NetworkType == 1:
-                sql = 'SELECT StationName, Address FROM tblNetworkSetting WHERE PanelId=%d AND NetworkType=%d AND Address=0' % (
-                    panel.PanelId, panel.NetworkType)
-                tbl_net_settings.execute(sql)
-                net_settings = tbl_net_settings.fetchall()
-            if tbl_net_settings.rowcount > 0:
-                nwname = net_settings[0].StationName
-                nwaddress = str(net_settings[0].Address)
-            else:
-                nwname = nwaddress = ''
-
-            panels.append({
-                'PanelId': panel.PanelId,
-                'Bezeichnung': panel.Description,
-                'NetworkType': panel.NetworkType,
-                'Netzwerk-Typ': NETWORK_TYPES[panel.NetworkType],
-                'UseNetworkZones': bool(panel.UseNetworkZones),
-                'Bezeichnung im Netzwerk': nwname,
-                'Adresse': nwaddress,
-            })
-        tbl_net_settings.close()
-
-        columns = [
-            ['Bezeichnung', ulc.ULC_FORMAT_LEFT],
-            ['Netzwerk-Typ', ulc.ULC_FORMAT_LEFT],
-            ['Bezeichnung im Netzwerk', ulc.ULC_FORMAT_LEFT],
-            ['Adresse', ulc.ULC_FORMAT_CENTER],
-            ['PanelId', ulc.ULC_FORMAT_CENTER],
-        ]
-        dlg = PanelsDialog(None, columns, panels, title='ATLogger',
-                           message='In der Datenbank sind mehrere Anlagen vorhanden.'
-                                   '\nWählen sie eine oder mehrere aus.')
-        rc = dlg.ShowModal()
-        if rc == wx.ID_OK:
-            return dlg.GetChecked(), dlg.GetValue()
-        else:
-            return wx.ID_CANCEL, False
-
-    def CreateServiceFile(self, gridxl, gauge=None):
-        wildcard = "NF300-5000 Konfiguration (*.mdb)|*.mdb"
-        dlg = wx.FileDialog(self.parent,
-                            message="NF-Konfigurationsdatei auswählen...",
-                            wildcard=wildcard,
-                            style=wx.OPEN | wx.FD_FILE_MUST_EXIST)
-        if dlg.ShowModal() != wx.ID_OK:
-            if gauge:
-                gauge.StopPulse()
-            if gridxl.IsFrozen():
-                gridxl.Thaw()
-            return False
-        database = dlg.GetPath()
-        dlg.Destroy()
-
-        gridxl.Freeze()
-        sheets = self._GetElements(database)
-        if not sheets or sheets == wx.ID_CANCEL:
-            if gauge:
-                gauge.StopPulse()
-            if gridxl.IsFrozen():
-                gridxl.Thaw()
-            return False
-        elif sheets == wx.NOT_FOUND:
-            dlg = wx.MessageDialog(gridxl,
-                                   'Die Datei enthält keine Anlagendaten oder ist defekt.',
-                                   'Fehler',
-                                   style=wx.OK | wx.ICON_EXCLAMATION)
-            dlg.ShowModal()
-            if gauge:
-                gauge.StopPulse()
-            if gridxl.IsFrozen():
-                gridxl.Thaw()
-            return False
-        for label in sheets:
-            sheet = sheets[label]
-            gridxl.AddSheet(label, len(sheet[0]) + 1, 15)
-            row = 1
-            year = wx.DateTime.GetCurrentYear()
-            gridxl.SetCellValueAs(0, 0, 'MG')
-            gridxl.SetCellValueAs(0, 1, 'EM')
-            gridxl.SetCellValueAs(0, 2, 'Untergruppe')
-            gridxl.SetCellValueAs(0, 3, 'Typ')
-            gridxl.SetCellValueAs(0, 4, 'Ring')
-            gridxl.SetCellValueAs(0, 5, 'Adresse')
-            gridxl.SetCellValueAs(0, 6, 'Gruppentext')
-            gridxl.SetCellValueAs(0, 7, 'Meldertext')
-            gridxl.SetCellValueAs(0, 8, '1.Q %d' % year)
-            gridxl.SetCellValueAs(0, 9, '2.Q %d' % year)
-            gridxl.SetCellValueAs(0, 10, '3.Q %d' % year)
-            gridxl.SetCellValueAs(0, 11, '4.Q %d' % year)
-            gridxl.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(8, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(9, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gridxl.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            for item in sheet[0]:
-                gridxl.SetCellValueAs(row, 0, item[0])  # MG
-                gridxl.SetCellValueAs(row, 1, item[1])  # EM
-                gridxl.SetCellValueAs(row, 2, item[2])  # Untergruppe
-                gridxl.SetCellValueAs(row, 3, item[3])  # Typ
-                gridxl.SetCellValueAs(row, 4, item[4])  # Ring
-                gridxl.SetCellValueAs(row, 5, item[5])  # Adresse
-                try:
-                    gridxl.SetCellValueAs(row, 6,
-                                          sheet[1][item[0]])  # Gruppentext
-                except KeyError:
-                    # kein Gruppentext
-                    pass
-                try:
-                    gridxl.SetCellValueAs(row, 7, item[6])  # Meldertext
-                except KeyError:
-                    # kein Meldertext
-                    pass
-                row += 1
-            gridxl.AutoSizeColumns()
-        if gauge:
-            gauge.StopPulse()
-        if gridxl.IsFrozen():
-            gridxl.Thaw()
-        return True
-
-    def OnMGFromPrint(self, event):
-        items = event.items
-        if len(items) == 0:
-            return
-        aname = wx.GetApp().GetAppName()
-        dlg = gui.MGListDialog(self.parent,
-                               'Sollen die ausgedruckten Melder in die Tabelle übernommen'
-                               ' werden?\n(Ist keine Tabelle geladen, wird eine erstellt.)',
-                               aname + ' ' + wx.Now(), msg2=items,
-                               style=wx.OK | wx.CANCEL | wx.ICON_NONE,
-                               icon=None)
-        dlg.items = items
-        dlg.Bind(wx.EVT_BUTTON, self.MGFromPrint)
-        dlg.Show()
-
-    def MGFromPrint(self, event):
-        btn = event.GetEventObject()
-        dlg = btn.GetTopLevelParent()
-        id = event.GetId()
-        items = dlg.items[:]
-        dlg.Destroy()
-        if id == wx.ID_CANCEL:
-            return
-        gauge_size = 0
-        self.parent.gui_StatusBar.SetGaugeRange(len(items))
-        self.parent.NewStatusText("Wartungstabelle ergänzen...")
-        gridxl = self.parent.gui_gridxl
-        if not gridxl.IsLoaded():
-            self.parent.NewServiceFile(self.parent.GetFile('Template.xls'))  #
-            excel.FindAndSetDefaultSheet(gridxl)
-
-        sheetxl = excel.GetDefaultPage(gridxl)
-        if not sheetxl:
-            self.parent.ImportTemplate()
-            sheetxl = excel.GetDefaultPage(gridxl)
-        extra_items = self.GetExtraItems(self.parent.gui_gridxl)
-        gridxl.Freeze()
-        for entry in items:
-            gauge_size += 1
-            self.parent.gui_StatusBar.SetGaugeValue(gauge_size)
-            mg, em = self.MG_EM_From_Entry(entry)
-            try:
-                row = excel.FindCell(gridxl, mg, em)
-            except (excel.XlMgNotFound, excel.XlEmNotFound):
-                row = excel.FindBestRow(gridxl, mg, em)
-                sheetxl.InsertRows(row, 1)
-            excel.Update(gridxl, row, mg, em, None, entry, extra_items)
-        gridxl.Thaw()
-        self.parent.gui_StatusBar.StopPulse()
-        self.parent.NewStatusText("Fertig.")
+    # def MGFromPrint(self, event):
+    #     btn = event.GetEventObject()
+    #     dlg = btn.GetTopLevelParent()
+    #     id = event.GetId()
+    #     items = dlg.items[:]
+    #     dlg.Destroy()
+    #     if id == wx.ID_CANCEL:
+    #         return
+    #     gauge_size = 0
+    #     self.parent.gui_StatusBar.SetGaugeRange(len(items))
+    #     self.parent.NewStatusText("Wartungstabelle ergänzen...")
+    #     gridxl = self.parent.gui_gridxl
+    #     if not gridxl.IsLoaded():
+    #         self.parent.NewServiceFile(self.parent.GetFile('Template.xls'))  #
+    #         excel.FindAndSetDefaultSheet(gridxl)
+    #
+    #     sheetxl = excel.GetDefaultPage(gridxl)
+    #     if not sheetxl:
+    #         self.parent.ImportTemplate()
+    #         sheetxl = excel.GetDefaultPage(gridxl)
+    #     extra_items = self.GetExtraItems(self.parent.gui_gridxl)
+    #     gridxl.Freeze()
+    #     for entry in items:
+    #         gauge_size += 1
+    #         self.parent.gui_StatusBar.SetGaugeValue(gauge_size)
+    #         mg, em = self.MG_EM_From_Entry(entry)
+    #         try:
+    #             row = excel.FindCell(gridxl, mg, em)
+    #         except (excel.XlMgNotFound, excel.XlEmNotFound):
+    #             row = excel.FindBestRow(gridxl, mg, em)
+    #             sheetxl.InsertRows(row, 1)
+    #         excel.Update(gridxl, row, mg, em, None, entry, extra_items)
+    #     gridxl.Thaw()
+    #     self.parent.gui_StatusBar.StopPulse()
+    #     self.parent.NewStatusText("Fertig.")
 
 
 # class PanelsDialog(dialogs.UltimateCheckListDialog):

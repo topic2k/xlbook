@@ -16,10 +16,10 @@ if __name__ == '__main__':
     # run the app
     import sys
     from atl.cli import argparser
-    args = argparser.parse_args(sys.argv[1:])
+    cli_args = argparser.parse_args(sys.argv[1:])
     from atl.app import ATLogger
-    app = ATLogger()
+    app = ATLogger(cli_args)
     from atl.gui import MainFrame
-    win = MainFrame()
+    win = MainFrame(cli_args)
     win.Show()
     app.MainLoop()

@@ -90,22 +90,28 @@ class SerialProcess(multiprocessing.Process):
 
     def check_cmd_pipe(self):
         cmd_queue = self.cmd_queue
-        if cmd_queue.poll():
-            args = []
-            cmd = cmd_queue.recv()
-            if isinstance(cmd, (list, tuple)):
-                cmd, args = cmd[0], cmd[1:]
-            if callable(cmd):
-                if type(cmd) == type:
-                    # cmd is a class
+        try:
+            if cmd_queue.poll():
+                args = []
+                try:
+                    cmd = cmd_queue.recv()
+                except EOFError:
                     return
+                if isinstance(cmd, (list, tuple)):
+                    cmd, args = cmd[0], cmd[1:]
+                if callable(cmd):
+                    if type(cmd) == type:
+                        # cmd is a class
+                        return
+                    else:
+                        # cmd is a function
+                        func = cmd
                 else:
-                    # cmd is a function
-                    func = cmd
-            else:
-                # noinspection PyTypeChecker
-                func = getattr(self, cmd, self.error)
-            func(*args)
+                    # noinspection PyTypeChecker
+                    func = getattr(self, cmd, self.error)
+                func(*args)
+        except BrokenPipeError:
+            return
 
     def error(self):
         self.log.warning("Something is wrong")

@@ -14,7 +14,7 @@ from ..logger import get_logger
 
 __all__ = ["get_bitmap"]
 
-logger = get_logger()
+log = get_logger()
 
 bitmap_cache = {}
 image_cache = {}
@@ -34,6 +34,7 @@ def get_bitmap(icon_name, size=24):
     if icon_name in bitmap_cache:
         return bitmap_cache[icon_name]
     file = os.path.join(os.path.dirname(__file__), icon_name)
+    log.debug(f'Loading image: {repr(file)}')
     image = wx.Image(file)
     image_cache[icon_name] = image.Rescale(
         size, size, wx.IMAGE_QUALITY_HIGH

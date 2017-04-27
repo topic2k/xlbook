@@ -1,1 +1,1 @@
-pyinstaller --clean --onedir --name ATLogger-64 ATLogger.py
+pyinstaller ATLogger-64-onedir.spec

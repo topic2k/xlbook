@@ -85,29 +85,35 @@ class ParserProcess(multiprocessing.Process):
         log.info('parser process ended')
 
     def check_cmd_pipe(self):
-        if self.cmd_pipe.poll():
-            cmd = self.cmd_pipe.recv()
-            if isinstance(cmd, (list, tuple)):
-                func, args = cmd[0], cmd[1:]
-            elif isinstance(cmd, str):
-                func = getattr(self, cmd, self.error)
-                func()
-                return
-            else:
-                return
-            if callable(func):
-                if type(func) == type:
-                    # func is a class
-                    pass
+        try:
+            if self.cmd_pipe.poll():
+                try:
+                    cmd = self.cmd_pipe.recv()
+                except EOFError:
+                    return
+                if isinstance(cmd, (list, tuple)):
+                    func, args = cmd[0], cmd[1:]
+                elif isinstance(cmd, str):
+                    func = getattr(self, cmd, self.error)
+                    func()
+                    return
                 else:
-                    # func is a function
-                    func(*args)
-            else:
-                func = getattr(self, func, None)
-                if func:
-                    func(*args)
+                    return
+                if callable(func):
+                    if type(func) == type:
+                        # func is a class
+                        pass
+                    else:
+                        # func is a function
+                        func(*args)
                 else:
-                    self.error()
+                    func = getattr(self, func, None)
+                    if func:
+                        func(*args)
+                    else:
+                        self.error()
+        except BrokenPipeError:
+            return
 
     def error(self, *args):
         self.logger.warning("Something is wrong")

@@ -8,17 +8,16 @@
 import wx
 from wx.lib.mixins.inspection import InspectableApp
 
-#from .gui import MainFrame
 from .logger import get_logger
 
 logger = get_logger()
 
 
 class ATLogger(InspectableApp):
-    def __init__(self, args=None):
+    def __init__(self, cli_args=None):
         self.parser_thread = None
         self.serial_proc = None
         self.serial_queue = None
-        self.args = args
+        self.cli_args = cli_args
         super().__init__(redirect=None, filename=None)
         self.locale = wx.Locale(wx.LANGUAGE_GERMAN)
