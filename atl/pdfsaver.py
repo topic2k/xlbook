@@ -13,9 +13,9 @@ from os.path import exists, join
 import fpdf
 from pubsub import pub
 
-from .atlevents import EVT_NEW_ENTRY
 from . import logger
-from .version import APPNAME, VENDOR, VERSION
+from .atlevents import EVT_NEW_ENTRY
+from .metadata import __app__, __vendor__, __version__
 
 
 @logger.log_it
@@ -102,8 +102,8 @@ def make_monthly_filename(path, ext, dt):
 @logger.log_it
 def create_pdf(fname, title, content):
     pdf = LogPrinter('P', 'mm', 'A4')
-    pdf.set_author('{0} {1}'.format(APPNAME, VERSION))
-    pdf.set_creator('{0} {1} {2}'.format(APPNAME, VERSION, VENDOR))
+    pdf.set_author('{0} {1}'.format(__app__, __version__))
+    pdf.set_creator('{0} {1} {2}'.format(__app__, __version__, __vendor__))
     # pdf.set_subject(
     #     u'Ereignisspeicher der Brandmeldeanlage Werk Bremervörde'
     # )
