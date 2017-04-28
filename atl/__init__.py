@@ -5,9 +5,5 @@
 # All Rights Reserved.
 #
 
-__app__ = 'ATLogger'
-__author__ = 'Torsten Pieper'
-__vendor__ = 'ALARM-TEC GmbH'
-__vendor_full__ = 'ALARM-TEC Gesellschaft für Sicherheitstechnik mbH'
-__version__ = "3.0.0"
-__copyright__ = f'(c) 2017 {__author__} & {__vendor_full__}'
+from .app import ATLogger
+from .gui import MainFrame

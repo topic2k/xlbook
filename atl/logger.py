@@ -8,15 +8,12 @@
 import logging
 import multiprocessing
 import os
-import sys
 
-from .cli import argparser
+from .cli import cli_args
 
-
-args = argparser.parse_args(sys.argv[1:])
-if args.debug:
+if cli_args.debug:
     LOGLEVEL = logging.DEBUG
-elif args.verbose:
+elif cli_args.verbose:
     LOGLEVEL = logging.INFO
 else:
     LOGLEVEL = logging.NOTSET

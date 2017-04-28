@@ -6,7 +6,7 @@
 #
 
 import argparse
-
+import sys
 
 argparser = argparse.ArgumentParser()
 argparser.add_argument(
@@ -25,4 +25,6 @@ argparser.add_argument(
     dest='pdf',
     action='store_true',
 )
+
+cli_args = argparser.parse_args(sys.argv[1:])
 

@@ -10,14 +10,16 @@ from wx.lib.mixins.inspection import InspectableApp
 
 from .logger import get_logger
 
-logger = get_logger()
+log = get_logger()
 
 
 class ATLogger(InspectableApp):
-    def __init__(self, cli_args=None):
+    def __init__(self):
+        log.info("App init")
+        super().__init__(redirect=None, filename=None)
+        from .cli import cli_args
+        self.cli_args = cli_args
         self.parser_thread = None
         self.serial_proc = None
         self.serial_queue = None
-        self.cli_args = cli_args
-        super().__init__(redirect=None, filename=None)
         self.locale = wx.Locale(wx.LANGUAGE_GERMAN)

@@ -27,7 +27,7 @@ from .toolbar import (
     create_toolbar_search,
     create_toolbar_tools,
 )
-from .. import __app__, __copyright__, __vendor__, __version__
+from ..metadata import __app__, __copyright__, __vendor__, __version__
 from ..atlevents import ComportStatusEvent, NewEntryEvent
 from ..comport import SerialProcess
 from ..devices import Devices
@@ -36,7 +36,7 @@ from ..logger import get_logger
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
 
-logger = get_logger()
+log = get_logger()
 
 
 # ----------------------------------------------------------------------------
@@ -94,14 +94,14 @@ def get_config_dir():
 
 
 class MainFrame(wx.Frame):
-    def __init__(self, cli_args):
+    def __init__(self):
         super().__init__(
             parent=None,
             title=f"{__app__} {__version__} {__copyright__}",
             size=(800, 600)
         )
-        logger.info('MainFrame init')
-
+        log.info('MainFrame init')
+        from ..cli import cli_args
         self.cli_args = cli_args
         self.app_cfg_dir = get_config_dir()
         self.app_cfg_name = os.path.join(self.app_cfg_dir, 'config')
@@ -176,7 +176,7 @@ class MainFrame(wx.Frame):
 
     @staticmethod
     def error():
-        logger.warning("Something is wrong")
+        log.warning("Something is wrong")
 
     def check_cmd_pipe(self, cmd_pipe):
         if cmd_pipe.poll():
@@ -202,8 +202,8 @@ class MainFrame(wx.Frame):
         print("DEVICE COMMAND:", cmd, args)
 
     def on_comport_status(self, status):
-        logger.info("on_comport_status")
-        logger.info(f"is comport open? {status}")
+        log.info("on_comport_status")
+        log.info(f"is comport open? {status}")
         wx.PostEvent(self, ComportStatusEvent(status=status))
 
     def on_close(self, event):
@@ -229,7 +229,7 @@ class MainFrame(wx.Frame):
 
     def init_timer(self):
         """ Start timer for PDF save. """
-        logger.debug("init save timer")
+        log.debug("init save timer")
         self.dailyTimer = wx.Timer(self, id=ids.ID_SAVE_TIMER)
         # call the timer method on each timer event...
         self.Bind(wx.EVT_TIMER, self.on_timer) #, id=ids.ID_SAVE_TIMER)
@@ -242,7 +242,7 @@ class MainFrame(wx.Frame):
         On each call, calculate the time till 00:00 and start
         a timer with that value as intervall.
         """
-        logger.debug("on timer")
+        log.debug("on timer")
         if not event:  # and event.GetId():  # == ids.ID_SAVE_TIMER:
             return
         if isinstance(event, wx.TimerEvent):
@@ -259,7 +259,7 @@ class MainFrame(wx.Frame):
         self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
     def create_gui(self):
-        logger.debug("create_gui")
+        log.debug("create_gui")
 
         self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
             agwFlags=(

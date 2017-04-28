@@ -13,13 +13,8 @@ if __name__ == '__main__':
     import multiprocessing
     multiprocessing.freeze_support()
 
-    # run the app
-    import sys
-    from atl.cli import argparser
-    cli_args = argparser.parse_args(sys.argv[1:])
-    from atl.app import ATLogger
-    app = ATLogger(cli_args)
-    from atl.gui import MainFrame
-    win = MainFrame(cli_args)
+    from atl import ATLogger, MainFrame
+    app = ATLogger()
+    win = MainFrame()
     win.Show()
     app.MainLoop()
