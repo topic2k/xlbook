@@ -19,25 +19,15 @@ from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
 from .menu import get_menubar
-from .toolbar import (
-    create_toolbar_debug,
-    create_toolbar_device,
-    create_toolbar_logbook,
-    create_toolbar_service,
-    create_toolbar_search,
-    create_toolbar_tools,
-)
-from ..metadata import __app__, __copyright__, __vendor__, __version__
+from .toolbar import create_toolbars
+from .. import logger
 from ..atlevents import ComportStatusEvent, NewEntryEvent
 from ..comport import SerialProcess
 from ..devices import Devices
 from ..ids import ids
-from ..logger import get_logger
+from ..metadata import __app__, __copyright__, __vendor__, __version__
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
-
-log = get_logger()
-
 
 # ----------------------------------------------------------------------------
 # The following code is needed for pyinstaller --onefile
@@ -94,13 +84,13 @@ def get_config_dir():
 
 
 class MainFrame(wx.Frame):
+    @logger.log_it
     def __init__(self):
         super().__init__(
             parent=None,
             title=f"{__app__} {__version__} {__copyright__}",
             size=(800, 600)
         )
-        log.info('MainFrame init')
         from ..cli import cli_args
         self.cli_args = cli_args
         self.app_cfg_dir = get_config_dir()
@@ -146,7 +136,6 @@ class MainFrame(wx.Frame):
         self.tb_service = None
         self.tb_tools = None
 
-        self.SetMenuBar(get_menubar())
         self.device = Devices(self)
         self.create_gui()
         self.Refresh()
@@ -176,7 +165,7 @@ class MainFrame(wx.Frame):
 
     @staticmethod
     def error():
-        log.warning("Something is wrong")
+        logger.warning("Something is wrong")
 
     def check_cmd_pipe(self, cmd_pipe):
         if cmd_pipe.poll():
@@ -197,15 +186,15 @@ class MainFrame(wx.Frame):
             if func:
                 wx.CallAfter(func, *args)
 
-    @staticmethod
-    def device_cmd(cmd, *args):
+    @logger.log_it
+    def device_cmd(self, cmd, *args):
         print("DEVICE COMMAND:", cmd, args)
 
+    @logger.log_it
     def on_comport_status(self, status):
-        log.info("on_comport_status")
-        log.info(f"is comport open? {status}")
         wx.PostEvent(self, ComportStatusEvent(status=status))
 
+    @logger.log_it
     def on_close(self, event):
         # make sure every received logs are saved
         if self.cli_args.pdf:
@@ -227,24 +216,24 @@ class MainFrame(wx.Frame):
         self.serial_queue.join_thread()
         event.Skip()
 
+    @logger.log_it
     def init_timer(self):
         """ Start timer for PDF save. """
-        log.debug("init save timer")
         self.dailyTimer = wx.Timer(self, id=ids.ID_SAVE_TIMER)
         # call the timer method on each timer event...
-        self.Bind(wx.EVT_TIMER, self.on_timer) #, id=ids.ID_SAVE_TIMER)
+        self.Bind(wx.EVT_TIMER, self.on_timer, id=ids.ID_SAVE_TIMER)
         # and on start of the app.
         self.on_timer(self.dailyTimer)
 
+    @logger.log_it
     def on_timer(self, event=None):
         """
         Will be called from timer event and on first start.
         On each call, calculate the time till 00:00 and start
         a timer with that value as intervall.
         """
-        log.debug("on timer")
-        if not event:  # and event.GetId():  # == ids.ID_SAVE_TIMER:
-            return
+        # if not event:  # and event.GetId() == ids.ID_SAVE_TIMER:
+        #     return
         if isinstance(event, wx.TimerEvent):
             pub.sendMessage('DailyTimer')
         span = (
@@ -258,8 +247,9 @@ class MainFrame(wx.Frame):
         )
         self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
+    @logger.log_it
     def create_gui(self):
-        log.debug("create_gui")
+        self.SetMenuBar(get_menubar())
 
         self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
@@ -300,43 +290,41 @@ class MainFrame(wx.Frame):
             arg1=pane_info,
         )
 
-        self.tb_device = create_toolbar_device(self, aui_mgr)
-        self.tb_logbook = create_toolbar_logbook(self, aui_mgr)
-        self.tb_service = create_toolbar_service(self, aui_mgr)
-        self.tb_debug = create_toolbar_debug(self, aui_mgr)
-        self.tb_search = create_toolbar_search(self, aui_mgr)
-        self.tb_tools = create_toolbar_tools(self, aui_mgr)
+        create_toolbars(self, aui_mgr)
         aui_mgr.Update()
 
-    @staticmethod
-    def on_app_message(msg):
+    @logger.log_it
+    def on_app_message(self, msg):
         print("APP-MESSAGE: ", msg)
 
+    @logger.log_it
     def on_pre_config(self, event):
         event.Skip()
         if not self.cfgdlg:
-            #self.serial_proc_cmd.send(('get_config', 'on_config'))
-            self.on_config(None)
+            self.serial_proc_cmd.send(('get_config', 'on_config'))
 
+    @logger.log_it
     def on_config(self, serialcfg):
-        serialcfg = {'baudrate': 9600, 'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'xonxoff': False, 'dsrdtr': False, 'rtscts': False, 'timeout': None, 'write_timeout': None, 'inter_byte_timeout': None, 'port': 'COM6'}
         self.cfgdlg = ConfigDialog(self, serialcfg)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
         self.cfgdlg.Show()
 
+    @logger.log_it
     def on_config_close(self, event):
         if self.cfgdlg:
             self.cfgdlg.Unbind(wx.EVT_CLOSE)
             self.cfgdlg = None
         event.Skip()
 
+    @logger.log_it
     def on_config_ok(self, event):
         serialcfg = self.cfgdlg.page_comport.serialConfig.get_serial_config()
         self.serial_proc_cmd.send(('set_config', serialcfg))
         self.save_serial_config(serialcfg)
         self.on_config_close(event)
 
+    @logger.log_it
     def load_serial_config(self):
         self.app_cfg.SetPath('/Serial-Settings')
         serialcfg = dict(
@@ -361,6 +349,7 @@ class MainFrame(wx.Frame):
         self.app_cfg.WriteBool('xonxoff', serialcfg['xonxoff'])
         self.app_cfg.Flush()
 
+    @logger.log_it
     def set_device(self, device):
         dev = self.device
         dev.activate(device)

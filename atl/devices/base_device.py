@@ -14,29 +14,28 @@ import wx
 from ObjectListView import ColumnDefn
 
 from atl.atlevents import EvaluateEvent
-from ..logger import get_logger
-
-logger = get_logger()
+from .. import logger
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
-# control_chars = ''.join(c for c in all_chars if unicodedata.category(c) == 'Cc')
+# ctrl_chars = ''.join(c for c in all_chars if unicodedata.category(c) == 'Cc')
 lst = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]
 lst.extend(range(14, 32))
-lst.extend(range(127,160))
-control_chars = ''.join(map(chr, lst))
-control_char_re = re.compile('[%s]' % re.escape(control_chars))
-
-
-def remove_control_chars(s):
-    return control_char_re.sub('', s)
+lst.extend(range(127, 160))
+ctrl_chars = ''.join(map(chr, lst))
+control_char_re = re.compile('[%s]' % re.escape(ctrl_chars))
 
 
 class GenericBase:
+    @logger.log_it
     def __init__(self, event_queue, cmd_pipe):
         self.event_queue = event_queue
         self.cmd_pipe = cmd_pipe
         self.codepage = 'cp850'
         self.parent = None
+
+    @staticmethod
+    def remove_control_chars(text):
+        return control_char_re.sub('', text)
 
     def decode_text(self, text):
         try:
@@ -45,15 +44,16 @@ class GenericBase:
             self.post_app_msg(f'Decodierfehler: {repr(text)}')
             return repr(text)
 
+    @logger.log_it
     def post_new_entry(self, new_entry):
-        logger.debug("post_new_entry: " + repr(new_entry))
         self.event_queue.put_nowait(new_entry)
 
+    @logger.log_it
     def post_app_msg(self, app_msg):
-        logger.warning(f"{str(self)}: {app_msg}")
         self.cmd_pipe.send(('on_app_message', app_msg))
         self.reset_parser()
 
+    @logger.log_it
     def reset_parser(self):
         pass
 
@@ -62,13 +62,14 @@ class GenericParser(GenericBase):
     pass
 
 
-class GenericDeviceBase(): #wx.EvtHandler):
+class GenericDeviceBase:
     def __str__(self):
         return 'Base Device'
 
     def __repr__(self):
         return 'Base Device'
 
+    @logger.log_it
     def __init__(self, parent):
         super().__init__()
 
@@ -101,6 +102,7 @@ class GenericDeviceBase(): #wx.EvtHandler):
         # self.loglistEventFilterColumn = 0
         # self.serviceFilter = None
 
+    @logger.log_it
     def post_init(self):
         pass
         # self.columnList = [col.title for col in self.columns]
@@ -108,6 +110,7 @@ class GenericDeviceBase(): #wx.EvtHandler):
         # self.eventList.sort()
         # self.loglistFilter = self.eventList[:]
 
+    @logger.log_it
     def disable(self):
         logger.info('Disable Device')
         if self.device_menu:
@@ -115,6 +118,7 @@ class GenericDeviceBase(): #wx.EvtHandler):
             mn = mb.Remove(mb.GetMenuCount()-2)
             mn.Destroy()
 
+    @logger.log_it
     def enable(self):
         logger.info('Enable Device')
         self.device_menu = self.get_device_menu()
@@ -126,9 +130,11 @@ class GenericDeviceBase(): #wx.EvtHandler):
                 title='Anla&ge'
             )
 
+    @logger.log_it_with_return
     def get_device_menu(self):
         return None
 
+    @logger.log_it_with_return
     def get_columns(self):
         return self.columns
 

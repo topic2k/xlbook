@@ -10,19 +10,17 @@ import wx
 import collections
 
 
-from atl import atlevents
+# from atl import atlevents
 # import atl.gui as gui
 # import atl.gui.dialogs as dialogs
 # import atl.excel as excel
 from ..ids import ids
 from .base_device import GenericDeviceBase, GenericParser
-import adodbapi
-import wx.lib.agw.ultimatelistctrl as ulc
-from atl.logger import get_logger
+# import adodbapi
+# import wx.lib.agw.ultimatelistctrl as ulc
+from .. import logger
 
 from ObjectListView import ColumnDefn
-
-logger = get_logger()
 
 COLUMNS = [
     ColumnDefn(
@@ -492,25 +490,159 @@ NETWORK_TYPES = {
     2: 'ID²-Netzwerk'
 }
 
+'''
+=== Variante 1.1 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+=======================================================================
+
+
+=== Variante 1.2 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":"
+Ereignis
+=======================================================================
+
+
+=== Variante 1.3 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":"
+"ZENTRALE" ZentralenNr ZentralenText ":" Ereignis
+=======================================================================
+
+
+=== Variante 1.4 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":"
+"HAUPTZENTRALE" ZentralenText ":" Ereignis
+=======================================================================
+
+
+=== Variante 1.5 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":"
+"UNTERZENTRALE" ZentralenNr ZentralenText ":" Ereignis
+=======================================================================
+
+
+=== Variante 1.6 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":"
+"FERNBEDIENFELD" BedienfeldNr BedienfeldText ":" Ereignis
+=======================================================================
+
+
+=== Variante 1.7 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+"ZENTRALE" ZentralenNr ZentralenText ":R"RingNr HWTyp Adr Typ
+=======================================================================
+
+
+=== Variante 2.1 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+"R"RingNr HWTyp Adr" - Gruppe "MG"/"EM" - "Typ
+"Grup:" Meldertext
+"Ort:" Gruppentext "Messw.:" Messwert"%"
+=======================================================================
+
+
+=== Variante 2.2 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+"R"RingNr HWTyp Adr" - Gruppe "MG"/"EM" - "Typ
+"Messw.:" Messwert"%"
+=======================================================================
+
+
+=== Variante 2.3 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+"R"RingNr HWTyp Adr" - Gruppe "MG"/"EM" - "Typ
+"Ort:" Gruppentext "Messw.:" Messwert"%"
+=======================================================================
+
+
+=== Variante 2.4 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+"ZENTRALE" ZentralenNr ZentralenText ":R"RingNr HWTyp Adr" - Gruppe"MG"/"EM Typ
+"Grup.:" Gruppentext
+"Ort:" Meldertext
+=======================================================================
+
+
+=== Variante 2.5 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+"HAUPTZENTRALE" ZentralenText ":R"RingNr HWTyp Adr" - Gruppe"MG"/"EM "-" Typ
+"Grup.:" Gruppentext
+"Ort:" Meldertext
+=======================================================================
+
+
+=== Variante 2.6 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+"UNTERZENTRALE" ZentralenNr ZentralenText ":R"RingNr HWTyp Adr" - Gruppe"MG"/"EM "-" Typ
+"Grup.:" Gruppentext
+"Ort:" Meldertext
+=======================================================================
+
+
+=== Variante 3.1 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+"------------------------------------------------------------------------------"
+
+"------------------------------------------------------------------------------"
+=======================================================================
+
+
+=== Variante 3.2 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":" Ereignis
+Ereignis (Fortsetzung)
+"------------------------------------------------------------------------------"
+
+"------------------------------------------------------------------------------"
+=======================================================================
+
+
+=== Variante 3.3 ======================================================
+LogNr":" Wochentag Datum Uhrzeit":"
+Ereignis
+"------------------------------------------------------------------------------"
+
+"------------------------------------------------------------------------------"
+=======================================================================
+
+'''
+
 PATTERN = (
     # pattern 0: erste Zeile
-    re.compile(r'(?P<LogNr>[0-9]*?):\s*(?P<Wochentag>...)\s*(?P<Datum>[0-9]{2}-...-[0-9]{2})\s*(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*(((?P<ValueEvent>\D*) (?P<Value>\d+)%?)|(?P<Event>\D*))?'),
-
+    re.compile(
+        r'(?P<LogNr>[0-9]*?):\s*(?P<Wochentag>...)\s*'
+        r'(?P<Datum>[0-9]{2}-...-[0-9]{2})\s*'
+        r'(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
+        r'(((?P<ValueEvent>\D*) (?P<Value>\d+)%?)|(?P<Event>\D*))?'
+    ),
     # pattern 1: 2.Zeile: MG/EM
-    re.compile(r'\s*((?P<Node>\D*?)\s((?P<NodeNr>\d*)\s)?(?P<NodeText>.*?):\s*)?((R(?P<Loop>\d*)\s*(?P<HWTyp>(Meld\.)|(Mod\.))\s*(?P<Adr>\d*)((?P<sep> - Gruppe)\s*(?P<MG>\d*).(?P<EM>\d*)(.-.)?)?\s*(?P<Typ>.*))|((?P<Grp>Gruppe )?(?(Grp)(?P<MeG>\d*)|)\s*(?P<GrpEvent>.*?)(\s(?P<Object>\d+))?$))', re.IGNORECASE),
-
+    re.compile(
+        r'\s*((?P<Node>\D*?)\s((?P<NodeNr>\d*)\s)?(?P<NodeText>.*?):\s*)'
+        r'?('
+        r'('
+        r'R(?P<Loop>\d*)\s*(?P<HWTyp>(Meld\.)|(Mod\.))\s*(?P<Adr>\d*)'
+        r'((?P<sep> - Gruppe)\s*(?P<MG>\d*).(?P<EM>\d*)(.-.)?)?\s*(?P<Typ>.*))'
+        r'|((?P<Grp>Gruppe )?(?(Grp)'
+        r'(?P<MeG>\d*)|'
+        r')\s*(?P<GrpEvent>.*?)(\s(?P<Object>\d+))?$))',
+        re.IGNORECASE
+    ),
     # pattern 2: 3.Zeile: Gruppentext
     re.compile(r'Grup.:(?P<MGText>.*)\s*'),
-
     # pattern 3: 3. o. 4. Zeile: Gruppentext oder Meldertext & Messwert
-    re.compile(r'(?P<Ort>Ort: )?(?(Ort)(?P<EMText>.*)(?= Messw\.:|(?<!%)$))((?P<MW>(\A| )Messw\.:\s*)(?P<MW2>\d*)%)?'),
-
+    re.compile(
+        r'(?P<Ort>Ort: )?(?(Ort)(?P<EMText>.*)(?= Messw\.:|(?<!%)$))'
+        r'((?P<MW>(\A| )Messw\.:\s*)(?P<MW2>\d*)%)?'
+    ),
     # pattern 4: MG, EM etc aus Ausdruck extrahieren
-    re.compile(r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe (?P<MG>\d*)/(?P<EM>\d*) - (?P<Typ>\S*)\s*(Ort:\s*(?P<EMText>.*?)\s*)?MW.:\s*(?P<MW>[0-9]*)%.*$'),
-
+    re.compile(
+        r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe (?P<MG>\d*)/(?P<EM>\d*)'
+        r' - (?P<Typ>\S*)\s*(Ort:\s*(?P<EMText>.*?)\s*)?'
+        r'MW.:\s*(?P<MW>[0-9]*)%.*$'
+    ),
     # pattern 5: MG, EM etc aus Ausdruck extrahieren
-    re.compile(r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe (?P<MG>\d*)/(?P<EM>\d*) - (?P<Typ>\S*)\s*'),
-
+    re.compile(
+        r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe '
+        r'(?P<MG>\d*)/(?P<EM>\d*) - (?P<Typ>\S*)\s*'
+    ),
     # pattern 6: MW bei Ausdruck in zweiter Kopfzeile
     re.compile(r'Messwert.*?\s*(?P<MW>\d*)%'),
 )
@@ -538,6 +670,7 @@ class Parser(GenericParser):
     def __repr__(self):
         return 'Notifier NF300 - NF5000'
 
+    @logger.log_it
     def __init__(self, event_queue, cmd_pipe):
         super().__init__(event_queue, cmd_pipe)
         self.buffer = ''
@@ -555,6 +688,7 @@ class Parser(GenericParser):
             'A': 'Element ist abgeschaltet'
         }
 
+    @logger.log_it
     def reset_parser(self, dummy=None):
         """
         Set some defaults for parsing.
@@ -563,14 +697,17 @@ class Parser(GenericParser):
         self.evententry = dict(raw_event=list())
         self.parse = self.parsing_stage1
 
+    @logger.log_it
     def parse_line(self, eventstring):
         """
         Parse a received line. Depending of the stage of parsing,
         the corresponding method will be called (stored in self.parse)
         """
-        eventstring = eventstring.strip().replace('\x05', '')
-        eventstring = eventstring.replace('\x1ba', '')
-        eventstring = eventstring.replace('\x1b`', '')
+        eventstring = eventstring.strip()
+        # eventstring = eventstring.replace('\x05', '')
+        # eventstring = eventstring.replace('\x1ba', '')
+        # eventstring = eventstring.replace('\x1b`', '')
+        eventstring = self.remove_control_chars(eventstring)
         if not eventstring:
             self.post_new_entry(dict(raw_event=('',)))
             return
@@ -578,8 +715,8 @@ class Parser(GenericParser):
         self.evententry['raw_event'].append(eventstring)
         self.parse(eventstring.strip())
 
+    @logger.log_it
     def parsing_stage1(self, inputstr):
-        logger.debug(f'parsing_stage1({repr(inputstr)})')
         if inputstr.startswith('***    VDU-'):
             self.parse = self.vdu_menu
         elif inputstr.startswith('->'):
@@ -596,30 +733,42 @@ class Parser(GenericParser):
         else:
             mtch = PATTERN[0].match(inputstr)
             if mtch:
-                logger.debug(f'parsing_stage1: match pattern 0: {repr(mtch.groupdict())}')
+                logger.debug(
+                    f'parsing_stage1: match pattern 0: '
+                    f'{repr(mtch.groupdict())}'
+                )
                 self.evententry.update(mtch.groupdict())
                 self.parsing_stage2(inputstr)
             else:
-                self.post_app_msg(f'parsing_stage1: RegEx pattern 0 passt nicht: {repr(inputstr)}')
+                self.post_app_msg(
+                    f'parsing_stage1: RegEx pattern 0 passt nicht: '
+                    f'{repr(inputstr)}'
+                )
                 self.reset_parser()
                 return
 
+    @logger.log_it
     def parsing_stage2(self, inputstr):
-        logger.debug(f'parsing_stage2({repr(inputstr)})')
         event = self.evententry['Event'] or self.evententry['ValueEvent']
         if event:
             try:
                 self.evententry['Event'] = DEVICE_EVENTS[event][0]
             except KeyError:
-                self.post_app_msg(f'Unbekannte Meldung: {repr(event)} ||| {repr(inputstr)}')
+                self.post_app_msg(
+                    f'Unbekannte Meldung: {repr(event)} ||| {repr(inputstr)}'
+                )
             else:
                 if self.evententry['ValueEvent']:
                     if event.startswith('AUSDRUCK:'):
-                        self.evententry['MW'] = self.printout_mw = self.evententry['Value']
-                        self.evententry['ValueEvent'] = f'Ausdruck: Meßwerte über {self.evententry["Value"]}%%'
+                        self.evententry['MW'] = self.printout_mw = \
+                            self.evententry['Value']
+                        self.evententry['ValueEvent'] = \
+                            f'Ausdruck: Meßwerte über ' \
+                            f'{self.evententry["Value"]}%%'
                     elif event.startswith('TEST aktiviert: AE-Akustik'):
                         self.evententry['MG'] = 'intern'
-                        self.evententry['EM'] = f'AE {self.evententry.pop("Value")}'
+                        self.evententry['EM'] = \
+                            f'AE {self.evententry.pop("Value")}'
                         self.evententry['Typ'] = 'Akustik'
                     else:
                         self.evententry['MG'] = self.evententry.pop('Value')
@@ -634,8 +783,8 @@ class Parser(GenericParser):
             self.evententry.pop('ValueEvent')
             self.parse = self.parsing_stage3
 
+    @logger.log_it
     def parsing_stage3(self, inputstr):
-        logger.debug(f'parsing_stage3({repr(inputstr)})')
         try:
             self.evententry['Event'] = DEVICE_EVENTS[inputstr][0]
         except KeyError:
@@ -646,12 +795,15 @@ class Parser(GenericParser):
             else:
                 self.post_event()
 
+    @logger.log_it
     def parsing_stage4(self, inputstr):
-        logger.debug(f'parsing_stage4({repr(inputstr)})')
-        # TODO: Wenn in der zweiten Zeile nicht das erwartete ist, nochmal auf Zeile 1 prüfen.
+        # TODO: Wenn in der zweiten Zeile nicht das erwartete ist,
+        #       nochmal auf Zeile 1 prüfen.
         mtch = PATTERN[1].match(inputstr)
         if mtch:
-            logger.debug(f'parsing_stage4: match pattern 1: {repr(mtch.groupdict())}')
+            logger.debug(
+                f'parsing_stage4: match pattern 1: {repr(mtch.groupdict())}'
+            )
             self.evententry.update(mtch.groupdict())
             event = self.evententry['GrpEvent']
             if event:
@@ -667,13 +819,16 @@ class Parser(GenericParser):
                     if self.evententry['Object']:
                         if 'Akustik' in event:
                             self.evententry['MG'] = 'intern'
-                            self.evententry['EM'] = f'AE {self.evententry.pop("Object")}'
+                            self.evententry['EM'] =\
+                                f'AE {self.evententry.pop("Object")}'
                             self.evententry['Typ'] = 'Akustik'
                         elif 'Kanal' in event:
-                            self.evententry['MG'] = f'Kanal {self.evententry.pop("Object")}'
+                            self.evententry['MG'] = \
+                                f'Kanal {self.evententry.pop("Object")}'
                             self.evententry['Typ'] = 'ID²net'
                             if self.evententry['NodeNr']:
-                                self.evententry['EM'] = f'Node {self.evententry["NodeNr"]}'
+                                self.evententry['EM'] = \
+                                    f'Node {self.evententry["NodeNr"]}'
 
                     if DEVICE_EVENTS[event][1]:
                         self.parse = self.next_stage(event)
@@ -682,23 +837,34 @@ class Parser(GenericParser):
             else:
                 self.parse = self.parsing_stage6
         else:
-            self.post_app_msg(f'parsing_stage4: RegEx pattern 1 passt nicht: {repr(inputstr)}')
+            self.post_app_msg(
+                f'parsing_stage4: RegEx pattern 1 passt nicht: '
+                f'{repr(inputstr)}'
+            )
 
+    @logger.log_it
     def parsing_stage5(self, inputstr):
-        logger.debug(f'parsing_stage5({repr(inputstr)})')
         mtch = PATTERN[1].match(inputstr)
         if mtch:
-            logger.debug(f'parsing_stage5: match pattern 1: {repr(mtch.groupdict())}')
+            logger.debug(
+                f'parsing_stage5: match pattern 1: '
+                f'{repr(mtch.groupdict())}'
+            )
             self.evententry.update(mtch.groupdict())
         else:
-            self.post_app_msg(f'parsing_stage5: RegEx pattern 1 passt nicht: {repr(inputstr)}')
+            self.post_app_msg(
+                f'parsing_stage5: RegEx pattern 1 passt nicht: '
+                f'{repr(inputstr)}'
+            )
         self.post_event()
 
+    @logger.log_it
     def parsing_stage6(self, inputstr):
-        logger.debug(f'parsing_stage6({repr(inputstr)})')
         mtch = PATTERN[0].match(inputstr)
         if mtch:
-            logger.debug('parsing_stage6: match pattern 0: {repr(mtch.groupdict())}')
+            logger.debug(
+                'parsing_stage6: match pattern 0: {repr(mtch.groupdict())}'
+            )
             self.evententry.update(mtch.groupdict())
             self.post_event()
             if inputstr:
@@ -707,26 +873,33 @@ class Parser(GenericParser):
 
         mtch = PATTERN[2].match(inputstr)
         if mtch:
-            logger.debug(f'parsing_stage6: match pattern 2: {repr(mtch.groupdict())}')
+            logger.debug(
+                f'parsing_stage6: match pattern 2: {repr(mtch.groupdict())}'
+            )
             self.evententry.update(mtch.groupdict())
             self.parse = self.parsing_stage7
         else:
             self.parsing_stage7(inputstr)
 
+    @logger.log_it
     def parsing_stage7(self, inputstr):
-        logger.debug(f'parsing_stage7({repr(inputstr)})')
         mtch = PATTERN[3].match(inputstr)
         if mtch:
-            logger.debug('parsing_stage7: match pattern 3: {repr(mtch.groupdict())}')
+            logger.debug(
+                'parsing_stage7: match pattern 3: {repr(mtch.groupdict())}'
+            )
             self.evententry.update(mtch.groupdict())
             if 'MW2' in self.evententry:
                 self.evententry['MW'] = self.evententry.pop('MW2')
             self.post_event()
         else:
-            self.post_app_msg(f'parsing_stage7: RegEx pattern 3 passt nicht: {repr(inputstr)}')
+            self.post_app_msg(
+                f'parsing_stage7: RegEx pattern 3 passt nicht: '
+                f'{repr(inputstr)}'
+            )
 
+    @logger.log_it
     def parsing_printout(self, inputstr):
-        logger.debug(f'parsing_printout({repr(inputstr)})')
         if inputstr != SEPARATOR:
             self.parse = self.parsing_printout
             mtch = PATTERN[6].match(inputstr)
@@ -741,6 +914,7 @@ class Parser(GenericParser):
         self.items = []
         self.post_printout('** Ausdruck begonnen **')
 
+    @logger.log_it
     def clear_printout_entry(self):
         self.evententry['MG'] = None
         self.evententry['EM'] = None
@@ -755,9 +929,11 @@ class Parser(GenericParser):
         self.evententry['MW'] = self.printout_mw
         self.printout_mw = None
 
+    @logger.log_it
     def parse_printout(self, inputstr):
-        logger.debug(f'parse_printout({repr(inputstr)})')
-        if inputstr in ('** AUSDRUCK: ABGEBROCHEN **', '** Ausdruck abgebrochen **'):
+        if inputstr in (
+            '** AUSDRUCK: ABGEBROCHEN **', '** Ausdruck abgebrochen **'
+        ):
             self.clear_printout_entry()
             self.post_printout('AUSDRUCK ABGEBROCHEN')
         elif inputstr[:11] in ["Achtung: 'X", "Gespeichert"]:
@@ -778,8 +954,8 @@ class Parser(GenericParser):
             else:
                 self.extract_printout_infos(inputstr)
 
+    @logger.log_it
     def extract_printout_infos(self, inputstr):
-        logger.debug(f'extract_printout_infos({repr(inputstr)}) called')
         if inputstr.strip()[-1] not in ['%', 'A', 'X']:
             logger.debug('AusdruckAuswertung: Zeile nicht vollständig')
             self.buffer = inputstr
@@ -788,16 +964,20 @@ class Parser(GenericParser):
                 inputstr = self.buffer + inputstr
                 self.buffer = ''
             # MG, EM etc aus Ausdruck extrahieren
-            logger.debug(f'AusdruckAuswertung: MG/EM extract from: {repr(inputstr)}')
+            logger.debug(
+                f'AusdruckAuswertung: MG/EM extract from: {repr(inputstr)}'
+            )
             mtch = PATTERN[4].match(inputstr)
             if mtch:
-                logger.debug(f'AusdruckAuswertung: MG/EM: {repr(mtch.groupdict())}')
+                logger.debug(
+                    f'AusdruckAuswertung: MG/EM: {repr(mtch.groupdict())}'
+                )
                 self.items.append(mtch.groupdict())
                 self.evententry.update(mtch.groupdict())
                 self.post_printout(self.addinfo[inputstr[-1]])
 
+    @logger.log_it
     def post_printout(self, info=''):
-        logger.debug(f'post_printout({repr(info)})')
         self.prepare_evententry()
 
         # TODO: Zeit anpassen für Ausdruck (jeder + 1ms)
@@ -810,6 +990,7 @@ class Parser(GenericParser):
         self.post_new_entry(new_entry)
         self.evententry['raw_event'] = list()
 
+    @logger.log_it
     def vdu_menu(self, inputstr):
         logger.debug(f'VDU_Menu({repr(inputstr)})')
         # VDU-Menü... <- folgende Zeilen überspringen
@@ -818,12 +999,13 @@ class Parser(GenericParser):
             if inputstr[2:].strip():
                 self.parsing_stage1(inputstr[2:].strip())
 
+    @logger.log_it
     def post_event(self):
-        logger.debug('post_event()')
         self.prepare_evententry()
         self.post_new_entry(self.evententry)
         self.reset_parser()
 
+    @logger.log_it
     def prepare_evententry(self):
         try:
             self.evententry['MG'] = self.evententry.get('MG').lstrip('0')
@@ -837,6 +1019,7 @@ class Parser(GenericParser):
         # if isinstance(self.evententry['Uhrzeit'], str):
         #     self.Timestring2wxDate()
 
+    @logger.log_it_with_return
     def next_stage(self, event):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)
 
@@ -857,163 +1040,49 @@ class Device(GenericDeviceBase):
 
         self.parser = Parser
 
-        self.monthnames = (
-            'Jan',
-            'Feb',
-            'Mrz',
-            'Apr',
-            'Mai',
-            'Jun',
-            'Jul',
-            'Aug',
-            'Sep',
-            'Okt',
-            'Nov',
-            'Dez'
-        )
+        # self.monthnames = (
+        #     'Jan',
+        #     'Feb',
+        #     'Mrz',
+        #     'Apr',
+        #     'Mai',
+        #     'Jun',
+        #     'Jul',
+        #     'Aug',
+        #     'Sep',
+        #     'Okt',
+        #     'Nov',
+        #     'Dez'
+        # )
 
         # Daten die aus dem Ereignisspeicher ausgelesen werden können
-        self.extrainfoItems = collections.OrderedDict({
-            'Typ': 'Meldertyp',
-            'EMText': 'Meldertext',
-            'MGText': 'Meldergruppentext',
-        })
+        # self.extrainfoItems = collections.OrderedDict({
+        #     'Typ': 'Meldertyp',
+        #     'EMText': 'Meldertext',
+        #     'MGText': 'Meldergruppentext',
+        # })
 
         # Liste der Spalten
         self.columns = COLUMNS
 
-        self.loglistEventFilterColumn = 4
+        # self.loglistEventFilterColumn = 4
 
-        '''
-        === Variante 1.1 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        =======================================================================
+        # self.serviceFilter = [
+        #     'FEUER abgeschalteter Melder',
+        #     'FEUER',
+        #     'Test-Feuer',
+        #     'THERMO-ALARM',
+        #     'Voralarm abgeschalteter Melder',
+        #     'VORALARM',
+        # ]
 
+        # self.addinfo = {
+        #     '%': '',
+        #     'X': 'Keine Antwort vom Element',
+        #     'A': 'Element ist abgeschaltet'
+        # }
 
-        === Variante 1.2 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":"
-        Ereignis
-        =======================================================================
-
-
-        === Variante 1.3 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":"
-        "ZENTRALE" ZentralenNr ZentralenText ":" Ereignis
-        =======================================================================
-
-
-        === Variante 1.4 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":"
-        "HAUPTZENTRALE" ZentralenText ":" Ereignis
-        =======================================================================
-
-
-        === Variante 1.5 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":"
-        "UNTERZENTRALE" ZentralenNr ZentralenText ":" Ereignis
-        =======================================================================
-
-
-        === Variante 1.6 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":"
-        "FERNBEDIENFELD" BedienfeldNr BedienfeldText ":" Ereignis
-        =======================================================================
-
-
-        === Variante 1.7 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        "ZENTRALE" ZentralenNr ZentralenText ":R"RingNr HWTyp Adr Typ
-        =======================================================================
-
-
-        === Variante 2.1 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        "R"RingNr HWTyp Adr" - Gruppe "MG"/"EM" - "Typ
-        "Grup:" Meldertext
-        "Ort:" Gruppentext "Messw.:" Messwert"%"
-        =======================================================================
-
-
-        === Variante 2.2 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        "R"RingNr HWTyp Adr" - Gruppe "MG"/"EM" - "Typ
-        "Messw.:" Messwert"%"
-        =======================================================================
-
-
-        === Variante 2.3 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        "R"RingNr HWTyp Adr" - Gruppe "MG"/"EM" - "Typ
-        "Ort:" Gruppentext "Messw.:" Messwert"%"
-        =======================================================================
-
-
-        === Variante 2.4 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        "ZENTRALE" ZentralenNr ZentralenText ":R"RingNr HWTyp Adr" - Gruppe"MG"/"EM Typ
-        "Grup.:" Gruppentext
-        "Ort:" Meldertext
-        =======================================================================
-
-
-        === Variante 2.5 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        "HAUPTZENTRALE" ZentralenText ":R"RingNr HWTyp Adr" - Gruppe"MG"/"EM "-" Typ
-        "Grup.:" Gruppentext
-        "Ort:" Meldertext
-        =======================================================================
-
-
-        === Variante 2.6 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        "UNTERZENTRALE" ZentralenNr ZentralenText ":R"RingNr HWTyp Adr" - Gruppe"MG"/"EM "-" Typ
-        "Grup.:" Gruppentext
-        "Ort:" Meldertext
-        =======================================================================
-
-
-        === Variante 3.1 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        "------------------------------------------------------------------------------"
-
-        "------------------------------------------------------------------------------"
-        =======================================================================
-
-
-        === Variante 3.2 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":" Ereignis
-        Ereignis (Fortsetzung)
-        "------------------------------------------------------------------------------"
-
-        "------------------------------------------------------------------------------"
-        =======================================================================
-
-
-        === Variante 3.3 ======================================================
-        LogNr":" Wochentag Datum Uhrzeit":"
-        Ereignis
-        "------------------------------------------------------------------------------"
-
-        "------------------------------------------------------------------------------"
-        =======================================================================
-
-
-        '''
-        self.serviceFilter = [
-            'FEUER abgeschalteter Melder',
-            'FEUER',
-            'Test-Feuer',
-            'THERMO-ALARM',
-            'Voralarm abgeschalteter Melder',
-            'VORALARM',
-        ]
-
-        self.addinfo = {
-            '%': '',
-            'X': 'Keine Antwort vom Element',
-            'A': 'Element ist abgeschaltet'
-        }
-
+    @logger.log_it_with_return
     def get_device_menu(self):
         mnu = wx.Menu()
         mnu.Append(

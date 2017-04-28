@@ -11,12 +11,7 @@ import sys
 
 import serial
 
-try:
-    from .logger import get_logger
-except ImportError:
-    # noinspection PyUnresolvedReferences,PyPackageRequirements
-    from logger import get_logger
-
+from . import logger
 
 # ----------------------------------------------------------------------------
 # The following code is needed for pyinstaller --onefile
@@ -64,6 +59,7 @@ class SerialProcess(multiprocessing.Process):
 
     # ----- methods for process -----
 
+    @logger.log_it
     def __init__(self, serial_queue, cmd_queue):
         super().__init__(name='SerialProcess')
         self.__stop_process__ = None
@@ -72,8 +68,9 @@ class SerialProcess(multiprocessing.Process):
         self.log = None
         self.serial_queue = serial_queue
 
+    @logger.log_it
     def run(self):
-        self.log = log = get_logger()
+        self.log = log = logger.get_logger()
         log.info(f'running serial process with PID {self.pid}')
 
         __stop_process__ = self.__stop_process__ = multiprocessing.Event()
@@ -81,7 +78,7 @@ class SerialProcess(multiprocessing.Process):
         serial_read = self.serial_read
         self.com = serial.Serial()
 
-        log.info("starting main comport loop")
+        log.info("starting comport loop")
         while not __stop_process__.is_set():
             check_cmd_pipe()
             serial_read()
@@ -107,12 +104,15 @@ class SerialProcess(multiprocessing.Process):
                         # cmd is a function
                         func = cmd
                 else:
-                    # noinspection PyTypeChecker
-                    func = getattr(self, cmd, self.error)
-                func(*args)
+                    func = getattr(self, cmd, None)
+                if func:
+                    func(*args)
+                else:
+                    self.error()
         except BrokenPipeError:
             return
 
+    @logger.log_it
     def error(self):
         self.log.warning("Something is wrong")
 
@@ -133,17 +133,17 @@ class SerialProcess(multiprocessing.Process):
 
     # ----- commands (executed through command pipe) -----
 
+    @logger.log_it
     def stop(self):
-        self.log.info('stop serial process requested')
         self.__stop_process__.set()
 
+    @logger.log_it
     def close(self):
-        self.log.info('close comport requested')
         if self.com and self.com.isOpen():
             self.com.close()
         self.cmd_queue.send(('on_comport_status', False))
-        self.log.info('comport closed')
 
+    @logger.log_it
     def get_config(self, return_cmd: str):
         """
 
@@ -154,19 +154,18 @@ class SerialProcess(multiprocessing.Process):
         serialcfg['port'] = self.com.port
         self.cmd_queue.send((return_cmd, serialcfg))
 
+    @logger.log_it
     def get_status(self):
-        self.log.info("comport status requested")
         if self.com:
             self.cmd_queue.send(('on_comport_status', self.com.isOpen()))
         else:
             self.cmd_queue.send(('on_comport_status', False))
 
+    @logger.log_it
     def open(self):
-        self.log.info('open comport requested')
         com = self.com
         if com and com.isOpen():
             self.cmd_queue.send(('on_comport_status', True))
-            self.log.info('comport opened')
             return
         elif com and not com.isOpen():
             try:
@@ -200,8 +199,8 @@ class SerialProcess(multiprocessing.Process):
             if not com.isOpen():
                 com.open()
                 self.cmd_queue.send(('on_comport_status', True))
-            self.log.info('comport opened')
 
+    @logger.log_it
     def set_config(self, serialcfg):
         """
 
@@ -210,6 +209,7 @@ class SerialProcess(multiprocessing.Process):
         self.com.apply_settings(serialcfg)
         self.com.setPort(serialcfg['port'])
 
+    @logger.log_it
     def set_status(self, status: bool) -> None:
         """
 

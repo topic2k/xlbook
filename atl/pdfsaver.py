@@ -14,14 +14,12 @@ import fpdf
 from pubsub import pub
 
 from .atlevents import EVT_NEW_ENTRY
-from .logger import get_logger
+from . import logger
 from .version import APPNAME, VENDOR, VERSION
 
-logger = get_logger()
 
-
+@logger.log_it
 def cleanup(path, span):
-    logger.info("cleaning up cache")
     cdate = datetime.datetime.now()
     for (dirpath, dirnames, filenames) in walk(path, topdown=False):
         # delete files in dirs
@@ -51,6 +49,7 @@ def cleanup(path, span):
     logger.info("cache cleanup done")
 
 
+@logger.log_it_with_return
 def make_path(path, dt):
     y = str(datetime.datetime.now().year)
     m = "{0:02}_{1}".format(dt.month, dt.strftime('%B'))
@@ -60,6 +59,7 @@ def make_path(path, dt):
     return newpath
 
 
+@logger.log_it_with_return
 def make_daily_filename(path, ext, dt):
     d1 = d2 = "{0:02}_{1}".format(
         dt.day
@@ -76,6 +76,7 @@ def make_daily_filename(path, ext, dt):
     return fpath
 
 
+@logger.log_it_with_return
 def make_monthly_filename(path, ext, dt):
     y = str(datetime.datetime.now().year)
     m = "{0:02}_{1}".format(dt.month, dt.strftime("%B"))
@@ -89,14 +90,16 @@ def make_monthly_filename(path, ext, dt):
     return fname
 
 
-def make_filename2():
-    dt = datetime.datetime.now()
-    return f"{dt.year} " \
-           f"{dt.month:02} " \
-           f"{dt.strftime('%B')}" \
-           f".pdf"
+# @logger.log_it_with_return
+# def make_filename2():
+#     dt = datetime.datetime.now()
+#     return f"{dt.year} " \
+#            f"{dt.month:02} " \
+#            f"{dt.strftime('%B')}" \
+#            f".pdf"
 
 
+@logger.log_it
 def create_pdf(fname, title, content):
     pdf = LogPrinter('P', 'mm', 'A4')
     pdf.set_author('{0} {1}'.format(APPNAME, VERSION))
@@ -119,6 +122,7 @@ def create_pdf(fname, title, content):
 
 
 class PdfSaver(object):
+    @logger.log_it
     def __init__(self, parent, logbook, data_dir):
         self.parent = parent
         self.logbook = logbook
@@ -136,8 +140,8 @@ class PdfSaver(object):
         # TODO: create temp cache file and check on startup if it exists
         #       (could happen in case of app crash)
 
+    @logger.log_it
     def save_and_cleanup_when_needed(self):
-        logger.debug('save_and_cleanup_when_needed')
         dt = datetime.datetime.now()
 
         if self._content:
@@ -165,8 +169,8 @@ class PdfSaver(object):
         cleanup(self.pdf_dir, 33)  # TODO: make span configurable
         cleanup(self.cache_dir, 33)  # keep at least 31 days for monthly
 
+    @logger.log_it
     def monthly_pdf(self, dt):
-        logger.debug('monthly_pdf')
         mdt = dt.replace(month=dt.month-1)
 
         src_path = make_path(self.cache_dir, mdt)
@@ -181,12 +185,11 @@ class PdfSaver(object):
             with open(join(src_path, fname), 'r', encoding='utf8') as fh:
                 txt = fh.read()
                 content += txt
-        title = f"Ereignisspeicher " \
-                f"{mdt.strftime('%B')} {mdt.year}"
+        title = f"Ereignisspeicher {mdt.strftime('%B')} {mdt.year}"
         create_pdf(pdf_file, title, content)
 
+    @logger.log_it
     def daily_pdf(self, dt):
-        logger.debug('daily_pdf')
         pdf_file = make_daily_filename(self.pdf_dir, '.pdf', dt)
 
         # TODO: Sicherstellen das Ereignisse nicht auf nächste Seite überlaufen
@@ -197,9 +200,11 @@ class PdfSaver(object):
 
 
 class LogPrinter(fpdf.FPDF):
+    @logger.log_it
     def __init__(self, *args, **kwargs):
         super(LogPrinter, self).__init__(*args, **kwargs)
 
+    @logger.log_it
     def header(self):
         self.set_y(5)
         self.set_font('Arial', style='', size=8)
@@ -217,6 +222,7 @@ class LogPrinter(fpdf.FPDF):
         self.line(0, 18, 210, 18)
         self.ln(18)
 
+    @logger.log_it
     def footer(self):
         self.set_y(-13)
         self.set_font('Arial', style='', size=8)
