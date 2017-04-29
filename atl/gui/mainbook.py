@@ -8,12 +8,14 @@
 import wx
 from wx.lib.agw import aui
 
-from ..logger import get_logger
-
-logger = get_logger()
+from .logctrl import LogCtrl
+from .loglist import Loglist
+from .. import logger
+from ..atlevents import EVT_NB_PAGE_CHANGED, EVT_NB_PAGE_UNCHANGED
 
 
 class Mainbook(aui.AuiNotebook):
+    @logger.log_it
     def __init__(self, parent):
         super().__init__(
             parent=parent,
@@ -25,4 +27,31 @@ class Mainbook(aui.AuiNotebook):
             | aui.AUI_NB_TAB_FLOAT,
             name='Mainbook'
         )
-        logger.debug("mainbook init")
+        self.toplevel = parent.GetTopLevelParent()
+        self.toplevel.Bind(EVT_NB_PAGE_CHANGED, self.on_page_changed)
+        self.toplevel.Bind(EVT_NB_PAGE_UNCHANGED, self.on_page_unchanged)
+
+        self.logctrl = LogCtrl(self)
+        self.loglist = Loglist(self)
+        self.AddPage(self.logctrl, 'Ereignisspeicher')
+        self.AddPage(self.loglist, 'Ereignisliste')
+
+    @logger.log_it
+    def set_columns(self, cols):
+        self.loglist.SetColumns(cols)
+
+    def on_page_changed(self, event):
+        event.Skip()
+        page = event.page
+        idx = self.GetPageIndex(page)
+        label = self.GetPageText(idx)
+        if label[-1] != '*':
+            self.SetPageText(idx, f'{label} *')
+
+    def on_page_unchanged(self, event):
+        event.Skip()
+        page = event.page
+        idx = self.GetPageIndex(page)
+        label = self.GetPageText(idx)
+        if label[-1] == '*':
+            self.SetPageText(idx, f'{label[:-2]}')

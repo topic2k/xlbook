@@ -8,21 +8,20 @@
 
 import wx
 
-from ..logger import get_logger
-from ..atlevents import EVT_NEW_ENTRY
-
-
-logger = get_logger()
+from .. import logger
+from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
+from ..ids import ids
 
 # TODO: make MAX_LEN configurable (respecting os max length)
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
 
 
 class LogCtrl(wx.TextCtrl):
-    def __init__(self, parent, logbook):
+    @logger.log_it
+    def __init__(self, parent):
         super().__init__(
             parent=parent,
-            id=wx.ID_ANY,
+            id=ids.ID_LOGCTRL,
             style=wx.TE_MULTILINE
             | wx.TE_READONLY
             | wx.TE_NOHIDESEL
@@ -30,13 +29,23 @@ class LogCtrl(wx.TextCtrl):
             | wx.TE_RICH2,
             name='Loogbook'
         )
-        parent.Bind(EVT_NEW_ENTRY, self.on_new_entry)
+        logger.info(f"LOGCTRL = {ids.ID_LOGCTRL}")
+        self.toplevel = parent.GetTopLevelParent()
+        self.toplevel.Bind(EVT_NEW_ENTRY, self.on_new_entry)
+        self.toplevel.Bind(wx.EVT_TOOL, self.on_clear)
+
+    @logger.log_it
+    def on_clear(self, event):
+        event.Skip()
+        self.Clear()
+        wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
 
     def on_new_entry(self, event):
         evt = event.item['raw_event']
         for line in evt:
             self.append(line + '\n')
         event.Skip()
+        wx.PostEvent(self.toplevel, NBPageChanged(page=self))
 
     def append(self, line):
         current_text = self.GetValue()

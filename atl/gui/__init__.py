@@ -15,8 +15,6 @@ from pubsub import pub
 from wx.lib.agw import aui
 
 from .config_dialog import ConfigDialog
-from .logctrl import LogCtrl
-from .loglist import Loglist
 from .mainbook import Mainbook
 from .menu import get_menubar
 from .quickfilter import create_pane_quickfilter
@@ -125,25 +123,12 @@ class MainFrame(wx.Frame):
         self.aui_mgr = None
         self.cfgdlg = None
         self.dailyTimer = None
-        self.logctrl = None
-        self.logctrl_pane = None
-        self.loglist = None
-        self.loglist_pane = None
         self.serialcfg = None
-        self.tb_debug = None
-        self.tb_device = None
-        self.tb_logbook = None
-        self.tb_search = None
-        self.tb_service = None
-        self.tb_tools = None
+        self.notebook = None
 
         self.device = Devices(self)
         self.create_gui()
-        self.Refresh()
-
-        self.Bind(wx.EVT_CLOSE, self.on_close)
-        self.Bind(wx.EVT_IDLE, self.main)
-        self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
+        self.bindings()
 
         serialcfg = self.load_serial_config()
         self.serial_proc_cmd.send(('set_config', serialcfg))
@@ -155,6 +140,11 @@ class MainFrame(wx.Frame):
         self.check_cmd_pipe(self.parser_proc_cmd)
         self.check_event_queue()
         event.RequestMore()
+
+    def bindings(self):
+        self.Bind(wx.EVT_CLOSE, self.on_close)
+        self.Bind(wx.EVT_IDLE, self.main)
+        self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
 
     def check_event_queue(self):
         if self.event_queue.empty():
@@ -264,8 +254,6 @@ class MainFrame(wx.Frame):
 
     @logger.log_it
     def create_gui(self):
-        self.SetMenuBar(get_menubar())
-
         self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
                 aui.AUI_MGR_ALLOW_FLOATING
@@ -276,34 +264,23 @@ class MainFrame(wx.Frame):
         aui_mgr.SetManagedWindow(self)
         atexit.register(aui_mgr.UnInit)
 
-        create_toolbars(self, aui_mgr)
-        self.logctrl = LogCtrl(self, self.logbook)
+        self.SetMenuBar(get_menubar())
+
         pane_info = (
             aui.AuiPaneInfo()
-            .Caption('Ereignisspeicher')
-            .Name('EreignisspeicherPane')
-            .CaptionVisible(True)
+            .Caption('Notebook')
+            .Name('Notebook')
+            .CaptionVisible(False)
             .Floatable(False)
             .Center()
         )
-        self.logctrl_pane = self.aui_mgr.AddPane(
-            window=self.logctrl,
+        self.notebook = Mainbook(self)
+        aui_mgr.AddPane(
+            window=self.notebook,
             arg1=pane_info,
         )
-        self.loglist = Loglist(self)
-        pane_info = (
-            aui.AuiPaneInfo()
-            .Caption('Ereignisliste')
-            .Name('EreignislistePane')
-            .CaptionVisible(True)
-            .Floatable(True)
-            # .NotebookControl(0)
-            .Center()
-        )
-        self.loglist_pane = self.aui_mgr.AddPane(
-            window=self.loglist,
-            arg1=pane_info,
-        )
+
+        create_toolbars(self, aui_mgr)
         create_pane_quickfilter(self, aui_mgr)
         aui_mgr.Update()
 
@@ -368,6 +345,7 @@ class MainFrame(wx.Frame):
     def set_device(self, device):
         dev = self.device
         dev.activate(device)
-        self.loglist.SetColumns(dev.get_columns())
+        self.notebook.set_columns(dev.get_columns())
+
         self.parser_proc_cmd.send(('set_device', dev.get_parser()))
         self.serial_proc_cmd.send('get_status')

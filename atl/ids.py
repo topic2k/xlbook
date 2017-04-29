@@ -38,6 +38,8 @@ __all__ = [
     'ID_HISTORY',
     'ID_ITALIC',
     'ID_LOAD_SERVICE',
+    'ID_LOGCTRL',
+    'ID_LOGLIST',
     'ID_LOGGING_ON_OFF',
     'ID_MG_COLOUR',
     'ID_MN_CONFIG',

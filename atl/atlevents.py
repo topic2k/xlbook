@@ -16,3 +16,6 @@ AppMsgEvent, EVT_APP_MSG = wx.lib.newevent.NewEvent()
 DeviceEnabledEvent, EVT_DEVICE_ENABLED = wx.lib.newevent.NewEvent()
 DeviceDisabledEvent, EVT_DEVICE_DISABLED = wx.lib.newevent.NewEvent()
 ComportStatusEvent, EVT_COMPORT_STATUS = wx.lib.newevent.NewEvent()
+NBPageChanged, EVT_NB_PAGE_CHANGED = wx.lib.newevent.NewEvent()
+NBPageUnchanged, EVT_NB_PAGE_UNCHANGED = wx.lib.newevent.NewEvent()
+
