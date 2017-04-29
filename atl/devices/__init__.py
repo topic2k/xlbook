@@ -30,13 +30,13 @@ dev_modules = [
 
 
 class Devices(dict):
-    def __init__(self, parent):
-        super(Devices, self).__init__()
+    def __init__(self, parent, serial_queue, cmd_pipe):
+        super().__init__()
         self.current = None
 
         for dev in dev_modules:
-            logger.debug(f'setup device: {str(dev)}')
-            device = dev(parent)
+            logger.debug(f'setup device_parser: {str(dev)}')
+            device = dev(parent, serial_queue, cmd_pipe)
             device.post_init()
             self.update({str(device): device})
 
@@ -50,9 +50,9 @@ class Devices(dict):
 
     def activate(self, device):
         """
-        Set current Device. Disable previous device and enable the new.
+        Set current Device. Disable previous device_parser and enable the new.
         
-        :param device: The device to set as current device
+        :param device: The device_parser to set as current device_parser
         :type device: str, Device
         """
         if self.current:
@@ -85,8 +85,8 @@ class Devices(dict):
     # def can_create_servicefile(self):
     #     return self.current.can_create_servicefile
     #
-    # def OpenLog(self, logfile, codec='utf16'):
-    #     self.current.OpenLog(logfile, codec)
+    # def open_log(self, logfile, codec='utf16'):
+    #     self.current.open_log(logfile, codec)
     #
     # def CreateServiceFile(self, *args, **kw):
     #     return self.current.CreateServiceFile(*args, **kw)

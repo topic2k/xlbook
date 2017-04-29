@@ -108,14 +108,14 @@ class MainFrame(wx.Frame):
         self.serial_queue = serial_queue = multiprocessing.Queue()
         self.event_queue = event_queue = multiprocessing.Queue()
 
-        # start the thread for device event parsing
+        # start the thread for device_parser event parsing
         self.parser_proc_cmd, cmd_parser = multiprocessing.Pipe()
         self.parser_proc = ParserProcess(serial_queue, cmd_parser, event_queue)
         self.parser_proc.start()
 
         # start the serial receiver process
-        self.serial_proc_cmd, cmd_comport = multiprocessing.Pipe()
-        self.serial_proc = SerialProcess(serial_queue, cmd_comport)
+        self.serial_proc_cmd, serial_cmd = multiprocessing.Pipe()
+        self.serial_proc = SerialProcess(serial_queue, serial_cmd)
         self.serial_proc.start()
 
         self.__stop_main__ = multiprocessing.Event()
@@ -126,7 +126,7 @@ class MainFrame(wx.Frame):
         self.serialcfg = None
         self.notebook = None
 
-        self.device = Devices(self)
+        self.device = Devices(self, serial_queue, cmd_parser)
         self.create_gui()
         self.bindings()
 

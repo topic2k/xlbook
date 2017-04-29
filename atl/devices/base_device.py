@@ -14,6 +14,7 @@ import wx
 from ObjectListView import ColumnDefn
 
 from atl.atlevents import EvaluateEvent
+from ids import ids
 from .. import logger
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
@@ -27,11 +28,9 @@ control_char_re = re.compile('[%s]' % re.escape(ctrl_chars))
 
 class GenericBase:
     @logger.log_it
-    def __init__(self, event_queue, cmd_pipe):
-        self.event_queue = event_queue
+    def __init__(self, cmd_pipe):
         self.cmd_pipe = cmd_pipe
         self.codepage = 'cp850'
-        self.parent = None
 
     @staticmethod
     def remove_control_chars(text):
@@ -45,10 +44,6 @@ class GenericBase:
             return repr(text)
 
     @logger.log_it
-    def post_new_entry(self, new_entry):
-        self.event_queue.put_nowait(new_entry)
-
-    @logger.log_it
     def post_app_msg(self, app_msg):
         self.cmd_pipe.send(('on_app_message', app_msg))
         self.reset_parser()
@@ -58,11 +53,22 @@ class GenericBase:
         pass
 
 
-class GenericParser(GenericBase):
-    pass
+class ParserBase(GenericBase):
+    @logger.log_it
+    def __init__(self, event_queue, cmd_pipe):
+        super().__init__(cmd_pipe)
+        self.event_queue = event_queue
+        self.post_init()
+
+    def post_init(self):
+        pass
+
+    @logger.log_it
+    def post_new_entry(self, new_entry):
+        self.event_queue.put_nowait(new_entry)
 
 
-class GenericDeviceBase:
+class DeviceBase(GenericBase):
     def __str__(self):
         return 'Base Device'
 
@@ -70,17 +76,19 @@ class GenericDeviceBase:
         return 'Base Device'
 
     @logger.log_it
-    def __init__(self, parent):
-        super().__init__()
+    def __init__(self, parent, serial_queue, cmd_pipe):
+        super().__init__(cmd_pipe)
 
         self.parent = parent
+        self.serial_queue = serial_queue
+        self.parser = ParserBase
         self.device_menu = None
-        self.codepage = "cp850"
+        self.relativ_to_date = wx.DateTime.Today()
+        parent.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         # self.has_fill_service = False
         # self.has_seriell_support = False
         # self.has_reviewer_report = False
         # self.can_create_servicefile = False
-        # self.relativ_to_date = wx.DateTime.Today()
 
         # Liste der möglichen Ereignisse
         # self.events = {}
@@ -93,17 +101,49 @@ class GenericDeviceBase:
 
         # Liste der Spalten
         self.columns = [
-            ColumnDefn(title=u'Datum', valueGetter='Datum', align='left', width=80, minimumWidth=40),  # , stringConverter='%x'),
-            ColumnDefn(title=u'Uhrzeit', valueGetter='Uhrzeit', align='left', width=80, minimumWidth=40),  # , stringConverter='%X'),
-            ColumnDefn(title=u'Meldergruppe', valueGetter='MG', align='left', width=80, minimumWidth=40),
-            ColumnDefn(title=u'Meldernummer', valueGetter='EM', align='left', width=80, minimumWidth=40),
+            ColumnDefn(
+                title='Datum',
+                valueGetter='Datum',
+                align='left',
+                width=80,
+                minimumWidth=40,
+                # stringConverter='%x'
+            ),
+            ColumnDefn(
+                title='Uhrzeit',
+                valueGetter='Uhrzeit',
+                align='left',
+                width=80,
+                minimumWidth=40,
+                # stringConverter='%X'
+            ),
+            ColumnDefn(
+                title='Meldergruppe',
+                valueGetter='MG',
+                align='left',
+                width=80,
+                minimumWidth=40
+            ),
+            ColumnDefn(
+                title='Meldernummer',
+                valueGetter='EM',
+                align='left',
+                width=80,
+                minimumWidth=40
+            ),
         ]
 
         # self.loglistEventFilterColumn = 0
         # self.serviceFilter = None
+        self._post_init()
+        self.post_init()
 
     @logger.log_it
     def post_init(self):
+        pass
+
+    @logger.log_it
+    def _post_init(self):
         pass
         # self.columnList = [col.title for col in self.columns]
         # self.eventList = [v[0] for v in self.events.values()]
@@ -141,107 +181,75 @@ class GenericDeviceBase:
     # def GetColumnLinkItems(self):
     #     return False
     #     #return self.extrainfoItems
-    #
-    #
-    # def OnBeforeReadLogFile(self, filename):
-    #     '''
-    #     Wird aufgerufen bevor ein Ereignisspeicher aus einer Datei geladen wird.
-    #     z.B. um das Jahr zu ermitteln, in dem die Datei gespeichert wurde und damit
-    #     das Jahr für die Ereignisse festzulegen.
-    #
-    #     :type filename: unicode
-    #     :return:
-    #     '''
-    #
-    #     # get self.relativ_to_date from file (or eventually from User?)
-    #     # self.relativ_to_date = wx.DateTimeFromTimeT(os.path.getctime(filename))
-    #     mode, ino, dev, nlink, uid, gid, size, atime, mtime, ctime = os.stat(filename)
-    #     self.relativ_to_date = wx.DateTimeFromTimeT(mtime)
-    #     self.logger.info("relativ_to_date: %s" % repr(self.relativ_to_date))
-    #
-    # def OpenLog(self, logfile, codec='utf16'):
-    #     _statusbar = wx.GetApp().GetTopWindow().GetStatusBar()
-    #     try:
-    #         size = os.path.getsize(logfile)
-    #     except WindowsError:
-    #         dlg = wx.MessageDialog(self.parent,
-    #                                u"Die Datei konnte nicht geöffnet werden.",
-    #                                u"Fehler", wx.OK | wx.ICON_ERROR)
-    #         dlg.ShowModal()
-    #         dlg.Destroy()
-    #         return
-    #     _statusbar.SetGaugeRange(size)
-    #     self.OnBeforeReadLogFile(logfile)
-    #     logger.debug(u'OpenLog()')
-    #     wx.BeginBusyCursor()
-    #     disable_app_window = wx.WindowDisabler()
-    #     size = 0
-    #     ca = chr(27) + "`"
-    #     cb = chr(27) + "a"
-    #     # default codec: "utf16"
-    #     logger.debug(u'try with given codec: %s' % codec)
-    #     f = codecs.open(logfile, "r", codec)
-    #     try:
-    #         f.readline()
-    #     except (UnicodeError, UnicodeDecodeError):
-    #         f.close()
-    #         logger.debug(u'try codec utf8')
-    #         f = codecs.open(logfile, "r", "utf8")
-    #         try:
-    #             f.readline()
-    #         except (UnicodeError, UnicodeDecodeError):
-    #             f.close()
-    #             logger.debug(u'try codec latin1')
-    #             f = codecs.open(logfile, "r", "latin1")
-    #             try:
-    #                 f.readline()
-    #             except (UnicodeError, UnicodeDecodeError):
-    #                 f.close()
-    #                 logger.debug(u'Fehler beim lesen der Datei.')
-    #                 _statusbar.StopPulse()
-    #                 dlg = wx.MessageDialog(self.parent,
-    #                                        u"Fehler beim lesen der Datei.",
-    #                                        u"Fehler", wx.OK | wx.ICON_ERROR)
-    #                 dlg.ShowModal()
-    #                 dlg.Destroy()
-    #                 return
-    #
-    #     f.seek(0)
-    #     try:
-    #         txt = f.readline()
-    #     except UnicodeDecodeError:
-    #         f.close()
-    #         logger.debug(u'second try with latin1')
-    #         f = codecs.open(logfile, "r", "latin1")
-    #         txt = f.readline()
-    #     while txt:
-    #         wx.Yield()
-    #         size += len(txt)
-    #         txt = txt.replace(ca, '')
-    #         txt = txt.replace(cb, '')
-    #         txt = txt.replace('\n', ' ')  # NL/CR durch Leerzeichen ersetzen
-    #         txt = txt.replace(u'\ufeff', '')
-    #         self.parent.FillLogbook(txt)
-    #         #self.Evaluate(txt.strip())
-    #         wx.PostEvent(self, EvaluateEvent(eventstring=txt.strip()))
-    #         _statusbar.SetGaugeValue(size)
-    #         wx.Yield()
-    #         try:
-    #             txt = f.readline()
-    #         except UnicodeDecodeError:
-    #             f.close()
-    #             self.parent.ClearLogbook()
-    #             self.Reset()
-    #             logger.debug(u'decode error while reading. Try latin1')
-    #             self.OpenLog(logfile, codec="latin1")
-    #             break
-    #         wx.Yield()
-    #     else:
-    #         f.close()
-    #     _statusbar.StopPulse()
-    #     wx.EndBusyCursor()
-    #     del disable_app_window
-    #
+
+    @logger.log_it
+    def on_open_logfile(self, event):
+        event.Skip()
+        dlg = wx.FileDialog(
+            parent=None,
+            message='Ereignisspeicher laden',
+            style=wx.FD_FILE_MUST_EXIST | wx.FD_OPEN
+        )
+        rc = dlg.ShowModal()
+        if rc != wx.ID_OK:
+            return
+        fname = dlg.GetFilename()  # only filename
+        pth = dlg.GetPath()  # fname with path
+        dlg.Destroy()
+        wx.CallAfter(self.open_log, pth)
+
+    @logger.log_it_with_return
+    def on_before_read_logfile(self, filename):
+        """
+        Wird aufgerufen bevor ein Ereignisspeicher aus einer Datei
+        geladen wird. Z.b. um das Jahr zu ermitteln, in dem die Datei
+        gespeichert wurde und damit das Jahr für die Ereignisse festzulegen.
+
+        :type filename: unicode
+        :return:
+        """
+
+        # get self.relativ_to_date from file (or eventually from User?)
+        # self.relativ_to_date = wx.DateTimeFromTimeT(os.path.getctime(fname))
+        try:
+            stat = os.stat(filename)
+        except WindowsError:
+            self.show_error()
+            relativ_to_date = size = None
+        else:
+            relativ_to_date = wx.DateTime().FromTimeT(stat.st_mtime)
+            logger.info(f'relativ_to_date: {repr(self.relativ_to_date)}')
+            size = stat.st_size
+        return relativ_to_date, size
+
+    @staticmethod
+    def show_error():
+        dlg = wx.MessageDialog(
+            parent=None,
+            message='Fehler beim lesen der Datei.',
+            caption='Fehler',
+            style=wx.OK | wx.ICON_ERROR
+        )
+        rc = dlg.ShowModal()
+        dlg.Destroy()
+        return rc
+
+    @logger.log_it
+    def open_log(self, logfile):
+        self.on_before_read_logfile(logfile)
+
+        with open(logfile, 'rb', buffering=False) as fh:
+            buffer = fh.readall()
+
+        for cp in ('latin_1', 'utf-8', 'cp850', 'cp1252', 'utf16'):
+            try:
+                buf = buffer.decode(cp).encode(self.codepage)
+            except (UnicodeError, UnicodeDecodeError):
+                continue
+            else:
+                break
+        self.serial_queue.put_nowait(buf)
+
     # def CreateServiceFile(self):
     #     raise NotImplementedError
     #

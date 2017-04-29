@@ -15,7 +15,7 @@ import collections
 # import atl.gui.dialogs as dialogs
 # import atl.excel as excel
 from ..ids import ids
-from .base_device import GenericDeviceBase, GenericParser
+from .base_device import DeviceBase, ParserBase
 # import adodbapi
 # import wx.lib.agw.ultimatelistctrl as ulc
 from .. import logger
@@ -663,7 +663,7 @@ PATTERN = (
 #     return (a > b) - (a < b)
 
 
-class Parser(GenericParser):
+class Parser(ParserBase):
     def __str__(self):
         return 'NF 300-5000'
 
@@ -671,8 +671,7 @@ class Parser(GenericParser):
         return 'Notifier NF300 - NF5000'
 
     @logger.log_it
-    def __init__(self, event_queue, cmd_pipe):
-        super().__init__(event_queue, cmd_pipe)
+    def post_init(self):
         self.buffer = ''
         self.evententry = None
         self.items = []
@@ -1024,15 +1023,14 @@ class Parser(GenericParser):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)
 
 
-class Device(GenericDeviceBase):
+class Device(DeviceBase):
     def __str__(self):
         return 'NF 300-5000'
 
     def __repr__(self):
         return 'Notifier NF300 - NF5000'
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def post_init(self):
         # self.has_fill_service = True
         # self.has_reviewer_report = True
         # self.has_seriell_support = True

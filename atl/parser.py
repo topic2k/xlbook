@@ -9,7 +9,7 @@
 import multiprocessing
 import os
 import sys
-import threading
+# import threading
 
 from . import logger
 
@@ -64,11 +64,12 @@ class ParserProcess(multiprocessing.Process):
         self.serial_queue = serial_queue
         self.cmd_pipe = cmd_pipe
         self.event_queue = event_queue
-        self.device = None
+        self.device_parser = None
         self.buffer = ''
         self.__stop_process__ = None
         self.log = None
 
+    @logger.log_it
     def run(self):
         self.log = log = logger.get_logger()
         log.info(f'running parser process with PID {self.pid}')
@@ -127,14 +128,12 @@ class ParserProcess(multiprocessing.Process):
 
     def parser(self):
         serqueue = self.serial_queue
-        device = self.device
+        device = self.device_parser
         if not device or serqueue.empty():
             return
-
         text = serqueue.get_nowait()
         if not text:
             return
-
         buffer = self.buffer
         text = device.decode_text(text)
         buffer += text
@@ -150,55 +149,5 @@ class ParserProcess(multiprocessing.Process):
     # ----- commands (executed through command pipe) -----
 
     @logger.log_it
-    def set_device(self, device):
-        self.device = device(self.event_queue, self.cmd_pipe)
-
-
-class ParserThread(threading.Thread):
-    """
-    Thread that parses the incoming traffic.
-    """
-
-    @logger.log_it
-    def __init__(self, serqueue):
-        super().__init__(name='ParserThread')
-        self.queue = serqueue
-        self.parser = None
-        self.__stop_parser = threading.Event()
-        self.buffer = ''
-        self.log = logger.get_logger()
-
-    @logger.log_it
-    def run(self):
-        serqueue = self.queue
-        __stop_parser = self.__stop_parser
-
-        while not __stop_parser.isSet():
-            if not self.parser:
-                continue
-            if serqueue.empty():
-                continue
-            text = serqueue.get_nowait()
-            if not text:
-                continue
-            text = self.parser.DecodeStr(text)
-            self.buffer += text
-            pos = self.buffer.find('\n')
-            while pos != -1:
-                line = self.buffer[:pos]
-                self.buffer = self.buffer[pos + 1:]
-                pos = self.buffer.find('\n')
-                self.log.debug(line)
-                self.parser.GetEventEntry(line)
-        self.log.info('parser thread ended')
-
-    @logger.log_it
-    def stop(self):
-        self.__stop_parser.set()
-
-    @logger.log_it
-    def set_device(self, device):
-        if self.parser:
-            self.parser.disable()
-        self.parser = device
-        self.parser.enable()
+    def set_device(self, device_parser):
+        self.device_parser = device_parser(self.event_queue, self.cmd_pipe)

@@ -32,7 +32,7 @@ class LogCtrl(wx.TextCtrl):
         logger.info(f"LOGCTRL = {ids.ID_LOGCTRL}")
         self.toplevel = parent.GetTopLevelParent()
         self.toplevel.Bind(EVT_NEW_ENTRY, self.on_new_entry)
-        self.toplevel.Bind(wx.EVT_TOOL, self.on_clear)
+        self.toplevel.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
 
     @logger.log_it
     def on_clear(self, event):
