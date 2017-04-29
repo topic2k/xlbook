@@ -29,6 +29,8 @@ class UltimateChecklist(ULC.UltimateListCtrl):
     ):
         super().__init__(parent, id=wxid, agwStyle=agw_style)
 
+        self._dirty = False
+
         def GetCheckedItemCount(col=0):
             """
             Returns the number of checked items in the given column.
@@ -60,7 +62,7 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
         self.Bind(ULC.EVT_LIST_COL_CHECKED, self._on_col_checked)
         self.Bind(ULC.EVT_LIST_ITEM_CHECKED, self._on_item_checked)
-        # self.Bind(wx.EVT_IDLE, self._update_header)
+        self.Bind(wx.EVT_IDLE, self._update_header)
 
     def GetCheckedItemCount(self, col=0):
         """
@@ -75,22 +77,26 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
     def DeleteAllItems(self):
         super().DeleteAllItems()
-        self._update_header()
+        self._dirty = True
 
     def DeleteItem(self, *args, **kwargs):
         super().DeleteItem(*args, **kwargs)
-        self._update_header()
+        self._dirty = True
 
     def _on_item_checked(self, event):
         event.Skip()
-        self._update_header()
+        self._dirty = True
 
-    def _update_header(self):
+    def _update_header(self, event):
         """
         Un/check the checkbox in the header if all items
         are un/checked and update the label if it contains
         the checked/items counter.
         """
+        event.Skip()
+        if not self._dirty:
+            return
+
         cnt = self.GetItemCount()
         chkd = self.GetCheckedItemCount()
         col = self.GetColumn(0) if self.GetColumnCount() > 0 else None
@@ -105,10 +111,11 @@ class UltimateChecklist(ULC.UltimateListCtrl):
             col.Check(False)
             chg = True
         self._header_counter(cnt, chkd, col, chg)
+        self._dirty =False
 
     def _on_col_checked(self, event):
         event.Skip()
-        wx.CallAfter(self._update_header)
+        self._dirty = True
 
     def _col_checked(self):
         cnt = self.GetItemCount()
@@ -206,7 +213,7 @@ class UltimateChecklist(ULC.UltimateListCtrl):
             raise TypeError('Unhandled type for parameter \'choice\'')
 
         self.choices.update({idx: choice})
-        self._update_header()
+        self._dirty = True
         return idx
 
     def CheckItem(self, item, checked=True):
@@ -214,7 +221,7 @@ class UltimateChecklist(ULC.UltimateListCtrl):
             item = self.GetItem(item)
         item.Check(checked)
         self.SetItem(item)
-        wx.CallAfter(self._update_header)
+        self._dirty = True
 
     def SetChecked(self, checked):
         self.Freeze()
