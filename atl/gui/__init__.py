@@ -19,6 +19,7 @@ from .logctrl import LogCtrl
 from .loglist import Loglist
 from .mainbook import Mainbook
 from .menu import get_menubar
+from .quickfilter import create_pane_quickfilter
 from .toolbar import create_toolbars
 from .. import logger
 from ..atlevents import ComportStatusEvent, NewEntryEvent
@@ -89,7 +90,7 @@ class MainFrame(wx.Frame):
         super().__init__(
             parent=None,
             title=f"{__app__} {__version__} {__copyright__}",
-            size=(800, 600)
+            size=(1024, 768)
         )
         from ..cli import cli_args
         self.cli_args = cli_args
@@ -142,9 +143,10 @@ class MainFrame(wx.Frame):
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.main)
-        self.Bind(wx.EVT_MENU, self.on_pre_config, id=ids.ID_CONFIG)
+        self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
 
-        self.load_serial_config()
+        serialcfg = self.load_serial_config()
+        self.serial_proc_cmd.send(('set_config', serialcfg))
         self.set_device(self.device[0])
 
     def main(self, event):
@@ -193,6 +195,19 @@ class MainFrame(wx.Frame):
     @logger.log_it
     def on_comport_status(self, status):
         wx.PostEvent(self, ComportStatusEvent(status=status))
+
+    @logger.log_it
+    def on_comport_erro(self,):
+        wx.Bell()
+        serialcfg = self.load_serial_config()
+        dlg = wx.MessageDialog(
+            parent=self,
+            message=f'Schnittstellenfehler ({serialcfg["port"]})!\n'
+                    f'Bitte Einstellungen überprüfen.',
+            caption='Fehler',
+            style=wx.OK | wx.ICON_EXCLAMATION
+        )
+        dlg.ShowModal()
 
     @logger.log_it
     def on_close(self, event):
@@ -261,6 +276,7 @@ class MainFrame(wx.Frame):
         aui_mgr.SetManagedWindow(self)
         atexit.register(aui_mgr.UnInit)
 
+        create_toolbars(self, aui_mgr)
         self.logctrl = LogCtrl(self, self.logbook)
         pane_info = (
             aui.AuiPaneInfo()
@@ -274,7 +290,6 @@ class MainFrame(wx.Frame):
             window=self.logctrl,
             arg1=pane_info,
         )
-
         self.loglist = Loglist(self)
         pane_info = (
             aui.AuiPaneInfo()
@@ -289,8 +304,7 @@ class MainFrame(wx.Frame):
             window=self.loglist,
             arg1=pane_info,
         )
-
-        create_toolbars(self, aui_mgr)
+        create_pane_quickfilter(self, aui_mgr)
         aui_mgr.Update()
 
     @logger.log_it
@@ -298,13 +312,13 @@ class MainFrame(wx.Frame):
         print("APP-MESSAGE: ", msg)
 
     @logger.log_it
-    def on_pre_config(self, event):
+    def on_config(self, event):
         event.Skip()
-        if not self.cfgdlg:
-            self.serial_proc_cmd.send(('get_config', 'on_config'))
-
-    @logger.log_it
-    def on_config(self, serialcfg):
+        if self.cfgdlg:
+            self.cfgdlg.Show()
+            wx.CallAfter(self.cfgdlg.SetFocus)
+            return
+        serialcfg = self.load_serial_config()
         self.cfgdlg = ConfigDialog(self, serialcfg)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
@@ -323,6 +337,7 @@ class MainFrame(wx.Frame):
         self.serial_proc_cmd.send(('set_config', serialcfg))
         self.save_serial_config(serialcfg)
         self.on_config_close(event)
+        event.Skip()
 
     @logger.log_it
     def load_serial_config(self):
@@ -336,7 +351,7 @@ class MainFrame(wx.Frame):
             rtscts=self.app_cfg.ReadBool('rtscts', False),
             xonxoff=self.app_cfg.ReadBool('xonxoff', False)
         )
-        self.serial_proc_cmd.send(('set_config', serialcfg))
+        return serialcfg
 
     def save_serial_config(self, serialcfg):
         self.app_cfg.SetPath('/Serial-Settings')

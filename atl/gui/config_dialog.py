@@ -286,6 +286,8 @@ class SerialConfig(wx.Panel):
         self.pg_port.SetChoices(pg.PGChoices(sorted(ports)))
         if self.serialcfg['port'] in ports:
             self.pg_port.SetValueFromString(self.serialcfg['port'])
+        else:
+            self.pg_port.SetChoiceSelection(0)
         self.__set_property(
             self.pg_baud,
             serial.Serial.BAUDRATES,
@@ -296,10 +298,15 @@ class SerialConfig(wx.Panel):
             serial.Serial.BYTESIZES,
             self.serialcfg['bytesize']
         )
-        self.__set_property(
-            self.pg_stop,
-            serial.Serial.STOPBITS,
-            self.serialcfg['stopbits']
+        self.pg_stop.SetChoices(
+            wx.propgrid.PGChoices(
+                labels=[str(val) for val in serial.Serial.STOPBITS],
+            )
+        )
+        self.pg_stop.SetChoiceSelection(
+            serial.Serial.STOPBITS.index(self.serialcfg['stopbits'])
+            if self.serialcfg['stopbits'] in serial.Serial.STOPBITS
+            else 0
         )
         self.pg_parity.SetChoices(
             wx.propgrid.PGChoices(
@@ -316,7 +323,8 @@ class SerialConfig(wx.Panel):
         self.pg_rts.SetValue(self.serialcfg['rtscts'])
         self.pg_xon.SetValue(self.serialcfg['xonxoff'])
 
-    def __set_property(self, pg_property, choices, value):
+    @staticmethod
+    def __set_property(pg_property, choices, value):
         labels = []
         values = []
         for val in choices:
@@ -335,7 +343,7 @@ class SerialConfig(wx.Panel):
             port=self.pg_port.GetValueAsString(),
             baudrate=self.pg_baud.GetValue(),
             bytesize=self.pg_data.GetValue(),
-            stopbits=self.pg_stop.GetValue(),
+            stopbits=serial.Serial.STOPBITS[self.pg_stop.GetValue()],
             parity=chr(self.pg_parity.GetValue()),
             rtscts=self.pg_rts.GetValue(),
             xonxoff=self.pg_xon.GetValue(),

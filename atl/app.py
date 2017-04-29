@@ -13,7 +13,7 @@ from .metadata import __app__, __copyright__, __vendor__, __vendor_full__
 
 class ATLogger(InspectableApp):
     def __init__(self):
-        super().__init__(redirect=True)
+        super().__init__(redirect=False)
         from .cli import cli_args
         self.cli_args = cli_args
         self.parser_thread = None

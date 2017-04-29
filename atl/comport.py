@@ -144,17 +144,6 @@ class SerialProcess(multiprocessing.Process):
         self.cmd_queue.send(('on_comport_status', False))
 
     @logger.log_it
-    def get_config(self, return_cmd: str):
-        """
-
-        :param str return_cmd: The command that will be called with the 
-                               comport settings dict as parameter.
-        """
-        serialcfg = self.com.get_settings()
-        serialcfg['port'] = self.com.port
-        self.cmd_queue.send((return_cmd, serialcfg))
-
-    @logger.log_it
     def get_status(self):
         if self.com:
             self.cmd_queue.send(('on_comport_status', self.com.isOpen()))
@@ -172,8 +161,9 @@ class SerialProcess(multiprocessing.Process):
                 com.open()
             except serial.SerialException:
                 # TODO: beep, info statusbar
-                # import sys
+                import sys
                 self.log.info(f'problem opening comport: {sys.exc_info()}')
+                self.cmd_queue.send('on_comport_erro')
                 pass
             self.get_status()
             return
@@ -194,6 +184,7 @@ class SerialProcess(multiprocessing.Process):
         except serial.SerialException:
             import sys
             self.log.error(f'ERROR on comport open: {sys.exc_info()}')
+            self.cmd_queue.send('on_comport_erro')
             self.com = None
         else:
             if not com.isOpen():

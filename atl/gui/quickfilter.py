@@ -4,11 +4,12 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+from atl.gui.ultimatechecklist import UltimateChecklist, ULC_COUNTER_IN_HEADER
 from .. import logger
 import wx
 import wx.lib.agw.aui as aui
 from ..ids import ids
+import wx.lib.agw.ultimatelistctrl as ULC
 
 
 def create_pane_quickfilter(parent, aui_mgr):
@@ -30,6 +31,7 @@ def create_pane_quickfilter(parent, aui_mgr):
 
 
 class QuickFilterPanel(aui.AuiNotebook):
+    @logger.log_it
     def __init__(self, parent, wxid=wx.ID_ANY):
         super().__init__(
             parent=parent,
@@ -45,17 +47,20 @@ class QuickFilterPanel(aui.AuiNotebook):
 
 
 class UserFilter(wx.Panel):
+    @logger.log_it
     def __init__(self, parent):
-        super(UserFilter, self).__init__(parent)
+        super().__init__(parent)
 
-        self.btn_del = wx.Button(self, wx.ID_ANY, u"mark. entfernen")
-        self.btn_delAll = wx.Button(self, wx.ID_ANY, u"alle entfernen")
+        self.btn_del = wx.Button(self, wx.ID_ANY, 'mark. entfernen')
+        self.btn_delAll = wx.Button(self, wx.ID_ANY, 'alle entfernen')
         self.btn_add = wx.TextCtrl(self, wx.ID_ANY, style=wx.TE_PROCESS_ENTER)
-        self.checklist = UltimateChecklist(self, ID_QUICKFILTER_USR,
-                                           agwStyle=ULC_COUNTER_IN_HEADER |
-                                           ULC.ULC_REPORT |
-                                           ULC.ULC_AUTO_CHECK_CHILD
-                                           )
+        self.checklist = UltimateChecklist(
+            parent=self,
+            wxid=ids.ID_QUICKFILTER_USR,
+            agw_style=ULC_COUNTER_IN_HEADER
+            | ULC.ULC_REPORT
+            | ULC.ULC_AUTO_CHECK_CHILD
+        )
         self.checklist.SetColumns([''])
         self.checklist.SetColumnWidth(0, ULC.ULC_AUTOSIZE_FILL)
 
@@ -72,19 +77,21 @@ class UserFilter(wx.Panel):
 
         self.editing = None
 
-        self.btn_add.Bind(wx.EVT_TEXT_ENTER, self.OnTextEnter)
-        self.btn_add.Bind(wx.EVT_CHAR, self.OnChar)
-        self.btn_del.Bind(wx.EVT_BUTTON, self.OnRemove)
-        self.btn_delAll.Bind(wx.EVT_BUTTON, self.OnRemoveAll)
-        self.checklist.Bind(wx.EVT_LEFT_DCLICK, self.OnEdit)
+        self.btn_add.Bind(wx.EVT_TEXT_ENTER, self.on_text_enter)
+        self.btn_add.Bind(wx.EVT_CHAR, self.on_char)
+        self.btn_del.Bind(wx.EVT_BUTTON, self.on_remove)
+        self.btn_delAll.Bind(wx.EVT_BUTTON, self.on_remove_all)
+        self.checklist.Bind(wx.EVT_LEFT_DCLICK, self.on_edit)
 
-    def OnTextEnter(self, event):
+    @logger.log_it
+    def on_text_enter(self, event):
         value = event.GetString()
         if not value:
             return
-        self._TextEnter(value, True)
+        self._text_enter(value, True)
 
-    def _TextEnter(self, value, checked=True):
+    @logger.log_it
+    def _text_enter(self, value, checked=True):
         if self.editing:
             checked = self.editing[1]
             self.editing = None
@@ -93,18 +100,20 @@ class UserFilter(wx.Panel):
             self.checklist.AddChoice(value, checked)
         self.btn_add.Clear()
 
-    def OnChar(self, event):
+    def on_char(self, event):
         key = event.GetKeyCode()
         if key == wx.WXK_ESCAPE:
+            # cancel editing
             self.btn_add.Clear()
             if self.editing:
-                self._TextEnter(*self.editing)
+                self._text_enter(*self.editing)
         else:
             event.Skip()
 
-    def OnEdit(self, event):
+    @logger.log_it
+    def on_edit(self, event):
         if self.editing:
-            self._TextEnter(*self.editing)
+            self._text_enter(*self.editing)
         item = self.checklist.GetFocusedItem()
         value = self.checklist.GetItemText(item)
         self.editing = (value, self.checklist.IsItemChecked(item))
@@ -112,36 +121,40 @@ class UserFilter(wx.Panel):
         self.btn_add.SetValue(value)
         self.btn_add.SetInsertionPointEnd()
         wx.CallAfter(self.btn_add.SetFocus)
-        pass
+        event.Skip()
 
-    def OnRemoveAll(self, event):
+    @logger.log_it
+    def on_remove_all(self, event):
         self.checklist.DeleteAllItems()
+        event.Skip()
 
-    def OnRemove(self, event):
+    @logger.log_it
+    def on_remove(self, event):
         selected = self.checklist.GetSelectedItems()
         if not selected:
             return
         selected.sort(reverse=True)
         for item in selected:
             self.checklist.DeleteItem(item)
+        event.Skip()
+
 
 class EventFilter(wx.Panel):
+    @logger.log_it
     def __init__(self, parent):
-        super(EventFilter, self).__init__(parent)
+        super().__init__(parent)
 
-        sizer = wx.BoxSizer(wx.VERTICAL)
-
-        self.checklist = UltimateChecklist(self, ID_QUICKFILTER_DEV,
-                                           agwStyle=ULC_COUNTER_IN_HEADER |
-                                           ULC.ULC_REPORT |
-                                           ULC.ULC_NO_HIGHLIGHT |
-                                           ULC.ULC_AUTO_CHECK_CHILD
-                                           )
+        self.checklist = UltimateChecklist(
+            parent=self,
+            wxid=ids.ID_QUICKFILTER_DEV,
+            agw_style=ULC_COUNTER_IN_HEADER
+            | ULC.ULC_REPORT
+            | ULC.ULC_NO_HIGHLIGHT
+            | ULC.ULC_AUTO_CHECK_CHILD
+        )
         self.checklist.SetColumns([''])
         self.checklist.SetColumnWidth(0, ULC.ULC_AUTOSIZE_FILL)
 
+        sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.checklist, 1, wx.EXPAND)
-
         self.SetSizerAndFit(sizer)
-
-
