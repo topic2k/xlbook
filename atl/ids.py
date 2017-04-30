@@ -25,6 +25,7 @@ __all__ = [
     'ID_ALIGN_TOP',
     'ID_ALIGN_VCENTER',
     'ID_APPUPDATE',
+    'ID_APP_LOG',
     'ID_BG_COLOUR',
     'ID_BOLD',
     'ID_CHECKLIST',

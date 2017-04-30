@@ -26,7 +26,7 @@ ctrl_chars = ''.join(map(chr, lst))
 control_char_re = re.compile('[%s]' % re.escape(ctrl_chars))
 
 
-class GenericBase:
+class CommonBase:
     @logger.log_it
     def __init__(self, cmd_pipe):
         self.cmd_pipe = cmd_pipe
@@ -53,7 +53,7 @@ class GenericBase:
         pass
 
 
-class ParserBase(GenericBase):
+class ParserBase(CommonBase):
     @logger.log_it
     def __init__(self, event_queue, cmd_pipe):
         super().__init__(cmd_pipe)
@@ -68,7 +68,7 @@ class ParserBase(GenericBase):
         self.event_queue.put_nowait(new_entry)
 
 
-class DeviceBase(GenericBase):
+class DeviceBase(CommonBase):
     def __str__(self):
         return 'Base Device'
 
@@ -76,10 +76,11 @@ class DeviceBase(GenericBase):
         return 'Base Device'
 
     @logger.log_it
-    def __init__(self, parent, serial_queue, cmd_pipe):
+    def __init__(self, parent, raw_queue, serial_queue, cmd_pipe):
         super().__init__(cmd_pipe)
 
         self.parent = parent
+        self.raw_queue = raw_queue
         self.serial_queue = serial_queue
         self.parser = ParserBase
         self.device_menu = None
@@ -249,6 +250,7 @@ class DeviceBase(GenericBase):
             else:
                 break
         self.serial_queue.put_nowait(buf)
+        self.raw_queue.put_nowait(buf)
 
     # def CreateServiceFile(self):
     #     raise NotImplementedError

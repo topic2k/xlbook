@@ -100,13 +100,14 @@ class MainFrame(wx.Frame):
             localFilename=self.app_cfg_name
         )
 
-        self.logbook = []
+        self.logbook = ''
         if cli_args.pdf:
             self.pdfsaver = PdfSaver(self, self.logbook, self.app_cfg_dir)
             wx.CallAfter(self.init_timer)
 
-        self.serial_queue = serial_queue = multiprocessing.Queue()
         self.event_queue = event_queue = multiprocessing.Queue()
+        self.raw_queue = raw_queue = multiprocessing.Queue()
+        self.serial_queue = serial_queue = multiprocessing.Queue()
 
         # start the thread for device_parser event parsing
         self.parser_proc_cmd, cmd_parser = multiprocessing.Pipe()
@@ -115,7 +116,7 @@ class MainFrame(wx.Frame):
 
         # start the serial receiver process
         self.serial_proc_cmd, serial_cmd = multiprocessing.Pipe()
-        self.serial_proc = SerialProcess(serial_queue, serial_cmd)
+        self.serial_proc = SerialProcess(raw_queue, serial_queue, serial_cmd)
         self.serial_proc.start()
 
         self.__stop_main__ = multiprocessing.Event()
@@ -126,8 +127,10 @@ class MainFrame(wx.Frame):
         self.serialcfg = None
         self.notebook = None
 
-        self.device = Devices(self, serial_queue, cmd_parser)
+        self.device = Devices(self, raw_queue, serial_queue, cmd_parser)
         self.create_gui()
+        self.logctrl = self.FindWindowById(ids.ID_LOGCTRL)
+        self.applog = self.FindWindowById(ids.ID_APP_LOG)
         self.bindings()
 
         serialcfg = self.load_serial_config()
@@ -139,6 +142,7 @@ class MainFrame(wx.Frame):
         self.check_cmd_pipe(self.serial_proc_cmd)
         self.check_cmd_pipe(self.parser_proc_cmd)
         self.check_event_queue()
+        self.check_raw_queue()
         event.RequestMore()
 
     def bindings(self):
@@ -152,8 +156,18 @@ class MainFrame(wx.Frame):
         new_event = self.event_queue.get_nowait()
         if not new_event:
             return
-        self.logbook.append(new_event)
+        # self.logbook.append(new_event)
         wx.PostEvent(self, NewEntryEvent(item=new_event))
+
+    def check_raw_queue(self):
+        if self.raw_queue.empty():
+            return
+        rcv = self.raw_queue.get_nowait()
+        if not rcv:
+            return
+        decoded = self.device.decode_text(rcv)
+        self.logbook += decoded
+        self.logctrl.append_text(decoded)
 
     @staticmethod
     def error():
@@ -286,7 +300,7 @@ class MainFrame(wx.Frame):
 
     @logger.log_it
     def on_app_message(self, msg):
-        print("APP-MESSAGE: ", msg)
+        self.applog.append_text(msg + '\n')
 
     @logger.log_it
     def on_config(self, event):

@@ -29,34 +29,35 @@ class LogCtrl(wx.TextCtrl):
             | wx.TE_RICH2,
             name='Loogbook'
         )
-        logger.info(f"LOGCTRL = {ids.ID_LOGCTRL}")
+        self.dirty = False
         self.toplevel = parent.GetTopLevelParent()
-        self.toplevel.Bind(EVT_NEW_ENTRY, self.on_new_entry)
+        self.Bind(wx.EVT_IDLE, self.on_idle)
         self.toplevel.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+
+    def append_text(self, txt):
+        self.AppendText(txt)
+        if not self.dirty:
+            self.dirty = True
+            wx.PostEvent(self.toplevel, NBPageChanged(page=self))
 
     @logger.log_it
     def on_clear(self, event):
         event.Skip()
         self.Clear()
+        self.dirty = False
         wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
 
-    def on_new_entry(self, event):
-        evt = event.item['raw_event']
-        for line in evt:
-            self.append(line + '\n')
-        event.Skip()
-        wx.PostEvent(self.toplevel, NBPageChanged(page=self))
-
-    def append(self, line):
+    def on_idle(self, event):
         current_text = self.GetValue()
-        len_new_text = len(line)
-        if len(current_text) + len_new_text >= MAX_LEN:
+        txt_len = len(current_text)
+        if txt_len >= MAX_LEN:
             # ältesten Text entfernen um Platz zu schaffen
-            pos = current_text.find('\n', len_new_text)
+            strt = max(0, txt_len - MAX_LEN)
+            pos = current_text.find('\n', strt)
             if pos == -1:
-                temp_text = current_text[len_new_text + 1:]
+                temp_text = current_text[strt + 1:]
             else:
                 temp_text = current_text[pos + 1:]
             self.ChangeValue(temp_text)
             self.Refresh()
-        self.AppendText(line)
+        event.Skip()

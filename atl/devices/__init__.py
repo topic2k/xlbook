@@ -30,13 +30,13 @@ dev_modules = [
 
 
 class Devices(dict):
-    def __init__(self, parent, serial_queue, cmd_pipe):
+    def __init__(self, parent, raw_queue, serial_queue, cmd_pipe):
         super().__init__()
         self.current = None
 
         for dev in dev_modules:
             logger.debug(f'setup device_parser: {str(dev)}')
-            device = dev(parent, serial_queue, cmd_pipe)
+            device = dev(parent, raw_queue, serial_queue, cmd_pipe)
             device.post_init()
             self.update({str(device): device})
 
@@ -66,8 +66,9 @@ class Devices(dict):
     def get_columns(self):
         return self.current.columns
 
-    # def DecodeStr(self, text):
-    #     return self.current.DecodeStr(text)
+    def decode_text(self, txt):
+        return self.current.decode_text(txt)
+
     #
     # @property
     # def has_fill_service(self):

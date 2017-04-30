@@ -60,13 +60,14 @@ class SerialProcess(multiprocessing.Process):
     # ----- methods for process -----
 
     @logger.log_it
-    def __init__(self, serial_queue, cmd_queue):
+    def __init__(self, raw_queue, serial_queue, cmd_queue):
         super().__init__(name='SerialProcess')
-        self.__stop_process__ = None
+        self.raw_queue = raw_queue
+        self.serial_queue = serial_queue
         self.cmd_queue = cmd_queue
+        self.__stop_process__ = None
         self.com = None
         self.log = None
-        self.serial_queue = serial_queue
 
     @logger.log_it
     def run(self):
@@ -129,6 +130,7 @@ class SerialProcess(multiprocessing.Process):
             if text:
                 if com.inWaiting():
                     text += com.read(com.inWaiting())
+                self.raw_queue.put_nowait(text)
                 self.serial_queue.put_nowait(text)
 
     # ----- commands (executed through command pipe) -----

@@ -8,6 +8,7 @@
 import wx
 from wx.lib.agw import aui
 
+from .applogctrl import AppLogCtrl
 from .logctrl import LogCtrl
 from .loglist import Loglist
 from .. import logger
@@ -31,10 +32,11 @@ class Mainbook(aui.AuiNotebook):
         self.toplevel.Bind(EVT_NB_PAGE_CHANGED, self.on_page_changed)
         self.toplevel.Bind(EVT_NB_PAGE_UNCHANGED, self.on_page_unchanged)
 
-        self.logctrl = LogCtrl(self)
+        logctrl = LogCtrl(self)
         self.loglist = Loglist(self)
-        self.AddPage(self.logctrl, 'Ereignisspeicher')
+        self.AddPage(logctrl, 'Ereignisspeicher')
         self.AddPage(self.loglist, 'Ereignisliste')
+        self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')
 
     @logger.log_it
     def set_columns(self, cols):
