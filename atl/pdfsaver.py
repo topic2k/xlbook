@@ -4,6 +4,7 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
 import datetime
 import os
 import tempfile
@@ -14,7 +15,6 @@ import fpdf
 from pubsub import pub
 
 from . import logger
-from .atlevents import EVT_NEW_ENTRY
 from .metadata import __app__, __vendor__, __version__
 
 
@@ -123,20 +123,16 @@ def create_pdf(fname, title, content):
 
 class PdfSaver(object):
     @logger.log_it
-    def __init__(self, parent, logbook, data_dir):
+    def __init__(self, parent, data_dir):
         self.parent = parent
-        self.logbook = logbook
         self._content = ''
         self._last_dt = datetime.datetime.now()  # date of last saving
         self.cache_dir = os.path.join(tempfile.gettempdir(), '.atl-cache')
         self.pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
-        parent.Bind(EVT_NEW_ENTRY, self.on_new_entry)
         pub.subscribe(self.save_and_cleanup_when_needed, 'DailyTimer')
 
-    def on_new_entry(self, event):
-        event.Skip()
-        for line in self.logbook[-1]['raw_event']:
-            self._content += line + '\n'
+    def append_text(self, txt):
+        self._content += txt
         # TODO: create temp cache file and check on startup if it exists
         #       (could happen in case of app crash)
 

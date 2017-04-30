@@ -5,17 +5,14 @@
 # All Rights Reserved.
 #
 
-import codecs
 import os
 import re
-from collections import OrderedDict
 
 import wx
 from ObjectListView import ColumnDefn
 
-from atl.atlevents import EvaluateEvent
-from ids import ids
 from .. import logger
+from ..ids import ids
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
 # ctrl_chars = ''.join(c for c in all_chars if unicodedata.category(c) == 'Cc')
@@ -92,10 +89,10 @@ class DeviceBase(CommonBase):
         # self.can_create_servicefile = False
 
         # Liste der möglichen Ereignisse
-        # self.events = {}
+        self.events = {}
 
         # RegEx-Pattern zur Auswertung der Erieignisse
-        # self.pattern = ()
+        self.pattern = ()
 
         # Spalten die mit Daten aus dem Ereignisspeicher gefüllt werden können
         # self.extrainfoItems = {}
@@ -237,10 +234,12 @@ class DeviceBase(CommonBase):
 
     @logger.log_it
     def open_log(self, logfile):
-        self.on_before_read_logfile(logfile)
-
-        with open(logfile, 'rb', buffering=False) as fh:
-            buffer = fh.readall()
+        try:
+            with open(logfile, 'rb', buffering=False) as fh:
+                buffer = fh.readall()
+        except WindowsError:
+            self.show_error()
+            return
 
         for cp in ('latin_1', 'utf-8', 'cp850', 'cp1252', 'utf16'):
             try:
@@ -256,7 +255,7 @@ class DeviceBase(CommonBase):
     #     raise NotImplementedError
     #
     # def FillServiceFile(self, loglist, gridxl, dat1, dat2):
-    #     self.parent.gui_StatusBar.StartPulse()
+    #     self.parent.gui_StatusBar.start_pulse()
     #     self.parent.NewStatusText(u"Die Wartungs-Tabelle wird ausgefüllt...")
     #     found = {}
     #     dnf_mg = {}
@@ -264,11 +263,11 @@ class DeviceBase(CommonBase):
     #     checked = 0
     #     logbook = loglist.GetObjects()
     #     gridxl.Freeze()
-    #     self.parent.gui_StatusBar.SetGaugeRange(len(logbook))
+    #     self.parent.gui_StatusBar.set_gauge_range(len(logbook))
     #     gauge_size = 0
     #     for entry in logbook:
     #         gauge_size += 1
-    #         self.parent.gui_StatusBar.SetGaugeValue(gauge_size)
+    #         self.parent.gui_StatusBar.set_gauge_value(gauge_size)
     #         if entry["Event"] in self.serviceFilter:
     #             mg, em = self.MG_EM_From_Entry(entry)
     #             if mg != None:
@@ -320,7 +319,7 @@ class DeviceBase(CommonBase):
     #                         # print 'keine MG-EM.'
     #
     #     gridxl.Thaw()
-    #     self.parent.gui_StatusBar.StopPulse()
+    #     self.parent.gui_StatusBar.stop_pulse()
     #     dat = wx.DateTime()
     #     dat.SetToCurrent()
     #     daystr = dat.Format()  # '%d.%m.%Y')
@@ -353,14 +352,14 @@ class DeviceBase(CommonBase):
     #         if dlg.ShowModal() == wx.ID_OK:
     #             selections = dlg.GetSelections()
     #             gauge_size = 0
-    #             self.parent.gui_StatusBar.SetGaugeRange(len(selections))
+    #             self.parent.gui_StatusBar.set_gauge_range(len(selections))
     #             self.parent.NewStatusText(u"Wartungstabelle ergänzen...")
     #
     #             gridxl.Freeze()
     #             extra_items = self.GetExtraItems(gridxl)
     #             for key in selections:
     #                 gauge_size += 1
-    #                 self.parent.gui_StatusBar.SetGaugeValue(gauge_size)
+    #                 self.parent.gui_StatusBar.set_gauge_value(gauge_size)
     #                 entry = notfound[key][0]
     #                 mg, em = self.MG_EM_From_Entry(entry)
     #                 excel.AddAndSetChecked(gridxl, mg, em, entry["Datum"],
@@ -373,7 +372,7 @@ class DeviceBase(CommonBase):
     #                     except:
     #                         pass
     #             gridxl.Thaw()
-    #             self.parent.gui_StatusBar.StopPulse()
+    #             self.parent.gui_StatusBar.stop_pulse()
     #         dlg.Destroy()
     #     self.parent.NewStatusText("Fertig.")
     #
@@ -428,15 +427,15 @@ class DeviceBase(CommonBase):
     #     return mg, em
     #
     # def ReviewerReport(self, gridxl, dat1, logbook):
-    #     self.parent.gui_StatusBar.StartPulse()
+    #     self.parent.gui_StatusBar.start_pulse()
     #     self.parent.NewStatusText(u"Der Prüfbericht wird erstellt...")
     #     gridxl.Freeze()
-    #     self.parent.gui_StatusBar.SetGaugeRange(len(logbook))
+    #     self.parent.gui_StatusBar.set_gauge_range(len(logbook))
     #     gauge_size = 0
     #     check_list = OrderedDict()
     #     for entry in logbook:
     #         gauge_size += 1
-    #         self.parent.gui_StatusBar.SetGaugeValue(gauge_size)
+    #         self.parent.gui_StatusBar.set_gauge_value(gauge_size)
     #         if entry["Event"] in self.serviceFilter:
     #             dat = entry["Datum"]
     #             if dat.IsSameDate(dat1):
@@ -491,7 +490,7 @@ class DeviceBase(CommonBase):
     #     gridxl.AutoSizeColumns()
     #
     #     gridxl.Thaw()
-    #     self.parent.gui_StatusBar.StopPulse()
+    #     self.parent.gui_StatusBar.stop_pulse()
     #     self.parent.NewStatusText("Fertig.")
     #     dlg = wx.MessageDialog(
     #         self.parent, u"Prüfliste vom %s wurde erstellt.\n"

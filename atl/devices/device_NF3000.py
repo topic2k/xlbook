@@ -1307,7 +1307,7 @@ class Device(DeviceBase):
     #                         style=wx.OPEN | wx.FD_FILE_MUST_EXIST)
     #     if dlg.ShowModal() != wx.ID_OK:
     #         if gauge:
-    #             gauge.StopPulse()
+    #             gauge.stop_pulse()
     #         if gridxl.IsFrozen():
     #             gridxl.Thaw()
     #         return False
@@ -1318,7 +1318,7 @@ class Device(DeviceBase):
     #     sheets = self._GetElements(database)
     #     if not sheets or sheets == wx.ID_CANCEL:
     #         if gauge:
-    #             gauge.StopPulse()
+    #             gauge.stop_pulse()
     #         if gridxl.IsFrozen():
     #             gridxl.Thaw()
     #         return False
@@ -1329,7 +1329,7 @@ class Device(DeviceBase):
     #                                style=wx.OK | wx.ICON_EXCLAMATION)
     #         dlg.ShowModal()
     #         if gauge:
-    #             gauge.StopPulse()
+    #             gauge.stop_pulse()
     #         if gridxl.IsFrozen():
     #             gridxl.Thaw()
     #         return False
@@ -1381,7 +1381,7 @@ class Device(DeviceBase):
     #             row += 1
     #         gridxl.AutoSizeColumns()
     #     if gauge:
-    #         gauge.StopPulse()
+    #         gauge.stop_pulse()
     #     if gridxl.IsFrozen():
     #         gridxl.Thaw()
     #     return True
@@ -1410,7 +1410,7 @@ class Device(DeviceBase):
     #     if id == wx.ID_CANCEL:
     #         return
     #     gauge_size = 0
-    #     self.parent.gui_StatusBar.SetGaugeRange(len(items))
+    #     self.parent.gui_StatusBar.set_gauge_range(len(items))
     #     self.parent.NewStatusText("Wartungstabelle ergänzen...")
     #     gridxl = self.parent.gui_gridxl
     #     if not gridxl.IsLoaded():
@@ -1425,7 +1425,7 @@ class Device(DeviceBase):
     #     gridxl.Freeze()
     #     for entry in items:
     #         gauge_size += 1
-    #         self.parent.gui_StatusBar.SetGaugeValue(gauge_size)
+    #         self.parent.gui_StatusBar.set_gauge_value(gauge_size)
     #         mg, em = self.MG_EM_From_Entry(entry)
     #         try:
     #             row = excel.FindCell(gridxl, mg, em)
@@ -1434,7 +1434,7 @@ class Device(DeviceBase):
     #             sheetxl.InsertRows(row, 1)
     #         excel.Update(gridxl, row, mg, em, None, entry, extra_items)
     #     gridxl.Thaw()
-    #     self.parent.gui_StatusBar.StopPulse()
+    #     self.parent.gui_StatusBar.stop_pulse()
     #     self.parent.NewStatusText("Fertig.")
 
 

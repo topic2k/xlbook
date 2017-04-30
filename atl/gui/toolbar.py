@@ -169,7 +169,7 @@ def create_toolbar_logbook(parent, aui_mgr):
         short_help_string='Ereignisspeicher sichern'
     )
     tool = tb.AddSimpleTool(
-        tool_id=ids.ID_SAVE_AS_LOG,
+        tool_id=ids.ID_SAVE_LOG_AS,
         bitmap=get_bitmap('document_save_as.png'),
         short_help_string='Ereignisspeicher sichern als...',
         label='Ereignisspeicher sichern als...',
@@ -217,7 +217,7 @@ def create_toolbar_service(parent, aui_mgr):
     )
     tool.SetHasDropDown(True)
     tb.AddSimpleTool(
-        tool_id=ids.ID_LOAD_SERVICE,
+        tool_id=ids.ID_OPEN_SERVICE,
         label='Tabelle laden...',
         bitmap=get_bitmap('document_open.png'),
         short_help_string='Tabelle laden...'
@@ -235,7 +235,7 @@ def create_toolbar_service(parent, aui_mgr):
         short_help_string='Tabelle speichern'
     )
     tool = tb.AddSimpleTool(
-        tool_id=ids.ID_SAVE_AS_SERVICE,
+        tool_id=ids.ID_SAVE_SERVICE_AS,
         label='Tabelle speichern als...',
         bitmap=get_bitmap('document_save_as.png'),
         short_help_string='Tabelle speichern als...'
@@ -380,7 +380,7 @@ def create_toolbar_tools(parent, aui_mgr):
 def create_toolbar_editxl_font(parent, aui_mgr):
     tb = aui.AuiToolBar(
         parent=parent,
-        id=ids.ID_TB_TOOLS,
+        id=ids.ID_TB_EDITXL_FONT,
         agwStyle=aui.AUI_TB_OVERFLOW
     )
     tb.SetName('Toolbar_EditXl_Font')
@@ -457,7 +457,7 @@ def create_toolbar_editxl_font(parent, aui_mgr):
 def create_toolbar_editxl_align(parent, aui_mgr):
     tb = aui.AuiToolBar(
         parent=parent,
-        id=ids.ID_TB_TOOLS,
+        id=ids.ID_TB_EDITXL_ALIGN,
         agwStyle=aui.AUI_TB_OVERFLOW
     )
     tb.SetName('Toolbar_EditXl_Align')

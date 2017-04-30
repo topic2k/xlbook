@@ -9,7 +9,7 @@
 import wx
 
 from .. import logger
-from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
+from ..atlevents import NBPageChanged, NBPageUnchanged
 from ..ids import ids
 
 # TODO: make MAX_LEN configurable (respecting os max length)
@@ -61,3 +61,15 @@ class LogCtrl(wx.TextCtrl):
             self.ChangeValue(temp_text)
             self.Refresh()
         event.Skip()
+
+    def save(self, fname):
+        with open(fname, 'w') as fh:
+            fh.write(self.GetValue())
+        self.dirty = False
+        wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
+        sb = self.toplevel.GetStatusBar()
+        sb.SetStatusText(fname, ids.SB_LOGFILE)
+        sb.set_tooltip(
+            f'Datei für Ereignisspeicher:  {fname}',
+            ids.SB_LOGFILE
+        )

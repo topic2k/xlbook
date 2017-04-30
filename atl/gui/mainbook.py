@@ -15,6 +15,22 @@ from .. import logger
 from ..atlevents import EVT_NB_PAGE_CHANGED, EVT_NB_PAGE_UNCHANGED
 
 
+def create_notebook(parent, aui_mgr):
+    pane_info = (
+        aui.AuiPaneInfo()
+            .Caption('Notebook')
+            .Name('Notebook')
+            .CaptionVisible(False)
+            .Floatable(False)
+            .Center()
+    )
+    notebook = Mainbook(parent)
+    aui_mgr.AddPane(
+        window=notebook,
+        arg1=pane_info,
+    )
+
+
 class Mainbook(aui.AuiNotebook):
     @logger.log_it
     def __init__(self, parent):
@@ -37,10 +53,6 @@ class Mainbook(aui.AuiNotebook):
         self.AddPage(logctrl, 'Ereignisspeicher')
         self.AddPage(self.loglist, 'Ereignisliste')
         self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')
-
-    @logger.log_it
-    def set_columns(self, cols):
-        self.loglist.SetColumns(cols)
 
     def on_page_changed(self, event):
         event.Skip()

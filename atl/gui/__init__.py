@@ -15,9 +15,10 @@ from pubsub import pub
 from wx.lib.agw import aui
 
 from .config_dialog import ConfigDialog
-from .mainbook import Mainbook
+from .mainbook import create_notebook
 from .menu import get_menubar
 from .quickfilter import create_pane_quickfilter
+from .statusbar import CustomStatusBar
 from .toolbar import create_toolbars
 from .. import logger
 from ..atlevents import ComportStatusEvent, NewEntryEvent
@@ -100,9 +101,8 @@ class MainFrame(wx.Frame):
             localFilename=self.app_cfg_name
         )
 
-        self.logbook = ''
         if cli_args.pdf:
-            self.pdfsaver = PdfSaver(self, self.logbook, self.app_cfg_dir)
+            self.pdfsaver = PdfSaver(self, self.app_cfg_dir)
             wx.CallAfter(self.init_timer)
 
         self.event_queue = event_queue = multiprocessing.Queue()
@@ -125,11 +125,12 @@ class MainFrame(wx.Frame):
         self.cfgdlg = None
         self.dailyTimer = None
         self.serialcfg = None
-        self.notebook = None
+        self.loglist = None
 
         self.device = Devices(self, raw_queue, serial_queue, cmd_parser)
         self.create_gui()
         self.logctrl = self.FindWindowById(ids.ID_LOGCTRL)
+        self.loglist = self.FindWindowById(ids.ID_LOGLIST)
         self.applog = self.FindWindowById(ids.ID_APP_LOG)
         self.bindings()
 
@@ -149,6 +150,15 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.main)
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
+        self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
+        self.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
+        self.Bind(wx.EVT_TOOL, self.on_save_log, id=ids.ID_SAVE_LOG)
+        self.Bind(
+            wx.EVT_MENU,
+            self.on_toggle_pane,
+            id=ids.ID_TB_DEVICE,
+            id2=ids.ID_TB_TOOLS
+        )
 
     def check_event_queue(self):
         if self.event_queue.empty():
@@ -156,7 +166,6 @@ class MainFrame(wx.Frame):
         new_event = self.event_queue.get_nowait()
         if not new_event:
             return
-        # self.logbook.append(new_event)
         wx.PostEvent(self, NewEntryEvent(item=new_event))
 
     def check_raw_queue(self):
@@ -166,7 +175,8 @@ class MainFrame(wx.Frame):
         if not rcv:
             return
         decoded = self.device.decode_text(rcv)
-        self.logbook += decoded
+        if self.cli_args.pdf:
+            self.pdfsaver.append_text(decoded)
         self.logctrl.append_text(decoded)
 
     @staticmethod
@@ -215,6 +225,9 @@ class MainFrame(wx.Frame):
 
     @logger.log_it
     def on_close(self, event):
+        self.Unbind(wx.EVT_IDLE)
+        self.DeletePendingEvents()
+
         # make sure every received logs are saved
         if self.cli_args.pdf:
             self.pdfsaver.save_and_cleanup_when_needed()
@@ -231,9 +244,12 @@ class MainFrame(wx.Frame):
         self.event_queue.close()
         self.event_queue.join_thread()
 
+        self.raw_queue.close()
+        self.raw_queue.join_thread()
+
         self.serial_queue.close()
         self.serial_queue.join_thread()
-        event.Skip()
+        self.Destroy()
 
     @logger.log_it
     def init_timer(self):
@@ -278,25 +294,13 @@ class MainFrame(wx.Frame):
         aui_mgr.SetManagedWindow(self)
         atexit.register(aui_mgr.UnInit)
 
-        self.SetMenuBar(get_menubar())
-
-        pane_info = (
-            aui.AuiPaneInfo()
-            .Caption('Notebook')
-            .Name('Notebook')
-            .CaptionVisible(False)
-            .Floatable(False)
-            .Center()
-        )
-        self.notebook = Mainbook(self)
-        aui_mgr.AddPane(
-            window=self.notebook,
-            arg1=pane_info,
-        )
-
+        self.SetStatusBar(CustomStatusBar(self))
+        create_notebook(self, aui_mgr)
         create_toolbars(self, aui_mgr)
         create_pane_quickfilter(self, aui_mgr)
         aui_mgr.Update()
+
+        self.SetMenuBar(get_menubar(self, aui_mgr))
 
     @logger.log_it
     def on_app_message(self, msg):
@@ -359,7 +363,40 @@ class MainFrame(wx.Frame):
     def set_device(self, device):
         dev = self.device
         dev.activate(device)
-        self.notebook.set_columns(dev.get_columns())
+        self.loglist.SetColumns(dev.get_columns())
 
         self.parser_proc_cmd.send(('set_device', dev.get_parser()))
         self.serial_proc_cmd.send('get_status')
+
+    @logger.log_it
+    def on_save_log_as(self, event):
+        event.Skip()
+        dlg = wx.FileDialog(
+            parent=None,
+            message='Ereignisspeicher laden',
+            style=wx.FD_SAVE
+        )
+        rc = dlg.ShowModal()
+        if rc != wx.ID_OK:
+            return
+        fname = dlg.GetFilename()  # only filename
+        pth = dlg.GetPath()  # fname with path
+        dlg.Destroy()
+        self.app_cfg.SetPath('/')
+        self.app_cfg.Write('last logfile', pth)
+        self.app_cfg.Flush()
+        wx.CallAfter(self.logctrl.save, pth)
+
+    @logger.log_it
+    def on_save_log(self, event):
+        event.Skip()
+        self.app_cfg.SetPath('/')
+        pth = self.app_cfg.Read('last logfile', '')
+        if pth:
+            wx.CallAfter(self.logctrl.save, pth)
+
+    def on_toggle_pane(self, event):
+        wxid = event.GetId()
+        status = event.IsChecked()
+        widget = self.FindWindowById(wxid)
+        self.aui_mgr.ShowPane(widget, status)

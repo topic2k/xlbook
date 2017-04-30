@@ -35,9 +35,16 @@ def add_wit_image():
 
 
 def get_bitmap(icon_name, size=24):
+    if icon_name in bitmap_cache:
+        return bitmap_cache[icon_name]
+    elif isinstance(icon_name, bytes):
+        bmp = wx.ArtProvider.GetBitmap(icon_name, wx.ART_TOOLBAR, (size, size))
+        bitmap_cache[icon_name] = bmp
+        return bitmap_cache[icon_name]
+
     if icon_name == 'WIT':
         add_wit_image()
-    elif icon_name not in bitmap_cache:
+    else:
         file = os.path.join(os.path.dirname(__file__), icon_name)
         log.debug(f'Loading image: {repr(file)}')
         image = wx.Image(file)

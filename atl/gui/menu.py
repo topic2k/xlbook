@@ -4,95 +4,356 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-import logging
 
 import sys
+
 import wx
 
-from .. import logger
+from ..cli import cli_args
 from ..ids import ids
+from ..images import get_bitmap
 
 
-def get_menubar():
+def get_menubar(parent, aui_mgr):
     menubar = wx.MenuBar()
-    # menubar.Append(CreateFileMenu(), '&Datei')
-    # menubar.Append(CreateEditMenu(), '&Bearbeiten')
-    # menubar.Append(CreateViewMenu(), '&Ansicht')
+    menubar.Append(get_menu_file(), '&Datei')
+    menubar.Append(get_menu_edit(), '&Bearbeiten')
+    menubar.Append(get_menu_view(), '&Ansicht')
     menubar.Append(get_menu_tools(), '&Tools')
     menubar.Append(get_menu_help(), '&Hilfe')
+
+    for wxid in (
+        ids.ID_TB_DEVICE,
+        ids.ID_TB_LOGBOOK,
+        ids.ID_TB_SERVICE,
+        ids.ID_TB_SEARCH,
+        ids.ID_TB_TOOLS,
+        ids.ID_TB_EDITXL_ALIGN,
+        ids.ID_TB_EDITXL_FONT,
+    ):
+        tb = parent.FindWindowById(wxid)
+        pane = aui_mgr.GetPaneByWidget(tb)
+        menubar.Check(wxid, pane.IsShown())
+
+    if cli_args.debug or cli_args.verbose:
+        tb = parent.FindWindowById(ids.ID_TB_DEBUG)
+        pane = aui_mgr.GetPaneByWidget(tb)
+        menubar.Check(ids.ID_TB_DEBUG, pane.IsShown())
+
     return menubar
 
 
-def CreateFileMenu():
+def get_menu_file():
     submenu = wx.Menu()
-    submenu.Append(ids.ID_NEW_BOOK_EMPTY, u'leere Tabelle', u'Neue Leere Wartungstabelle')
-    submenu.Append(ids.ID_NEW_BOOK_TEMPLATE, u'von Vorlage\tCtrl-N', u'Neue Wartungstabelle von Vorlage')
-    submenu.Append(ids.ID_NEW_BOOK_DEVICE, u'aus Programmierung', u'Neue Wartungstabelle aus Programmierungsdatei der Anlage')
+    submenu.Append(
+        id=ids.ID_NEW_BOOK_EMPTY,
+        item='leere Tabelle',
+        helpString='Neue Leere Wartungstabelle'
+    )
+    submenu.Append(
+        id=ids.ID_NEW_BOOK_TEMPLATE,
+        item='von Vorlage\tCtrl-N',
+        helpString='Neue Wartungstabelle von Vorlage'
+    )
+    submenu.Append(
+        id=ids.ID_NEW_BOOK_DEVICE,
+        item='aus Programmierung (NF300 - NF5000',
+        helpString='Neue Wartungstabelle auf Grundlage '
+                   'einer Anlagenprogrammierung'
+    )
 
     mnu = wx.Menu()
-    item = mnu.Append(ids.ID_CLEAR_LOG, u"Ereignisspeicher/-Liste löschen", u"Ereignisspeicher/-Liste löschen")
-    item.SetBitmap(GetBitmap(TB_NEW_FILE))
-    mnu.Append(ids.ID_OPEN_LOGFILE, u"Ereignisspeicher &laden...", u"Ereignisspeicher laden...")
-    mnu.Append(ids.ID_SAVE_LOGFILE, u"Ereignisspeicher speichern unter...", u"Ereignisspeicher speichern unter...")
-    mnu.Append(ids.ID_SAVE_LOGLIST, u"&Ereignis-Liste speichern unter...", u"Ereignis-Liste speichern unter...")
+    item = wx.MenuItem(
+        id=ids.ID_CLEAR_LOG,
+        text='Ereignisspeicher/-Liste löschen',
+        helpString='Ereignisspeicher, -Liste & Programmmeldungen löschen',
+    )
+    item.SetBitmap(get_bitmap('empty.png'))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_OPEN_LOG,
+        text='Ereignisspeicher &laden...',
+        helpString='Ereignisspeicher laden...',
+    )
+    item.SetBitmap(get_bitmap('document_open.png'))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_SAVE_LOG_AS,
+        text='Ereignisspeicher speichern unter...',
+        helpString='Ereignisspeicher speichern unter...',
+    )
+    item.SetBitmap(get_bitmap('document_save_as.png'))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_SAVE_LOGLIST_AS,
+        text='&Ereignis-Liste speichern unter...',
+        helpString='Ereignis-Liste speichern unter...',
+    )
+    item.SetBitmap(get_bitmap('document_save_as.png'))
+    mnu.Append(item)
+
     mnu.AppendSeparator()
-    mnu.AppendSubMenu(submenu, u"&Neue Wartungstabelle...", u"Neue Wartungstabelle...")
-    mnu.Append(ids.ID_LOAD_SERVICE, u"&Wartungstabelle laden...\tCtrl-O", u"Wartungstabelle laden...")
-    mnu.Append(ids.ID_SAVE_SERVICE, u"Wartungstabelle &speichern\tCtrl-S", u"Wartungstabelle speichern")
-    mnu.Append(ids.ID_SAVE_AS_SERVICE, u"Wartungstabelle speichern &unter...\tCtrl-Shift-S", u"Wartungstabelle speichern unter...")
-    mnu.Append(ids.ID_CLOSE_SERVICE, u"Wartungstabelle s&chließen", u"Wartungstabelle schließen")
+
+    mnu.AppendSubMenu(
+        submenu=submenu,
+        text='&Neue Wartungstabelle...',
+        help='Neue Wartungstabelle...'
+    )
+
+    item = wx.MenuItem(
+        id=ids.ID_OPEN_SERVICE,
+        text='&Wartungstabelle laden...\tCtrl-O',
+        helpString='Wartungstabelle laden...',
+    )
+    item.SetBitmap(get_bitmap('document_open.png'))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_SAVE_SERVICE,
+        text='Wartungstabelle &speichern\tCtrl-S',
+        helpString='Wartungstabelle speichern',
+    )
+    item.SetBitmap(get_bitmap('document_save.png'))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_SAVE_SERVICE,
+        text='Wartungstabelle speichern &unter...\tCtrl-Shift-S',
+        helpString='Wartungstabelle speichern unter...',
+    )
+    item.SetBitmap(get_bitmap('document_save_as.png'))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_CLOSE_SERVICE,
+        text='Wartungstabelle s&chließen',
+        helpString='Wartungstabelle schließen',
+    )
+    item.SetBitmap(get_bitmap('fileclose.png'))
+    mnu.Append(item)
+
     mnu.AppendSeparator()
-    mnu.Append(wx.ID_PRINT, u"&Drucken\tCtrl-P", u"Ereignis-Liste ausdrucken")
-    mnu.Append(wx.ID_PREVIEW_PRINT, u"Druck&vorschau", u"Druckvorschau")
-    mnu.Append(wx.ID_PRINT_SETUP, u'Druckeinstellungen', u'Druckeinstellungen')
-    mnu.Append(wx.ID_PAGE_SETUP, u"Seite einrichten", u"Seite einrichten")
+
+    item = wx.MenuItem(
+        id=wx.ID_PRINT,
+        text='&Drucken\tCtrl-P',
+        helpString='Ereignis-Liste ausdrucken',
+    )
+    item.SetBitmap(get_bitmap(wx.ART_PRINT))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=wx.ID_PREVIEW_PRINT,
+        text='Druck&vorscha',
+        helpString='Druckvorscha',
+    )
+    item.SetBitmap(get_bitmap(wx.ART_REPORT_VIEW))
+    mnu.Append(item)
+
+    mnu.Append(
+        id=wx.ID_PRINT_SETUP,
+        item='Druckeinstellungen',
+        helpString='Druckeinstellungen'
+    )
+    mnu.Append(
+        id=wx.ID_PAGE_SETUP,
+        item='Seite einrichten',
+        helpString='Seite einrichten'
+    )
     mnu.AppendSeparator()
-    mnu.Append(wx.ID_CLOSE, u"Beenden", u"Programm beenden")
+
+    item = wx.MenuItem(
+        id=wx.ID_EXIT,
+        text='Beenden',
+        helpString='Programm beenden',
+    )
+    item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    mnu.Append(item)
+
     return mnu
 
 
-def CreateEditMenu():
+def get_menu_edit():
     mnu = wx.Menu()
-    mnu.Append(ids.ID_FILL_SERVICE, u"&Wartungstabelle ausfüllen...", u"Wartungstabelle ausfüllen")
-    mnu.Append(ids.ID_CHECKLIST, u"&Prüfbericht erstellen...", u"Prüfbericht erstellen")
-    mnu.Append(ids.ID_COLORIZE_MG, u"&Meldergruppen farblich markieren", u"Meldergruppen farblich markieren")
-    #mnu.AppendSeparator()
-    #mnu.Append(wx.NewId(), u'Rückgängig\tStrg+Z')
-    #mnu.Append(wx.NewId(), u'Wiederherstellen\tStrg+Y')
-    #mnu.AppendSeparator()
-    #mnu.Append(wx.NewId(), u'Ausschneiden\tStrg+X')
-    #mnu.Append(wx.NewId(), u'Kopieren\tStrg+C')
-    #mnu.Append(wx.NewId(), u'Einfügen\tStrg+V')
-    #mnu.AppendSeparator()
-    #mnu.Append(wx.NewId(), u'Alles markieren\tStrg+Y')
+
+    item = wx.MenuItem(
+        id=ids.ID_FILL_SERVICE,
+        text='&Wartungstabelle ausfüllen...',
+        helpString='Wartungstabelle ausfüllen'
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_CHECKLIST,
+        text='&Prüfbericht erstellen...',
+        helpString='Prüfbericht erstellen'
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_MG_COLOUR,
+        text='&Meldergruppen farblich markieren',
+        helpString='Meldergruppen farblich markieren'
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    mnu.Append(item)
+
+    # mnu.AppendSeparator()
+    # mnu.Append(wx.NewId(), 'Rückgängig\tStrg+Z')
+    # mnu.Append(wx.NewId(), 'Wiederherstellen\tStrg+Y')
+    # mnu.AppendSeparator()
+    # mnu.Append(wx.NewId(), 'Ausschneiden\tStrg+X')
+    # mnu.Append(wx.NewId(), 'Kopieren\tStrg+C')
+    # mnu.Append(wx.NewId(), 'Einfügen\tStrg+V')
+    # mnu.AppendSeparator()
+    # mnu.Append(wx.NewId(), 'Alles markieren\tStrg+Y')
+
     mnu.AppendSeparator()
-    mnu.Append(ids.ID_SEARCH_DLG, u'Suchen...\tCtrl-F')
-    mnu.Append(ids.ID_SEARCH_NEXT, u'Weitersuchen\tF3')
-    mnu.Append(ids.ID_SEARCH_PREV, u'Rückwärts weitersuchen\tShift-F3')
-    #mnu.Append(wx.NewId(), u'Ersetzen\tStrg+H')
+
+    item = wx.MenuItem(
+        id=ids.ID_SEARCH_DLG,
+        text='Suchen...\tCtrl-F'
+    )
+    item.SetBitmap(get_bitmap(wx.ART_FIND))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_SEARCH_NEXT,
+        text='Weitersuchen\tF3'
+    )
+    item.SetBitmap(get_bitmap(wx.ART_PLUS))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_SEARCH_PREV,
+        text='Rückwärts weitersuchen\tShift-F3'
+    )
+    item.SetBitmap(get_bitmap(wx.ART_MINUS))
+    mnu.Append(item)
+
+    # mnu.Append(wx.NewId(), 'Ersetzen\tStrg+H')
     return mnu
 
 
-def CreateViewMenu():
+def get_menu_view():
     submenu = wx.Menu()
-    submenu.Append(ids.ID_TB_DEVICE, u"Anlage", u"Anlagentyp und Verbindung zur Anlage", wx.ITEM_CHECK )
-    submenu.Append(ids.ID_TB_LOGBOOK, u"Ereignisspeicher", u"Geräteauswahl und Ereignispeicher laden/speichern", wx.ITEM_CHECK )
-    submenu.Append(ids.ID_TB_SERVICE, u"Wartungstabelle", u"Wartungstabelle laden/speichern/erstellen", wx.ITEM_CHECK )
-    submenu.Append(ids.ID_TB_SEARCH, u"Suchleiste", u"Suchleiste", wx.ITEM_CHECK )
-    submenu.Append(ids.ID_TB_ALIGN, u"Ausrichtung", u"Wartungstabelle: Zellen ausrichten", wx.ITEM_CHECK )
-    submenu.Append(ids.ID_TB_FONT, u"Schrift", u"Schriftart, Farbe und Hindergrundfarbe", wx.ITEM_CHECK )
-    submenu.Append(ids.ID_TB_TOOLS, u"Tools", u"Kleine Helferlein", wx.ITEM_CHECK )
-    if ids.DEBUG:
-        submenu.Append(ids.ID_TB_DEBUG, u"Entwicklertools", u"Entwicklertools", wx.ITEM_CHECK )
+
+    item = wx.MenuItem(
+        id=ids.ID_TB_DEVICE,
+        text='Anlage',
+        helpString='Anlagentyp und Verbindung zur Anlage',
+        kind=wx.ITEM_CHECK
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    submenu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_TB_LOGBOOK,
+        text='Ereignisspeicher',
+        helpString='Geräteauswahl und Ereignispeicher laden/speichern',
+        kind=wx.ITEM_CHECK
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    submenu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_TB_SERVICE,
+        text='Wartungstabelle',
+        helpString='Wartungstabelle laden/speichern/erstellen',
+        kind=wx.ITEM_CHECK
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    submenu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_TB_SEARCH,
+        text='Suchleiste',
+        helpString='Suchleiste',
+        kind=wx.ITEM_CHECK
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    submenu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_TB_EDITXL_ALIGN,
+        text='Ausrichtung',
+        helpString='Wartungstabelle: Zellen ausrichten',
+        kind=wx.ITEM_CHECK
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    submenu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_TB_EDITXL_FONT,
+        text='Schrift',
+        helpString='Schriftart, Farbe und Hindergrundfarbe',
+        kind=wx.ITEM_CHECK
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    submenu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_TB_TOOLS,
+        text='Tools',
+        helpString='Kleine Helferlein',
+        kind=wx.ITEM_CHECK
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    submenu.Append(item)
+
+    if cli_args.debug or cli_args.verbose:
+        item = wx.MenuItem(
+            id=ids.ID_TB_DEBUG,
+            text='Entwicklertools',
+            helpString='Entwicklertools',
+            kind=wx.ITEM_CHECK
+        )
+        # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+        submenu.Append(item)
 
     mnu = wx.Menu()
-    mnu.AppendSubMenu(submenu, u"Symbolleisten", u"Symbolleisten ein-/ausschalten")
+
+    mnu.AppendSubMenu(
+        submenu=submenu,
+        text='Symbolleisten',
+        help='Symbolleisten ein-/ausschalten'
+    )
+
     mnu.AppendSeparator()
-    mnu.Append(ids.ID_QUICKFILTER, u'Filter für Ereignisse', u'Schnellfilter-Panel anzeigen/ausblenden', wx.ITEM_CHECK)
-    mnu.Append(ids.ID_MN_COLUMNS_LOGLIST, u'Spalten der Ereignis-Liste...', u'Auswahl und Reihenfolge der Spalten in der Ansicht Ereignis-Liste.')
+
+    item = wx.MenuItem(
+        id=ids.ID_QUICKFILTER,
+        text='Filter für Ereignisse',
+        helpString='Schnellfilter-Panel anzeigen/ausblenden',
+        kind=wx.ITEM_CHECK
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_LOGLIST_COLUMNS,
+        text='Spalten der Ereignis-Liste...',
+        helpString='Auswahl und Reihenfolge der Spalten in der Ansicht Ereignis-Liste',
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    mnu.Append(item)
+
     mnu.AppendSeparator()
-    mnu.Append(ids.ID_MN_COLUMNS_SERVICE, u'Spalten der Wartungs-Tabelle...', u'Spalten zum Ausfüllen der Tabelle zuordnen.')
-    mnu.Enable(ids.ID_MN_COLUMNS_SERVICE, False)
+
+    item = wx.MenuItem(
+        id=ids.ID_SERVICE_COLUMNS,
+        text='Spalten der Wartungs-Tabelle...',
+        helpString='Spalten zum Ausfüllen der Tabelle zuordnen',
+    )
+    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
+    mnu.Append(item)
+    mnu.Enable(ids.ID_SERVICE_COLUMNS, False)
+
     return mnu
 
 
