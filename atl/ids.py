@@ -16,6 +16,7 @@ number will then automatically be assigned on module import.
 from wx import ID_HIGHEST
 
 __all__ = [
+    'DLG_ABOUT',
     'ID_ABOUT',
     'ID_ACCUCALC',
     'ID_ALIGN_BOTTOM',

@@ -53,3 +53,9 @@ def get_bitmap(icon_name, size=24):
         )
         bitmap_cache[icon_name] = image.ConvertToBitmap()
     return bitmap_cache[icon_name]
+
+
+def get_logo():
+    file = os.path.join(os.path.dirname(__file__), 'Newsfire.png')
+    return wx.Bitmap(file, wx.BITMAP_TYPE_ANY)
+

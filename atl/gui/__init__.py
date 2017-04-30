@@ -15,6 +15,7 @@ from pubsub import pub
 from wx.lib.agw import aui
 
 from .config_dialog import ConfigDialog
+from .dlg_about import AboutDialog
 from .mainbook import create_notebook
 from .menu import get_menubar
 from .quickfilter import create_pane_quickfilter
@@ -28,6 +29,7 @@ from ..ids import ids
 from ..metadata import __app__, __copyright__, __vendor__, __version__
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
+from ..utils import get_config_dir
 
 # ----------------------------------------------------------------------------
 # The following code is needed for pyinstaller --onefile
@@ -63,24 +65,6 @@ if sys.platform.startswith('win'):
     # Second override 'Popen' class with our modified version.
     forking.Popen = _Popen
 # ----------------------------------------------------------------------------
-
-
-def get_config_dir():
-    paths = wx.StandardPaths.Get()
-    cfg_dir = paths.GetConfigDir()
-    if (
-        not os.path.exists(cfg_dir)
-        or os.path.isfile(cfg_dir)
-    ):
-        try:
-            os.makedirs(cfg_dir, exist_ok=True)
-        except FileExistsError:
-            nr = 0
-            while os.path.exists(cfg_dir):
-                nr += 1
-                cfg_dir = f'{paths.GetUserConfigDir()} ({nr:02})'
-            os.makedirs(cfg_dir, exist_ok=True)
-    return cfg_dir
 
 
 class MainFrame(wx.Frame):
@@ -151,6 +135,7 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_IDLE, self.main)
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
+        self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
         self.Bind(wx.EVT_TOOL, self.on_save_log, id=ids.ID_SAVE_LOG)
         self.Bind(
@@ -400,3 +385,9 @@ class MainFrame(wx.Frame):
         status = event.IsChecked()
         widget = self.FindWindowById(wxid)
         self.aui_mgr.ShowPane(widget, status)
+
+    @staticmethod
+    def on_about(event):
+        event.Skip()
+        dlg = AboutDialog(None)
+        dlg.ShowModal()
