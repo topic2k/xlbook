@@ -12,7 +12,8 @@ from wx.lib.scrolledpanel import ScrolledPanel
 
 from ..ids import ids
 from ..images import get_logo
-from ..metadata import __app__, __copyright__, __version__
+from ..metadata import __app__, __author__, __copyright_year__, \
+    __vendor_full__, __version__
 from ..utils import get_config_dir
 
 
@@ -85,7 +86,14 @@ class AboutDialog(wx.Dialog):
         st2.SetFont(font_normal)
         szr_prog_info.Add(st2, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
 
-        st3 = wx.StaticText(pnl_main, wx.ID_ANY, __copyright__)
+        st3 = wx.StaticText(
+            pnl_main, wx.ID_ANY, __copyright_year__ + " " + __author__
+        )
+        st3.SetFont(font_normal)
+        szr_prog_info.Add(st3, 0, wx.TOP | wx.ALIGN_CENTER_HORIZONTAL, 3)
+        st3 = wx.StaticText(
+            pnl_main, wx.ID_ANY, __copyright_year__ + " " + __vendor_full__
+        )
         st3.SetFont(font_normal)
         szr_prog_info.Add(st3, 0, wx.TOP | wx.ALIGN_CENTER_HORIZONTAL, 3)
 
