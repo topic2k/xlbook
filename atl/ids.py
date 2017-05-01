@@ -82,6 +82,7 @@ __all__ = [
     'ID_TXT_COLOUR',
     'ID_UNDERLINE',
     'ID_WIT',
+    'ID_XLBOOK',
 ]
 
 

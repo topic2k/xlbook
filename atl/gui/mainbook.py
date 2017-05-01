@@ -13,6 +13,7 @@ from .logctrl import LogCtrl
 from .loglist import Loglist
 from .. import logger
 from ..atlevents import EVT_NB_PAGE_CHANGED, EVT_NB_PAGE_UNCHANGED
+from.xlgrid import BookCtrl
 
 
 def create_notebook(parent, aui_mgr):
@@ -48,10 +49,10 @@ class Mainbook(aui.AuiNotebook):
         self.toplevel.Bind(EVT_NB_PAGE_CHANGED, self.on_page_changed)
         self.toplevel.Bind(EVT_NB_PAGE_UNCHANGED, self.on_page_unchanged)
 
-        logctrl = LogCtrl(self)
         self.loglist = Loglist(self)
-        self.AddPage(logctrl, 'Ereignisspeicher')
+        self.AddPage(LogCtrl(self), 'Ereignisspeicher')
         self.AddPage(self.loglist, 'Ereignisliste')
+        self.AddPage(BookCtrl(self), 'Service')
         self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')
 
     def on_page_changed(self, event):
