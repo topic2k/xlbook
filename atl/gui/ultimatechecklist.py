@@ -33,14 +33,14 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
         def GetCheckedItemCount(col=0):
             """
-            Returns the number of checked items in the given column.
+            Returns the number of checked printout_items in the given column.
 
             :param 'col': an integer specifying the column index.
-            :returns: the number of checked items.
+            :returns: the number of checked printout_items.
             :rtype: int
             """
 
-            # TODO: we probably should maintain the number of items checked even for
+            # TODO: we probably should maintain the number of printout_items checked even for
             #       non virtual controls as enumerating all lines is really slow...
             countChkd = 0
             count = self.GetItemCount()
@@ -66,10 +66,10 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
     def GetCheckedItemCount(self, col=0):
         """
-        Returns the number of checked items in the given column.
+        Returns the number of checked printout_items in the given column.
 
         :param 'col': an integer specifying the column index.
-        :returns: the number of checked items.
+        :returns: the number of checked printout_items.
         :rtype: int
         """
 
@@ -89,9 +89,9 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
     def _update_header(self, event):
         """
-        Un/check the checkbox in the header if all items
+        Un/check the checkbox in the header if all printout_items
         are un/checked and update the label if it contains
-        the checked/items counter.
+        the checked/printout_items counter.
         """
         event.Skip()
         if not self._dirty:

@@ -46,7 +46,7 @@ class Devices(dict):
         return self.get(list(self.keys())[item])
 
     def get_parser(self):
-        return self.current.parser
+            return self.current.parser
 
     def activate(self, device):
         """
@@ -64,10 +64,14 @@ class Devices(dict):
         self.current.enable()
 
     def get_columns(self):
-        return self.current.columns
+            return self.current.columns
 
     def decode_text(self, txt):
         return self.current.decode_text(txt)
+
+    def do_cmd(self, cmd, args):
+        func = getattr(self.current, cmd)
+        func(args)
 
     #
     # @property

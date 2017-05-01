@@ -13,7 +13,7 @@ from ..ids import ids
 from .. import logger
 
 # TODO: make MAX_COUNT configurable (respecting os max length)
-MAX_COUNT = 10000  # Maximum number items in list before oldest will be removed
+MAX_COUNT = 10000  # Maximum number printout_items in list before oldest will be removed
 
 
 class Loglist(ObjectListView):

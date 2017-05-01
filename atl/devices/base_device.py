@@ -11,6 +11,7 @@ import re
 import wx
 from ObjectListView import ColumnDefn
 
+from .. import excel
 from .. import logger
 from ..ids import ids
 
@@ -55,6 +56,7 @@ class ParserBase(CommonBase):
     def __init__(self, event_queue, cmd_pipe):
         super().__init__(cmd_pipe)
         self.event_queue = event_queue
+        self.evententry = dict()
         self.post_init()
 
     def post_init(self):
@@ -63,6 +65,13 @@ class ParserBase(CommonBase):
     @logger.log_it
     def post_new_entry(self, new_entry):
         self.event_queue.put_nowait(new_entry)
+
+    @logger.log_it
+    def prepare_evententry(self):
+        for k, v in self.evententry.items():
+            if v is None:
+                self.evententry[k] = ''
+
 
 
 class DeviceBase(CommonBase):
@@ -77,6 +86,7 @@ class DeviceBase(CommonBase):
         super().__init__(cmd_pipe)
 
         self.parent = parent
+        self.toplevel = parent.GetTopLevelParent()
         self.raw_queue = raw_queue
         self.serial_queue = serial_queue
         self.parser = ParserBase
@@ -95,7 +105,7 @@ class DeviceBase(CommonBase):
         self.pattern = ()
 
         # Spalten die mit Daten aus dem Ereignisspeicher gefüllt werden können
-        # self.extrainfoItems = {}
+        self.extrainfoItems = {}
 
         # Liste der Spalten
         self.columns = [
@@ -376,24 +386,24 @@ class DeviceBase(CommonBase):
     #         dlg.Destroy()
     #     self.parent.NewStatusText("Fertig.")
     #
-    # def GetExtraItems(self, gridxl):
-    #     link_items = self.extrainfoItems
-    #     if not link_items:
-    #         return {}
-    #     free_col_idx = {i: (-1, "") for i in link_items.keys()}
-    #     colidx = gridxl.colIdx
-    #     headers = excel.GetHeaders(gridxl.GetPage(gridxl.defaultSheet))
-    #     for key in colidx:
-    #         headers.pop(colidx[key][0], None)
-    #     dlg = gui.LinkColumnsDialog(self.parent, #wx.GetApp().AppDisplayName,
-    #                      info=u'Zuordnung weiterer Tabellenspalten möglich',
-    #                      headers=headers, colidx=free_col_idx,
-    #                      labels=link_items, flags=gui.LCD_ALLOW_NONE)
-    #     dlg.ShowModal()
-    #     extra_items = dlg.GetHeaderValues()
-    #     extra_items.pop(-1, None)
-    #     dlg.Destroy()
-    #     return extra_items
+    def GetExtraItems(self, gridxl):
+        link_items = self.extrainfoItems
+        if not link_items:
+            return {}
+        free_col_idx = {i: (-1, "") for i in link_items.keys()}
+        colidx = gridxl.colIdx
+        headers = excel.GetHeaders(gridxl.GetPage(gridxl.defaultSheet))
+        for key in colidx:
+            headers.pop(colidx[key][0], None)
+        dlg = LinkColumnsDialog(self.parent, #wx.GetApp().AppDisplayName,
+                         info=u'Zuordnung weiterer Tabellenspalten möglich',
+                         headers=headers, colidx=free_col_idx,
+                         labels=link_items, flags=gui.LCD_ALLOW_NONE)
+        dlg.ShowModal()
+        extra_items = dlg.GetHeaderValues()
+        extra_items.pop(-1, None)
+        dlg.Destroy()
+        return extra_items
     #
     # def MG_EM_From_Entry(self, entry):
     #     logger.debug('MG_EM_From_Entry called')

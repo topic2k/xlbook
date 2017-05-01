@@ -13,12 +13,14 @@ import collections
 # from atl import atlevents
 # import atl.gui as gui
 # import atl.gui.dialogs as dialogs
-# import atl.excel as excel
+from .. import excel
+from ..gui.dlg_printout import MGListDialog
 from ..ids import ids
 from .base_device import DeviceBase, ParserBase
 # import adodbapi
 # import wx.lib.agw.ultimatelistctrl as ulc
 from .. import logger
+from ..metadata import __app__
 
 from ObjectListView import ColumnDefn
 
@@ -674,7 +676,7 @@ class Parser(ParserBase):
     def post_init(self):
         self.buffer = ''
         self.evententry = None
-        self.items = []
+        self.printout_items = []
         self.parse = None
         self.printout_mw = None
         self.special = False
@@ -910,7 +912,7 @@ class Parser(ParserBase):
         self.special = True
         self.specialend = False
         self.buffer = ''
-        self.items = []
+        self.printout_items = []
         self.post_printout('** Ausdruck begonnen **')
 
     @logger.log_it
@@ -941,8 +943,10 @@ class Parser(ParserBase):
             logger.info(f'AusdruckAuswertung Ende: {repr(self.evententry)}')
             self.clear_printout_entry()
             self.post_printout('** Ausdruck beendet **')
-            if self.items:
-                self.cmd_pipe.send(('device_cmd', 'on_printout', self.items))
+            if self.printout_items:
+                self.cmd_pipe.send(
+                    ('do_device_cmd', 'on_printout', self.printout_items)
+                )
             self.reset_parser()
         else:
             if (
@@ -971,12 +975,19 @@ class Parser(ParserBase):
                 logger.debug(
                     f'AusdruckAuswertung: MG/EM: {repr(mtch.groupdict())}'
                 )
-                self.items.append(mtch.groupdict())
+                item = mtch.groupdict()
+                for k, v in item.items():
+                    if v is None:
+                        item[k] = ''
+                self.printout_items.append(item)
+
                 self.evententry.update(mtch.groupdict())
                 self.post_printout(self.addinfo[inputstr[-1]])
 
     @logger.log_it
     def post_printout(self, info=''):
+        if not self.evententry.get('MG', None):
+            return
         self.prepare_evententry()
 
         # TODO: Zeit anpassen für Ausdruck (jeder + 1ms)
@@ -1009,7 +1020,11 @@ class Parser(ParserBase):
         try:
             self.evententry['MG'] = self.evententry.get('MG').lstrip('0')
         except AttributeError:
-            self.evententry['MG'] = None
+            self.evententry['MG'] = ''
+
+        for k, v in self.evententry.items():
+            if v is None:
+                self.evententry[k] = ''
 
         # Datums-Anzeigeformat anpassen
         # TODO: move str to wxDateTime converting to main (on_new_entry)
@@ -1054,11 +1069,11 @@ class Device(DeviceBase):
         # )
 
         # Daten die aus dem Ereignisspeicher ausgelesen werden können
-        # self.extrainfoItems = collections.OrderedDict({
-        #     'Typ': 'Meldertyp',
-        #     'EMText': 'Meldertext',
-        #     'MGText': 'Meldergruppentext',
-        # })
+        self.extrainfoItems = collections.OrderedDict({
+            'Typ': 'Meldertyp',
+            'EMText': 'Meldertext',
+            'MGText': 'Meldergruppentext',
+        })
 
         # Liste der Spalten
         self.columns = COLUMNS
@@ -1386,56 +1401,54 @@ class Device(DeviceBase):
     #         gridxl.Thaw()
     #     return True
 
-    # def OnMGFromPrint(self, event):
-    #     items = event.items
-    #     if len(items) == 0:
-    #         return
-    #     aname = wx.GetApp().GetAppName()
-    #     dlg = gui.MGListDialog(self.parent,
-    #                            'Sollen die ausgedruckten Melder in die Tabelle übernommen'
-    #                            ' werden?\n(Ist keine Tabelle geladen, wird eine erstellt.)',
-    #                            aname + ' ' + wx.Now(), msg2=items,
-    #                            style=wx.OK | wx.CANCEL | wx.ICON_NONE,
-    #                            icon=None)
-    #     dlg.items = items
-    #     dlg.Bind(wx.EVT_BUTTON, self.MGFromPrint)
-    #     dlg.Show()
+    def on_printout(self, items):
+        if len(items) == 0:
+            return
+        # aname = wx.GetApp().GetAppName()
+        dlg = MGListDialog(
+            None,
+            'Sollen die ausgedruckten Melder in die Tabelle übernommen'
+            ' werden?\n(Ist keine Tabelle geladen, wird eine erstellt.)',
+            f'{__app__} {wx.Now()}',
+            msg2=items,
+        )
+        dlg.items = items
+        dlg.Bind(wx.EVT_BUTTON, self.add_items_from_printout)
+        dlg.Show()
 
-    # def MGFromPrint(self, event):
-    #     btn = event.GetEventObject()
-    #     dlg = btn.GetTopLevelParent()
-    #     id = event.GetId()
-    #     items = dlg.items[:]
-    #     dlg.Destroy()
-    #     if id == wx.ID_CANCEL:
-    #         return
-    #     gauge_size = 0
-    #     self.parent.gui_StatusBar.set_gauge_range(len(items))
-    #     self.parent.NewStatusText("Wartungstabelle ergänzen...")
-    #     gridxl = self.parent.gui_gridxl
-    #     if not gridxl.IsLoaded():
-    #         self.parent.NewServiceFile(self.parent.GetFile('Template.xls'))  #
-    #         excel.FindAndSetDefaultSheet(gridxl)
-    #
-    #     sheetxl = excel.GetDefaultPage(gridxl)
-    #     if not sheetxl:
-    #         self.parent.ImportTemplate()
-    #         sheetxl = excel.GetDefaultPage(gridxl)
-    #     extra_items = self.GetExtraItems(self.parent.gui_gridxl)
-    #     gridxl.Freeze()
-    #     for entry in items:
-    #         gauge_size += 1
-    #         self.parent.gui_StatusBar.set_gauge_value(gauge_size)
-    #         mg, em = self.MG_EM_From_Entry(entry)
-    #         try:
-    #             row = excel.FindCell(gridxl, mg, em)
-    #         except (excel.XlMgNotFound, excel.XlEmNotFound):
-    #             row = excel.FindBestRow(gridxl, mg, em)
-    #             sheetxl.InsertRows(row, 1)
-    #         excel.Update(gridxl, row, mg, em, None, entry, extra_items)
-    #     gridxl.Thaw()
-    #     self.parent.gui_StatusBar.stop_pulse()
-    #     self.parent.NewStatusText("Fertig.")
+    def add_items_from_printout(self, event):
+        dlg = event.GetEventObject().GetTopLevelParent()
+        items = dlg.items[:]
+        wxid = event.GetId()
+        dlg.Destroy()
+        if wxid == wx.ID_CANCEL:
+            return
+
+        sb = self.toplevel.GetStatusBar()
+        sb.PushStatusText("Wartungstabelle ergänzen...")
+
+        gridxl = self.toplevel.FindWindowById(ids.ID_XLBOOK)
+        if not gridxl.IsLoaded():
+            self.parent.NewServiceFile(self.parent.GetFile('Template.xls'))  #
+            excel.FindAndSetDefaultSheet(gridxl)
+
+        sheetxl = excel.GetDefaultPage(gridxl)
+        if not sheetxl:
+            self.parent.ImportTemplate()
+            sheetxl = excel.GetDefaultPage(gridxl)
+        extra_items = self.GetExtraItems(self.parent.gui_gridxl)
+        gridxl.Freeze()
+        for entry in items:
+            mg, em = self.MG_EM_From_Entry(entry)
+            try:
+                row = excel.FindCell(gridxl, mg, em)
+            except (excel.XlMgNotFound, excel.XlEmNotFound):
+                row = excel.FindBestRow(gridxl, mg, em)
+                sheetxl.InsertRows(row, 1)
+            excel.Update(gridxl, row, mg, em, None, entry, extra_items)
+        gridxl.Thaw()
+        self.parent.gui_StatusBar.stop_pulse()
+        sb.PopStatusText()
 
 
 # class PanelsDialog(dialogs.UltimateCheckListDialog):
@@ -1505,5 +1518,3 @@ class Device(DeviceBase):
 #
 #     def GetValue(self):
 #         return self.btn_one.GetValue()
-
-# EOF

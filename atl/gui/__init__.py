@@ -188,8 +188,9 @@ class MainFrame(wx.Frame):
                 wx.CallAfter(func, *args)
 
     @logger.log_it
-    def device_cmd(self, cmd, *args):
+    def do_device_cmd(self, cmd, *args):
         print("DEVICE COMMAND:", cmd, args)
+        self.device.do_cmd(cmd, *args)
 
     @logger.log_it
     def on_comport_status(self, status):

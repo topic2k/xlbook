@@ -9,7 +9,7 @@ import wx
 from wx.adv import ODCB_PAINTING_CONTROL, OwnerDrawnComboBox
 
 
-# choices = [ repr(item) for item in color_map.items() ]
+# choices = [ repr(item) for item in color_map.printout_items() ]
 # item:  Ein dict-item in str formatiert 'key,(R, G, B)'
 
 class ColourChoice(OwnerDrawnComboBox):
@@ -49,7 +49,7 @@ class ColourChoice(OwnerDrawnComboBox):
             # for painting the control itself
             dc.DrawRectangle(r.x + 4, r.y + 4, r.width - 8, r.height - 8)
         else:
-            # for painting the items in the popup
+            # for painting the printout_items in the popup
             dc.DrawRoundedRectangle(
                 r.x + 4, r.y + 2, r.width - 6, r.height - 4, -0.35
             )
