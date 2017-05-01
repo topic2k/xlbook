@@ -1,18 +1,17 @@
+# -*- coding: utf-8 -*-
+
 import logging
 import sys
+
 import wx
 import wx.grid
+
 from .cell import Cell, XLGridCellAttr
-from .defs import GridXlColDeleted, GridXlColAppended, GridXlRowInserted, GridXlColInserted, GridXlRowAppended, \
-    GridXlRowDeleted, WXGRID_TYPE_TO_XLGRID_TYPE, XLGRID_CELL_EMPTY, XLGRID_CELL_TEXT, XLGRID_CELL_NUMBER, \
-    XLGRID_CELL_DATE, XLGRID_CELL_BOOLEAN, GridXlCellChanged, XLGRID_CELL_BLANK, XLGRID_CELL_ERROR
+from .defs import *
+from .gridmisc import XLCellRenderer, XLDateEditor, XLNumberEditor
 from .utils import FormatValue
-from .gridmisc import XLDateEditor, XLCellRenderer, XLNumberEditor
 
-__author__ = 'topic'
-
-
-logger = logging.getLogger('xlbook')
+logger = logging.getLogger('xlbook.gridtable')
 logger.debug('importing %s' % __file__)
 
 
@@ -337,4 +336,3 @@ class XLGridTable(wx.grid.GridTableBase):
     def GetType(self, row, col):
         logger.debug('XLGridTable GetType')
         return self.cells[row][col].type
-

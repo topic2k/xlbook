@@ -1,32 +1,31 @@
+# -*- coding: utf-8 -*-
+
 import logging
 import re
+
 import wx
 import wx.grid
 from xlrd import xldate_as_tuple
-from .defs import XLGRID_CELL_NUMBER, XLGRID_CELL_ERROR, XLGRID_CELL_DATE, LOCALE_DECIMAL_POINT, XF2WX_FONT_FAMILY, \
-    XF2WX_FONT_WEIGHT
 
+from .defs import *
 
-__author__ = 'topic'
-
-
-logger = logging.getLogger('xlbook')
+logger = logging.getLogger('xlbook'.utils)
 logger.debug('importing %s' % __file__)
 
 
 def FormatValue(cell):
     cell_type = cell.type
-    #logger.debug('cell type: %s' % cell_type)
-    #logger.debug('cell value: %s' % repr(value))
-    #logger.debug('format type: %s' % XLGRID_FORMAT_TYPE[format_type])
-    #logger.debug('format string xl: %s' % format_str)
+    # logger.debug('cell type: %s' % cell_type)
+    # logger.debug('cell value: %s' % repr(value))
+    # logger.debug('format type: %s' % XLGRID_FORMAT_TYPE[format_type])
+    # logger.debug('format string xl: %s' % format_str)
 
     if cell_type == XLGRID_CELL_NUMBER:
         text = FormatNumber(cell.value, cell.format_str)[0]
     elif cell_type == XLGRID_CELL_ERROR:
         text = '### CELL_ERROR ###'
     elif cell_type == XLGRID_CELL_DATE:
-        #print(XLGRID_CELL_TYPE[cell.type], type(cell.value), cell.value, cell.dt_format_str, cell.format_str, cell.format_type)
+        # print(XLGRID_CELL_TYPE[cell.type], type(cell.value), cell.value, cell.dt_format_str, cell.format_str, cell.format_type)
         if isinstance(cell.value, wx.DateTime):
             text = cell.value.Format(cell.dt_format_str)
         else:
@@ -36,6 +35,7 @@ def FormatValue(cell):
         text = cell.value
     return text
 
+
 def WxDateTimeFromXlDateTime(value, datemode):
     #print xldate_as_datetime(value, datemode)
     t = xldate_as_tuple(value, datemode)
@@ -43,9 +43,11 @@ def WxDateTimeFromXlDateTime(value, datemode):
     #logger.debug('wxDT von xlDT : %s' % dt)
     return dt
 
+
 def FormatDate(dt, format_str):
     dt_format = GetDtFormatStrFromXlFormatStr(dt, format_str)
     return dt.Format(dt, dt_format)
+
 
 def GetDtFormatStrFromXlFormatStr(dt, format_str):
     format_str = format_str.split(';',1)[0].upper()
@@ -92,6 +94,7 @@ def GetDtFormatStrFromXlFormatStr(dt, format_str):
     #logger.debug('------------------------------')
     return format_str
 
+
 def GetXlFormatStrFromDtFormatStr(format_str):
     format_str = format_str.replace('%H','HH')
     format_str = format_str.replace('%M','MM')
@@ -117,6 +120,7 @@ def GetXlFormatStrFromDtFormatStr(format_str):
     format_str = format_str.replace('4. Quartal', 'QQ')
     format_str = format_str.replace('%W','WW')
     return format_str
+
 
 def FormatNumber(value, formatStr):
     #print 'FormatNumber', type(value), repr(formatStr)

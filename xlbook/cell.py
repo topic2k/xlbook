@@ -1,13 +1,11 @@
+# -*- coding: utf-8 -*-
+
 import logging
+
 import wx
 import wx.grid
-from .defs import XLGRID_CELL_BLANK, XLGRID_ALIGN_INVALID, XLGRID_ALIGN_TOP, XLGRID_FORMAT_UNKNOWN, \
-    XLGRID_LINE_STYLE_NO_LINE, XLGRID_BORDER_TOP, XLGRID_BORDER_RIGHT, XLGRID_BORDER_BOTTOM, XLGRID_BORDER_LEFT, \
-    XLGRID_BORDER_DIAG_UP, XLGRID_BORDER_DIAG_DOWN
 
-
-__author__ = 'topic'
-
+from .defs import *
 
 logger = logging.getLogger('xlbook.cell')
 logger.debug('importing %s' % __file__)

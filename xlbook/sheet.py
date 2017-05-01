@@ -1,14 +1,13 @@
+# -*- coding: utf-8 -*-
+
 import logging
+
 import wx
 import wx.grid
-from .defs import XLGRID_ENABLE_POPUPMENU, XLGRID_ALIGN_INVALID, XLGRID_ALIGN_LEFT, XLGRID_ALIGN_RIGHT, \
-    XLGRID_ALIGN_CENTER, XLGRID_ALIGN_TOP, XLGRID_ALIGN_BOTTOM, XLGRID_ALIGN_BLOCK, XLGRID_ALIGN_FILLED
+
+from .defs import *
 from .gridmisc import XLCellRenderer, XLValidator
 from .gridtable import XLGridTable
-
-
-__author__ = 'topic'
-
 
 logger = logging.getLogger('xlbook.sheet')
 logger.debug('importing %s' % __file__)

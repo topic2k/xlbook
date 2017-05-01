@@ -1,20 +1,17 @@
 ﻿# -*- coding: utf-8 -*-
 
 import logging
+
 import wx
 import wx.adv
 import wx.grid
 import wx.lib.agw.aui
-import wx.lib.newevent
 import wx.lib.masked
-from .defs import XLGRID_LINE_STYLE_NO_LINE, XLGRID_BORDER_TOP, XLGRID_BORDER_RIGHT, XLGRID_BORDER_BOTTOM, XLGRID_BORDER_LEFT, \
-    XLGRID_BORDER_DIAG_UP, XLGRID_BORDER_DIAG_DOWN, XLGRID_ALIGN_RIGHT, XLGRID_ALIGN_CENTER, XLGRID_ALIGN_BOTTOM
+import wx.lib.newevent
 
+from .defs import *
 
-__author__ = 'topic'
-
-
-logger = logging.getLogger('xlbook.xlgrid')
+logger = logging.getLogger('xlbook.gridmisc')
 logger.debug('importing %s' % __file__)
 
 
@@ -69,12 +66,12 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         dc.SetPen(wx.Pen(self._gridlinecolour))
         dc.DrawRectangle(x-1, y-1, w+1, h+1)
 
-        
+
         dc.SetBackgroundMode(wx.TRANSPARENT)
 
         spaceX = 1 if col == grid.GetNumberCols()-1 else 0
         spaceY = 1 if row == grid.GetNumberRows()-1 else 0
-        
+
         #dc.SetLogicalFunction(wx.SET)
         if attr.HasBorder(XLGRID_BORDER_TOP):
             typ, clr = attr.GetBorder(XLGRID_BORDER_TOP)
@@ -123,11 +120,11 @@ class XLBoolRenderer(XLBaseRenderer):
         y = rect.GetY()
         w = rect.GetWidth()
         h = rect.GetHeight()
-        
+
         _gridData = self._parent.GetTable()
         attr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Any)
         self.DrawBG(grid, attr, dc, rect, row, col, isSelected)
-        
+
         self._chkbox.SetPosition((x+4, y+2))
         value = _gridData.GetValue(row, col)
         self._chkbox.SetValue(value)
@@ -149,19 +146,19 @@ class XLCellRenderer(XLBaseRenderer):
         y = rect.GetY()
         w = rect.GetWidth()
         h = rect.GetHeight()
-        
+
         _gridData = grid.GetTable()
         attr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
         self.DrawBG(grid, attr, dc, rect, row, col, isSelected)
-        
+
         dc.SetFont(attr.GetFont())
         text = _gridData.GetValueAsString(row, col)
         if type(text) not in [str, str]:
             text = str(text)
-        
+
         tw, th = dc.GetTextExtent(text)
         hAlign, vAlign = attr.GetAlignment()
-        
+
         if hAlign == XLGRID_ALIGN_RIGHT:
             x += w - tw - 1
         elif hAlign == XLGRID_ALIGN_CENTER:
@@ -218,7 +215,7 @@ class XLBoolEditor(wx.grid.GridCellEditor):
         logger.debug('XLBoolEditor SetSize')
         self._chkbox.SetSize(rect.x, rect.y,
             -1, -1, wx.SIZE_AUTO)
-    
+
     def BeginEdit(self, row, col, grid):
         logger.debug('XLBoolEditor BeginEdit')
         self._startValue = grid.GetTable().GetValue(row, col)
@@ -226,7 +223,7 @@ class XLBoolEditor(wx.grid.GridCellEditor):
         self._chkbox.SetPosition((x+4, y+2))
         self._chkbox.SetValue(self._startValue)
         self._chkbox.SetFocus()
-        
+
     def EndEdit(self, row, col, grid, oldVal):
         logger.debug('XLBoolEditor EndEdit')
         val = self._chkbox.GetValue()
@@ -234,13 +231,13 @@ class XLBoolEditor(wx.grid.GridCellEditor):
             return val
         else:
             return None
-    
+
     def ApplyEdit(self, row, col, grid):
         logger.debug('XLBoolEditor ApplyEdit')
         val = self._chkbox.GetValue()
         grid.GetTable().SetValue(row, col, val)
         self._startValue = False
-        
+
     def Reset(self):
         logger.debug('XLBoolEditor Reset')
         self._chkbox.SetValue(self._startValue)
@@ -274,13 +271,13 @@ class XLDateEditor(wx.grid.GridCellEditor):
         logger.debug('XLDateEditor SetSize')
         self._dtpicker.SetSize(rect.x, rect.y,
             rect.width+2, rect.height+2, wx.SIZE_AUTO)
-    
+
     def BeginEdit(self, row, col, grid):
         logger.debug('XLDateEditor BeginEdit')
         self._startValue = grid.GetTable().GetValueAsDateTime(row, col)
         self._dtpicker.SetValue(self._startValue)
         self._dtpicker.SetFocus()
-        
+
     def EndEdit(self, row, col, grid, oldVal):
         logger.debug('XLDateEditor EndEdit')
         val = self._dtpicker.GetValue()
@@ -291,17 +288,17 @@ class XLDateEditor(wx.grid.GridCellEditor):
             return val
         else:
             return None
-    
+
     def ApplyEdit(self, row, col, grid):
         logger.debug('XLDateEditor ApplyEdit')
         val = self._dtpicker.GetValue()
         grid.GetTable().SetValue(row, col, val)
         self._startValue = wx.DefaultDateTime
-        
+
     def Reset(self):
         logger.debug('XLDateEditor Reset')
         self._dtpicker.SetValue(self._startValue)
-        
+
     def Clone(self):
         logger.debug('XLDateEditor Clone')
         return XLDateEditor()
@@ -379,7 +376,7 @@ class XLValidator(wx.Validator):
 
     def OnChar(self, event):
         key = event.GetKeyCode()
-        
+
         if event.ControlDown() and key == 46:
             logger.info("Ctrl-.")
             self.OnInsertDateToday()
@@ -396,7 +393,7 @@ class XLValidator(wx.Validator):
         row = grid.GetGridCursorRow()
         col = grid.GetGridCursorCol()
         grid.SetCellValueAs(row, col, wx.DateTime().Today())
-    
+
     def OnDelete(self):
         grid = self.GetWindow().GetParent()
 
@@ -404,7 +401,7 @@ class XLValidator(wx.Validator):
         #   Inhalt/Werte
         #   Formate
         #   Beides
-        
+
         if grid.IsSelection():
             self.DeleteMany(grid)
         else:
@@ -420,31 +417,29 @@ class XLValidator(wx.Validator):
         block_br = grid.GetSelectionBlockBottomRight()
         col_cnt  = grid.GetNumberCols()
         row_cnt  = grid.GetNumberRows()
-        
+
         # a column
         for row in range(row_cnt):
             for col in cols:
                 self.DeleteOne(grid, row, col)
-        
+
         # a row
         for row in rows:
             for col in range(col_cnt):
                 self.DeleteOne(grid, row, col)
-        
+
         # single cells
         for row, col in cells:
             self.DeleteOne(grid, row, col)
-        
-        # blocks of cells    
+
+        # blocks of cells
         for nr in range(len(block_tl)):
             row_start, col_start = block_tl[nr]
             row_end, col_end = block_br[nr]
             for row in range(row_start, row_end+1):
                 for col in range(col_start, col_end+1):
                     self.DeleteOne(grid, row, col)
-        
+
     def DeleteOne(self, grid, row, col):
         grid.SetCellValueAs(row, col, None)
         grid.GetParent().SetChanged(True)
-        
-# EOF

@@ -1,32 +1,30 @@
+# -*- coding: utf-8 -*-
+
 import logging
+
 import wx
 import wx.grid
 import wx.lib.agw.aui
-import xlwt
-import xlrd
 import xlrd.formatting
 import xlrd.xldate
-from .defs import XLGRID_ENABLE_POPUPMENU, EVT_XLGRID_CELL_CHANGED, EVT_XLGRID_SHEET_CHANGED, EVT_XLGRID_ROW_DELETED, \
-    EVT_XLGRID_ROW_INSERTED, EVT_XLGRID_ROW_APPENDED, EVT_XLGRID_COL_DELETED, EVT_XLGRID_COL_INSERTED, \
-    EVT_XLGRID_COL_APPENDED, BookClosed, BookOpened, XLGRID_CELL_DATE, XLGRID_CELL_TEXT, XLGRID_CELL_BOOLEAN, \
-    XLGRID_CELL_NUMBER, XLRD2XLGRID_ALIGN_H, XLRD2XLGRID_ALIGN_V, XLGRID_BORDER_TOP, XLGRID_BORDER_RIGHT, \
-    XLGRID_BORDER_BOTTOM, XLGRID_BORDER_LEFT, XLGRID_BORDER_DIAG_UP, XLGRID_BORDER_DIAG_DOWN, XF2WX_FONT_FAMILY, \
-    DEFAULT_BACKGROUNDCOLOUR, WX2XF_FONT_FAMILY, XLGRID_ALIGN_LEFT, XLGRID_ALIGN_CENTER, XLGRID_ALIGN_INVALID, \
-    XLGRID_ALIGN_RIGHT, XLGRID_ALIGN_TOP
-from .sheet import Sheet
-from .cell import XLGridCellAttr
-from .utils import GetFactorFromWxFont, GetFactorFromXlFont, WxDateTimeFromXlDateTime, \
-    GetDtFormatStrFromXlFormatStr, XfFontWeight2wx, GetXlFormatStrFromDtFormatStr
-from .gridmisc import XLDateEditor, XLNumberEditor
-from wx.tools.dbg import Logger
-__author__ = 'topic'
+import xlwt
 
+from .cell import XLGridCellAttr
+from .defs import *
+from .gridmisc import XLDateEditor, XLNumberEditor
+from .sheet import Sheet
+from .utils import (
+    GetDtFormatStrFromXlFormatStr,
+    GetFactorFromWxFont,
+    GetFactorFromXlFont,
+    GetXlFormatStrFromDtFormatStr,
+    WxDateTimeFromXlDateTime,
+    XfFontWeight2wx,
+)
 
 logger = logging.getLogger('xlbook.book')
 logger.debug('importing %s' % __file__)
-#dbg = Logger()
-#dbg(enable=1)
-#dbg('logtext')
+
 
 class Book(wx.lib.agw.aui.AuiNotebook):
     def __init__(self, parent, id=wx.ID_ANY, size=wx.DefaultSize,
@@ -963,4 +961,3 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def SelectBlock(self, topRow, leftCol, bottomRow, rightCol, addToSelected=False):
         self.GetCurrentPage().SelectBlock(topRow, leftCol, bottomRow, rightCol, addToSelected=False)
-
