@@ -66,6 +66,9 @@ class Devices(dict):
     def get_columns(self):
             return self.current.columns
 
+    def get_options_panel(self, parent):
+        return self.current.get_options_panel(parent)
+
     def decode_text(self, txt):
         return self.current.decode_text(txt)
 

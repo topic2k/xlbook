@@ -1,0 +1,788 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+import os
+from collections import OrderedDict
+
+import wx
+from wx.adv import HyperlinkCtrl
+from wx.lib.agw.infobar import AutoWrapStaticText
+from wx.lib.scrolledpanel import ScrolledPanel
+
+from ..ids import ids
+from ..images import get_logo
+from ..metadata import __app__, __author__, __copyright_year__, \
+    __vendor_full__, __version__
+from ..utils import get_config_dir
+
+
+licences = {
+    # '': {'home': '',
+    #              'lictype': '',
+    #              'licurl': ''
+    # },
+    'Python': {
+        'home': 'https://www.python.org',
+        'lictype': 'PSF - GPL compatible',
+        'licurl': 'https://docs.python.org/3.6/license.html'
+    },
+    'wxPython': {
+        'home': 'http://www.wxpython.org',
+        'lictype': 'wxWindows Library Licence',
+        'licurl': 'http://wxwidgets.org/about/licence/'
+    },
+    'xlrd': {
+        'home': 'http://www.python-excel.org/',
+        'lictype': 'BSD-style licence',
+        'licurl': 'https://github.com/python-excel/'
+                  'xlrd/blob/master/xlrd/licences.py'
+    },
+    'xlwt': {
+        'home': 'http://www.python-excel.org/',
+        'lictype': 'BSD-style licence',
+        'licurl': 'https://github.com/python-excel/'
+                  'xlwt/blob/master/docs/licenses.rst'
+    },
+    'pySerial': {
+        'home': 'http://pyserial.sf.net/',
+        'lictype': 'released under a free software license',
+        'licurl': 'http://pyserial.sourceforge.net/appendix.html#license'
+    },
+    'pywin32': {
+        'home': 'http://sourceforge.net/projects/pywin32/',
+        'lictype': 'OSI Approved : Python Software Foundation License',
+        'licurl': 'http://opensource.org/licenses/Python-2.0'
+    },
+    'adodbapi': {
+        'home': 'http://adodbapi.sourceforge.net',
+        'lictype': 'LGPL license',
+        'licurl': 'http://opensource.org/licenses/LGPL-2.1'
+    },
+}
+
+iconText = '''
+Verwendete Symbole/Icons sind von folgenden Icon-Packs/Autoren:
+
+    #  wxPython stock icons
+
+    #  Newsfire icon by Jonas Rask, Free for commercial use
+        (Contact author for permission)
+        http://jonasraskphotography.com
+
+    #  FatCow-Farm Fresh Icons v3.80 ,Creative Commons Attribution 3.0 License.
+        http://www.fatcow.com/free-icons
+
+    #  Oxygen Icons by Oxygen Team, GNU LGPL 3
+
+    #  Aqua Gloss by Deziner Folio, unknown License
+         http://www.dezinerfolio.com/2007/07/17/aqua-gloss-icons-the-psd
+
+'''
+
+
+class AboutDialog(wx.Dialog):
+    def __init__(self, parent):
+        super().__init__(
+            parent=parent,
+            id=ids.DLG_ABOUT,
+            title='Über',
+            size=(650, 500),
+            style=wx.CLOSE_BOX | wx.DEFAULT_FRAME_STYLE | wx.TAB_TRAVERSAL
+        )
+        self.SetSizeHints((650, 600), wx.DefaultSize)
+
+        datadir = get_config_dir()
+        cfg_layout = os.path.join(datadir, 'Layout.cfg')
+        cfg_name = u'%s.cfg' % __app__
+        cfg_prefs = os.path.join(datadir, cfg_name)
+        cfg_empty = os.path.join(datadir, 'Empty.cfg')  # TODO: User-Documnets
+        cfg_template = os.path.join(datadir, 'Template.cfg')
+        logname = __app__ + u'.exe.log'
+        ad = os.environ['APPDATA']
+        logfile = os.path.join(ad, logname)
+
+        font_normal = wx.Font(
+            9,
+            wx.FONTFAMILY_DEFAULT,
+            wx.FONTSTYLE_NORMAL,
+            wx.FONTWEIGHT_NORMAL
+        )
+        font_italic = wx.Font(
+            9,
+            wx.FONTFAMILY_DEFAULT,
+            wx.FONTSTYLE_ITALIC,
+            wx.FONTWEIGHT_NORMAL
+        )
+        font_fixed = wx.Font(
+            9,
+            wx.FONTFAMILY_MODERN,
+            wx.FONTSTYLE_NORMAL,
+            wx.FONTWEIGHT_NORMAL
+        )
+
+        szr_frame = wx.BoxSizer(wx.VERTICAL)
+        pnl_main = wx.Panel(self, wx.ID_ANY)
+        szr_main = wx.BoxSizer(wx.VERTICAL)
+        szr_logo_info = wx.BoxSizer(wx.HORIZONTAL)
+
+        bmp = get_logo()
+        bitmap = wx.StaticBitmap(pnl_main, wx.ID_ANY, bmp)
+        szr_logo_info.Add(bitmap, 0, wx.ALL, 15)
+
+        szr_prog_info = wx.BoxSizer(wx.VERTICAL)
+
+        st1 = wx.StaticText(pnl_main, wx.ID_ANY, __app__)
+        st1.SetFont(wx.Font(
+            28,
+            wx.FONTFAMILY_DEFAULT,
+            wx.FONTSTYLE_NORMAL,
+            wx.FONTWEIGHT_NORMAL,
+            False,
+            'Segoe UI Semibold'
+        ))
+        szr_prog_info.Add(st1, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
+
+        st2 = wx.StaticText(
+            pnl_main,
+            wx.ID_ANY,
+            f'Version {__version__} (1.Q 2017)')
+        st2.SetFont(font_normal)
+        szr_prog_info.Add(st2, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
+
+        st3 = wx.StaticText(
+            pnl_main, wx.ID_ANY, __copyright_year__ + " " + __author__
+        )
+        st3.SetFont(font_normal)
+        szr_prog_info.Add(st3, 0, wx.TOP | wx.ALIGN_CENTER_HORIZONTAL, 3)
+        st3 = wx.StaticText(
+            pnl_main, wx.ID_ANY, __copyright_year__ + " " + __vendor_full__
+        )
+        st3.SetFont(font_normal)
+        szr_prog_info.Add(st3, 0, wx.TOP | wx.ALIGN_CENTER_HORIZONTAL, 3)
+
+        szr_links = wx.BoxSizer(wx.HORIZONTAL)
+        link1 = HyperlinkCtrl(
+            pnl_main,
+            wx.ID_ANY,
+            'www.atlogger.de',
+            'http://www.atlogger.de'
+        )
+        link1.SetFont(font_normal)
+        szr_links.Add(link1, 0, wx.RIGHT, 5)
+
+        link2 = HyperlinkCtrl(
+            pnl_main,
+            wx.ID_ANY,
+            'info@atlogger.de',
+            'mailto:info@atlogger.de'
+        )
+        link2.SetFont(font_normal)
+        szr_links.Add(link2, 0, wx.LEFT, 5)
+        szr_prog_info.Add(szr_links, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
+
+        szr_logo_info.Add(
+            szr_prog_info,
+            0,
+            wx.ALIGN_CENTER_VERTICAL | wx.LEFT | wx.RIGHT,
+            15
+        )
+
+        szr_main.Add(szr_logo_info, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
+
+        scroll_panel = ScrolledPanel(pnl_main, wx.ID_ANY, style=wx.VSCROLL)
+
+        szr_scroll = wx.BoxSizer(wx.VERTICAL)
+        szr_scroll.AddSpacer(15)
+
+        st16 = wx.StaticText(scroll_panel, wx.ID_ANY, 'Pfade && Dateien')
+        st16.SetFont(font_italic)
+
+        szr_scroll.Add(st16, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        sl3 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
+        szr_scroll.Add(
+            sl3,
+            0,
+            wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
+            120
+        )
+
+        szr_path = wx.FlexGridSizer(0, 2, 0, 30)
+
+        st19 = wx.StaticText(scroll_panel, wx.ID_ANY, 'Fensterpositionen')
+        szr_path.Add(st19, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        st20 = wx.StaticText(scroll_panel, wx.ID_ANY, cfg_layout)
+        szr_path.Add(
+            st20, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5
+        )
+
+        st21 = wx.StaticText(scroll_panel, wx.ID_ANY, 'Einstellungen')
+        szr_path.Add(st21, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        st22 = wx.StaticText(scroll_panel, wx.ID_ANY, cfg_prefs)
+        szr_path.Add(
+            st22, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5
+        )
+
+        st23 = wx.StaticText(scroll_panel, wx.ID_ANY, 'Leere Tabellenvorlage')
+        szr_path.Add(st23, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        st24 = wx.StaticText(scroll_panel, wx.ID_ANY, cfg_empty)
+        szr_path.Add(
+            st24, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5
+        )
+
+        st25 = wx.StaticText(
+            scroll_panel, wx.ID_ANY, 'Vorlage Wartungstabelle'
+        )
+        szr_path.Add(st25, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        st26 = wx.StaticText(scroll_panel, wx.ID_ANY, cfg_template)
+        szr_path.Add(
+            st26, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5
+        )
+
+        st30 = wx.StaticText(scroll_panel, wx.ID_ANY, 'Fehlerprotokoll')
+        szr_path.Add(st30, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        st31 = wx.StaticText(scroll_panel, wx.ID_ANY, logfile)
+        szr_path.Add(
+            st31, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5
+        )
+
+        szr_scroll.Add(szr_path, 1, wx.ALIGN_CENTER_HORIZONTAL | wx.TOP, 5)
+
+        szr_scroll.AddSpacer(35)
+
+        st27 = wx.StaticText(scroll_panel, wx.ID_ANY, u"Lizenzinformationen")
+        st27.SetFont(font_italic)
+        szr_scroll.Add(st27, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        sl4 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
+        szr_scroll.Add(
+            sl4, 0,
+            wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
+            120
+        )
+
+        st28 = wx.StaticText(
+            scroll_panel,
+            wx.ID_ANY,
+            'Das Programm darf in unveränderter Form genutzt '
+            'und weiterverbreitet werden.'
+        )
+        st28.SetFont(font_fixed)
+        szr_scroll.Add(st28, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        szr_scroll.AddSpacer(35)
+
+        st29 = wx.StaticText(
+            scroll_panel, wx.ID_ANY, 'weitere Lizenzinformationen'
+        )
+        st29.SetFont(font_italic)
+        szr_scroll.Add(st29, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        sl5 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
+        szr_scroll.Add(
+            sl5, 0,
+            wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
+            120
+        )
+
+        szr_licences = wx.FlexGridSizer(0, 2, 0, 30)
+        for key in licences:
+            obj = HyperlinkCtrl(
+                scroll_panel,
+                wx.ID_ANY,
+                label=key,
+                url=licences[key]['home']
+            )
+            lic = HyperlinkCtrl(
+                scroll_panel,
+                wx.ID_ANY,
+                label=licences[key]['lictype'],
+                url=licences[key]['licurl']
+            )
+            szr_licences.Add(obj, 0, wx.ALL | wx.ALIGN_RIGHT, 2)
+            szr_licences.Add(lic, 0, wx.ALL, 2)
+
+        szr_scroll.Add(szr_licences, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 3)
+        szr_scroll.AddSpacer(35)
+
+        st30 = wx.StaticText(scroll_panel, wx.ID_ANY, 'Icons & Symbole')
+        st30.SetFont(font_italic)
+        szr_scroll.Add(st30, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        sl6 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
+        szr_scroll.Add(
+            sl6, 0,
+            wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
+            120
+        )
+
+        st31 = wx.StaticText(scroll_panel, wx.ID_ANY, iconText)
+        st31.SetFont(font_fixed)
+        szr_scroll.Add(st31, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        szr_scroll.AddSpacer(50)
+
+        scroll_panel.SetSizerAndFit(szr_scroll)
+        scroll_panel.SetupScrolling(False, True)
+
+        szr_main.Add(scroll_panel, 1, wx.ALL | wx.EXPAND, 15)
+
+        pnl_main.SetSizerAndFit(szr_main)
+
+        szr_frame.Add(pnl_main, 1, wx.ALIGN_CENTER | wx.EXPAND, 0)
+
+        self.SetSizer(szr_frame)
+        self.Centre(wx.BOTH)
+
+
+class BaseDialog(wx.Dialog):
+    def __init__(
+        self,
+        parent,
+        wxid=wx.ID_ANY,
+        caption='Base Dialog',
+        pos=wx.DefaultPosition,
+        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        name='BaseDialog'
+    ):
+        super().__init__(
+            parent=parent,
+            id=wxid,
+            title=caption,
+            style=style | wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+            name=name,
+            pos=pos
+        )
+        self.btn_check = None
+        self.dlgsizer = wx.BoxSizer(wx.VERTICAL)
+        self.contentsizer = wx.BoxSizer(wx.HORIZONTAL)
+        wx.CallAfter(self.CenterOnParent)
+
+    def ShowModal(self):
+        if self.GetId() > -1:
+            show_again, rc = self.read_show_again_from_config()
+            if not show_again:
+                # Dialog soll nicht wieder angezeigt werden, also gleich zurück
+                # zum Aufrufer mit dem ReturnCode vom letzten Anzeigen.
+                return rc
+        return wx.Dialog.ShowModal(self)
+
+    def add(self, widget, proportion=0, style=wx.ALL, pixel=0):
+        self.dlgsizer.Add(widget, proportion, style, pixel)
+
+    def create_dialog(self):
+        stdbtnbox = self.create_std_button_sizer()
+        self.add(self.contentsizer, 1, wx.EXPAND)
+        self.add(wx.StaticLine(self), 0, wx.EXPAND)
+        self.add(stdbtnbox, 0, wx.EXPAND)
+        self.SetSizerAndFit(self.dlgsizer)
+
+    def on_button(self, event):
+        btn_id = event.GetId()
+        if self.GetId() > 0:
+            self.save_show_again_value(btn_id)
+        self.EndModal(btn_id)
+
+    def get_content_sizer(self):
+        return self.contentsizer
+
+    def read_show_again_from_config(self):
+        # Konfiguration für Dialoge laden
+        config = wx.GetApp().app_cfg
+        config.SetPath(
+            '/Dialoge/%s' % self.GetName()
+            # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
+        )
+        show_again = config.ReadBool('ShowAgain', True)
+        rc = config.ReadInt('ReturnCode', wx.ID_CANCEL)
+        config.SetPath('/')
+        return show_again, rc
+
+    def save_show_again_value(self, rc):
+        if rc in (wx.ID_YES, wx.ID_NO, wx.ID_OK):
+            show_again = not self.btn_check.GetValue()
+            config = wx.GetApp().app_cfg
+            config.SetPath(
+                '/Dialoge/%s' % self.GetName()
+                # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
+            )
+            config.WriteBool('ShowAgain', show_again)
+            config.WriteInt('ReturnCode', rc)
+            config.SetPath('/')
+            config.Flush()
+
+    def create_std_button_sizer(self):
+        stdbtnbox = wx.BoxSizer(wx.HORIZONTAL)
+        self.btn_check = wx.CheckBox(
+            self, wx.ID_ANY, 'Nicht wieder zeigen ', style=wx.ALIGN_RIGHT
+        )
+        stdbtnbox.Add(self.btn_check, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 10)
+        stdbtnbox.AddStretchSpacer()
+
+        style = self.GetWindowStyle()
+        if style & wx.OK:
+            btn = wx.Button(self, id=wx.ID_OK, label='&OK')
+            stdbtnbox.Add(
+                btn,
+                0,
+                wx.TOP | wx.RIGHT | wx.BOTTOM | wx.ALIGN_CENTER_VERTICAL,
+                10
+            )
+            btn.SetFocus()
+            btn.SetDefault()
+            self.SetAffirmativeId(wx.ID_OK)
+            btn.Bind(wx.EVT_BUTTON, self.on_button)
+
+        if style & wx.YES or style & wx.YES_NO:
+            btn = wx.Button(self, id=wx.ID_YES, label='&Ja')
+            stdbtnbox.Add(
+                btn,
+                0,
+                wx.TOP | wx.RIGHT | wx.BOTTOM | wx.ALIGN_CENTER_VERTICAL,
+                10
+            )
+            btn.SetFocus()
+            btn.SetDefault()
+            self.SetAffirmativeId(wx.ID_YES)
+            btn.Bind(wx.EVT_BUTTON, self.on_button)
+
+        if style & wx.NO or style & wx.YES_NO:
+            btn = wx.Button(self, id=wx.ID_NO, label='&Nein')
+            stdbtnbox.Add(
+                btn,
+                0,
+                wx.TOP | wx.RIGHT | wx.BOTTOM | wx.ALIGN_CENTER_VERTICAL,
+                10
+            )
+            self.SetEscapeId(wx.ID_NO)
+            btn.Bind(wx.EVT_BUTTON, self.on_button)
+
+        if style & wx.CANCEL:
+            btn = wx.Button(self, id=wx.ID_CANCEL, label='&Abbrechen')
+            stdbtnbox.Add(
+                btn,
+                0,
+                wx.TOP | wx.RIGHT | wx.BOTTOM | wx.ALIGN_CENTER_VERTICAL,
+                10
+            )
+            self.SetEscapeId(wx.ID_CANCEL)
+            btn.Bind(wx.EVT_BUTTON, self.on_button)
+
+        return stdbtnbox
+
+
+class SingleChoiceDialog(BaseDialog):
+    def __init__(
+        self,
+        parent,
+        wxid,
+        message,
+        caption,
+        choices,
+        style=wx.CHOICEDLG_STYLE,
+        pos=wx.DefaultPosition
+    ):
+        super().__init__(parent, id, caption=caption, style=style, pos=pos)
+        self.choice_list = None
+        self.add_content(message, choices)
+        self.create_dialog()
+
+    def add_content(self, message, choices):
+        sizer = self.get_content_sizer()
+        sizer.SetOrientation(wx.VERTICAL)
+
+        stxt = AutoWrapStaticText(self, message)
+        # col_bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_FRAMEBK)
+        # stxt.SetBackgroundColour(col_bg)
+        sizer.Add(stxt, 0, wx.EXPAND|wx.ALL, 15)
+
+        style = wx.LB_SORT | wx.LB_SINGLE | wx.LB_NEEDED_SB | wx.LB_HSCROLL
+        self.choice_list = wx.ListBox(
+            self,
+            wx.ID_ANY,
+            choices=choices,
+            style=style
+        )
+        self.get_selection(0)
+        sizer.Add(
+            self.choice_list,
+            1,
+            wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM,
+            15
+        )
+        self.choice_list.Bind(wx.EVT_LISTBOX_DCLICK, self.on_double_click)
+
+    def on_double_click(self, event):
+        wxid = self.GetId()
+        if wxid != wx.ID_ANY:
+            self.save_show_again_value(id)
+        self.EndModal(wx.ID_OK)
+
+    def get_selection(self):
+        """
+        get_selection(self) -> int
+
+        Get the index of the currently selected item.
+        """
+        return self.choice_list.GetSelection()
+
+    def get_string_selection(self):
+        """
+        get_string_selection(self) -> String
+
+        Returns the string value of the currently selected item
+        """
+        return self.choice_list.GetStringSelection()
+
+    def set_selection(self, sel):
+        """
+        get_selection(self, int sel)
+
+        Set the current selected item to sel
+        """
+        self.choice_list.SetSelection(sel)
+
+    def set_string_selection(self, sel):
+        """
+        get_string_selection(self, int sel)
+
+        Set the current selected item to sel
+        """
+        self.choice_list.GetStringSelection(sel)
+
+    def get_strings(self):
+        return self.choice_list.get_strings()
+
+    selection = property(
+        fget=get_selection,
+        fset=set_selection,
+        doc='See `GetSelection` and `SetSelection`'
+    )
+    string_selection = property(
+        get_string_selection,
+        set_string_selection,
+        doc='See `GetStringSelection` and `SetStringSelection`'
+    )
+
+
+LCD_LINK_ALL = 1
+LCD_ALLOW_NONE = 2
+
+
+class LinkColumnsDialog(wx.Dialog):
+    """
+    Zuordnung der Spalten in ATLogger zu den Excel-Spalten durch den Benutzer.
+    """
+
+    # TODO: statt übergabe header/colidx direkt gridxl
+    # TODO: übergeben (wg. Aushwahl Blatt)
+
+    def __init__(
+        self,
+        parent=None,
+        title='Spaltenzuordnung',
+        info="",
+        headers=None,
+        colidx=None,
+        labels=OrderedDict(),
+        flags=LCD_LINK_ALL
+    ):
+        super().__init__(
+            parent=parent,
+            id=ids.DLG_LINK_COLUMNS,
+            title=title,
+            name='LinkColumnsDialog'
+        )
+        self.flags = flags
+        self.colidx = colidx.copy()
+        all_columns = headers.copy()
+        all_columns.update({-1: u"<nicht zugeordnet>"})
+
+        # Haupt-Sizer
+        vbox_main = wx.BoxSizer(wx.VERTICAL)
+        self.SetSizer(vbox_main)
+
+        # Sizer fuer den oberen Bereich (horizontal)
+        hbox_content = wx.BoxSizer(wx.VERTICAL)
+        vbox_main.Add(hbox_content, 0, wx.EXPAND | wx.ALL, 5)
+
+        txt_titel = wx.StaticText(self, label=info, style=wx.ALIGN_CENTRE)
+
+        self.choice = OrderedDict()
+        for key in labels:
+            items = all_columns.values()
+            for key2, col in colidx.items():
+                if key2 != key:
+                    if col[0] > -1:
+                        if col[1] in items:
+                            items.remove(col[1])
+            btn = wx.Choice(self)
+            self.choice.update({key: btn})
+            self.Bind(wx.EVT_CHOICE, self.on_choice, self.choice[key])
+            self.choice[key].SetItems(sorted(items))
+            selected = all_columns[colidx[key][0]]
+            self.choice[key].SetLabel(selected)
+            self.choice[key].SetStringSelection(selected)
+        self.headers = {v: k for k, v in all_columns.items()}
+        # for k, v in all_columns.items():
+        #     self.headers.update({v: k})
+        grid_bag_sizer1 = wx.GridBagSizer(hgap=20, vgap=6)
+        grid_bag_sizer1.SetCols(3)
+        grid_bag_sizer1.SetRows(len(self.colidx) + 3)
+
+        grid_bag_sizer1.Add(
+            txt_titel,
+            (0, 0),
+            border=0,
+            flag=wx.GROW | wx.EXPAND | wx.ALIGN_CENTER,
+            span=(1, 3)
+        )
+        grid_bag_sizer1.Add(
+            wx.Size(10, 10),
+            (1, 0),
+            border=0,
+            flag=0,
+            span=(1, 3)
+        )
+        grid_bag_sizer1.Add(
+            wx.Size(10, 10),
+            (2, 0),
+            border=0,
+            flag=0,
+            span=(1, 3)
+        )
+
+        # TODO: Auswahl des Blattes
+
+        # btn = wx.Choice(self)
+        # items = ["Blatt 1", "Blatt 2", "Blatt 3","<neues Blatte erstellen>"]
+        # btn.SetItems(items)
+        # btn.SetLabel("Blatt 1")
+        # btn.SetStringSelection("Blatt 1")
+        # gridBagSizer1.AddWindow(btn, (2, 0), border=5, flag=wx.ALIGN_CENTER, span=(1, 2))
+
+        t1 = wx.StaticText(self, label=u'Bezeichnung')
+        t2 = wx.StaticText(self, label=u'Spalte der Tabelle')
+        grid_bag_sizer1.Add(
+            t1,
+            (3, 0),
+            border=0,
+            flag=wx.ALIGN_CENTER,
+            span=(1, 1)
+        )
+        grid_bag_sizer1.Add(
+            t2,
+            (3, 1),
+            border=0,
+            flag=wx.ALIGN_CENTER,
+            span=(1, 1)
+        )
+        grid_bag_sizer1.Add(
+            wx.StaticLine(self),
+            (4, 0),
+            border=0,
+            flag=wx.ALIGN_CENTER,
+            span=(1, 2)
+        )
+
+        row = 5
+        for key in labels:
+            t = wx.StaticText(self, label=labels[key])
+            grid_bag_sizer1.Add(
+                t,
+                (row, 0),
+                border=0,
+                flag=wx.ALIGN_LEFT,
+                span=(1, 1)
+            )
+            grid_bag_sizer1.Add(
+                self.choice[key],
+                (row, 1),
+                border=0,
+                flag=wx.ALIGN_CENTER,
+                span=(1, 1)
+            )
+            row += 1
+
+        hbox_content.Add(grid_bag_sizer1, 0, wx.ALL, 15)
+
+        # Linie
+        vbox_main.Add(wx.StaticLine(self), 0, wx.EXPAND)
+
+        # Sizer fuer die Buttons
+        hbox_buttons = wx.BoxSizer(wx.HORIZONTAL)
+        vbox_main.Add(hbox_buttons, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Spacer
+        hbox_buttons.AddStretchSpacer()
+
+        # Cancel-Button
+        btn_cancel = wx.Button(self, id=wx.ID_CANCEL, label='&Abbrechen')
+
+        # OK-Button
+        self.btn_ok = wx.Button(self, id=wx.ID_OK, label='&OK')
+        if self.flags & LCD_LINK_ALL:
+            for key in colidx:
+                col, txt = colidx[key]
+                if col == -1:
+                    self.btn_ok.Disable()
+                    break
+
+        hbox_buttons.Add(btn_cancel, 0, wx.ALL, 5)
+        hbox_buttons.Add(self.btn_ok, 0, wx.ALL, 5)
+
+        # Layout
+        self.MinSize = self.BestSize
+        self.Fit()
+        if parent:
+            self.CenterOnParent()
+        else:
+            self.Center()
+
+    def get_header_values(self):
+        colidx = {}
+        for key in self.choice.keys():
+            selected = self.choice[key].GetStringSelection()
+            colidx.update({key: [self.headers[selected], selected]})
+        return colidx
+
+    def on_choice(self, event):
+        obj = event.GetEventObject()
+        new_value = obj.GetStringSelection()
+        old_value = obj.GetLabel()
+        if old_value == new_value: return
+        self.Freeze()
+        # items = self.headers.keys()
+        obj.SetLabel(new_value)
+        obj.SetStringSelection(new_value)
+        ok = 0
+        for key in self.choice.keys():
+            items = self.choice[key].GetStrings()
+            if self.choice[key] is not obj:
+                if new_value in items and new_value != '<nicht zugeordnet>':
+                    items.remove(new_value)
+                if old_value not in items:
+                    items.append(old_value)
+                value = self.choice[key].GetStringSelection()
+                items.sort()
+                self.choice[key].SetItems(items)
+                self.choice[key].SetStringSelection(value)
+                if self.headers[value] > -1:
+                    ok += 1
+            else:
+                if self.headers[new_value] > -1:
+                    ok += 1
+        if self.flags & LCD_LINK_ALL:
+            if ok == len(self.choice):
+                self.btn_ok.Enable()
+            else:
+                self.btn_ok.Disable()
+        self.Thaw()

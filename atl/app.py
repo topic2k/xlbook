@@ -5,9 +5,12 @@
 # All Rights Reserved.
 #
 
+import os
+
 import wx
 from wx.lib.mixins.inspection import InspectableApp
 
+from .utils import get_config_dir
 from .metadata import __app__, __copyright__, __vendor__, __vendor_full__
 
 
@@ -25,4 +28,10 @@ class ATLogger(InspectableApp):
         self.SetAppName(__app__)
         self.SetVendorName(__vendor__)
         self.SetVendorDisplayName(__vendor_full__)
-
+        self.app_cfg_dir = get_config_dir()
+        self.app_cfg_name = os.path.join(self.app_cfg_dir, 'config')
+        self.app_cfg = wx.FileConfig(
+            appName=__app__,
+            vendorName=__vendor__,
+            localFilename=self.app_cfg_name
+        )

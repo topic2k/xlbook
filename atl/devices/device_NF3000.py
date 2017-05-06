@@ -10,14 +10,12 @@ import wx
 import collections
 
 
-# from atl import atlevents
-# import atl.gui as gui
-# import atl.gui.dialogs as dialogs
-from utils import get_data_dir
+from ..utils import get_data_dir
 from .. import excel
 from ..gui.dlg_printout import MGListDialog
 from ..ids import ids
 from .base_device import DeviceBase, ParserBase
+from ..gui.xlgrid import XlEmNotFound, XlMgNotFound
 # import adodbapi
 # import wx.lib.agw.ultimatelistctrl as ulc
 from .. import logger
@@ -941,10 +939,10 @@ class Parser(ParserBase):
             logger.info(f'AusdruckAuswertung Ende: {repr(self.evententry)}')
             self.clear_printout_entry()
             self.post_printout_event('** Ausdruck beendet **')
-            # if self.printout_items:
-            #     self.cmd_pipe.send(
-            #         ('do_device_cmd', 'on_printout', self.printout_items)
-            #     )
+            if self.printout_items:
+                self.cmd_pipe.send(
+                    ('do_device_cmd', 'on_printout', self.printout_items)
+                )
             self.reset_parser()
         else:
             if (
@@ -1048,7 +1046,7 @@ class Device(DeviceBase):
         # self.has_reviewer_report = True
         # self.has_seriell_support = True
         # self.can_create_servicefile = True
-
+        self.options_panel = OptionsPanel
         self.parser = Parser
 
         # self.monthnames = (
@@ -1431,24 +1429,26 @@ class Device(DeviceBase):
             xlgrid.new_service_file(
                 os.path.join(get_data_dir(), 'Template.xls')
             )
-            xlgrid.FindAndSetDefaultSheet(xlgrid)
-
-        sheetxl = xlgrid.GetDefaultPage()
+            xlgrid.find_and_set_default_service_sheet()
+        sheetxl = xlgrid.get_default_page()
         if not sheetxl:
-            self.parent.ImportTemplate()
-            sheetxl = xlgrid.GetDefaultPage(xlgrid)
-        extra_items = self.GetExtraItems(self.parent.gui_gridxl)
+            xlgrid.ImportSheet(
+                os.path.join(get_data_dir(), 'Template.xls')
+            )
+            xlgrid.find_and_set_default_service_sheet()
+        sheetxl = xlgrid.get_default_page()
+
+        extra_items = self.get_extra_items(xlgrid)
         xlgrid.Freeze()
         for entry in items:
-            mg, em = self.MG_EM_From_Entry(entry)
+            mg, em = self.mg_em_from_entry(entry)
             try:
-                row = xlgrid.FindCell(xlgrid, mg, em)
-            except (xlgrid.XlMgNotFound, xlgrid.XlEmNotFound):
-                row = xlgrid.FindBestRow(xlgrid, mg, em)
+                xlgrid.find_cell(mg, em)
+            except (XlMgNotFound, XlEmNotFound):
+                row = xlgrid.find_best_row(mg, em)
                 sheetxl.InsertRows(row, 1)
-                xlgrid.Update(xlgrid, row, mg, em, None, entry, extra_items)
+                xlgrid.update_item(row, mg, em, None, entry, extra_items)
         xlgrid.Thaw()
-        self.parent.gui_StatusBar.stop_pulse()
         sb.PopStatusText()
 
 
@@ -1476,23 +1476,23 @@ class Device(DeviceBase):
 #         szr = wx.BoxSizer(wx.HORIZONTAL)
 #         btn = wx.Button(self, wx.ID_ANY, NETWORK_TYPES[0])
 #         btn.Bind(wx.EVT_BUTTON, self.CheckSinglePanels)
-#         szr.Add(btn, 0, wx.ALL, 5)
+#         szr.add(btn, 0, wx.ALL, 5)
 #         btn = wx.Button(self, wx.ID_ANY, NETWORK_TYPES[2])
 #         btn.Bind(wx.EVT_BUTTON, self.CheckId2NetPanels)
-#         szr.Add(btn, 0, wx.ALL, 5)
+#         szr.add(btn, 0, wx.ALL, 5)
 #         btn = wx.Button(self, wx.ID_ANY, NETWORK_TYPES[1])
 #         btn.Bind(wx.EVT_BUTTON, self.CheckHZUZPanels)
-#         szr.Add(btn, 0, wx.ALL, 5)
+#         szr.add(btn, 0, wx.ALL, 5)
 #         szr_main.Insert(2, szr, 0, wx.ALIGN_CENTER)
 #
 #         szr = wx.BoxSizer(wx.VERTICAL)
 #         btn = wx.RadioButton(self, wx.ID_ANY,
 #                              "Pro Anlage eine Tabelle erstellen.")
-#         szr.Add(btn, 0, wx.ALL, 5)
+#         szr.add(btn, 0, wx.ALL, 5)
 #         self.btn_one = wx.RadioButton(self, wx.ID_ANY,
 #                                       "Alle Anlagen in einer Tabelle zusammenfassen.")
 #         self.btn_one.SetValue(True)
-#         szr.Add(self.btn_one, 0, wx.ALL, 5)
+#         szr.add(self.btn_one, 0, wx.ALL, 5)
 #         szr_main.Insert(3, szr, 0, wx.ALIGN_CENTER)
 #         self.Fit()
 #
@@ -1519,3 +1519,23 @@ class Device(DeviceBase):
 #
 #     def GetValue(self):
 #         return self.btn_one.GetValue()
+
+
+class OptionsPanel(wx.Panel):
+    def __init__(self, parent):
+        super().__init__(parent)
+
+        self.chk = wx.CheckBox(
+            parent=self,
+            label='Daten von Ausdruck benutzen, um Tabelle zu '
+                  'erstellen//ergänzen'
+        )
+        szr = wx.BoxSizer()
+        szr.Add(self.chk)
+        self.SetSizer(szr)
+
+    def on_ok(self):
+        pass
+
+    def on_cancel(self):
+        pass

@@ -14,8 +14,8 @@ import wx
 from pubsub import pub
 from wx.lib.agw import aui
 
-from .config_dialog import ConfigDialog
-from .dlg_about import AboutDialog
+from .dlg_config import ConfigDialog
+from .dialogs import AboutDialog
 from .mainbook import create_notebook
 from .menu import get_menubar
 from .quickfilter import create_pane_quickfilter
@@ -77,16 +77,10 @@ class MainFrame(wx.Frame):
         )
         from ..cli import cli_args
         self.cli_args = cli_args
-        self.app_cfg_dir = get_config_dir()
-        self.app_cfg_name = os.path.join(self.app_cfg_dir, 'config')
-        self.app_cfg = wx.FileConfig(
-            appName=__app__,
-            vendorName=__vendor__,
-            localFilename=self.app_cfg_name
-        )
+        self.app_cfg = wx.GetApp().app_cfg
 
         if cli_args.pdf:
-            self.pdfsaver = PdfSaver(self, self.app_cfg_dir)
+            self.pdfsaver = PdfSaver(self, wx.GetApp().app_cfg_dir)
             wx.CallAfter(self.init_timer)
 
         self.event_queue = event_queue = multiprocessing.Queue()
@@ -111,7 +105,9 @@ class MainFrame(wx.Frame):
         self.serialcfg = None
         self.loglist = None
 
-        self.device = Devices(self, raw_queue, serial_queue, cmd_parser, self.app_cfg)
+        self.device = Devices(
+            self, raw_queue, serial_queue, cmd_parser, self.app_cfg
+        )
         self.create_gui()
         self.logctrl = self.FindWindowById(ids.ID_LOGCTRL)
         self.loglist = self.FindWindowById(ids.ID_LOGLIST)
@@ -300,7 +296,7 @@ class MainFrame(wx.Frame):
             wx.CallAfter(self.cfgdlg.SetFocus)
             return
         serialcfg = self.load_serial_config()
-        self.cfgdlg = ConfigDialog(self, serialcfg)
+        self.cfgdlg = ConfigDialog(self, serialcfg, self.device)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
         self.cfgdlg.Show()
@@ -392,3 +388,4 @@ class MainFrame(wx.Frame):
         event.Skip()
         dlg = AboutDialog(None)
         dlg.ShowModal()
+

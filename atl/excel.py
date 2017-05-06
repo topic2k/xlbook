@@ -14,24 +14,6 @@ import wx.grid
 
 #import gui
 
-class XlMgNotFound(Exception):
-    def __init__(self, mg, em):
-        self.MG = mg
-        self.EM = em
-    def __str__(self):
-        return u"Gruppe %04d wurde nicht in der Tabelle gefunden." % self.MG
-    def __repr__(self):
-        return u"Gruppe %04d wurde nicht in der Tabelle gefunden." % self.MG
-
-class XlEmNotFound(Exception):
-    def __init__(self, mg, em):
-        self.MG = mg
-        self.EM = em
-    def __str__(self):
-        return u"Melder %04d/%02d wurde nicht in der Tabelle gefunden." % (self.MG, self.EM)
-    def __repr__(self):
-        return u"Melder %04d/%02d wurde nicht in der Tabelle gefunden." % (self.MG, self.EM)
-
 
 def OnAlignLeft(event):
     parent = event.GetEventObject().GetTopLevelParent()
@@ -107,119 +89,11 @@ def CellSelected(parent):
     #print row, col
     text_color = repr( grid.GetCellFontColour(row, col).Get() )
     bg_color   = repr( grid.GetCellBackgroundColour(row, col).Get() )
-    ok = parent.gui_Font_Color.SetStringSelection(text_color)
-    ok = parent.gui_BG_Color.SetStringSelection(bg_color)
+    ok = parent.gui_Font_Color.get_string_selection(text_color)
+    ok = parent.gui_BG_Color.get_string_selection(bg_color)
 
-HEADER_REGEX = {
-    "MG" : re.compile(r"(?i)(\AM)?(?(1)((elder)?)).?G(?(1)(ruppe)?|(ruppe)+)\Z"),
-    "EM" : re.compile(r"(?i)\A(E)?(?(1)((inzel)?)).?M(?(1)(elder)?|(elder)+)\Z"),
-    "Q1" : re.compile(r"(?i)\A(1)+?.*?(Q)+.*\Z"),
-    "Q2" : re.compile(r"(?i)\A(2)+?.*?(Q)+.*\Z"),
-    "Q3" : re.compile(r"(?i)\A(3)+?.*?(Q)+.*\Z"),
-    "Q4" : re.compile(r"(?i)\A(4)+?.*?(Q)+.*\Z"),
-    }
 
-def FindAndSetDefaultSheet(gridxl):
-    logger.debug('FindAndSetDefaultSheet')
-    # Im Workbook nach einem Blatt mit den nötigen Spalten suchen.
-    #
-    old_default = gridxl.defaultSheet  # GetDefaultPage(gridxl)
-    sheets = {}
-    for sheetIdx in range(gridxl.GetPageCount()):
-        label = gridxl.GetPageText(sheetIdx)
-        if HasDefaultColumns(gridxl, sheetIdx):
-            sheets.update({label: sheetIdx})
 
-    if len(sheets) == 1:
-        SetDefaultPage(gridxl, 0)
-    elif len(sheets) > 1:
-        dlg = gui.SingleChoiceDialog(gridxl, gui.ID_DLG_SINGLECHOICE, u'Mehrere passende Tabellen gefunden.\nBitte eine auswählen:',
-                        'Wartungstabelle', choices=sheets.keys())
-        if dlg.ShowModal() != wx.ID_OK:
-            SetDefaultPage(gridxl, old_default)
-        else:
-            SetDefaultPage(gridxl, sheets[dlg.GetStringSelection()])
-    else:
-        SetDefaultPage(gridxl, old_default)
-
-def SetDefaultPage(gridxl, sheetIdx=None):
-    logger.debug('SetDefaultPage')
-    if gridxl.defaultSheet is not None:
-        UnmarkDefaultPage(gridxl)
-    if sheetIdx is None:
-        gridxl.defaultSheet = None
-        colIdx = EmptyColumnIdx()
-    else:
-        gridxl.defaultSheet = sheetIdx
-        sheet = gridxl.GetPage(sheetIdx)
-        colIdx = GetColumnIndex(sheet)
-        MarkDefaultPage(gridxl)
-    gridxl.colIdx.update(colIdx)
-
-def HasDefaultColumns(gridxl, sheetIdx=None):
-    # Überprüfen ob das angegebene Blatt oder das aktuelle die nötigen Spalten
-    # enthält.
-    # returns: True/False
-    logger.debug('HasDefaultColumns')
-    if sheetIdx is None:
-        sheet = gridxl.GetCurrentPage()
-    else:
-        sheet = gridxl.GetPage(sheetIdx)
-    colIdx = GetColumnIndex(sheet)
-    if IsColumnIndexOk(colIdx):
-        return True
-    return False
-
-def GetColumnIndex(sheet):
-    logger.debug('GetColumnIndex')
-    headerRegex = HEADER_REGEX.copy()
-    headers = GetHeaders(sheet)
-    idx = EmptyColumnIdx()
-    for nr,txt in headers.iteritems():
-        for key in headerRegex:
-            match = headerRegex[key].match(txt)
-            if match:
-                idx.update({key:[nr,txt]})
-                headerRegex.pop(key)
-                break
-        if not headerRegex:
-            break
-    return idx
-
-def IsColumnIndexOk(colidx):
-    ''' Überprüft ob alle erforderlichen Spalten zugeordnet sind. '''
-    logger.debug('IsColumnIndexOk')
-    if -1 in [nr for nr,txt in colidx.values()]:
-        return False
-    return True
-
-def EmptyColumnIdx():
-    logger.debug('EmptyColumnIdx')
-    return { # key: [Spalten-Nr, Spalten-Titel]
-        "MG" : [-1,-1],
-        "EM" : [-1,-1],
-        "Q1" : [-1,-1],
-        "Q2" : [-1,-1],
-        "Q3" : [-1,-1],
-        "Q4" : [-1,-1],
-        }
-
-def GetDefaultPage(gridxl):
-    logger.debug('GetDefaultPage')
-    if gridxl.defaultSheet is not None:
-        return gridxl.GetPage(gridxl.defaultSheet)
-    else:
-        return None
-
-def UnmarkDefaultPage(gridxl):
-    logger.debug('UnmarkDefaultPage')
-    if gridxl.defaultSheet is not None:
-        gridxl.SetPageTextColour(gridxl.defaultSheet, wx.BLACK)
-
-def MarkDefaultPage(gridxl):
-    logger.debug('MarkDefaultPage')
-    if gridxl.defaultSheet is not None:
-        gridxl.SetPageTextColour(gridxl.defaultSheet, wx.TheColourDatabase.Find('forest green'))
 
 def OnPageChanged(event):
     #gridxl = event.GetEventObject()
@@ -234,150 +108,14 @@ def SetChecked(gridxl, mg=0, em=0, dat=None):
     row  = FindCell(gridxl, mg, em)
     WriteDate2QCell(gridxl, row, dat)
 
-def FindCell(gridxl, fnd_mg, fnd_em):
-    ''' mg-em finden oder Fehler werfen wenn nicht gefunden '''
-    m = e = False
-    colidx = gridxl.colIdx
-    sheet = GetDefaultPage(gridxl)
-    for row in range(sheet.GetNumberRows()):
-        m = e = False
-        try:
-            mg2 = sheet.GetCellValue(row, colidx["MG"][0])
-            em2 = sheet.GetCellValue(row, colidx["EM"][0])
-            if type(fnd_mg) == int: mg2 = int(float(mg2))
-            if mg2 == fnd_mg: m = True
-
-            if fnd_em:
-                if type(fnd_em) == int: em2 = int(float(em2))
-                if em2 == fnd_em: e = True
-            else:
-                # für MG ohne EM
-                if em2 in (None, 1, u'1', u''): e = True
-
-        except ValueError:
-            pass    # Eine der Zellen enthielt keine Zahl
-        if m and e:
-            break
-    if not e:       # Die Gruppe aber nicht der Einzelmelder wurde gefunden
-        raise XlEmNotFound(fnd_mg, fnd_em)
-    if not m:       # Auch die Gruppe existiert nicht in der Liste
-        raise XlMgNotFound(fnd_mg, fnd_em)
-    return row
 
 def AddAndSetChecked(gridxl, mg, em, dat, entry, itemidx):
     row = FindBestRow(gridxl, mg, em)
     GetDefaultPage(gridxl).InsertRows(row,1)
     Update(gridxl, row, mg, em, dat, entry, itemidx)
 
-def FindBestRow(gridxl, mg, em):
-    ''' Zeilennummer finden wo mg-em ein-/angefügt werden muss '''
-    row = 1
-    sheet = GetDefaultPage(gridxl)
-    rows = sheet.GetNumberRows()
-    colidx = gridxl.colIdx
-    while row < rows:
-        col = colidx["MG"][0]
-        m = sheet.GetCellValue(row, col)
-        if m:
-            if type(mg) == int:
-                m = int(float(m))
-            else:
-                mg = mg.strip()
-                m = m.strip()
-            if m == mg:
-                # MG gibts schon, jetzt EM vergleichen
-                ok = (row < rows) and (m == mg)
-                while ok:
-                    e = sheet.GetCellValue(row, colidx["EM"][0])
-                    if type(em) == int:
-                        e = int(float(e))
-                    else:
-                        #em = em.strip()
-                        e = e.strip()
-                    if em == e or em < e or em == None:
-                        break
 
-                    row += 1
-                    if row < rows:
-                        m = sheet.GetCellValue(row, col)
-                        if type(mg) == int:
-                            m = int(float(m))
-                        else:
-                            m = m.strip()
-                    else:
-                        break
-                    ok = (row < rows) and (m == mg)
-                break
-            elif m > mg:
-                # MG gibts noch nicht, also neue Zeile einfügen vor m
-                break
-        row += 1
-    return row
 
-def Update(gridxl, row, mg, em, dat, entry, itemidx):
-    #logger.debug('Update(row=%s, mg=%s, em=%s, dat=%s, entry=%s, itemidx=%s' %
-    #    (repr(row),repr(mg),repr(em),repr(dat),repr(entry),repr(itemidx)))
-    itemcolidx = {}
-    for key,(col, label) in itemidx.iteritems(): itemcolidx.update({col:key})
-    sheet = GetDefaultPage(gridxl)
-    for col in range(sheet.GetNumberCols()):
-        if col in itemcolidx:
-            val = sheet.GetCellValue(row, col)
-            #logger.debug('val = '+repr(val))
-            try:
-                value = entry[itemcolidx[col]]
-                #logger.debug('value = '+repr(value))
-            except KeyError:
-                value = val
-                #logger.debug('value = val')
-            if not val:
-                sheet.SetCellValueAs(row, col, value)
-                #logger.debug('SetCellValue (not val): '+repr(value))
-            elif not val.strip():
-                sheet.SetCellValueAs(row, col, value)
-                #logger.debug('SetCellValue (not val.strip()): '+repr(value))
-        else:
-            value = u''
-            #logger.debug("value = ''")
-    CheckOrAddColumn(gridxl)
-    colidx = gridxl.colIdx
-    sheet.SetCellValueAs(row, colidx["MG"][0], mg)
-    sheet.SetCellValueAs(row, colidx["EM"][0], em)
-    if dat:
-        WriteDate2QCell(gridxl, row, dat)
-
-def WriteDate2QCell(gridxl, row, dat):
-    #logger.debug('Update: dat vorhanden')
-    year = dat.GetYear()
-    colidx = gridxl.colIdx
-    if dat.IsBetween(wx.DateTimeFromDMY(1,0,year),
-        wx.DateTimeFromDMY(31,2,year)): column = colidx["Q1"][0]
-    elif dat.IsBetween( wx.DateTimeFromDMY(1,3,year),
-        wx.DateTimeFromDMY(30,5,year)): column = colidx["Q2"][0]
-    elif dat.IsBetween( wx.DateTimeFromDMY(1,6,year),
-        wx.DateTimeFromDMY(30,8,year)): column = colidx["Q3"][0]
-    elif dat.IsBetween( wx.DateTimeFromDMY(1,9,year),
-        wx.DateTimeFromDMY(31,11,year)): column = colidx["Q4"][0]
-    else:
-        raise ValueError
-    #GetDefaultPage(gridxl).SetCellValueAs(row, column, dat.Format('%x'))
-    GetDefaultPage(gridxl).SetCellValueAs(row, column, dat)
-    logger.debug('WriteDate2QCell(row=%s, col=%s, date=%s)' %
-        (repr(row), repr(column), repr(dat)))
-
-def CheckOrAddColumn(gridxl):
-    logger.debug('CheckOrAddColumn()')
-    if IsColumnIndexOk(gridxl.colIdx):
-        logger.debug('CheckOrAddColumn: ColumnIndex Ok')
-        return
-    logger.debug('CheckOrAddColumn: ColumnIndex not Ok')
-    sheet = GetDefaultPage(gridxl)
-    for key in gridxl.colIdx.keys():
-        if gridxl.colIdx[key][0] == -1:
-            newcolnr = sheet.GetNumberCols()
-            sheet.AppendCols(1)
-            sheet.SetColLabelValue(newcolnr, key)
-            gridxl.colIdx.update({ key:(newcolnr,key) })
 
 def WriteRow(gridxl, row, values):
     rows = gridxl.GetNumberRows()
@@ -470,7 +208,7 @@ def ColumnMappingDialog(gridxl, sheetIdx):
         headers=headers, colidx=colidx, labels=labels, flags=gui.LCD_LINK_ALL)
     if dlg.ShowModal() ==  wx.ID_OK:
         SetDefaultPage(gridxl, sheetIdx)
-        gridxl.colIdx.update(dlg.GetHeaderValues())
+        gridxl.colIdx.update(dlg.get_header_values())
 
 def OnColumnInserted(event):
     pos = event.pos
@@ -499,10 +237,10 @@ def OnColumnDeleted(event):
                 gridxl.colIdx.update({ key : [idx, value] })
 
 def OnTabPopupMenu(event):
-    sheetIdx = event.GetSelection()
+    sheetIdx = event.get_selection()
     sheetxl = event.GetEventObject()
     gridxl = sheetxl.GetParent()
-    gridxl.SetSelection(sheetIdx)
+    gridxl.get_selection(sheetIdx)
 
     menu = wx.Menu()
 
@@ -523,12 +261,12 @@ def OnTabPopupMenu(event):
 def OnColumnMapping(gridxl):
     if not gridxl.IsLoaded():
         return
-    sheetIdx = gridxl.GetSelection()
+    sheetIdx = gridxl.get_selection()
     ColumnMappingDialog(gridxl, sheetIdx)
 
 def OnDeleteSheet(gridxl, sheetIdx):
     #sheetxl = gridxl.GetPage(sheetIdx)
-    #if sheetxl == gridxl.defaultSheet:
+    #if sheetxl == gridxl.default_sheet:
     if sheetIdx == gridxl.defaultSheet:
         gridxl.defaultSheet = None
         SetDefaultPage(gridxl, None)

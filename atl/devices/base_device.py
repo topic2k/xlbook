@@ -12,6 +12,7 @@ import wx
 from ObjectListView import ColumnDefn
 
 from .. import logger
+from ..gui.dialogs import LCD_ALLOW_NONE, LinkColumnsDialog
 from ..ids import ids
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
@@ -96,6 +97,7 @@ class DeviceBase(CommonBase):
         self.parser = ParserBase
         self.device_menu = None
         self.relativ_to_date = wx.DateTime.Today()
+        self.options_panel = OptionsPanel
         parent.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         # self.has_fill_service = False
         # self.has_seriell_support = False
@@ -109,7 +111,7 @@ class DeviceBase(CommonBase):
         self.pattern = ()
 
         # Spalten die mit Daten aus dem Ereignisspeicher gefüllt werden können
-        self.extrainfoItems = {}
+        self.extra_info_items = {}
 
         # Liste der Spalten
         self.columns = [
@@ -192,7 +194,7 @@ class DeviceBase(CommonBase):
 
     # def GetColumnLinkItems(self):
     #     return False
-    #     #return self.extrainfoItems
+    #     #return self.extra_info_items
 
     @logger.log_it
     def on_open_logfile(self, event):
@@ -287,7 +289,7 @@ class DeviceBase(CommonBase):
     #         gauge_size += 1
     #         self.parent.gui_StatusBar.set_gauge_value(gauge_size)
     #         if entry["Event"] in self.serviceFilter:
-    #             mg, em = self.MG_EM_From_Entry(entry)
+    #             mg, em = self.mg_em_from_entry(entry)
     #             if mg != None:
     #                 try:
     #                     rc = entry["Datum"].IsBetween(dat1, dat2)
@@ -374,17 +376,17 @@ class DeviceBase(CommonBase):
     #             self.parent.NewStatusText(u"Wartungstabelle ergänzen...")
     #
     #             gridxl.Freeze()
-    #             extra_items = self.GetExtraItems(gridxl)
+    #             extra_items = self.get_extra_items(gridxl)
     #             for key in selections:
     #                 gauge_size += 1
     #                 self.parent.gui_StatusBar.set_gauge_value(gauge_size)
     #                 entry = notfound[key][0]
-    #                 mg, em = self.MG_EM_From_Entry(entry)
+    #                 mg, em = self.mg_em_from_entry(entry)
     #                 excel.AddAndSetChecked(gridxl, mg, em, entry["Datum"],
     #                                        entry, extra_items)
     #                 for idx in range(1, len(notfound[key])):
     #                     entry = notfound[key][idx]
-    #                     mg, em = self.MG_EM_From_Entry(entry)
+    #                     mg, em = self.mg_em_from_entry(entry)
     #                     try:
     #                         excel.SetChecked(gridxl, mg, em, entry["Datum"])
     #                     except:
@@ -394,55 +396,47 @@ class DeviceBase(CommonBase):
     #         dlg.Destroy()
     #     self.parent.NewStatusText("Fertig.")
     #
-    def GetExtraItems(self, gridxl):
-        link_items = self.extrainfoItems
+    def get_extra_items(self, gridxl):
+        link_items = self.extra_info_items
         if not link_items:
             return {}
-        free_col_idx = {i: (-1, "") for i in link_items.keys()}
-        colidx = gridxl.colIdx
-        headers = gridxl.get_headers(gridxl.GetPage(gridxl.defaultSheet))
+        free_col_idx = {i: (-1, '') for i in link_items.keys()}
+        colidx = gridxl.col_idx
+        headers = gridxl.get_headers(gridxl.get_default_page())
         for key in colidx:
             headers.pop(colidx[key][0], None)
-        dlg = LinkColumnsDialog(self.parent, #wx.GetApp().AppDisplayName,
-                         info=u'Zuordnung weiterer Tabellenspalten möglich',
-                         headers=headers, colidx=free_col_idx,
-                         labels=link_items, flags=gui.LCD_ALLOW_NONE)
+        dlg = LinkColumnsDialog(
+            self.parent,
+            # wx.GetApp().AppDisplayName,
+            info='Zuordnung weiterer Tabellenspalten möglich',
+            headers=headers,
+            colidx=free_col_idx,
+            labels=link_items,
+            flags=LCD_ALLOW_NONE
+        )
         dlg.ShowModal()
-        extra_items = dlg.GetHeaderValues()
+        extra_items = dlg.get_header_values()
         extra_items.pop(-1, None)
         dlg.Destroy()
         return extra_items
-    #
-    # def MG_EM_From_Entry(self, entry):
-    #     logger.debug('MG_EM_From_Entry called')
-    #     if 'MG' in entry:
-    #         mg = entry["MG"]
-    #         if mg and isinstance(mg, basestring):
-    #             if mg.isdigit():
-    #                 mg = int(mg)
-    #             #else:
-    #             #    mg = None
-    #         if 'EM' in entry:
-    #             em = entry["EM"]
-    #             if em and isinstance(em, basestring):
-    #                 if em.isdigit():
-    #                     em = int(em)
-    #                 #else:
-    #                 #    em = None  # keine Meldernummer vorhanden
-    #             #else:
-    #             #    em = None  # keine Meldernummer vorhanden
-    #         else:
-    #             em = None  # keine Meldernummer vorhanden
-    #     elif str(self) == 'Complex 400':
-    #         mg = "{0}{1}{2}".format(
-    #             entry.get('Node', ""),
-    #             '-' if entry.get('Node') else "",
-    #             entry['HWTyp']
-    #         )
-    #         em = entry['Adr']
-    #     else:
-    #         mg = em = None
-    #     return mg, em
+
+    @logger.log_it_with_return
+    def mg_em_from_entry(self, entry):
+        if 'MG' in entry:
+            mg = entry.get('MG', None)
+            if mg and isinstance(mg, str):
+                if mg.isdigit():
+                    mg = int(mg)
+            if 'EM' in entry:
+                em = entry["EM"]
+                if em and isinstance(em, str):
+                    if em.isdigit():
+                        em = int(em)
+            else:
+                em = None  # keine Meldernummer vorhanden
+        else:
+            mg = em = None
+        return mg, em
     #
     # def ReviewerReport(self, gridxl, dat1, logbook):
     #     self.parent.gui_StatusBar.start_pulse()
@@ -457,7 +451,7 @@ class DeviceBase(CommonBase):
     #         if entry["Event"] in self.serviceFilter:
     #             dat = entry["Datum"]
     #             if dat.IsSameDate(dat1):
-    #                 mg, em = self.MG_EM_From_Entry(entry)
+    #                 mg, em = self.mg_em_from_entry(entry)
     #                 mg = str(mg)
     #                 em = str(em)
     #                 key = mg + '-' + em
@@ -519,3 +513,25 @@ class DeviceBase(CommonBase):
     #     )
     #     dlg.ShowModal()
     #     dlg.Destroy()
+
+    def get_options_panel(self, parent):
+        return self.options_panel(parent)
+
+
+class OptionsPanel(wx.Panel):
+    def __init__(self, parent):
+        super().__init__(parent)
+
+        lbl = wx.StaticText(
+            parent=self,
+            label='Keine zusätzlichen Einstellungen vorhanden.'
+        )
+        szr = wx.BoxSizer()
+        szr.Add(lbl, 1, wx.EXPAND)
+        self.SetSizer(szr)
+
+    def on_ok(self):
+        pass
+
+    def on_cancel(self):
+        pass

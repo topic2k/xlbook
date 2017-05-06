@@ -18,6 +18,8 @@ from wx import ID_HIGHEST
 __all__ = [
     'DLG_ABOUT',
     'DLG_PRINTOUT',
+    'DLG_LINK_COLUMNS',
+    'DLG_SINGLECHOICE',
     'ID_ABOUT',
     'ID_ACCUCALC',
     'ID_ALIGN_BOTTOM',
