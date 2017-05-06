@@ -42,3 +42,29 @@ class BookCtrl(xlbook.Book):
     def on_close(self, event):
         event.Skip()
         self.CloseBook()
+
+    @logger.log_it
+    def new_service_file(self, filename):
+        if not filename:
+            return
+        # TODO: result = self.AskSaveChanges()
+        # if not result:
+        #     return
+        self.Freeze()
+        self.LoadBook(filename)
+        self.Thaw()
+        self.toplevel.GetStatusBar().SetStatusText('* <neue Datei>', 2)
+        self.toplevel.app_cfg.Write('ServiceFile', '')
+        self.toplevel.app_cfg.Flush()
+
+    @logger.log_it
+    def get_headers(self, sheet):
+        """ return a dict with {columnNr : title} """
+        headers = {}
+        cols = sheet.GetNumberCols()
+        #[sheet.GetCellValue(0, col) for col in range(cols)]
+        {col: sheet.GetCellValue(0, col) for col in range(cols)}
+        # for col in range(cols):
+        #     headers[col] = sheet.GetCellValue(0, col)
+        return headers
+

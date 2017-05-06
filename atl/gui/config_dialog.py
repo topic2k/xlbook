@@ -11,9 +11,7 @@ import wx.propgrid as pg
 import serial
 from serial.tools.list_ports import comports as list_ports
 
-from ..logger import get_logger
-
-logger = get_logger()
+#from .. import logger
 
 
 class ConfigDialog(wx.Dialog):

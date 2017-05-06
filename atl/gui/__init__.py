@@ -111,7 +111,7 @@ class MainFrame(wx.Frame):
         self.serialcfg = None
         self.loglist = None
 
-        self.device = Devices(self, raw_queue, serial_queue, cmd_parser)
+        self.device = Devices(self, raw_queue, serial_queue, cmd_parser, self.app_cfg)
         self.create_gui()
         self.logctrl = self.FindWindowById(ids.ID_LOGCTRL)
         self.loglist = self.FindWindowById(ids.ID_LOGLIST)

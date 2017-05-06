@@ -11,7 +11,6 @@ import re
 import wx
 from ObjectListView import ColumnDefn
 
-from .. import excel
 from .. import logger
 from ..ids import ids
 
@@ -32,6 +31,11 @@ class CommonBase:
 
     @staticmethod
     def remove_control_chars(text):
+        if text.startswith('\ufeff'):
+            text = text[1:]
+        # text = text.replace('\x05', '')
+        # text = text.replace('\x1ba', '')
+        # text = text.replace('\x1b`', '')
         return control_char_re.sub('', text)
 
     def decode_text(self, text):
@@ -73,7 +77,6 @@ class ParserBase(CommonBase):
                 self.evententry[k] = ''
 
 
-
 class DeviceBase(CommonBase):
     def __str__(self):
         return 'Base Device'
@@ -82,9 +85,10 @@ class DeviceBase(CommonBase):
         return 'Base Device'
 
     @logger.log_it
-    def __init__(self, parent, raw_queue, serial_queue, cmd_pipe):
+    def __init__(self, parent, raw_queue, serial_queue, cmd_pipe, app_cfg):
         super().__init__(cmd_pipe)
 
+        self.app_cfg = app_cfg
         self.parent = parent
         self.toplevel = parent.GetTopLevelParent()
         self.raw_queue = raw_queue
@@ -244,22 +248,26 @@ class DeviceBase(CommonBase):
 
     @logger.log_it
     def open_log(self, logfile):
-        try:
-            with open(logfile, 'rb', buffering=False) as fh:
-                buffer = fh.readall()
-        except WindowsError:
-            self.show_error()
-            return
+        fh = open(logfile, 'rt', encoding='utf8', buffering=1)
+        bffr = fh.readlines()
+        fh.close()
 
-        for cp in ('latin_1', 'utf-8', 'cp850', 'cp1252', 'utf16'):
-            try:
-                buf = buffer.decode(cp).encode(self.codepage)
-            except (UnicodeError, UnicodeDecodeError):
-                continue
-            else:
-                break
-        self.serial_queue.put_nowait(buf)
-        self.raw_queue.put_nowait(buf)
+        for line in bffr:
+            buf = self.remove_control_chars(line)
+            self.serial_queue.put_nowait(buf.encode(self.codepage))
+            self.raw_queue.put_nowait(buf.encode(self.codepage))
+
+        # buf = ''
+        # for cp in ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16'):
+        #     try:
+        #         buf = buffer.decode(cp) #.encode(self.codepage)
+        #     except (UnicodeError, UnicodeDecodeError):
+        #         continue
+        #     else:
+        #         break
+        # self.serial_queue.put_nowait(buf)
+        # self.raw_queue.put_nowait(buf)
+
 
     # def CreateServiceFile(self):
     #     raise NotImplementedError
@@ -392,7 +400,7 @@ class DeviceBase(CommonBase):
             return {}
         free_col_idx = {i: (-1, "") for i in link_items.keys()}
         colidx = gridxl.colIdx
-        headers = excel.GetHeaders(gridxl.GetPage(gridxl.defaultSheet))
+        headers = gridxl.get_headers(gridxl.GetPage(gridxl.defaultSheet))
         for key in colidx:
             headers.pop(colidx[key][0], None)
         dlg = LinkColumnsDialog(self.parent, #wx.GetApp().AppDisplayName,

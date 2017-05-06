@@ -4,7 +4,7 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import os
 import re
 import wx
 import collections
@@ -13,6 +13,7 @@ import collections
 # from atl import atlevents
 # import atl.gui as gui
 # import atl.gui.dialogs as dialogs
+from utils import get_data_dir
 from .. import excel
 from ..gui.dlg_printout import MGListDialog
 from ..ids import ids
@@ -705,9 +706,6 @@ class Parser(ParserBase):
         the corresponding method will be called (stored in self.parse)
         """
         eventstring = eventstring.strip()
-        # eventstring = eventstring.replace('\x05', '')
-        # eventstring = eventstring.replace('\x1ba', '')
-        # eventstring = eventstring.replace('\x1b`', '')
         eventstring = self.remove_control_chars(eventstring)
         if not eventstring:
             self.post_new_entry(dict(raw_event=('',)))
@@ -913,7 +911,7 @@ class Parser(ParserBase):
         self.specialend = False
         self.buffer = ''
         self.printout_items = []
-        self.post_printout('** Ausdruck begonnen **')
+        self.post_printout_event('** Ausdruck begonnen **')
 
     @logger.log_it
     def clear_printout_entry(self):
@@ -936,24 +934,24 @@ class Parser(ParserBase):
             '** AUSDRUCK: ABGEBROCHEN **', '** Ausdruck abgebrochen **'
         ):
             self.clear_printout_entry()
-            self.post_printout('AUSDRUCK ABGEBROCHEN')
+            self.post_printout_event('AUSDRUCK ABGEBROCHEN')
         elif inputstr[:11] in ["Achtung: 'X", "Gespeichert"]:
             pass
         elif inputstr == SEPARATOR and self.special:
             logger.info(f'AusdruckAuswertung Ende: {repr(self.evententry)}')
             self.clear_printout_entry()
-            self.post_printout('** Ausdruck beendet **')
-            if self.printout_items:
-                self.cmd_pipe.send(
-                    ('do_device_cmd', 'on_printout', self.printout_items)
-                )
+            self.post_printout_event('** Ausdruck beendet **')
+            # if self.printout_items:
+            #     self.cmd_pipe.send(
+            #         ('do_device_cmd', 'on_printout', self.printout_items)
+            #     )
             self.reset_parser()
         else:
             if (
                 'Steuerverknüpfungen' in self.evententry.get('Event', '')
                 or 'Netzwerk-Konfig' in self.evententry.get('Event', '')
             ):
-                self.post_printout(inputstr)
+                self.post_printout_event(inputstr)
             else:
                 self.extract_printout_infos(inputstr)
 
@@ -982,10 +980,10 @@ class Parser(ParserBase):
                 self.printout_items.append(item)
 
                 self.evententry.update(mtch.groupdict())
-                self.post_printout(self.addinfo[inputstr[-1]])
+                self.post_printout_event(self.addinfo[inputstr[-1]])
 
     @logger.log_it
-    def post_printout(self, info=''):
+    def post_printout_event(self, info=''):
         if not self.evententry.get('MG', None):
             return
         self.prepare_evententry()
@@ -1427,26 +1425,29 @@ class Device(DeviceBase):
         sb = self.toplevel.GetStatusBar()
         sb.PushStatusText("Wartungstabelle ergänzen...")
 
-        gridxl = self.toplevel.FindWindowById(ids.ID_XLBOOK)
-        if not gridxl.IsLoaded():
-            self.parent.NewServiceFile(self.parent.GetFile('Template.xls'))  #
-            excel.FindAndSetDefaultSheet(gridxl)
+        xlgrid = self.toplevel.FindWindowById(ids.ID_XLBOOK)
+        if not xlgrid.IsLoaded():
+            self.app_cfg.SetPath('/')
+            xlgrid.new_service_file(
+                os.path.join(get_data_dir(), 'Template.xls')
+            )
+            xlgrid.FindAndSetDefaultSheet(xlgrid)
 
-        sheetxl = excel.GetDefaultPage(gridxl)
+        sheetxl = xlgrid.GetDefaultPage()
         if not sheetxl:
             self.parent.ImportTemplate()
-            sheetxl = excel.GetDefaultPage(gridxl)
+            sheetxl = xlgrid.GetDefaultPage(xlgrid)
         extra_items = self.GetExtraItems(self.parent.gui_gridxl)
-        gridxl.Freeze()
+        xlgrid.Freeze()
         for entry in items:
             mg, em = self.MG_EM_From_Entry(entry)
             try:
-                row = excel.FindCell(gridxl, mg, em)
-            except (excel.XlMgNotFound, excel.XlEmNotFound):
-                row = excel.FindBestRow(gridxl, mg, em)
+                row = xlgrid.FindCell(xlgrid, mg, em)
+            except (xlgrid.XlMgNotFound, xlgrid.XlEmNotFound):
+                row = xlgrid.FindBestRow(xlgrid, mg, em)
                 sheetxl.InsertRows(row, 1)
-            excel.Update(gridxl, row, mg, em, None, entry, extra_items)
-        gridxl.Thaw()
+                xlgrid.Update(xlgrid, row, mg, em, None, entry, extra_items)
+        xlgrid.Thaw()
         self.parent.gui_StatusBar.stop_pulse()
         sb.PopStatusText()
 

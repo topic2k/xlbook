@@ -1,19 +1,18 @@
 ﻿# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
 
-rev = "$Rev: 269 $"
-dat = "$Date: 2016-11-14 20:04:43 +0100 (Mo, 14. Nov 2016) $"
-
-import logging
-logger = logging.getLogger('atl.excel')
-logger.debug('import %s' % __file__)
-
+from . import logger
 import re
 from collections import OrderedDict
 
 import wx
 import wx.grid
 
-import gui
+#import gui
 
 class XlMgNotFound(Exception):
     def __init__(self, mg, em):
@@ -23,7 +22,7 @@ class XlMgNotFound(Exception):
         return u"Gruppe %04d wurde nicht in der Tabelle gefunden." % self.MG
     def __repr__(self):
         return u"Gruppe %04d wurde nicht in der Tabelle gefunden." % self.MG
-        
+
 class XlEmNotFound(Exception):
     def __init__(self, mg, em):
         self.MG = mg
@@ -37,11 +36,11 @@ class XlEmNotFound(Exception):
 def OnAlignLeft(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionAlignment(wx.ALIGN_INVALID, None)
-    
+
 def OnAlignCenter(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionAlignment(wx.ALIGN_CENTER, None)
-    
+
 def OnAlignRight(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionAlignment(wx.ALIGN_RIGHT, None)
@@ -49,37 +48,37 @@ def OnAlignRight(event):
 def OnAlignTop(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionAlignment(None, wx.ALIGN_INVALID)
-    
+
 def OnAlignVCenter(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionAlignment(None, wx.ALIGN_CENTER)
-    
+
 def OnAlignBottom(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionAlignment(None, wx.ALIGN_BOTTOM)
-    
+
 def OnBold(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionBold()
-    
+
 def OnItalic(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionItalic()
-    
+
 def OnUnderline(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionUnderline()
-    
+
 def OnStrikethrough(event):
     parent = event.GetEventObject().GetTopLevelParent()
     parent.gui_gridxl.SetSelectionStrikethrough()
-    
+
 def OnBackgroundColour(event):
     obj = event.GetEventObject()
     parent = obj.GetTopLevelParent()
     color = obj.GetColour()
     parent.gui_gridxl.SetSelectionBackgroundColour(color)
-    
+
 def OnTextColour(event):
     parent = event.GetEventObject().GetTopLevelParent()
     color = parent.gui_Font_Color.GetColour()
@@ -100,7 +99,7 @@ def OnSelectCell(event):
     parent = event.GetEventObject().GetTopLevelParent()
     event.Skip()
     wx.CallAfter(CellSelected, parent)
-    
+
 def CellSelected(parent):
     grid = parent.gui_gridxl
     row   = grid.GetGridCursorRow()
@@ -110,15 +109,6 @@ def CellSelected(parent):
     bg_color   = repr( grid.GetCellBackgroundColour(row, col).Get() )
     ok = parent.gui_Font_Color.SetStringSelection(text_color)
     ok = parent.gui_BG_Color.SetStringSelection(bg_color)
-
-def GetHeaders(sheet):
-    ''' return a dict with {columnNr : title} '''
-    headers = {}
-    cols = sheet.GetNumberCols()
-    for col in range(cols):
-        val = unicode(sheet.GetCellValue(0, col))
-        headers.update({ col : val })
-    return headers
 
 HEADER_REGEX = {
     "MG" : re.compile(r"(?i)(\AM)?(?(1)((elder)?)).?G(?(1)(ruppe)?|(ruppe)+)\Z"),
@@ -179,7 +169,7 @@ def HasDefaultColumns(gridxl, sheetIdx=None):
     if IsColumnIndexOk(colIdx):
         return True
     return False
-        
+
 def GetColumnIndex(sheet):
     logger.debug('GetColumnIndex')
     headerRegex = HEADER_REGEX.copy()
@@ -195,7 +185,7 @@ def GetColumnIndex(sheet):
         if not headerRegex:
             break
     return idx
-                
+
 def IsColumnIndexOk(colidx):
     ''' Überprüft ob alle erforderlichen Spalten zugeordnet sind. '''
     logger.debug('IsColumnIndexOk')
@@ -243,7 +233,7 @@ def SetChecked(gridxl, mg=0, em=0, dat=None):
     if mg is None or em == 0: return
     row  = FindCell(gridxl, mg, em)
     WriteDate2QCell(gridxl, row, dat)
-    
+
 def FindCell(gridxl, fnd_mg, fnd_em):
     ''' mg-em finden oder Fehler werfen wenn nicht gefunden '''
     m = e = False
@@ -256,15 +246,15 @@ def FindCell(gridxl, fnd_mg, fnd_em):
             em2 = sheet.GetCellValue(row, colidx["EM"][0])
             if type(fnd_mg) == int: mg2 = int(float(mg2))
             if mg2 == fnd_mg: m = True
-            
+
             if fnd_em:
                 if type(fnd_em) == int: em2 = int(float(em2))
                 if em2 == fnd_em: e = True
             else:
                 # für MG ohne EM
                 if em2 in (None, 1, u'1', u''): e = True
-                
-        except ValueError, err:
+
+        except ValueError:
             pass    # Eine der Zellen enthielt keine Zahl
         if m and e:
             break
@@ -278,7 +268,7 @@ def AddAndSetChecked(gridxl, mg, em, dat, entry, itemidx):
     row = FindBestRow(gridxl, mg, em)
     GetDefaultPage(gridxl).InsertRows(row,1)
     Update(gridxl, row, mg, em, dat, entry, itemidx)
-    
+
 def FindBestRow(gridxl, mg, em):
     ''' Zeilennummer finden wo mg-em ein-/angefügt werden muss '''
     row = 1
@@ -306,7 +296,7 @@ def FindBestRow(gridxl, mg, em):
                         e = e.strip()
                     if em == e or em < e or em == None:
                         break
-                        
+
                     row += 1
                     if row < rows:
                         m = sheet.GetCellValue(row, col)
@@ -355,7 +345,7 @@ def Update(gridxl, row, mg, em, dat, entry, itemidx):
     sheet.SetCellValueAs(row, colidx["EM"][0], em)
     if dat:
         WriteDate2QCell(gridxl, row, dat)
-        
+
 def WriteDate2QCell(gridxl, row, dat):
     #logger.debug('Update: dat vorhanden')
     year = dat.GetYear()
@@ -386,9 +376,9 @@ def CheckOrAddColumn(gridxl):
         if gridxl.colIdx[key][0] == -1:
             newcolnr = sheet.GetNumberCols()
             sheet.AppendCols(1)
-            sheet.SetColLabelValue(newcolnr, key) 
+            sheet.SetColLabelValue(newcolnr, key)
             gridxl.colIdx.update({ key:(newcolnr,key) })
-            
+
 def WriteRow(gridxl, row, values):
     rows = gridxl.GetNumberRows()
     cols = gridxl.GetNumberCols()
@@ -400,7 +390,7 @@ def WriteRow(gridxl, row, values):
         row = rows
     for col in range(nval):
         gridxl.SetCellValueAs(row, col, values[col])
-        
+
 def ColorizeRows(event, gridxl):
     ''' Meldergruppen farblich abwechselnd unterlegen
     '''
@@ -464,8 +454,8 @@ def ColumnMappingDialog(gridxl, sheetIdx):
     labels.update({'Q2' : u'2. Quartal'})
     labels.update({'Q3' : u'3. Quartal'})
     labels.update({'Q4' : u'4. Quartal'})
-    
-    if sheetIdx <> gridxl.defaultSheet:
+
+    if sheetIdx != gridxl.defaultSheet:
         colidx = EmptyColumnIdx()
     else:
         colidx = gridxl.colIdx
@@ -492,7 +482,7 @@ def OnColumnInserted(event):
             if idx >= pos:
                 idx += numCols
                 gridxl.colIdx.update({ key : [idx, value] })
-    
+
 def OnColumnDeleted(event):
     pos = event.pos
     numCols = event.numCols
@@ -507,7 +497,7 @@ def OnColumnDeleted(event):
                     value = u'<nicht zugeordnet>'
                     UnmarkDefaultPage(gridxl)
                 gridxl.colIdx.update({ key : [idx, value] })
-    
+
 def OnTabPopupMenu(event):
     sheetIdx = event.GetSelection()
     sheetxl = event.GetEventObject()
@@ -543,3 +533,5 @@ def OnDeleteSheet(gridxl, sheetIdx):
         gridxl.defaultSheet = None
         SetDefaultPage(gridxl, None)
     gridxl.DeletePage(sheetIdx)
+
+
