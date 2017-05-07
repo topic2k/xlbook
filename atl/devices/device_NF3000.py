@@ -271,7 +271,7 @@ DEVICE_EVENTS = {
     '* FEUERALARM *': ('FEUER', True, 'parsing_stage4'),
     '* THERMO-ALARM *': ('THERMO-ALARM', True, 'parsing_stage4'),
     'ABGESCH.MELDER: FEUERALARM': ('FEUER abgeschalteter Melder', True, 'parsing_stage4'),
-    'absch.Element/Test: MELDER/MODUL FEHLT': ('abgeschaltetes Element fehlt', True, 'parsing_stage4'),
+    'absch.Element/Test: MELDER/MODUL FEHLT': ('Abgeschaltetes Element fehlt', True, 'parsing_stage4'),
     'absch.Element/Test: STÖRUNG': ('Störung abgeschaltetes Element', True, 'parsing_stage4'),
     'absch.Element/Test: VORALARM': ('Voralarm abgeschalteter Melder', True, 'parsing_stage4'),
     'absch.Element/Test: WARTUNG': ('Wartung abgeschalteter Melder', True, 'parsing_stage4'),
@@ -1065,7 +1065,7 @@ class Device(DeviceBase):
         # )
 
         # Daten die aus dem Ereignisspeicher ausgelesen werden können
-        self.extrainfoItems = collections.OrderedDict({
+        self.extra_info_items = collections.OrderedDict({
             'Typ': 'Meldertyp',
             'EMText': 'Meldertext',
             'MGText': 'Meldergruppentext',
@@ -1090,6 +1090,11 @@ class Device(DeviceBase):
         #     'X': 'Keine Antwort vom Element',
         #     'A': 'Element ist abgeschaltet'
         # }
+
+    def get_event_list(self):
+        return [v[0] for v in DEVICE_EVENTS.values()]
+
+    event_list = property(fget=get_event_list)
 
     @logger.log_it_with_return
     def get_device_menu(self):
@@ -1528,10 +1533,10 @@ class OptionsPanel(wx.Panel):
         self.chk = wx.CheckBox(
             parent=self,
             label='Daten von Ausdruck benutzen, um Tabelle zu '
-                  'erstellen//ergänzen'
+                  'erstellen/ergänzen'
         )
-        szr = wx.BoxSizer()
-        szr.Add(self.chk)
+        szr = wx.BoxSizer(wx.HORIZONTAL)
+        szr.Add(self.chk, 0, wx.ALL, 15)
         self.SetSizer(szr)
 
     def on_ok(self):

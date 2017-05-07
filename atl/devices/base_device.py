@@ -105,7 +105,7 @@ class DeviceBase(CommonBase):
         # self.can_create_servicefile = False
 
         # Liste der möglichen Ereignisse
-        self.events = {}
+        self.events = {}  # key: [event, ...]
 
         # RegEx-Pattern zur Auswertung der Erieignisse
         self.pattern = ()
@@ -160,7 +160,7 @@ class DeviceBase(CommonBase):
     def _post_init(self):
         pass
         # self.columnList = [col.title for col in self.columns]
-        # self.eventList = [v[0] for v in self.events.values()]
+        # self.event_list = [v[0] for v in self.events.values()]
         # self.eventList.sort()
         # self.loglistFilter = self.eventList[:]
 
@@ -527,7 +527,7 @@ class OptionsPanel(wx.Panel):
             label='Keine zusätzlichen Einstellungen vorhanden.'
         )
         szr = wx.BoxSizer()
-        szr.Add(lbl, 1, wx.EXPAND)
+        szr.Add(lbl, 0, wx.ALL, 15)
         self.SetSizer(szr)
 
     def on_ok(self):

@@ -5,12 +5,18 @@
 # All Rights Reserved.
 #
 
-import wx
-import wx.lib.agw.labelbook as LB
-import wx.propgrid as pg
 import serial
+import wx
+import wx.propgrid as pg
 from serial.tools.list_ports import comports as list_ports
+from wx.lib.agw import labelbook
 
+from .itemspicker import (
+    IP_REMOVE_FROM_CHOICES,
+    IP_SORT_CHOICES,
+    IP_SORT_SELECTED,
+    ItemsPicker,
+)
 from .. import logger
 
 
@@ -25,15 +31,15 @@ class ConfigDialog(wx.Dialog):
         )
         self.device = device
 
-        self.book = book = LB.LabelBook(
+        self.book = book = labelbook.LabelBook(
             parent=self,
             id=wx.ID_ANY,
-            agwStyle=LB.INB_LEFT
-            | LB.INB_FIT_LABELTEXT
-            | LB.INB_NO_RESIZE
-            | LB.INB_SHOW_ONLY_TEXT
-            | LB.INB_USE_PIN_BUTTON,
-            name="PrefsBook"
+            agwStyle=labelbook.INB_LEFT
+            | labelbook.INB_FIT_LABELTEXT
+            | labelbook.INB_NO_RESIZE
+            | labelbook.INB_SHOW_ONLY_TEXT
+            | labelbook.INB_USE_PIN_BUTTON,
+            name='PrefsBook'
         )
         self.page_general = GeneralPage(book)
         book.AddPage(
@@ -51,18 +57,26 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
-        self.device_options = device.get_options_panel(self.book)
+        self.device_options = device.get_options_panel(book)
         book.AddPage(
             page=self.device_options,
-            text='Anlagenspezifik',
+            text='Anlage',
+            select=False,
+            imageId=-1
+        )
+
+        self.page_loglist = ItemsPage(book, device, {}, 'blah')
+        book.AddPage(
+            page=self.page_loglist,
+            text='Ereignis-Liste',
             select=False,
             imageId=-1
         )
 
         # std dialog buttons
-        btn_cancel = wx.Button(self, id=wx.ID_CANCEL, label="&Abbruch")
+        btn_cancel = wx.Button(self, id=wx.ID_CANCEL, label='&Abbruch')
         # self.Bind(wx.EVT_BUTTON, self.OnLeaveDialog, btn_cancel)
-        btn_ok = wx.Button(self, id=wx.ID_OK, label="&OK")
+        btn_ok = wx.Button(self, id=wx.ID_OK, label='&OK')
         # btn_ok.Bind(wx.EVT_BUTTON, self.on_ok)
         # self.Bind(wx.EVT_CLOSE, self.OnLeaveDialog)
 
@@ -73,12 +87,12 @@ class ConfigDialog(wx.Dialog):
         hbox_buttons.Add(btn_ok, 0, wx.ALL, 5)
 
         # Book sizer
-        szrBook = wx.BoxSizer(wx.HORIZONTAL)
-        szrBook.Add(self.book, 1, wx.EXPAND)
+        szr_book = wx.BoxSizer(wx.HORIZONTAL)
+        szr_book.Add(self.book, 1, wx.EXPAND)
 
         # Haupt-Sizer
         szr_main = wx.BoxSizer(wx.VERTICAL)
-        szr_main.Add(szrBook, 1, wx.EXPAND)
+        szr_main.Add(szr_book, 1, wx.EXPAND)
         szr_main.Add(wx.StaticLine(self), 0, wx.EXPAND)
         szr_main.Add(hbox_buttons, 0, wx.EXPAND | wx.ALL, 5)
 
@@ -91,13 +105,13 @@ class ConfigDialog(wx.Dialog):
 
 class BasePage(wx.Panel):
     def __init__(self, parent):
-        wx.Panel.__init__(self, parent)
+        super().__init__(parent)
 
         self.infotext = wx.TextCtrl(
             self,
             wx.ID_ANY,
             size=(-1, 60),
-            style=wx.TE_READONLY | wx.TE_MULTILINE  # |wx.TE_NO_VSCROLL
+            style=wx.TE_READONLY | wx.TE_MULTILINE
         )
         self.infotext.SetMaxSize((-1, 60))
 
@@ -117,53 +131,54 @@ class BasePage(wx.Panel):
 
 class ItemsPage(BasePage):
     def __init__(self, parent, devices, filter_items, infotext):
-        super(ItemsPage, self).__init__(parent)
+        super().__init__(parent)
 
         self.devices = devices
-        self.filterItems = filter_items
+        self.filter_items = {} #filter_items
         self.device = devices.current
 
-        devs = devices.keys()
+        devs = list(devices.keys())
 
-        btnDevice = wx.Choice(self, wx.ID_ANY, choices=devs)
+        btn_device = wx.Choice(self, wx.ID_ANY, choices=devs)
         try:
-            btnDevice.SetStringSelection(self.device)
+            btn_device.SetStringSelection(self.device)
         except TypeError:
-            btnDevice.SetSelection(0)
-        btnDevice.Bind(wx.EVT_CHOICE, self.OnDeviceChanged)
+            btn_device.SetSelection(0)
+        btn_device.Bind(wx.EVT_CHOICE, self._on_device_changed)
 
-        self.itemspicker = IP.ItemsPicker(self,
-                                          choices=devices[
-                                              self.device].eventList,
-                                          ipStyle=IP.IP_SORT_CHOICES | IP.IP_SORT_SELECTED |
-                                                  IP.IP_REMOVE_FROM_CHOICES,
-                                          selectedLabel=u'ausgewählte Elemente',
-                                          label=u'verfügbare Elemente',
-                                          initSelections=filter_items[
-                                              self.device], )
-        # size=(150,200))
-
+        self.itemspicker = ItemsPicker(
+            parent=self,
+            ip_style=IP_SORT_CHOICES
+            | IP_SORT_SELECTED
+            | IP_REMOVE_FROM_CHOICES,
+            choices=self.device.event_list,
+            selections=filter_items.get(self.device, []),
+            src_label='verfügbare Elemente',
+            dst_label='ausgewählte Elemente',
+        )
         self.infotext.SetValue(infotext)
 
-        self.prefsarea.Add(btnDevice, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
+        self.prefsarea.Add(btn_device, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
         self.prefsarea.Add(self.itemspicker, 1, wx.EXPAND)
         self.do_layout()
 
-    def OnDeviceChanged(self, event):
+    def _on_device_changed(self, event):
         # aktuelle Liste übernehmen
-        self.filterItems[self.device] = self.itemspicker.GetSelections()
+        self.filter_items[self.device] = self.itemspicker.get_selections()
         # Liste aus neuem Device anzeigen
         self.device = event.GetString()
-        lst = list(set(self.devices[self.device].eventList) -
-                   set(self.filterItems[self.device]))
-        self.itemspicker.SetItems(lst)
-        self.itemspicker.SetSelections(self.filterItems[self.device])
+        lst = list(
+            set(self.device.eventList) -
+            set(self.filter_items[self.device])
+        )
+        self.itemspicker.set_items(lst)
+        self.itemspicker.set_selections(self.filter_items[self.device])
 
-    def GetItemsSelected(self):
+    def get_selection(self):
         # letzte Änderungen übernehmen
-        self.filterItems[self.device] = self.itemspicker.GetSelections()
+        self.filter_items[self.device] = self.itemspicker.get_selections()
         # apply changes to devices
-        return self.filterItems
+        return self.filter_items
 
 
 class ComPortPage(BasePage):
@@ -171,8 +186,8 @@ class ComPortPage(BasePage):
         BasePage.__init__(self, parent)
 
         self.infotext.SetValue(
-            "Einstellungen für die serielle Schnittstelle, um"
-            " eine Verbindung mit der Anlage herzustellen."
+            'Einstellungen für die serielle Schnittstelle, um'
+            ' eine Verbindung mit der Anlage herzustellen.'
         )
         self.serialConfig = SerialConfig(self, serialcfg=comport)
         self.prefsarea.Add(self.serialConfig, 1, wx.EXPAND)
@@ -188,12 +203,17 @@ class GeneralPage(BasePage):
         # updateCheck = _config.ReadBool('CheckForUpdate', True)
         # updateIntervall = _config.ReadInt('UpdateChekIntervall', 14)
 
-        self.infotext.SetValue(u"Ein paar allgemeine Einstellungen.")
+        self.infotext.SetValue('Ein paar allgemeine Einstellungen.')
 
+        self.create_pdf = wx.CheckBox(
+            parent=self,
+            label='Ereignisspeicher automatisch als PDF sichern '
+                  '(tägliche und monatliche Sicherung)'
+        )
         self.pdf_dir = wx.DirPickerCtrl(self)
         box = wx.StaticBox(self, wx.ID_ANY, label='Ordner für PDF-Dateien')
         box_pdf = wx.StaticBoxSizer(box, wx.VERTICAL)
-        box_pdf.Add(self.pdf_dir, 0, wx.EXPAND)
+        box_pdf.Add(self.pdf_dir, 1, wx.EXPAND)
 
         # box = wx.StaticBox(self, wx.ID_ANY, label='Updates')
         # update_box = wx.StaticBoxSizer(box, wx.VERTICAL)
@@ -235,7 +255,8 @@ class GeneralPage(BasePage):
         #
         # _config.SetPath('/')
         #
-        self.prefsarea.Add(box_pdf, 0, wx.ALL, 5)
+        self.prefsarea.Add(self.create_pdf, 0, wx.ALL, 5)
+        self.prefsarea.Add(box_pdf, 0, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.add(update_box, 0, wx.ALL, 5)
         # self.prefsarea.add(dialogs_box, 1, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.AddStretchSpacer()

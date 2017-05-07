@@ -20,6 +20,7 @@ argparser.add_argument(
     action='store_true',
 )
 argparser.add_argument(
+    '-c',
     '-p',
     '--create-pdf',
     dest='pdf',
