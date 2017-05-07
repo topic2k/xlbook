@@ -310,7 +310,7 @@ class ItemsPicker(wx.Panel):
             )
         self._source = wx.ListBox(self, -1, style=style, size=size)
         self._source.Bind(wx.EVT_LISTBOX_DCLICK, self._on_double_click)
-        self._source.SetItems(items)
+        self._source.SetItems(items.copy())
         sizer.Add(
             window=self._source,
             proportion=1,

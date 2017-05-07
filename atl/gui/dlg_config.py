@@ -21,7 +21,7 @@ from .. import logger
 
 
 class ConfigDialog(wx.Dialog):
-    def __init__(self, parent, serialcfg, device):
+    def __init__(self, parent, serialcfg, devices):
         super().__init__(
             parent=parent,
             id=wx.ID_ANY,
@@ -29,7 +29,7 @@ class ConfigDialog(wx.Dialog):
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
             name='ConfigDialog',
         )
-        self.device = device
+        self.device = devices
 
         self.book = book = labelbook.LabelBook(
             parent=self,
@@ -57,7 +57,7 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
-        self.device_options = device.get_options_panel(book)
+        self.device_options = devices.get_options_panel(book)
         book.AddPage(
             page=self.device_options,
             text='Anlage',
@@ -65,7 +65,12 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
-        self.page_loglist = ItemsPage(book, device, {}, 'blah')
+        self.page_loglist = ItemsPage(
+            parent=book,
+            devices=devices,
+            infotext="Nur die ausgewählten Ereignisse werden in der Liste "
+                     "auf der Seite 'Ereignis-Liste' angezeigt."
+        )
         book.AddPage(
             page=self.page_loglist,
             text='Ereignis-Liste',
@@ -102,6 +107,12 @@ class ConfigDialog(wx.Dialog):
         self.SetSize((650, 460))
         self.CenterOnParent()
 
+    def get_serial_config(self):
+        return self.page_comport.serialConfig.get_serial_config()
+
+    def get_filter_items(self):
+        return self.page_loglist.get_selection()
+
 
 class BasePage(wx.Panel):
     def __init__(self, parent):
@@ -130,20 +141,17 @@ class BasePage(wx.Panel):
 
 
 class ItemsPage(BasePage):
-    def __init__(self, parent, devices, filter_items, infotext):
+    def __init__(self, parent, devices, infotext):
         super().__init__(parent)
 
         self.devices = devices
-        self.filter_items = {} #filter_items
-        self.device = devices.current
+        self.selections = {dev: devices[dev].loglist_filter for dev in devices}
+        self.device = str(devices.current)
 
         devs = list(devices.keys())
 
         btn_device = wx.Choice(self, wx.ID_ANY, choices=devs)
-        try:
-            btn_device.SetStringSelection(self.device)
-        except TypeError:
-            btn_device.SetSelection(0)
+        btn_device.SetStringSelection(self.device)
         btn_device.Bind(wx.EVT_CHOICE, self._on_device_changed)
 
         self.itemspicker = ItemsPicker(
@@ -151,8 +159,8 @@ class ItemsPage(BasePage):
             ip_style=IP_SORT_CHOICES
             | IP_SORT_SELECTED
             | IP_REMOVE_FROM_CHOICES,
-            choices=self.device.event_list,
-            selections=filter_items.get(self.device, []),
+            choices=self.devices[self.device].event_list,
+            selections=self.selections[self.device],
             src_label='verfügbare Elemente',
             dst_label='ausgewählte Elemente',
         )
@@ -164,21 +172,20 @@ class ItemsPage(BasePage):
 
     def _on_device_changed(self, event):
         # aktuelle Liste übernehmen
-        self.filter_items[self.device] = self.itemspicker.get_selections()
+        self.selections[self.device] = self.itemspicker.get_selections()
         # Liste aus neuem Device anzeigen
         self.device = event.GetString()
-        lst = list(
-            set(self.device.eventList) -
-            set(self.filter_items[self.device])
+        items = list(
+            set(self.devices[self.device].event_list) -
+            set(self.selections[self.device])
         )
-        self.itemspicker.set_items(lst)
-        self.itemspicker.set_selections(self.filter_items[self.device])
+        self.itemspicker.set_items(items)
+        self.itemspicker.set_selections(self.selections[self.device])
 
     def get_selection(self):
         # letzte Änderungen übernehmen
-        self.filter_items[self.device] = self.itemspicker.get_selections()
-        # apply changes to devices
-        return self.filter_items
+        self.selections[self.device] = self.itemspicker.get_selections()
+        return self.selections
 
 
 class ComPortPage(BasePage):

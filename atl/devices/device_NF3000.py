@@ -1091,10 +1091,7 @@ class Device(DeviceBase):
         #     'A': 'Element ist abgeschaltet'
         # }
 
-    def get_event_list(self):
-        return [v[0] for v in DEVICE_EVENTS.values()]
-
-    event_list = property(fget=get_event_list)
+        self.event_list = [v[0] for v in DEVICE_EVENTS.values()]
 
     @logger.log_it_with_return
     def get_device_menu(self):

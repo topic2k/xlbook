@@ -209,6 +209,7 @@ class MainFrame(wx.Frame):
     def on_close(self, event):
         self.Unbind(wx.EVT_IDLE)
         self.DeletePendingEvents()
+        self.on_config_close(event)
 
         # make sure every received logs are saved
         if self.cli_args.pdf:
@@ -305,16 +306,16 @@ class MainFrame(wx.Frame):
     def on_config_close(self, event):
         if self.cfgdlg:
             self.cfgdlg.Unbind(wx.EVT_CLOSE)
+            self.cfgdlg.Destroy()
             self.cfgdlg = None
         event.Skip()
 
     @logger.log_it
     def on_config_ok(self, event):
-        serialcfg = self.cfgdlg.page_comport.serialConfig.get_serial_config()
+        serialcfg = self.cfgdlg.get_serial_config()
         self.serial_proc_cmd.send(('set_config', serialcfg))
         self.save_serial_config(serialcfg)
         self.on_config_close(event)
-        event.Skip()
 
     @logger.log_it
     def load_serial_config(self):

@@ -106,6 +106,7 @@ class DeviceBase(CommonBase):
 
         # Liste der möglichen Ereignisse
         self.events = {}  # key: [event, ...]
+        self.event_list = []
 
         # RegEx-Pattern zur Auswertung der Erieignisse
         self.pattern = ()
@@ -147,8 +148,10 @@ class DeviceBase(CommonBase):
             ),
         ]
 
+        # Filter für Ereignis-Liste
         # self.loglistEventFilterColumn = 0
-        # self.serviceFilter = None
+        self.loglist_filter = []
+
         self._post_init()
         self.post_init()
 
