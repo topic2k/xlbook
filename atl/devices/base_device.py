@@ -191,6 +191,9 @@ class DeviceBase(CommonBase):
     def get_device_menu(self):
         return None
 
+    def get_parser(self):
+        return self.parser
+
     @logger.log_it_with_return
     def get_columns(self):
         return self.columns

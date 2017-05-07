@@ -48,8 +48,8 @@ class Devices(dict):
     def __getattr__(self, item):
         return getattr(self.current, item)
 
-    def get_parser(self):
-            return self.current.parser
+    # def get_parser(self):
+    #         return self.current.parser
 
     def activate(self, device):
         """
@@ -66,14 +66,14 @@ class Devices(dict):
             self.current = device
         self.current.enable()
 
-    def get_columns(self):
-            return self.current.columns
+    # def get_columns(self):
+    #         return self.current.columns
 
-    def get_options_panel(self, parent):
-        return self.current.get_options_panel(parent)
+    # def get_options_panel(self, parent):
+    #     return self.current.get_options_panel(parent)
 
-    def decode_text(self, txt):
-        return self.current.decode_text(txt)
+    # def decode_text(self, txt):
+    #     return self.current.decode_text(txt)
 
     def do_cmd(self, cmd, args):
         func = getattr(self.current, cmd)

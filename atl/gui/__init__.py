@@ -279,9 +279,9 @@ class MainFrame(wx.Frame):
         atexit.register(aui_mgr.UnInit)
 
         self.SetStatusBar(CustomStatusBar(self))
+        create_pane_quickfilter(self, aui_mgr)
         create_notebook(self, aui_mgr)
         create_toolbars(self, aui_mgr)
-        create_pane_quickfilter(self, aui_mgr)
         aui_mgr.Update()
 
         self.SetMenuBar(get_menubar(self, aui_mgr))

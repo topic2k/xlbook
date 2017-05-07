@@ -182,6 +182,7 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
     def AddChoice(self, choice, checked=False, item_data=None):
         idx = self.GetItemCount()
+        self.choices.update({idx: choice})
         new_item = ULC.UltimateListItem()
         new_item.SetMask(
             ULC.ULC_MASK_CHECK
@@ -212,7 +213,6 @@ class UltimateChecklist(ULC.UltimateListCtrl):
         else:
             raise TypeError('Unhandled type for parameter \'choice\'')
 
-        self.choices.update({idx: choice})
         self._dirty = True
         return idx
 
