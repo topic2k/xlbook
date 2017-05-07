@@ -112,6 +112,8 @@ class MainFrame(wx.Frame):
         self.logctrl = self.FindWindowById(ids.ID_LOGCTRL)
         self.loglist = self.FindWindowById(ids.ID_LOGLIST)
         self.applog = self.FindWindowById(ids.ID_APP_LOG)
+        self.user_filter = self.FindWindowById(ids.ID_QUICKFILTER_USR)
+        self.event_filter = self.FindWindowById(ids.ID_QUICKFILTER_DEV)
         self.bindings()
 
         serialcfg = self.load_serial_config()
@@ -348,7 +350,7 @@ class MainFrame(wx.Frame):
         dev = self.device
         dev.activate(device)
         self.loglist.SetColumns(dev.get_columns())
-
+        self.event_filter.SetChoices(dev.event_list)
         self.parser_proc_cmd.send(('set_device', dev.get_parser()))
         self.serial_proc_cmd.send('get_status')
 

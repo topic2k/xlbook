@@ -66,15 +66,6 @@ class Devices(dict):
             self.current = device
         self.current.enable()
 
-    # def get_columns(self):
-    #         return self.current.columns
-
-    # def get_options_panel(self, parent):
-    #     return self.current.get_options_panel(parent)
-
-    # def decode_text(self, txt):
-    #     return self.current.decode_text(txt)
-
     def do_cmd(self, cmd, args):
         func = getattr(self.current, cmd)
         func(args)

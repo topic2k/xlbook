@@ -1048,8 +1048,6 @@ class Device(DeviceBase):
         # self.can_create_servicefile = True
         self.options_panel = OptionsPanel
         self.parser = Parser
-        dt = wx.DateTime()
-        self.monthnames = [dt.GetMonthName(i, dt.Name_Abbr) for i in range(12)]
 
         # Daten die aus dem Ereignisspeicher ausgelesen werden können
         self.extra_info_items = collections.OrderedDict({
@@ -1079,6 +1077,12 @@ class Device(DeviceBase):
         # }
 
         self.event_list = [v[0] for v in DEVICE_EVENTS.values()]
+        self.event_list.sort()  # TODO: sortierung ÖÄÜ anpassen (Natürliche Sortierung?)
+        # import re
+        #
+        # def natural_sort_key(s, _nsre=re.compile('([0-9]+)')):
+        #     return [int(text) if text.isdigit() else text.lower()
+        #             for text in re.split(_nsre, s)]
 
     @logger.log_it_with_return
     def get_device_menu(self):

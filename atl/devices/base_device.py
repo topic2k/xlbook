@@ -98,6 +98,8 @@ class DeviceBase(CommonBase):
         self.device_menu = None
         self.relativ_to_date = wx.DateTime.Today()
         self.options_panel = OptionsPanel
+        dt = wx.DateTime()
+        self.monthnames = [dt.GetMonthName(i, dt.Name_Abbr) for i in range(12)]
         parent.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         # self.has_fill_service = False
         # self.has_seriell_support = False

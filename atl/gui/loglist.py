@@ -149,9 +149,9 @@ class LoglistPanel(wx.Panel):
         self.SetSizer(szr)
 
         self.__dirty = False
-        self._filter_list = []
-        self._filter_column = None
-        self._user_filter = None
+        self._event_filter = []
+        self._filter_column = 4  # Spalte 'Ereignis'/'Event'
+        self._user_filter = []
         self._date_from = wx.DateTime()
         self._date_to = wx.DateTime()
         self._time_from = wx.DateTime()
@@ -160,17 +160,21 @@ class LoglistPanel(wx.Panel):
         self._filter_time = False
         self.__get_dt_filter_values()
 
-        self.user_filter = wx.FindWindowById(
-            ids.ID_QUICKFILTER_USR,
-            # self.GetTopLevelParent()
-        )
+        self.user_filter = wx.FindWindowById(ids.ID_QUICKFILTER_USR)
         self.user_filter.Bind(ULC.EVT_LIST_COL_CHECKED, self._on_user_filter)
         self.user_filter.Bind(ULC.EVT_LIST_ITEM_CHECKED, self._on_user_filter)
         self.user_filter.Bind(ULC.EVT_LIST_DELETE_ITEM, self._on_user_filter)
         self.user_filter.Bind(ULC.EVT_LIST_DELETE_ALL_ITEMS, self._on_user_filter)
         self.user_filter.Bind(ULC.EVT_LIST_INSERT_ITEM, self._on_user_filter)
         self.user_filter.Bind(ULC.EVT_LIST_INSERT_ITEM, self._on_user_filter)
-        # self.user_filter.Bind(ULC.EVT_LIST_ITEM_ACTIVATED, self._on_user_filter)
+
+        self.event_filter = wx.FindWindowById(ids.ID_QUICKFILTER_DEV)
+        self.event_filter.Bind(ULC.EVT_LIST_COL_CHECKED, self._on_event_filter)
+        self.event_filter.Bind(ULC.EVT_LIST_ITEM_CHECKED, self._on_event_filter)
+        self.event_filter.Bind(ULC.EVT_LIST_DELETE_ITEM, self._on_event_filter)
+        self.event_filter.Bind(ULC.EVT_LIST_DELETE_ALL_ITEMS, self._on_event_filter)
+        self.event_filter.Bind(ULC.EVT_LIST_INSERT_ITEM, self._on_event_filter)
+        self.event_filter.Bind(ULC.EVT_LIST_INSERT_ITEM, self._on_event_filter)
         self.Bind(wx.EVT_CHECKBOX, self.on_date_time_filter_toggle)
         self.Bind(EVT_DATE_CHANGED, self.on_date_time_filter_toggle)
         self.Bind(EVT_TIMEUPDATE, self.on_date_time_filter_toggle)
@@ -197,11 +201,15 @@ class LoglistPanel(wx.Panel):
         self._user_filter = [i.lower() for i in items]
         self.__dirty = True
 
-    def set_filter_list(self, filter_list):
-        self._filter_list = [i.lower() for i in filter_list]
+    def _on_event_filter(self, event):
+        event.Skip()
+        items = self.event_filter.GetChecked()
+        self._event_filter = [i.lower() for i in items]
+        self.__dirty = True
 
     def do_filter(self, model_objects):
-        if self._filter_column:
+        # if self._filter_column and self._event_filter:
+        if self._filter_column and self._event_filter:
             filtered = self.__do_event_filter(model_objects)
         else:
             filtered = model_objects
@@ -221,9 +229,6 @@ class LoglistPanel(wx.Panel):
 
     def on_date_time_filter_toggle(self, event):
         event.Skip()
-
-        eid = event.GetId()
-        obj = event.GetEventObject()
         self.__get_dt_filter_values()
         self.Freeze()
         self.loglist.RepopulateList()
@@ -239,16 +244,19 @@ class LoglistPanel(wx.Panel):
 
     def __do_event_filter(self, model_objects):
         loglist = self.loglist
+        col = self._filter_column
+        fltr = self._event_filter
 
         def _is_in_filterlist(model_object):
-            value = loglist.GetStringValueAt(model_object, self._filter_column)
-            if value.lower() in self._filter_list:
+            value = loglist.GetStringValueAt(model_object, col)
+            if value.lower() in fltr:
                 return True
             return False
 
         return [x for x in model_objects if _is_in_filterlist(x)]
 
     def __do_quick_filter(self, filtered):
+        # TODO: beschränken auf ausgewählte Spalten
         loglist = self.loglist
 
         def _contains_text(model_object, fltr_txt):
