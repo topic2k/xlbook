@@ -328,7 +328,7 @@ def get_menu_view():
 
     item = wx.MenuItem(
         id=ids.ID_QUICKFILTER,
-        text='Filter für Ereignisse',
+        text='do_filter für Ereignisse',
         helpString='Schnellfilter-Panel anzeigen/ausblenden',
         kind=wx.ITEM_CHECK
     )

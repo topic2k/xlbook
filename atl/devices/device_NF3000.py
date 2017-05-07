@@ -41,14 +41,14 @@ COLUMNS = [
         valueGetter='Datum',
         width=50,
         minimumWidth=40,
-        # stringConverter="%x"
+        stringConverter=wx.DateTime.FormatDate
     ),
     ColumnDefn(
         title='Uhrzeit',
         valueGetter='Uhrzeit',
         width=50,
         minimumWidth=40,
-        # stringConverter=wxTime2String,
+        stringConverter=wx.DateTime.FormatTime,
         # sortFunc=sortByTime
     ),
     ColumnDefn(
@@ -1025,9 +1025,9 @@ class Parser(ParserBase):
         # Datums-Anzeigeformat anpassen
         # TODO: move str to wxDateTime converting to main (on_new_entry)
         # if isinstance(self.evententry['Datum'], str):
-        #     self.Datestring2wxDate()
+        #     self.datestring_to_wx_date()
         # if isinstance(self.evententry['Uhrzeit'], str):
-        #     self.Timestring2wxDate()
+        #     self.timestring_to_wx_date()
 
     @logger.log_it_with_return
     def next_stage(self, event):
@@ -1048,21 +1048,8 @@ class Device(DeviceBase):
         # self.can_create_servicefile = True
         self.options_panel = OptionsPanel
         self.parser = Parser
-
-        # self.monthnames = (
-        #     'Jan',
-        #     'Feb',
-        #     'Mrz',
-        #     'Apr',
-        #     'Mai',
-        #     'Jun',
-        #     'Jul',
-        #     'Aug',
-        #     'Sep',
-        #     'Okt',
-        #     'Nov',
-        #     'Dez'
-        # )
+        dt = wx.DateTime()
+        self.monthnames = [dt.GetMonthName(i, dt.Name_Abbr) for i in range(12)]
 
         # Daten die aus dem Ereignisspeicher ausgelesen werden können
         self.extra_info_items = collections.OrderedDict({
@@ -1110,30 +1097,36 @@ class Device(DeviceBase):
         )
         return mnu
 
+    def prepare_for_loglist(self, item):
+        if 'Datum' in item:
+            item['Datum'] = self.datestring_to_wx_date(item['Datum'])
+        if 'Uhrzeit' in item:
+            item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        return item
 
-    # def Timestring2wxDate(self):
-    #     try:
-    #         t = wx.DateTime()
-    #         t.ParseTime(self.evententry['Uhrzeit'])
-    #         self.evententry['Uhrzeit'] = t
-    #     except:
-    #         self.evententry['Uhrzeit'] = wx.DateTime()
-    #
-    # def Datestring2wxDate(self):
-    #     try:
-    #         d, m, y = self.evententry['Datum'].split('-')
-    #     except (KeyError, ValueError):
-    #         self.evententry['Datum'] = wx.DateTime()
-    #     else:
-    #         y = int(y)
-    #         cy = wx.DateTime.GetCurrentYear()
-    #         cy2 = int(str(cy)[2:4])
-    #         if y > cy2:
-    #             y += 1900
-    #         else:
-    #             y += 2000
-    #         self.evententry['Datum'] = wx.DateTime.FromDMY(
-    #             int(d), self.monthnames.index(m), y)
+    @staticmethod
+    def timestring_to_wx_date(timestr):
+        t = wx.DateTime()
+        try:
+            t.ParseTime(timestr)
+        except TypeError:
+            pass
+        return t
+
+    def datestring_to_wx_date(self, datestr):
+        try:
+            d, m, y = datestr.split('-')
+        except (KeyError, ValueError):
+            return wx.DateTime()
+        else:
+            y = int(y)
+            cy = wx.DateTime.GetCurrentYear()
+            cy2 = int(str(cy)[2:4])
+            if y > cy2:
+                y += 1900
+            else:
+                y += 2000
+            return wx.DateTime.FromDMY(int(d), self.monthnames.index(m), y)
 
     # def _GetElements(self, database):
     #     # connect to the database

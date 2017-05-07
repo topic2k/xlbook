@@ -147,7 +147,8 @@ class MainFrame(wx.Frame):
         new_event = self.event_queue.get_nowait()
         if not new_event:
             return
-        wx.PostEvent(self, NewEntryEvent(item=new_event))
+        item = self.device.prepare_for_loglist(new_event)
+        wx.PostEvent(self, NewEntryEvent(item=item))
 
     def check_raw_queue(self):
         if self.raw_queue.empty():

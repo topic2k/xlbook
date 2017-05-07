@@ -6,14 +6,277 @@
 #
 
 import wx
-from ObjectListView import ObjectListView
+from ObjectListView import ObjectListView, BatchedUpdate
+from wx.adv import DP_DROPDOWN, DatePickerCtrl, EVT_DATE_CHANGED
+from wx.lib.masked import TimeCtrl, EVT_TIMEUPDATE
 
+from .. import logger
 from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
 from ..ids import ids
-from .. import logger
 
 # TODO: make MAX_COUNT configurable (respecting os max length)
 MAX_COUNT = 10000  # Maximum number printout_items in list before oldest will be removed
+SECONDS_BETWEEN_UPDATES = 1
+
+class DateTimeFilterPanel(wx.Panel):
+    def __init__(self, parent):
+        super().__init__(
+            parent=parent,
+            id=wx.ID_ANY,
+            name='DateTimeFilterPanel'
+        )
+        self.chk_date_filter = wx.CheckBox(
+            parent=self,
+            id=ids.ID_FILTER_DATE,
+            label='  do_filter Datum vom',
+            name='EnableDateFilter'
+        )
+        self.chk_time_filter = wx.CheckBox(
+            parent=self,
+            id=ids.ID_FILTER_TIME,
+            label='  in der Zeit zwischen',
+            name='EnableTimeFilter'
+        )
+        self.filter_date_from = DatePickerCtrl(
+            parent=self,
+            id=ids.ID_FILTER_DATE_FROM,
+            style=DP_DROPDOWN,
+            name='filter_date_from'
+        )
+        self.filter_date_to = DatePickerCtrl(
+            parent=self,
+            id=ids.ID_FILTER_DATE_TO,
+            style=DP_DROPDOWN,
+            name='FilterDateTo'
+        )
+        self.filter_time_from = TimeCtrl(
+            parent=self,
+            id=ids.ID_FILTER_TIME_FROM,
+            name='FilterTimeFrom',
+            fmt24hr=True,
+            displaySeconds=True
+        )
+        self.filter_time_to = TimeCtrl(
+            parent=self,
+            id=ids.ID_FILTER_TIME_TO,
+            name='FilterTimeTo',
+            fmt24hr=True,
+            displaySeconds=True
+        )
+        h = self.filter_time_from.GetSize().height
+        self.spinFrom = wx.SpinButton(
+            parent=self,
+            id=wx.ID_ANY,
+            style=wx.SP_VERTICAL,
+            size=(-1, h)
+        )
+        h = self.filter_time_to.GetSize().height
+        self.spinTo = wx.SpinButton(
+            parent=self,
+            id=wx.ID_ANY,
+            style=wx.SP_VERTICAL,
+            size=(-1, h)
+        )
+        self.filter_time_from.BindSpinButton(self.spinFrom)
+        self.filter_time_to.BindSpinButton(self.spinTo)
+        to_date_txt = wx.StaticText(self, wx.ID_ANY, 'bis')
+        to_time_txt = wx.StaticText(self, wx.ID_ANY, 'und')
+
+        today = wx.DateTime().Today()
+        self.filter_date_from.SetValue(today - wx.DateSpan(weeks=1))
+        self.filter_date_to.SetValue(today)
+        self.filter_time_from.SetValue('00:00:00')
+        self.filter_time_to.SetValue('23:59:59')
+
+        self.filter_date_from.Disable()
+        self.filter_date_to.Disable()
+        self.filter_time_from.Disable()
+        self.filter_time_to.Disable()
+
+        szr_filter = wx.BoxSizer(wx.HORIZONTAL)
+        szr_filter.AddMany((
+            (wx.Size(10, 0)),
+            (self.chk_date_filter, 0, wx.ALIGN_CENTER_VERTICAL),
+            (self.filter_date_from, 0, wx.ALIGN_CENTER_VERTICAL),
+            (wx.Size(10, 0)),
+            (to_date_txt, 0, wx.ALIGN_CENTER_VERTICAL),
+            (wx.Size(10, 0)),
+            (self.filter_date_to, 0, wx.ALIGN_CENTER_VERTICAL),
+            (wx.Size(40, 0)),
+            (self.chk_time_filter, 0, wx.ALIGN_CENTER_VERTICAL),
+            (self.filter_time_from, 0, wx.ALIGN_CENTER_VERTICAL),
+            (self.spinFrom, 0, wx.ALIGN_CENTER_VERTICAL),
+            (wx.Size(10, 0)),
+            (to_time_txt, 0, wx.ALIGN_CENTER_VERTICAL),
+            (wx.Size(10, 0)),
+            (self.filter_time_to, 0, wx.ALIGN_CENTER_VERTICAL),
+            (self.spinTo, 0, wx.ALIGN_CENTER_VERTICAL),
+        ))
+
+        self.SetSizer(szr_filter)
+        self.chk_date_filter.Bind(wx.EVT_CHECKBOX, self.on_date_filter)
+        self.chk_time_filter.Bind(wx.EVT_CHECKBOX, self.on_time_filter)
+
+    def on_date_filter(self, event):
+        event.Skip()
+        self.filter_date_from.Enable(event.IsChecked())
+        self.filter_date_to.Enable(event.IsChecked())
+
+    def on_time_filter(self, event):
+        event.Skip()
+        self.Freeze()
+        self.filter_time_from.Enable(event.IsChecked())
+        self.spinFrom.Enable(event.IsChecked())
+        self.filter_time_to.Enable(event.IsChecked())
+        self.spinTo.Enable(event.IsChecked())
+        self.Thaw()
+
+
+class LoglistPanel(wx.Panel):
+    def __init__(self, parent):
+        super().__init__(parent, id=ids.ID_LOGLIST_PANEL, name='LoglistPanel')
+        self.dt_filter = DateTimeFilterPanel(self)
+        self.loglist = Loglist(self)
+        self.loglist.SetFilter(self.do_filter)
+        # self.loglist = BatchedUpdate(
+        #     loglist,
+        #     SECONDS_BETWEEN_UPDATES
+        # )
+        szr = wx.BoxSizer(wx.VERTICAL)
+        szr.Add(self.dt_filter, 0, wx.ALL | wx.ALIGN_CENTER_HORIZONTAL, 5)
+        szr.Add(self.loglist, 1, wx.EXPAND)
+        self.SetSizer(szr)
+
+        self._filter_list = []
+        self._filter_column = None
+        self._quickfilter = None
+        self._date_from = wx.DateTime()
+        self._date_to = wx.DateTime()
+        self._time_from = wx.DateTime()
+        self._time_to = wx.DateTime()
+        self._filter_date = False
+        self._filter_time = False
+        self.__get_dt_filter_values()
+
+        self.Bind(wx.EVT_CHECKBOX, self.on_date_time_filter_toggle)
+        self.Bind(EVT_DATE_CHANGED, self.on_date_time_filter_toggle)
+        self.Bind(EVT_TIMEUPDATE, self.on_date_time_filter_toggle)
+
+    def update_loglist(self, filter_list):
+        self.loglist.Freeze()
+        self.set_filter_list(filter_list)
+        # self.loglist._filter_column = self.devices.current.loglistEventFilterColumn
+        self.loglist.RepopulateList()
+        self.loglist.Thaw()
+
+    def set_filter_list(self, filter_list):
+        self._filter_list = [i.lower() for i in filter_list]
+
+    def do_filter(self, model_objects):
+        if self._filter_column:
+            filtered = self.__do_event_filter(model_objects)
+        else:
+            filtered = model_objects
+
+        if self._quickfilter:
+            filtered = self.__do_quick_filter(filtered)
+
+        if self._filter_date:
+            if self._date_from.IsValid() and self._date_to.IsValid():
+                filtered = self.__do_date_filter(filtered)
+
+        if self._filter_time:
+            if self._time_from.IsValid() and self._time_to.IsValid():
+                filtered = self.__do_time_filter(filtered)
+
+        return filtered
+
+    def on_date_time_filter_toggle(self, event):
+        event.Skip()
+
+        eid = event.GetId()
+        obj = event.GetEventObject()
+        self.__get_dt_filter_values()
+        self.Freeze()
+        self.loglist.RepopulateList()
+        self.Thaw()
+
+    def __get_dt_filter_values(self):
+        self._filter_date = self.dt_filter.chk_date_filter.IsChecked()
+        self._filter_time = self.dt_filter.chk_time_filter.IsChecked()
+        self._date_from = self.dt_filter.filter_date_from.GetValue()
+        self._date_to = self.dt_filter.filter_date_to.GetValue()
+        self._time_from = self.dt_filter.filter_time_from.GetWxDateTime()
+        self._time_to = self.dt_filter.filter_time_to.GetWxDateTime()
+
+    def __do_event_filter(self, model_objects):
+        loglist = self.loglist
+
+        def _is_in_filterlist(model_object):
+            value = loglist.GetStringValueAt(model_object, self._filter_column)
+            if value.lower() in self._filter_list:
+                return True
+            return False
+
+        return [x for x in model_objects if _is_in_filterlist(x)]
+
+    def __do_quick_filter(self, filtered):
+        loglist = self.loglist
+
+        def _contains_text(model_object, fltr_txt):
+            colum_cnt = loglist.GetColumnCount()
+            for col_nr in range(colum_cnt):
+                # if loglist.IsColumnShown(col_nr):
+                    value = loglist.GetStringValueAt(model_object, col_nr)
+                    if fltr_txt in value.lower():
+                        return True
+            return False
+
+        for filter_text in self._quickfilter:
+            filtered = [item for item in filtered if
+                        _contains_text(item, filter_text.lower())]
+        return filtered
+
+    def __do_date_filter(self, filtered):
+        def _is_between(model_object):
+            if 'Datum' in model_object:
+                return self.is_date_time_between(
+                    model_object['Datum'],
+                    self._date_from,
+                    self._date_to
+                )
+            return False
+        return [item for item in filtered if _is_between(item)]
+
+    def __do_time_filter(self, filtered):
+        def _is_between(model_object):
+            if 'Uhrzeit' in model_object:
+                return self.is_time_between(
+                    model_object['Uhrzeit'],
+                    self._time_from,
+                    self._time_to
+                )
+            return False
+        return [item for item in filtered if _is_between(item)]
+
+    @staticmethod
+    def is_time_between(cmp_t, from_t, to_t):
+        from_dt = wx.DateTime().Today()
+        from_dt.ParseTime(from_t.FormatTime())
+        to_dt = wx.DateTime().Today()
+        to_dt.ParseTime(to_t.FormatTime())
+        cmp_dt = wx.DateTime().Today()
+        cmp_dt.ParseTime(cmp_t.FormatTime())
+        return cmp_dt.IsBetween(from_dt, to_dt)
+
+    @staticmethod
+    def is_date_time_between(cmp_dt, from_dt, to_d):
+        """ only compare date, ignore time """
+        from_dt = wx.DateTime(from_dt)
+        from_dt.ParseTime('00:00:00')
+        to_dt = wx.DateTime(to_d)
+        to_dt.ParseTime('23:59:59')
+        return cmp_dt.IsBetween(from_dt, to_dt)
 
 
 class Loglist(ObjectListView):
@@ -25,6 +288,7 @@ class Loglist(ObjectListView):
             name='Loglist',
             style=wx.LC_REPORT
         )
+        self.parent = parent
         self.dirty = False
         self.toplevel = parent.GetTopLevelParent()
         self.Bind(wx.EVT_IDLE, self.on_idle)
@@ -44,7 +308,7 @@ class Loglist(ObjectListView):
             self.AddObject(event.item)
             if not self.dirty:
                 self.dirty = True
-                wx.PostEvent(self.toplevel, NBPageChanged(page=self))
+                wx.PostEvent(self.toplevel, NBPageChanged(page=self.parent))
 
     def on_idle(self, event):
         event.Skip()

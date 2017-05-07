@@ -42,7 +42,7 @@ class QuickFilterPanel(aui.AuiNotebook):
 
         self.user_filter = UserFilter(self)
         self.device_filter = EventFilter(self)
-        self.AddPage(self.user_filter, 'Eigene Filter')
+        self.AddPage(self.user_filter, 'Eigene do_filter')
         self.AddPage(self.device_filter, 'Ereignisfilter')
 
 

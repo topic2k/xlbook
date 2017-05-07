@@ -148,7 +148,7 @@ class DeviceBase(CommonBase):
             ),
         ]
 
-        # Filter für Ereignis-Liste
+        # do_filter für Ereignis-Liste
         # self.loglistEventFilterColumn = 0
         self.loglist_filter = []
 
@@ -253,9 +253,19 @@ class DeviceBase(CommonBase):
 
     @logger.log_it
     def open_log(self, logfile):
-        fh = open(logfile, 'rt', encoding='utf8', buffering=1)
-        bffr = fh.readlines()
-        fh.close()
+        bffr = None
+        for cp in ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16'):
+            try:
+                fh = open(logfile, 'rt', encoding=cp, buffering=1)
+                bffr = fh.readlines()
+                fh.close()
+            except (UnicodeError, UnicodeDecodeError):
+                continue
+            else:
+                break
+        if not bffr:
+            self.show_error()
+            return
 
         for line in bffr:
             buf = self.remove_control_chars(line)
@@ -263,13 +273,7 @@ class DeviceBase(CommonBase):
             self.raw_queue.put_nowait(buf.encode(self.codepage))
 
         # buf = ''
-        # for cp in ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16'):
-        #     try:
         #         buf = buffer.decode(cp) #.encode(self.codepage)
-        #     except (UnicodeError, UnicodeDecodeError):
-        #         continue
-        #     else:
-        #         break
         # self.serial_queue.put_nowait(buf)
         # self.raw_queue.put_nowait(buf)
 
@@ -519,6 +523,10 @@ class DeviceBase(CommonBase):
 
     def get_options_panel(self, parent):
         return self.options_panel(parent)
+
+    @staticmethod
+    def prepare_for_loglist(item):
+        return item
 
 
 class OptionsPanel(wx.Panel):

@@ -45,9 +45,9 @@ class Devices(dict):
             return self.get(item)
         return self.get(list(self.keys())[item])
 
-    # def __getattr__(self, item):
-    #     return getattr(self.current, item)
-    #
+    def __getattr__(self, item):
+        return getattr(self.current, item)
+
     def get_parser(self):
             return self.current.parser
 
