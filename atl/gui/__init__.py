@@ -350,7 +350,8 @@ class MainFrame(wx.Frame):
         dev = self.device
         dev.activate(device)
         self.loglist.SetColumns(dev.get_columns())
-        self.event_filter.SetChoices(dev.event_list)
+        self.event_filter.SetChoices(device.event_list)
+        self.event_filter.SetChecked(device.event_filter)
         self.parser_proc_cmd.send(('set_device', dev.get_parser()))
         self.serial_proc_cmd.send('get_status')
 

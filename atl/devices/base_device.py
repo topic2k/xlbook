@@ -150,24 +150,24 @@ class DeviceBase(CommonBase):
             ),
         ]
 
-        # do_filter für Ereignis-Liste
-        # self.loglistEventFilterColumn = 0
-        self.loglist_filter = []
-
-        self._post_init()
+        self._post_init_1()
         self.post_init()
+        self._post_init_2()
 
     @logger.log_it
     def post_init(self):
         pass
 
     @logger.log_it
-    def _post_init(self):
+    def _post_init_1(self):
         pass
-        # self.columnList = [col.title for col in self.columns]
-        # self.event_list = [v[0] for v in self.events.values()]
-        # self.eventList.sort()
-        # self.loglistFilter = self.eventList[:]
+
+    @logger.log_it
+    def _post_init_2(self):
+        # Filter für Ereignis-Liste
+        # TODO: load event_filter from config file
+        # else:
+        self.event_filter = self.event_list.copy()
 
     @logger.log_it
     def disable(self):

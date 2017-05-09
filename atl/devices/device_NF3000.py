@@ -1050,7 +1050,9 @@ class Device(DeviceBase):
         self.parser = Parser
 
         # Daten die aus dem Ereignisspeicher ausgelesen werden können
+        # TODO: default Zuordnungen
         self.extra_info_items = collections.OrderedDict({
+            # Spaltenkey: Bezeichnung
             'Typ': 'Meldertyp',
             'EMText': 'Meldertext',
             'MGText': 'Meldergruppentext',
@@ -1061,7 +1063,8 @@ class Device(DeviceBase):
 
         # self.loglistEventFilterColumn = 4
 
-        # self.serviceFilter = [
+        # TODO: default_service_filter
+        # self.default_service_filter = [
         #     'FEUER abgeschalteter Melder',
         #     'FEUER',
         #     'Test-Feuer',
@@ -1069,12 +1072,6 @@ class Device(DeviceBase):
         #     'Voralarm abgeschalteter Melder',
         #     'VORALARM',
         # ]
-
-        # self.addinfo = {
-        #     '%': '',
-        #     'X': 'Keine Antwort vom Element',
-        #     'A': 'Element ist abgeschaltet'
-        # }
 
         self.event_list = [v[0] for v in DEVICE_EVENTS.values()]
         self.event_list.sort()  # TODO: sortierung ÖÄÜ anpassen (Natürliche Sortierung?)
