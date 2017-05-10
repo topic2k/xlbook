@@ -145,7 +145,7 @@ class ItemsPage(BasePage):
         super().__init__(parent)
 
         self.devices = devices
-        self.selections = {dev: devices[dev].loglist_filter for dev in devices}
+        self.selections = {dev: devices[dev].event_filter for dev in devices}
         self.device = str(devices.current)
 
         devs = list(devices.keys())
