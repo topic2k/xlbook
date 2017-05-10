@@ -1,1 +1,1 @@
-pyinstaller ATLogger-32-onedir.spec
+pyinstaller --clean ATLogger-32-onedir.spec

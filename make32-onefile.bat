@@ -1,1 +1,1 @@
-pyinstaller --clean --onefile --name ATLogger-32 ATLogger.py
+pyinstaller --clean ATLogger-32-onefile.spec
