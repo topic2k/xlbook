@@ -35,7 +35,7 @@ exe = EXE(
     name='ATLogger-32',
     debug=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
     icon='atl\\images\\Newsfire.ico'
 )
