@@ -29,7 +29,7 @@ class DateTimeFilterPanel(wx.Panel):
         self.chk_date_filter = wx.CheckBox(
             parent=self,
             id=ids.ID_FILTER_DATE,
-            label='  do_filter Datum vom',
+            label='  Filter Datum vom',
             name='EnableDateFilter'
         )
         self.chk_time_filter = wx.CheckBox(

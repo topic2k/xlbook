@@ -123,13 +123,39 @@ def create_pdf(fname, title, content):
 
 class PdfSaver(object):
     @logger.log_it
-    def __init__(self, parent, data_dir):
+    def __init__(self, parent, pdf_dir, status):
         self.parent = parent
         self._content = ''
+        self._is_running = status
         self._last_dt = datetime.datetime.now()  # date of last saving
         self.cache_dir = os.path.join(tempfile.gettempdir(), '.atl-cache')
-        self.pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
+        self.pdf_dir = pdf_dir
+        if status:
+            self.start()
+
+    @logger.log_it
+    def start(self):
+        self._is_running = True
+        self._content = ''
+        self._last_dt = datetime.datetime.now()  # date of last saving
         pub.subscribe(self.save_and_cleanup_when_needed, 'DailyTimer')
+
+    @logger.log_it
+    def stop(self):
+        if self._is_running:
+            self._is_running = False
+            pub.unsubscribe(self.save_and_cleanup_when_needed, 'DailyTimer')
+        self.save_and_cleanup_when_needed()
+
+    @logger.log_it
+    def start_stop(self, status):
+        if self._is_running and not status:
+            self.stop()
+        elif not self._is_running and status:
+            self.start()
+
+    def set_data_dir(self, path):
+        self.pdf_dir = path
 
     def append_text(self, txt):
         self._content += txt

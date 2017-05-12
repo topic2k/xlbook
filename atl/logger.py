@@ -70,7 +70,8 @@ def get_my_representation(value):
 
 def get_func_arg_string(func, args, kwargs):
     classname = ""
-    argnames = inspect.getfullargspec(func)[0]
+    sign = inspect.signature(func)
+    argnames = list(sign.parameters)
     start = 0
     if argnames:
         if argnames[0] == "self":

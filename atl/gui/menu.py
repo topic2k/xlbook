@@ -7,11 +7,13 @@
 
 import sys
 
+import logging
 import wx
 
 from ..cli import cli_args
 from ..ids import ids
 from ..images import get_bitmap
+from .. import logger
 
 
 def get_menubar(parent, aui_mgr):
@@ -328,7 +330,7 @@ def get_menu_view():
 
     item = wx.MenuItem(
         id=ids.ID_QUICKFILTER,
-        text='do_filter für Ereignisse',
+        text='Filter für Ereignisse',
         helpString='Schnellfilter-Panel anzeigen/ausblenden',
         kind=wx.ITEM_CHECK
     )
@@ -364,16 +366,27 @@ def get_menu_tools():
         item='Akkurechner',
         helpString='Akkurechner'
     )
+    submenu = wx.Menu()
+
+    item = wx.MenuItem(
+        id=ids.ID_PDF,
+        text='&PDF erstellen',
+        helpString='Tägliche und monatliche PDF-Logdateien erstellen',
+        kind=wx.ITEM_CHECK
+    )
+    item.Check(cli_args.pdf)
+    # item.SetBitmap(get_bitmap(wx.ART_PDF))
+    mnu.Append(item)
     mnu.AppendSeparator()
     mnu.Append(
         id=ids.ID_CONFIG,
         item='Einstellun&gen',
         helpString='Einstellungen-Dialog öffnen'
     )
-    # if logger.LOGLEVEL in (logging.DEBUG, logging.INFO):
-    #     mnu.AppendSeparator()
-    #     mnu.Append(ids.ID_PYCRUST, 'PyCrust', 'Python Shell')
-    #     mnu.Append(ids.WIT, 'WidgetInspectionTool', 'Baumstruktur der GUI')
+    if logger.LOGLEVEL in (logging.DEBUG, logging.INFO):
+        mnu.AppendSeparator()
+        mnu.Append(ids.ID_PYCRUST, 'Py&Crust', 'Python Shell')
+        mnu.Append(ids.ID_WIT, '&WidgetInspectionTool', 'Baumstruktur der GUI')
     return mnu
 
 

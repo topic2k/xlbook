@@ -109,11 +109,12 @@ def create_toolbar_device(parent, aui_mgr):
 
     dev_select = wx.Choice(
         parent=tb,
+        id=ids.ID_DEVICE,
         name='Toolbar_Device_Selection',
-        choices=list(parent.device.keys())
+        # choices=list(parent.devices.keys())
     )
-    dev_select.SetSelection(0)
-    dev_select.SetInitialSize(dev_select.GetEffectiveMinSize())
+    # dev_select.SetSelection(0)
+    # dev_select.SetInitialSize(dev_select.GetEffectiveMinSize())
 
     tb.AddControl(control=dev_select, label='Anlagentyp')
     tb.AddCheckTool(

@@ -17,8 +17,8 @@ from wx import ID_HIGHEST
 
 __all__ = [
     'DLG_ABOUT',
-    'DLG_PRINTOUT',
     'DLG_LINK_COLUMNS',
+    'DLG_PRINTOUT',
     'DLG_SINGLECHOICE',
     'ID_ABOUT',
     'ID_ACCUCALC',
@@ -37,6 +37,7 @@ __all__ = [
     'ID_CLOSE_SERVICE',
     'ID_COLOURIZE_MG',
     'ID_CONFIG',
+    'ID_DEVICE',
     'ID_EMAIL',
     'ID_FILL_SERVICE',
     'ID_FILTER_DATE',
@@ -62,6 +63,7 @@ __all__ = [
     'ID_NEW_SHEET_DEVICE',
     'ID_OPEN_LOG',
     'ID_OPEN_SERVICE',
+    'ID_PDF',
     'ID_PYCRUST',
     'ID_QUICKFILTER',
     'ID_QUICKFILTER_DEV',

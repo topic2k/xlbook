@@ -107,11 +107,14 @@ class ConfigDialog(wx.Dialog):
         self.SetSize((650, 460))
         self.CenterOnParent()
 
-    def get_serial_config(self):
-        return self.page_comport.serialConfig.get_serial_config()
-
     def get_filter_items(self):
         return self.page_loglist.get_selection()
+
+    def get_config(self):
+        return dict(
+            serial=self.page_comport.serialConfig.get_serial_config(),
+            pdf=self,
+        )
 
 
 class BasePage(wx.Panel):
@@ -212,28 +215,31 @@ class GeneralPage(BasePage):
 
         self.infotext.SetValue('Ein paar allgemeine Einstellungen.')
 
+        box = wx.StaticBox(self, wx.ID_ANY, label='Ordner für PDF-Dateien')
+        box_pdf = wx.StaticBoxSizer(box, wx.VERTICAL)
         self.create_pdf = wx.CheckBox(
-            parent=self,
+            parent=box,
             label='Ereignisspeicher automatisch als PDF sichern '
                   '(tägliche und monatliche Sicherung)'
         )
-        self.pdf_dir = wx.DirPickerCtrl(self)
-        box = wx.StaticBox(self, wx.ID_ANY, label='Ordner für PDF-Dateien')
-        box_pdf = wx.StaticBoxSizer(box, wx.VERTICAL)
+        self.pdf_dir = wx.DirPickerCtrl(box)
+        box_pdf.Add(self.create_pdf, 0, wx.ALL, 5)
         box_pdf.Add(self.pdf_dir, 1, wx.EXPAND)
 
         # box = wx.StaticBox(self, wx.ID_ANY, label='Updates')
         # update_box = wx.StaticBoxSizer(box, wx.VERTICAL)
-        # self.check_update = wx.CheckBox(self, wx.ID_ANY,
-        #                                 u'Bei Programmstart auf neue Version prüfen.',
-        #                                 style=wx.CHK_2STATE,
-        #                                 name='CheckForUpdate')
+        # self.check_update = wx.CheckBox(
+        #     self, wx.ID_ANY,
+        #     u'Bei Programmstart auf neue Version prüfen.',
+        #     style=wx.CHK_2STATE,
+        #     name='CheckForUpdate')
         # self.check_update.SetValue(updateCheck)
         # txt = wx.StaticText(self, wx.ID_ANY, u'Abstand der Prüfung in Tagen:')
-        # self.intervall = wx.SpinCtrl(self, wx.ID_ANY, min=1, max=999,
-        #                              initial=updateIntervall,
-        #                              name='UpdateIntervall',
-        #                              style=wx.SP_ARROW_KEYS | wx.SP_WRAP)
+        # self.intervall = wx.SpinCtrl(
+        #     self, wx.ID_ANY, min=1, max=999,
+        #     initial=updateIntervall,
+        #     name='UpdateIntervall',
+        #     style=wx.SP_ARROW_KEYS | wx.SP_WRAP)
         # update_box.add(self.check_update, 0, wx.ALL, 5)
         # update_box.add(txt, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
         # update_box.add(self.intervall, 0, wx.ALL, 5)
@@ -262,7 +268,6 @@ class GeneralPage(BasePage):
         #
         # _config.SetPath('/')
         #
-        self.prefsarea.Add(self.create_pdf, 0, wx.ALL, 5)
         self.prefsarea.Add(box_pdf, 0, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.add(update_box, 0, wx.ALL, 5)
         # self.prefsarea.add(dialogs_box, 1, wx.ALL | wx.EXPAND, 5)
