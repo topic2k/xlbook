@@ -1421,7 +1421,6 @@ class Device(DeviceBase):
 
         xlgrid = self.toplevel.FindWindowById(ids.ID_XLBOOK)
         if not xlgrid.IsLoaded():
-            self.app_cfg.SetPath('/')
             xlgrid.new_service_file(
                 os.path.join(get_data_dir(), 'Template.xls')
             )

@@ -12,11 +12,11 @@ from wx.adv import HyperlinkCtrl
 from wx.lib.agw.infobar import AutoWrapStaticText
 from wx.lib.scrolledpanel import ScrolledPanel
 
+from ..utils import get_data_dir
 from ..ids import ids
 from ..images import get_logo
 from ..metadata import __app__, __author__, __copyright_year__, \
     __vendor_full__, __version__
-from ..utils import get_config_dir
 
 
 licences = {
@@ -94,7 +94,7 @@ class AboutDialog(wx.Dialog):
         )
         self.SetSizeHints((650, 600), wx.DefaultSize)
 
-        datadir = get_config_dir()
+        datadir = get_data_dir()
         cfg_layout = os.path.join(datadir, 'Layout.cfg')
         cfg_name = u'%s.cfg' % __app__
         cfg_prefs = os.path.join(datadir, cfg_name)
@@ -351,7 +351,8 @@ class BaseDialog(wx.Dialog):
         caption='Base Dialog',
         pos=wx.DefaultPosition,
         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
-        name='BaseDialog'
+        name='BaseDialog',
+        config=None
     ):
         super().__init__(
             parent=parent,
@@ -362,6 +363,7 @@ class BaseDialog(wx.Dialog):
             pos=pos
         )
         self.btn_check = None
+        self.config = config
         self.dlgsizer = wx.BoxSizer(wx.VERTICAL)
         self.contentsizer = wx.BoxSizer(wx.HORIZONTAL)
         wx.CallAfter(self.CenterOnParent)
@@ -396,28 +398,19 @@ class BaseDialog(wx.Dialog):
 
     def read_show_again_from_config(self):
         # Konfiguration für Dialoge laden
-        config = wx.GetApp().app_cfg
-        config.SetPath(
-            '/Dialoge/%s' % self.GetName()
-            # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
-        )
-        show_again = config.ReadBool('ShowAgain', True)
-        rc = config.ReadInt('ReturnCode', wx.ID_CANCEL)
-        config.SetPath('/')
+        pth = '/Dialoge/%s' % self.GetName()
+        # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
+        show_again = self.config.read_ool('ShowAgain', True, pth)
+        rc = self.config.read_int('ReturnCode', wx.ID_CANCEL, pth)
         return show_again, rc
 
     def save_show_again_value(self, rc):
         if rc in (wx.ID_YES, wx.ID_NO, wx.ID_OK):
             show_again = not self.btn_check.GetValue()
-            config = wx.GetApp().app_cfg
-            config.SetPath(
-                '/Dialoge/%s' % self.GetName()
-                # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
-            )
-            config.WriteBool('ShowAgain', show_again)
-            config.WriteInt('ReturnCode', rc)
-            config.SetPath('/')
-            config.Flush()
+            pth = '/Dialoge/%s' % self.GetName()
+            # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
+            self.config.write_bool('ShowAgain', show_again, pth)
+            self.config.write_int('ReturnCode', rc, pth)
 
     def create_std_button_sizer(self):
         stdbtnbox = wx.BoxSizer(wx.HORIZONTAL)

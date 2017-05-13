@@ -13,8 +13,9 @@ if __name__ == '__main__':
     import multiprocessing
     multiprocessing.freeze_support()
 
-    from atl import ATLogger, MainFrame
+    from atl import ATLogger
     app = ATLogger()
+    from atl import MainFrame
     win = MainFrame()
     win.Show()
     app.MainLoop()

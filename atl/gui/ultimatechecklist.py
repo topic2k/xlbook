@@ -171,6 +171,8 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
     def SetChoices(self, choices):
         self.Freeze()
+        self.Unbind(wx.EVT_IDLE, handler=self._update_header)
+        wx.Yield()
         self.DeleteAllItems()
         col = self.GetColumn(0)
         col.Check(False)
@@ -179,6 +181,7 @@ class UltimateChecklist(ULC.UltimateListCtrl):
         for choice in choices:
             self.AddChoice(choice)
         self.Thaw()
+        self.Bind(wx.EVT_IDLE, self._update_header)
 
     def AddChoice(self, choice, checked=False, item_data=None):
         idx = self.GetItemCount()
@@ -225,11 +228,13 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
     def SetChecked(self, checked):
         self.Freeze()
+        self.Unbind(wx.EVT_IDLE, handler=self._update_header)
         for idx in range(self.GetItemCount()):
             item = self.GetItem(idx)
             val = item.GetText() in checked
             self.CheckItem(item, val)
         self.Thaw()
+        self.Bind(wx.EVT_IDLE, self._update_header)
 
     def SetDefaultSize(self):
         # My simple way to set a default size for the ULC

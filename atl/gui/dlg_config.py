@@ -111,10 +111,8 @@ class ConfigDialog(wx.Dialog):
         return self.page_loglist.get_selection()
 
     def get_config(self):
-        return dict(
-            serial=self.page_comport.serialConfig.get_serial_config(),
-            pdf=self,
-        )
+        config.update(self.page_general.get_config())
+        config.update(serial=self.page_comport.serialConfig.get_config())
 
 
 class BasePage(wx.Panel):
@@ -274,20 +272,25 @@ class GeneralPage(BasePage):
         # self.prefsarea.AddStretchSpacer()
         # self.do_layout()
 
-    def GetSettings(self):
-        _config = wx.GetApp()._config
-        for idx in range(self.checklist.GetItemCount()):
-            showAgain = self.checklist.IsItemChecked(idx)
-            dlg = self.checklist.GetItemPyData(idx)
-            _config.SetPath(
-                '/Dialoge/%s' % ids.dialogConfigs[dlg]['ConfigPath'])
-            _config.WriteBool("ShowAgain", showAgain)
+    def get_config(self):
+        return dict(
+            create_pdf=self.create_pdf.IsChecked(),
+            pdf_dir=self.pdf_dir.GetPath(),
+        )
 
-        _config.SetPath('/Update')
-        _config.WriteInt("Intervall", self.intervall.GetValue())
-        _config.WriteBool("CheckForUpdate", self.check_update.IsChecked())
-        _config.SetPath('/')
-        _config.Flush()
+        # _config = wx.GetApp()._config
+        # for idx in range(self.checklist.GetItemCount()):
+        #     showAgain = self.checklist.IsItemChecked(idx)
+        #     dlg = self.checklist.GetItemPyData(idx)
+        #     _config.SetPath(
+        #         '/Dialoge/%s' % ids.dialogConfigs[dlg]['ConfigPath'])
+        #     _config.WriteBool("ShowAgain", showAgain)
+
+        # _config.SetPath('/Update')
+        # _config.WriteInt("Intervall", self.intervall.GetValue())
+        # _config.WriteBool("CheckForUpdate", self.check_update.IsChecked())
+        # _config.SetPath('/')
+        # _config.Flush()
 
 
 class SerialConfig(wx.Panel):
@@ -378,7 +381,7 @@ class SerialConfig(wx.Panel):
         else:
             pg_property.SetChoiceSelection(0)
 
-    def get_serial_config(self):
+    def get_config(self):
         return dict(
             port=self.pg_port.GetValueAsString(),
             baudrate=self.pg_baud.GetValue(),

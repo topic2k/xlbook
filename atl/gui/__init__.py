@@ -14,6 +14,7 @@ import wx
 from pubsub import pub
 from wx.lib.agw import aui
 
+from ..utils import get_data_dir
 from .dialogs import AboutDialog
 from .dlg_config import ConfigDialog
 from .mainbook import create_notebook
@@ -25,12 +26,15 @@ from .. import logger
 from ..atlevents import ComportStatusEvent, NewEntryEvent
 from ..cli import cli_args
 from ..comport import SerialProcess
+print("import device")
 from ..devices import Devices
 from ..ids import ids
 from ..metadata import __app__, __copyright__, __version__
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
-from ..utils import get_config_dir
+# from ..utils import get_config_dir
+from ..config import Config
+
 
 # ----------------------------------------------------------------------------
 # The following code is needed for pyinstaller --onefile
@@ -76,9 +80,9 @@ class MainFrame(wx.Frame):
             title=f"{__app__} {__version__} {__copyright__}",
             size=(1024, 768)
         )
-        self.app_cfg = None
         self.aui_mgr = None
         self.cfgdlg = None
+        self.config = None
         self.dailyTimer = None
         self.devices = None
         self.event_queue = None
@@ -98,7 +102,6 @@ class MainFrame(wx.Frame):
         self.logctrl = self.FindWindowById(ids.ID_LOGCTRL)
         self.loglist = self.FindWindowById(ids.ID_LOGLIST)
         self.user_filter = self.FindWindowById(ids.ID_QUICKFILTER_USR)
-        self.bindings()
 
         wx.CallAfter(self.post_init)
 
@@ -117,13 +120,12 @@ class MainFrame(wx.Frame):
         self.serial_proc = SerialProcess(raw_queue, serial_queue, serial_cmd)
         self.serial_proc.start()
 
-        cfg = self.app_cfg = wx.GetApp().app_cfg
-
+        self.config = Config()
         serialcfg = self.load_serial_config()
         self.serial_proc_cmd.send(('set_config', serialcfg))
 
-        self.devices = Devices(self, raw_queue, serial_queue, cmd_parser, cfg)
-        last_device = cfg.Read('LastDevice', str(self.devices[0]))
+        self.devices = Devices(self, raw_queue, serial_queue, cmd_parser)
+        last_device = self.config.read('LastDevice', str(self.devices[0]))
         self.set_device(self.devices[last_device])
         dev_chc = self.FindWindowById(ids.ID_DEVICE)
         dev_chc.Set(list(self.devices.keys()))
@@ -131,11 +133,11 @@ class MainFrame(wx.Frame):
         dev_chc.SetInitialSize(dev_chc.GetEffectiveMinSize())
         self.aui_mgr.Update()
 
-        data_dir = get_config_dir()
+        data_dir = get_data_dir()
         def_pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
-        cfg.SetPath('/')
-        pdf_dir = cfg.Read('PdfDir', def_pdf_dir)
+        pdf_dir = self.config.read('PdfDir', def_pdf_dir)
         self.pdfsaver = PdfSaver(self, pdf_dir, cli_args.pdf)
+        self.bindings()
         wx.CallAfter(self.init_timer)
 
     def main(self, event):
@@ -301,7 +303,7 @@ class MainFrame(wx.Frame):
 
         self.SetStatusBar(CustomStatusBar(self))
         create_pane_quickfilter(self, aui_mgr)
-        create_notebook(self, aui_mgr)
+        create_notebook(self, aui_mgr, self.config)
         create_toolbars(self, aui_mgr)
         aui_mgr.Update()
 
@@ -343,31 +345,29 @@ class MainFrame(wx.Frame):
             self.serial_proc_cmd.send(('set_config', new_serialcfg))
             self.save_serial_config(new_serialcfg)
 
-
     @logger.log_it
     def load_serial_config(self):
-        self.app_cfg.SetPath('/Serial-Settings')
+        config = self.config
         serialcfg = dict(
-            port=self.app_cfg.Read('port', 'COM1'),
-            baudrate=self.app_cfg.ReadInt('baudrate', 9600),
-            bytesize=self.app_cfg.ReadInt('bytesize', 8),
-            stopbits=self.app_cfg.ReadFloat('stopbits', 1),
-            parity=self.app_cfg.Read('parity', 'N'),
-            rtscts=self.app_cfg.ReadBool('rtscts', False),
-            xonxoff=self.app_cfg.ReadBool('xonxoff', False)
+            port=config.read('port', 'COM1', '/Serial-Settings'),
+            baudrate=config.read_int('baudrate', 9600, '/Serial-Settings'),
+            bytesize=config.read_int('bytesize', 8, '/Serial-Settings'),
+            stopbits=config.read_float('stopbits', 1, '/Serial-Settings'),
+            parity=config.read('parity', 'N', '/Serial-Settings'),
+            rtscts=config.read_bool('rtscts', False, '/Serial-Settings'),
+            xonxoff=config.read_bool('xonxoff', False, '/Serial-Settings')
         )
         return serialcfg
 
     def save_serial_config(self, serialcfg):
-        self.app_cfg.SetPath('/Serial-Settings')
-        self.app_cfg.Write('port', serialcfg['port']),
-        self.app_cfg.WriteInt('baudrate', serialcfg['baudrate'])
-        self.app_cfg.WriteInt('bytesize', serialcfg['bytesize'])
-        self.app_cfg.WriteFloat('stopbits', serialcfg['stopbits'])
-        self.app_cfg.Write('parity', serialcfg['parity'])
-        self.app_cfg.WriteBool('rtscts', serialcfg['rtscts'])
-        self.app_cfg.WriteBool('xonxoff', serialcfg['xonxoff'])
-        self.app_cfg.Flush()
+        config = self.config
+        config.write('port', serialcfg['port'], '/Serial-Settings'),
+        config.write_int('baudrate', serialcfg['baudrate'], '/Serial-Settings')
+        config.write_int('bytesize', serialcfg['bytesize'], '/Serial-Settings')
+        config.write_float('stopbits', serialcfg['stopbits'], '/Serial-Settings')
+        config.write('parity', serialcfg['parity'], '/Serial-Settings')
+        config.write_bool('rtscts', serialcfg['rtscts'], '/Serial-Settings')
+        config.write_bool('xonxoff', serialcfg['xonxoff'], '/Serial-Settings')
 
     @logger.log_it
     def set_device(self, device):
@@ -378,9 +378,7 @@ class MainFrame(wx.Frame):
         self.event_filter.SetChecked(device.event_filter)
         self.parser_proc_cmd.send(('set_device', dev.get_parser()))
         self.serial_proc_cmd.send('get_status')
-        self.app_cfg.SetPath('/')
-        self.app_cfg.Write('LastDevice', str(self.devices))
-        self.app_cfg.Flush()
+        self.config.write('LastDevice', str(device))
 
     @logger.log_it
     def on_save_log_as(self, event):
@@ -396,16 +394,13 @@ class MainFrame(wx.Frame):
         fname = dlg.GetFilename()  # only filename
         pth = dlg.GetPath()  # fname with path
         dlg.Destroy()
-        self.app_cfg.SetPath('/')
-        self.app_cfg.Write('LastLogfile', pth)
-        self.app_cfg.Flush()
+        self.config.write('LastLogfile', pth)
         wx.CallAfter(self.logctrl.save, pth)
 
     @logger.log_it
     def on_save_log(self, event):
         event.Skip()
-        self.app_cfg.SetPath('/')
-        pth = self.app_cfg.Read('LastLogfile', '')
+        pth = self.config.read('LastLogfile', '')
         if pth:
             wx.CallAfter(self.logctrl.save, pth)
 

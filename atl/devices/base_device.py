@@ -86,10 +86,9 @@ class DeviceBase(CommonBase):
         return 'Base Device'
 
     @logger.log_it
-    def __init__(self, parent, raw_queue, serial_queue, cmd_pipe, app_cfg):
+    def __init__(self, parent, raw_queue, serial_queue, cmd_pipe):
         super().__init__(cmd_pipe)
 
-        self.app_cfg = app_cfg
         self.parent = parent
         self.toplevel = parent.GetTopLevelParent()
         self.raw_queue = raw_queue

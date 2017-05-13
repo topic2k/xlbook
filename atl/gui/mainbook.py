@@ -16,7 +16,7 @@ from ..atlevents import EVT_NB_PAGE_CHANGED, EVT_NB_PAGE_UNCHANGED
 from.xlgrid import BookCtrl
 
 
-def create_notebook(parent, aui_mgr):
+def create_notebook(parent, aui_mgr, config):
     pane_info = (
         aui.AuiPaneInfo()
             .Caption('Notebook')
@@ -25,7 +25,7 @@ def create_notebook(parent, aui_mgr):
             .Floatable(False)
             .Center()
     )
-    notebook = Mainbook(parent)
+    notebook = Mainbook(parent, config)
     aui_mgr.AddPane(
         window=notebook,
         arg1=pane_info,
@@ -34,7 +34,7 @@ def create_notebook(parent, aui_mgr):
 
 class Mainbook(aui.AuiNotebook):
     @logger.log_it
-    def __init__(self, parent):
+    def __init__(self, parent, config):
         super().__init__(
             parent=parent,
             id=wx.ID_ANY,
@@ -53,7 +53,7 @@ class Mainbook(aui.AuiNotebook):
         self.loglist = loglistpanel.loglist
         self.AddPage(LogCtrl(self), 'Ereignisspeicher')
         self.AddPage(loglistpanel, 'Ereignisliste')
-        self.AddPage(BookCtrl(self), 'Service')
+        self.AddPage(BookCtrl(self, config), 'Service')
         self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')
 
     def on_page_changed(self, event):

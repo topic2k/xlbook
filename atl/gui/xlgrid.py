@@ -14,7 +14,6 @@ from .dialogs import SingleChoiceDialog
 from ..ids import ids
 from .. import logger
 
-
 HEADER_REGEX = dict(
     MG=re.compile(r'(?i)(\AM)?(?(1)((elder)?)).?G(?(1)(ruppe)?|(ruppe)+)\Z'),
     EM=re.compile(r'(?i)\A(E)?(?(1)((inzel)?)).?M(?(1)(elder)?|(elder)+)\Z'),
@@ -64,8 +63,9 @@ class XlEmNotFound(Exception):
 
 
 class BookCtrl(xlbook.Book):
-    def __init__(self, parent):
+    def __init__(self, parent, config):
         super().__init__(parent=parent, id=ids.ID_XLBOOK)
+        self.config = config
         self.toplevel = parent.GetTopLevelParent()
         self.toplevel.Bind(wx.EVT_TOOL, self.on_open, id=ids.ID_OPEN_SERVICE)
         self.toplevel.Bind(wx.EVT_TOOL, self.on_close, id=ids.ID_CLOSE_SERVICE)
@@ -107,8 +107,7 @@ class BookCtrl(xlbook.Book):
         self.LoadBook(filename)
         self.Thaw()
         self.toplevel.GetStatusBar().SetStatusText('* <neue Datei>', 2)
-        self.toplevel.app_cfg.Write('ServiceFile', '')
-        self.toplevel.app_cfg.Flush()
+        self.config.write('ServiceFile', '')
 
     @logger.log_it
     def get_headers(self, sheet):
