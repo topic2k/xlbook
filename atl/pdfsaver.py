@@ -126,12 +126,11 @@ class PdfSaver(object):
     def __init__(self, parent, pdf_dir, status):
         self.parent = parent
         self._content = ''
-        self._is_running = status
+        self._is_running = False
         self._last_dt = datetime.datetime.now()  # date of last saving
         self.cache_dir = os.path.join(tempfile.gettempdir(), '.atl-cache')
         self.pdf_dir = pdf_dir
-        if status:
-            self.start()
+        self.start()
 
     @logger.log_it
     def start(self):

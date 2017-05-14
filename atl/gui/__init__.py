@@ -14,7 +14,6 @@ import wx
 from pubsub import pub
 from wx.lib.agw import aui
 
-from ..utils import get_data_dir
 from .dialogs import AboutDialog
 from .dlg_config import ConfigDialog
 from .mainbook import create_notebook
@@ -24,7 +23,6 @@ from .statusbar import CustomStatusBar
 from .toolbar import create_toolbars
 from .. import logger
 from ..atlevents import ComportStatusEvent, NewEntryEvent
-# from ..cli import cli_args
 from ..comport import SerialProcess
 from ..devices import Devices
 from ..ids import ids
@@ -92,6 +90,7 @@ class MainFrame(wx.Frame):
         self.serial_proc_cmd = None
         self.serial_queue = None
         self.serialcfg = None
+        self.tb_tools = None
 
         self.config = Config()
         self.create_gui()
@@ -152,9 +151,10 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
-        self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_PDF)
-        self.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
+        self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
+        self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_TB_PDF)
         self.Bind(wx.EVT_TOOL, self.on_save_log, id=ids.ID_SAVE_LOG)
+        self.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
         self.Bind(
             wx.EVT_MENU,
             self.on_toggle_pane,
@@ -215,7 +215,7 @@ class MainFrame(wx.Frame):
         wx.PostEvent(self, ComportStatusEvent(status=status))
 
     @logger.log_it
-    def on_comport_erro(self,):
+    def on_comport_error(self, ):
         wx.Bell()
         serialcfg = self.load_serial_config()
         dlg = wx.MessageDialog(
@@ -303,7 +303,7 @@ class MainFrame(wx.Frame):
         self.SetStatusBar(CustomStatusBar(self))
         create_pane_quickfilter(self, aui_mgr)
         create_notebook(self, aui_mgr, self.config)
-        create_toolbars(self, aui_mgr)
+        self.tb_tools = create_toolbars(self, aui_mgr, self.config)
         aui_mgr.Update()
 
         self.SetMenuBar(get_menubar(self, aui_mgr, self.config))
@@ -342,8 +342,6 @@ class MainFrame(wx.Frame):
         self.save_serial_config()
 
         self.start_stop_pdf()
-        mn = self.GetMenuBar().FindItemById(ids.ID_PDF)
-        mn.Check(self.config.CreatePdf)
 
     @logger.log_it
     def load_serial_config(self):
@@ -428,3 +426,15 @@ class MainFrame(wx.Frame):
             self.on_timer(self.dailyTimer)
         else:
             self.dailyTimer.Stop()
+
+        mn = self.GetMenuBar().FindItemById(ids.ID_MN_PDF)
+        mn.Check(self.config.CreatePdf)
+
+        tool = self.tb_tools.FindTool(ids.ID_TB_PDF)
+        tool.SetState(
+            [
+                aui.AUI_BUTTON_STATE_NORMAL,
+                aui.AUI_BUTTON_STATE_CHECKED
+            ][self.config.CreatePdf]
+        )
+        self.tb_tools.Refresh()

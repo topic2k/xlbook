@@ -368,7 +368,7 @@ def get_menu_tools(config):
     )
 
     item = wx.MenuItem(
-        id=ids.ID_PDF,
+        id=ids.ID_MN_PDF,
         text='&PDF erstellen',
         helpString='Tägliche und monatliche PDF-Logdateien erstellen',
         kind=wx.ITEM_CHECK

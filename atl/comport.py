@@ -165,7 +165,7 @@ class SerialProcess(multiprocessing.Process):
                 # TODO: beep, info statusbar
                 import sys
                 self.log.info(f'problem opening comport: {sys.exc_info()}')
-                self.cmd_queue.send('on_comport_erro')
+                self.cmd_queue.send('on_comport_error')
                 pass
             self.get_status()
             return
@@ -186,7 +186,7 @@ class SerialProcess(multiprocessing.Process):
         except serial.SerialException:
             import sys
             self.log.error(f'ERROR on comport open: {sys.exc_info()}')
-            self.cmd_queue.send('on_comport_erro')
+            self.cmd_queue.send('on_comport_error')
             self.com = None
         else:
             if not com.isOpen():

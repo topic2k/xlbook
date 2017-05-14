@@ -14,22 +14,24 @@ from .colourchoice import ColourChoice
 from ..atlevents import EVT_COMPORT_STATUS
 from ..ids import ids
 from ..images import get_bitmap
-from ..cli import cli_args
 
 palette = [repr(item) for item in excel_default_palette_b8]
 
 
-def create_toolbars(parent, aui_mgr):
+def create_toolbars(parent, aui_mgr, config):
     create_toolbar_device(parent, aui_mgr)
     create_toolbar_logbook(parent, aui_mgr)
     create_toolbar_service(parent, aui_mgr)
-    create_toolbar_tools(parent, aui_mgr)
-    if not hasattr(sys, 'frozen') and (cli_args.debug or cli_args.verbose):
+    tools = create_toolbar_tools(parent, aui_mgr, config)
+    if (
+        not hasattr(sys, 'frozen')
+        and (config.debug or config.verbose)
+    ):
         create_toolbar_debug(parent, aui_mgr)
     create_toolbar_search(parent, aui_mgr)
     create_toolbar_editxl_font(parent, aui_mgr)
     create_toolbar_editxl_align(parent, aui_mgr)
-
+    return tools
 
 def create_toolbar_debug(parent, aui_mgr):
     tb = aui.AuiToolBar(
@@ -111,10 +113,7 @@ def create_toolbar_device(parent, aui_mgr):
         parent=tb,
         id=ids.ID_DEVICE,
         name='Toolbar_Device_Selection',
-        # choices=list(parent.devices.keys())
     )
-    # dev_select.SetSelection(0)
-    # dev_select.SetInitialSize(dev_select.GetEffectiveMinSize())
 
     tb.AddControl(control=dev_select, label='Anlagentyp')
     tb.AddCheckTool(
@@ -325,13 +324,29 @@ def create_toolbar_search(parent, aui_mgr):
     return tb
 
 
-def create_toolbar_tools(parent, aui_mgr):
+def create_toolbar_tools(parent, aui_mgr, config):
     tb = aui.AuiToolBar(
         parent=parent,
         id=ids.ID_TB_TOOLS,
         agwStyle=aui.AUI_TB_OVERFLOW
     )
     tb.SetName('Toolbar_Tools')
+
+    item = tb.AddCheckTool(
+        tool_id=ids.ID_TB_PDF,
+        label='PDF-Logdatei erstellen',
+        bitmap=get_bitmap('file_extension_pdf.png'),
+        disabled_bitmap=get_bitmap('file_extension_pdf.png'),
+        short_help_string='Tägliche/Monatliche PDF-Datei erstellen.'
+    )
+    item.SetState(
+        [
+            aui.AUI_BUTTON_STATE_NORMAL,
+            aui.AUI_BUTTON_STATE_CHECKED
+        ][config.CreatePdf]
+    )
+    
+    tb.AddSeparator()
 
     ctrl = DatePickerCtrl(
         parent=tb,
