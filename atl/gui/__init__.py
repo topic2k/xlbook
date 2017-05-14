@@ -24,15 +24,13 @@ from .statusbar import CustomStatusBar
 from .toolbar import create_toolbars
 from .. import logger
 from ..atlevents import ComportStatusEvent, NewEntryEvent
-from ..cli import cli_args
+# from ..cli import cli_args
 from ..comport import SerialProcess
-print("import device")
 from ..devices import Devices
 from ..ids import ids
 from ..metadata import __app__, __copyright__, __version__
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
-# from ..utils import get_config_dir
 from ..config import Config
 
 
@@ -82,7 +80,6 @@ class MainFrame(wx.Frame):
         )
         self.aui_mgr = None
         self.cfgdlg = None
-        self.config = None
         self.dailyTimer = None
         self.devices = None
         self.event_queue = None
@@ -96,6 +93,7 @@ class MainFrame(wx.Frame):
         self.serial_queue = None
         self.serialcfg = None
 
+        self.config = Config()
         self.create_gui()
         self.applog = self.FindWindowById(ids.ID_APP_LOG)
         self.event_filter = self.FindWindowById(ids.ID_QUICKFILTER_DEV)
@@ -120,7 +118,6 @@ class MainFrame(wx.Frame):
         self.serial_proc = SerialProcess(raw_queue, serial_queue, serial_cmd)
         self.serial_proc.start()
 
-        self.config = Config()
         serialcfg = self.load_serial_config()
         self.serial_proc_cmd.send(('set_config', serialcfg))
 
@@ -133,10 +130,11 @@ class MainFrame(wx.Frame):
         dev_chc.SetInitialSize(dev_chc.GetEffectiveMinSize())
         self.aui_mgr.Update()
 
-        data_dir = get_data_dir()
-        def_pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
-        pdf_dir = self.config.read('PdfDir', def_pdf_dir)
-        self.pdfsaver = PdfSaver(self, pdf_dir, cli_args.pdf)
+        self.pdfsaver = PdfSaver(
+            self,
+            self.config.PdfDir,
+            self.config.CreatePdf
+        )
         self.bindings()
         wx.CallAfter(self.init_timer)
 
@@ -180,7 +178,7 @@ class MainFrame(wx.Frame):
         if not rcv:
             return
         decoded = self.devices.decode_text(rcv)
-        if cli_args.pdf:
+        if self.config.CreatePdf:
             self.pdfsaver.append_text(decoded)
         self.logctrl.append_text(decoded)
 
@@ -264,7 +262,7 @@ class MainFrame(wx.Frame):
         # call the timer method on each timer event...
         self.Bind(wx.EVT_TIMER, self.on_timer, id=ids.ID_SAVE_TIMER)
         # and on start of the app.
-        if cli_args.pdf:
+        if self.config.CreatePdf:
             self.on_timer(self.dailyTimer)
 
     @logger.log_it
@@ -278,15 +276,16 @@ class MainFrame(wx.Frame):
         #     return
         if isinstance(event, wx.TimerEvent):
             pub.sendMessage('DailyTimer')
-        span = (
-            # alle x Sekunden
-            # wx.TimeSpan().Seconds(5)
-
+        if hasattr(sys, 'frozen'):
             # Täglich um 00:00 Uhr
-            wx.DateTime().Today()
-            + wx.DateSpan(days=1)
-            - wx.DateTime().Now()
-        )
+            span = (
+                wx.DateTime().Today()
+                + wx.DateSpan(days=1)
+                - wx.DateTime().Now()
+            )
+        else:
+            # zum Testen. Alle 10 Sekunden
+            span = wx.TimeSpan().Seconds(10)
         self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
     @logger.log_it
@@ -307,7 +306,7 @@ class MainFrame(wx.Frame):
         create_toolbars(self, aui_mgr)
         aui_mgr.Update()
 
-        self.SetMenuBar(get_menubar(self, aui_mgr))
+        self.SetMenuBar(get_menubar(self, aui_mgr, self.config))
 
     @logger.log_it
     def on_app_message(self, msg):
@@ -321,7 +320,7 @@ class MainFrame(wx.Frame):
             wx.CallAfter(self.cfgdlg.SetFocus)
             return
         serialcfg = self.load_serial_config()
-        self.cfgdlg = ConfigDialog(self, serialcfg, self.devices)
+        self.cfgdlg = ConfigDialog(self, self.config, serialcfg, self.devices)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
         self.cfgdlg.Show()
@@ -336,14 +335,15 @@ class MainFrame(wx.Frame):
 
     @logger.log_it
     def on_config_ok(self, event):
-        config = self.cfgdlg.get_config()
+        self.cfgdlg.get_config()
         self.on_config_close(event)
 
-        new_serialcfg = config["serial"]
-        old_serialcfg = self.load_serial_config()
-        if new_serialcfg != old_serialcfg:
-            self.serial_proc_cmd.send(('set_config', new_serialcfg))
-            self.save_serial_config(new_serialcfg)
+        self.serial_proc_cmd.send(('set_config', self.config["serial"]))
+        self.save_serial_config()
+
+        self.start_stop_pdf()
+        mn = self.GetMenuBar().FindItemById(ids.ID_PDF)
+        mn.Check(self.config.CreatePdf)
 
     @logger.log_it
     def load_serial_config(self):
@@ -359,8 +359,9 @@ class MainFrame(wx.Frame):
         )
         return serialcfg
 
-    def save_serial_config(self, serialcfg):
+    def save_serial_config(self):
         config = self.config
+        serialcfg = config['serial']
         config.write('port', serialcfg['port'], '/Serial-Settings'),
         config.write_int('baudrate', serialcfg['baudrate'], '/Serial-Settings')
         config.write_int('bytesize', serialcfg['bytesize'], '/Serial-Settings')
@@ -418,9 +419,12 @@ class MainFrame(wx.Frame):
 
     def on_pdf(self, event):
         event.Skip()
-        cli_args.pdf = event.IsChecked()
-        self.pdfsaver.start_stop(cli_args.pdf)
-        if cli_args.pdf:
+        self.config.CreatePdf = event.IsChecked()
+        self.start_stop_pdf()
+
+    def start_stop_pdf(self):
+        self.pdfsaver.start_stop(self.config.CreatePdf)
+        if self.config.CreatePdf:
             self.on_timer(self.dailyTimer)
         else:
             self.dailyTimer.Stop()

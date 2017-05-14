@@ -18,10 +18,11 @@ from .itemspicker import (
     ItemsPicker,
 )
 from .. import logger
+from ..utils import get_data_dir
 
 
 class ConfigDialog(wx.Dialog):
-    def __init__(self, parent, serialcfg, devices):
+    def __init__(self, parent, config, serialcfg, devices):
         super().__init__(
             parent=parent,
             id=wx.ID_ANY,
@@ -29,6 +30,7 @@ class ConfigDialog(wx.Dialog):
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
             name='ConfigDialog',
         )
+        self.config = config
         self.device = devices
 
         self.book = book = labelbook.LabelBook(
@@ -41,7 +43,7 @@ class ConfigDialog(wx.Dialog):
             | labelbook.INB_USE_PIN_BUTTON,
             name='PrefsBook'
         )
-        self.page_general = GeneralPage(book)
+        self.page_general = GeneralPage(book, config)
         book.AddPage(
             page=self.page_general,
             text='Allgemein',
@@ -111,8 +113,8 @@ class ConfigDialog(wx.Dialog):
         return self.page_loglist.get_selection()
 
     def get_config(self):
-        config.update(self.page_general.get_config())
-        config.update(serial=self.page_comport.serialConfig.get_config())
+        self.config.update(self.page_general.get_config())
+        self.config.update(serial=self.page_comport.get_config())
 
 
 class BasePage(wx.Panel):
@@ -201,9 +203,12 @@ class ComPortPage(BasePage):
         self.prefsarea.Add(self.serialConfig, 1, wx.EXPAND)
         self.do_layout()
 
+    def get_config(self):
+        return self.serialConfig.get_config()
+
 
 class GeneralPage(BasePage):
-    def __init__(self, parent):
+    def __init__(self, parent, config):
         BasePage.__init__(self, parent)
 
         # _config = wx.GetApp()._config
@@ -220,7 +225,9 @@ class GeneralPage(BasePage):
             label='Ereignisspeicher automatisch als PDF sichern '
                   '(tägliche und monatliche Sicherung)'
         )
-        self.pdf_dir = wx.DirPickerCtrl(box)
+        self.create_pdf.SetValue(config.CreatePdf)
+        self.pdf_dir = wx.DirPickerCtrl(parent=box, path=config.PdfDir)
+
         box_pdf.Add(self.create_pdf, 0, wx.ALL, 5)
         box_pdf.Add(self.pdf_dir, 1, wx.EXPAND)
 
@@ -274,8 +281,8 @@ class GeneralPage(BasePage):
 
     def get_config(self):
         return dict(
-            create_pdf=self.create_pdf.IsChecked(),
-            pdf_dir=self.pdf_dir.GetPath(),
+            CreatePdf=self.create_pdf.IsChecked(),
+            PdfDir=self.pdf_dir.GetPath(),
         )
 
         # _config = wx.GetApp()._config

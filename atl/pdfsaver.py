@@ -135,6 +135,8 @@ class PdfSaver(object):
 
     @logger.log_it
     def start(self):
+        if self._is_running:
+            return
         self._is_running = True
         self._content = ''
         self._last_dt = datetime.datetime.now()  # date of last saving

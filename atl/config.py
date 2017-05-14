@@ -9,7 +9,9 @@ import os
 
 import wx
 
+from .cli import cli_args
 from .metadata import __app__, __vendor__
+from .utils import get_data_dir
 
 
 def get_config_dir():
@@ -40,6 +42,15 @@ class Config(dict):
             vendorName=__vendor__,
             localFilename=fname
         )
+        # Param with higher priority than cli args
+        data_dir = get_data_dir()
+        def_pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
+        self.read('PdfDir', def_pdf_dir)
+
+        self.update(vars(cli_args))
+
+        # Param with lower priority than cli args
+        self.read_bool('CreatePdf', cli_args.CreatePdf)
 
     def __getattribute__(self, item):
         try:
@@ -52,36 +63,49 @@ class Config(dict):
 
     def read(self, key, default_value=None, path='/'):
         self.app_cfg.SetPath(path)
-        return self.app_cfg.Read(key, default_value)
+        value = self.app_cfg.Read(key, default_value)
+        self[key] = value
+        return value
 
     def read_bool(self, key, default_value=None, path='/'):
         self.app_cfg.SetPath(path)
-        return self.app_cfg.ReadBool(key, default_value)
+        value = self.app_cfg.ReadBool(key, default_value)
+        self[key] = value
+        return value
 
     def read_int(self, key, default_value=None, path='/'):
         self.app_cfg.SetPath(path)
-        return self.app_cfg.ReadInt(key, default_value)
+        value = self.app_cfg.ReadInt(key, default_value)
+        self[key] = value
+        return value
 
     def read_float(self, key, default_value=None, path='/'):
         self.app_cfg.SetPath(path)
-        return self.app_cfg.ReadFloat(key, default_value)
+        value = self.app_cfg.ReadFloat(key, default_value)
+        self[key] = value
+        return value
 
     def write(self, key, value, path='/'):
+        self[key] = value
         self.app_cfg.SetPath(path)
         self.app_cfg.Write(key, value)
         self.app_cfg.Flush()
 
     def write_bool(self, key, value, path='/'):
+        self[key] = value
         self.app_cfg.SetPath(path)
         self.app_cfg.WriteBool(key, value)
         self.app_cfg.Flush()
 
     def write_int(self, key, value, path='/'):
+        self[key] = value
         self.app_cfg.SetPath(path)
         self.app_cfg.WriteInt(key, value)
         self.app_cfg.Flush()
 
     def write_float(self, key, value, path='/'):
+        self[key] = value
         self.app_cfg.SetPath(path)
         self.app_cfg.WriteFloat(key, value)
         self.app_cfg.Flush()
+

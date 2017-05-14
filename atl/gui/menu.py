@@ -16,12 +16,12 @@ from ..images import get_bitmap
 from .. import logger
 
 
-def get_menubar(parent, aui_mgr):
+def get_menubar(parent, aui_mgr, config):
     menubar = wx.MenuBar()
     menubar.Append(get_menu_file(), '&Datei')
     menubar.Append(get_menu_edit(), '&Bearbeiten')
     menubar.Append(get_menu_view(), '&Ansicht')
-    menubar.Append(get_menu_tools(), '&Tools')
+    menubar.Append(get_menu_tools(config), '&Tools')
     menubar.Append(get_menu_help(), '&Hilfe')
 
     for wxid in (
@@ -359,14 +359,13 @@ def get_menu_view():
     return mnu
 
 
-def get_menu_tools():
+def get_menu_tools(config):
     mnu = wx.Menu()
     mnu.Append(
         id=ids.ID_ACCUCALC,
         item='Akkurechner',
         helpString='Akkurechner'
     )
-    submenu = wx.Menu()
 
     item = wx.MenuItem(
         id=ids.ID_PDF,
@@ -374,8 +373,9 @@ def get_menu_tools():
         helpString='Tägliche und monatliche PDF-Logdateien erstellen',
         kind=wx.ITEM_CHECK
     )
-    item.Check(cli_args.pdf)
+    item.Check(config.CreatePdf)
     # item.SetBitmap(get_bitmap(wx.ART_PDF))
+
     mnu.Append(item)
     mnu.AppendSeparator()
     mnu.Append(

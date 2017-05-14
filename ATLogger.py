@@ -7,7 +7,6 @@
 
 # import signal  # wenn ohne GUI protokolliert werden soll
 
-
 if __name__ == '__main__':
     # Need to call this to freeze the app (py2exe, PyInstaller)
     import multiprocessing
@@ -15,6 +14,11 @@ if __name__ == '__main__':
 
     from atl import ATLogger
     app = ATLogger()
+
+    # from atl.utils import get_data_dir
+    # import cgitb
+    # cgitb.enable(display=0, logdir=get_data_dir(), context=10, format="text")
+
     from atl import MainFrame
     win = MainFrame()
     win.Show()
