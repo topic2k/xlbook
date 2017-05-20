@@ -33,6 +33,7 @@ def create_toolbars(parent, aui_mgr, config):
     create_toolbar_editxl_align(parent, aui_mgr)
     return tools
 
+
 def create_toolbar_debug(parent, aui_mgr):
     tb = aui.AuiToolBar(
         parent=parent,
@@ -333,7 +334,7 @@ def create_toolbar_tools(parent, aui_mgr, config):
     tb.SetName('Toolbar_Tools')
 
     item = tb.AddCheckTool(
-        tool_id=ids.ID_TB_PDF,
+        tool_id=ids.ID_PDF,
         label='PDF-Logdatei erstellen',
         bitmap=get_bitmap('file_extension_pdf.png'),
         disabled_bitmap=get_bitmap('file_extension_pdf.png'),
@@ -345,7 +346,7 @@ def create_toolbar_tools(parent, aui_mgr, config):
             aui.AUI_BUTTON_STATE_CHECKED
         ][config.CreatePdf]
     )
-    
+
     tb.AddSeparator()
 
     ctrl = DatePickerCtrl(

@@ -62,8 +62,7 @@ def make_path(path, dt):
 @logger.log_it_with_return
 def make_daily_filename(path, ext, dt):
     d1 = d2 = "{0:02}_{1}".format(
-        dt.day
-        ,
+        dt.day,
         dt.strftime('%A')
     )
 
@@ -90,15 +89,6 @@ def make_monthly_filename(path, ext, dt):
     return fname
 
 
-# @logger.log_it_with_return
-# def make_filename2():
-#     dt = datetime.datetime.now()
-#     return f"{dt.year} " \
-#            f"{dt.month:02} " \
-#            f"{dt.strftime('%B')}" \
-#            f".pdf"
-
-
 @logger.log_it
 def create_pdf(fname, title, content):
     pdf = LogPrinter('P', 'mm', 'A4')
@@ -123,14 +113,14 @@ def create_pdf(fname, title, content):
 
 class PdfSaver(object):
     @logger.log_it
-    def __init__(self, parent, pdf_dir, status):
-        self.parent = parent
+    def __init__(self, config):
         self._content = ''
         self._is_running = False
         self._last_dt = datetime.datetime.now()  # date of last saving
         self.cache_dir = os.path.join(tempfile.gettempdir(), '.atl-cache')
-        self.pdf_dir = pdf_dir
-        self.start()
+        self.config = config
+        if config.CreatePdf:
+            self.start()
 
     @logger.log_it
     def start(self):
@@ -154,9 +144,6 @@ class PdfSaver(object):
             self.stop()
         elif not self._is_running and status:
             self.start()
-
-    def set_data_dir(self, path):
-        self.pdf_dir = path
 
     def append_text(self, txt):
         self._content += txt
@@ -189,7 +176,7 @@ class PdfSaver(object):
             self.monthly_pdf(dt)
 
         # delete files older than x days
-        cleanup(self.pdf_dir, 33)  # TODO: make span configurable
+        cleanup(self.config.PdfDir, 33)  # TODO: make span configurable
         cleanup(self.cache_dir, 33)  # keep at least 31 days for monthly
 
     @logger.log_it
@@ -197,7 +184,7 @@ class PdfSaver(object):
         mdt = dt.replace(month=dt.month-1)
 
         src_path = make_path(self.cache_dir, mdt)
-        pdf_file = make_monthly_filename(self.pdf_dir, '.pdf', mdt)
+        pdf_file = make_monthly_filename(self.config.PdfDir, '.pdf', mdt)
 
         files = []
         for (dirpath, dirnames, filenames) in walk(src_path):
@@ -213,7 +200,7 @@ class PdfSaver(object):
 
     @logger.log_it
     def daily_pdf(self, dt):
-        pdf_file = make_daily_filename(self.pdf_dir, '.pdf', dt)
+        pdf_file = make_daily_filename(self.config.PdfDir, '.pdf', dt)
 
         # TODO: Sicherstellen das Ereignisse nicht auf nächste Seite überlaufen
         date = dt - datetime.timedelta(days=1)

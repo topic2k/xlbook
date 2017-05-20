@@ -65,6 +65,9 @@ def get_my_representation(value):
         return "=<wx.%s>" % type_string[len("<class 'wx._core."): -2]
     if type_string.startswith("<class 'wx._controls."):
         return "=<wx.%s>" % type_string[len("<class 'wx._controls."): -2]
+    rpr = repr(value)
+    if 'object at' in rpr:
+        return "=" + rpr[:rpr.find(" object at")] + ">"
     return "=" + repr(value)
 
 

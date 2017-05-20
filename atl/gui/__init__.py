@@ -11,6 +11,7 @@ import os
 import sys
 
 import wx
+import wx.py
 from pubsub import pub
 from wx.lib.agw import aui
 
@@ -129,11 +130,7 @@ class MainFrame(wx.Frame):
         dev_chc.SetInitialSize(dev_chc.GetEffectiveMinSize())
         self.aui_mgr.Update()
 
-        self.pdfsaver = PdfSaver(
-            self,
-            self.config.PdfDir,
-            self.config.CreatePdf
-        )
+        self.pdfsaver = PdfSaver(self.config)
         self.bindings()
         wx.CallAfter(self.init_timer)
 
@@ -152,12 +149,14 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
-        self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_TB_PDF)
+        self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
+        # self.Bind(wx.EVT_TOOL, self.on_pycrust, id=ids.ID_PYCRUST)
+        self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
         self.Bind(wx.EVT_TOOL, self.on_save_log, id=ids.ID_SAVE_LOG)
         self.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
         self.Bind(
-            wx.EVT_MENU,
-            self.on_toggle_pane,
+            event=wx.EVT_MENU,
+            handler=self.on_toggle_pane,
             id=ids.ID_TB_DEVICE,
             id2=ids.ID_TB_TOOLS
         )
@@ -403,6 +402,7 @@ class MainFrame(wx.Frame):
         if pth:
             wx.CallAfter(self.logctrl.save, pth)
 
+    @logger.log_it
     def on_toggle_pane(self, event):
         wxid = event.GetId()
         status = event.IsChecked()
@@ -415,11 +415,13 @@ class MainFrame(wx.Frame):
         dlg = AboutDialog(None)
         dlg.ShowModal()
 
+    @logger.log_it
     def on_pdf(self, event):
         event.Skip()
         self.config.CreatePdf = event.IsChecked()
         self.start_stop_pdf()
 
+    @logger.log_it
     def start_stop_pdf(self):
         self.pdfsaver.start_stop(self.config.CreatePdf)
         if self.config.CreatePdf:
@@ -430,11 +432,17 @@ class MainFrame(wx.Frame):
         mn = self.GetMenuBar().FindItemById(ids.ID_MN_PDF)
         mn.Check(self.config.CreatePdf)
 
-        tool = self.tb_tools.FindTool(ids.ID_TB_PDF)
+        tool = self.tb_tools.FindTool(ids.ID_PDF)
         tool.SetState(
-            [
-                aui.AUI_BUTTON_STATE_NORMAL,
-                aui.AUI_BUTTON_STATE_CHECKED
-            ][self.config.CreatePdf]
+            aui.AUI_BUTTON_STATE_CHECKED
+            if self.config.CreatePdf
+            else aui.AUI_BUTTON_STATE_NORMAL
         )
         self.tb_tools.Refresh()
+
+    def on_pycrust(self, event):
+        """
+        Startet eine Python-Shell (PyCrust)
+        """
+        pycrust = wx.py.crust.CrustFrame(self)
+        pycrust.Show()

@@ -9,13 +9,15 @@
 This file defines some constants with unique numbers. The numbers
 begin with wx.ID_HIGHEST+1 and then increment.
 
-To add a new constant, just add it to the `__all__`-list. A unique
+To add a new constant, just add it to the `all_ids`-list. A unique
 number will then automatically be assigned on module import.
 """
 
 from wx import ID_HIGHEST
 
-__all__ = [
+__all__ = ['ids']
+
+all_ids = [
     'DLG_ABOUT',
     'DLG_LINK_COLUMNS',
     'DLG_PRINTOUT',
@@ -64,6 +66,7 @@ __all__ = [
     'ID_NEW_SHEET_DEVICE',
     'ID_OPEN_LOG',
     'ID_OPEN_SERVICE',
+    'ID_PDF',
     'ID_PYCRUST',
     'ID_QUICKFILTER',
     'ID_QUICKFILTER_DEV',
@@ -87,7 +90,6 @@ __all__ = [
     'ID_TB_EDITXL_ALIGN',
     'ID_TB_EDITXL_FONT',
     'ID_TB_LOGBOOK',
-    'ID_TB_PDF',
     'ID_TB_SEARCH',
     'ID_TB_SERVICE',
     'ID_TB_TOOLS',
@@ -99,24 +101,43 @@ __all__ = [
 ]
 
 
-def enum(*sequential, **named):
+# def enum(*sequential, **named):
+#     enums = dict(
+#         zip(
+#             sequential,
+#             range(
+#                 ID_HIGHEST + 1,
+#                 ID_HIGHEST + 1 + len(sequential),
+#                 1
+#             )
+#         ),
+#         **named
+#     )
+#     return type('Enum', (), enums)
+#
+# ids = enum(*all_ids)
+
+
+class IdBase:
+    # Field numbers in StatusBar
+    SB_HELP = 0
+    SB_LOGLIST_COUNTER = 1
+    SB_LOGFILE = 2
+    SB_GAUGE = 3
+
+
+def class_factory(name):
     enums = dict(
         zip(
-            sequential,
+            all_ids,
             range(
                 ID_HIGHEST + 1,
-                ID_HIGHEST + 1 + len(sequential),
+                ID_HIGHEST + 1 + len(all_ids),
                 1
             )
         ),
-        **named
     )
-    return type('Enum', (), enums)
+    newclass = type(name, (IdBase,), enums)
+    return newclass
 
-ids = enum(*__all__)
-# Field numbers in StatusBar
-ids.SB_HELP = 0
-ids.SB_LOGLIST_COUNTER = 1
-ids.SB_LOGFILE = 2
-ids.SB_GAUGE = 3
-
+ids = class_factory("ids")

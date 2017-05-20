@@ -9,6 +9,7 @@ import os
 
 import wx
 
+from . import logger
 from .cli import cli_args
 from .metadata import __app__, __vendor__
 from .utils import get_data_dir
@@ -58,6 +59,7 @@ class Config(dict):
         except KeyError:
             return dict.__getattribute__(self, item)
 
+    @logger.log_it
     def __setattr__(self, key, value):
         self[key] = value
 
