@@ -6,13 +6,20 @@
 #
 
 import os
+from os.path import exists
 
 import wx
+from serial import Serial
+from serial.tools.list_ports import comports as list_ports
 
 from . import logger
-from .cli import cli_args
-from .metadata import __app__, __vendor__
+from .metadata import __version__
 from .utils import get_data_dir
+
+port_list = list_ports()
+def_port = None
+if port_list:
+    def_port = port_list[0].device
 
 
 def get_config_dir():
@@ -33,81 +40,95 @@ def get_config_dir():
     return cfg_dir
 
 
-class Config(dict):
-    # TODO: add automatic save and load
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        fname = os.path.join(get_config_dir(), 'config')
-        self.app_cfg = wx.FileConfig(
-            appName=__app__,
-            vendorName=__vendor__,
-            localFilename=fname
-        )
-        # Param with higher priority than cli args
-        data_dir = get_data_dir()
-        def_pdf_dir = os.path.join(data_dir, 'Ereignisspeicher')
-        self.read('PdfDir', def_pdf_dir)
+class Section:
+    def __init__(self, defaults=None):
+        if defaults:
+            for key, value in defaults.__dict__.iteritems():
+                if isinstance(value, type):
+                    setattr(self, key, Section(value))
+                elif not hasattr(self, key):
+                    setattr(self, key, value)
 
-        self.update(vars(cli_args))
+    def set_default(self, key, default):
+        if key not in self.__dict__:
+            setattr(self, key, Section(default))
+        else:
+            section = self.__dict__[key]
+            for key2, value in default.__dict__.iteritems():
+                if not hasattr(section, key2):
+                    setattr(section, key2, value)
+        return getattr(self, key)
 
-        # Param with lower priority than cli args
-        self.read_bool('CreatePdf', cli_args.CreatePdf)
 
-    def __getattribute__(self, item):
-        try:
-            return self[item]
-        except KeyError:
-            return dict.__getattribute__(self, item)
+class Config(Section):
+    create_pdf = False
+    last_device = None
+    pdf_dir = None
+    serialcfg = Serial().get_settings()
+    serialcfg['port'] = def_port
+    version = __version__
 
-    @logger.log_it
-    def __setattr__(self, key, value):
-        self[key] = value
+    def __init__(self):
+        Section.__init__(self)
+        config_dir = get_config_dir()
+        self._config_file_path = os.path.join(config_dir, "config.py")
+        self.pdf_dir = get_data_dir()
+        self.load()
 
-    def read(self, key, default_value=None, path='/'):
-        self.app_cfg.SetPath(path)
-        value = self.app_cfg.Read(key, default_value)
-        self[key] = value
-        return value
+    def load(self):
+        if exists(self._config_file_path):
+            try:
+                with open(self._config_file_path) as f:
+                    code = f.read()
+                exec(
+                    compile(code, self._config_file_path, 'exec'),
+                    {"__metaclass__": make_section_meta_class},
+                    self.__dict__
+                )
+            except:
+                raise
+        else:
+            logger.info(f'File "{self._config_file_path}" does not exist.')
 
-    def read_bool(self, key, default_value=None, path='/'):
-        self.app_cfg.SetPath(path)
-        value = self.app_cfg.ReadBool(key, default_value)
-        self[key] = value
-        return value
+    def save(self):
+        self.version = __version__
+        with open(self._config_file_path, 'w+') as f:
+            recursive_py_save(self, f.write)
 
-    def read_int(self, key, default_value=None, path='/'):
-        self.app_cfg.SetPath(path)
-        value = self.app_cfg.ReadInt(key, default_value)
-        self[key] = value
-        return value
+    def get(self, attr, default=None):
+        if hasattr(self, attr):
+            val = getattr(self, attr)
+            return val or default
+        return default
 
-    def read_float(self, key, default_value=None, path='/'):
-        self.app_cfg.SetPath(path)
-        value = self.app_cfg.ReadFloat(key, default_value)
-        self[key] = value
-        return value
 
-    def write(self, key, value, path='/'):
-        self[key] = value
-        self.app_cfg.SetPath(path)
-        self.app_cfg.Write(key, value)
-        self.app_cfg.Flush()
+# noinspection PyUnusedLocal
+def make_section_meta_class(dummy_name, dummy_bases, dct):
+    section = Section()
+    section.__dict__ = dct
+    return section
 
-    def write_bool(self, key, value, path='/'):
-        self[key] = value
-        self.app_cfg.SetPath(path)
-        self.app_cfg.WriteBool(key, value)
-        self.app_cfg.Flush()
 
-    def write_int(self, key, value, path='/'):
-        self[key] = value
-        self.app_cfg.SetPath(path)
-        self.app_cfg.WriteInt(key, value)
-        self.app_cfg.Flush()
-
-    def write_float(self, key, value, path='/'):
-        self[key] = value
-        self.app_cfg.SetPath(path)
-        self.app_cfg.WriteFloat(key, value)
-        self.app_cfg.Flush()
-
+def recursive_py_save(obj, file_writer, indent=""):
+    obj_dict = dict()
+    if not isinstance(obj, type):
+        obj_dict.update(dict(obj.__class__.__dict__))
+    obj_dict.update(dict(obj.__dict__))
+    keys = list(obj_dict.keys())
+    keys.sort()
+    class_keys = []
+    for key in keys:
+        if key.startswith("_") or callable(key):
+            continue
+        value = obj_dict[key]
+        if isinstance(value, type):
+            class_keys.append(key)
+        elif callable(value):
+            continue
+        else:
+            line = indent + key + " = " + repr(value) + "\n"
+            file_writer(line)
+    for key in class_keys:
+        value = obj_dict[key]
+        file_writer(indent + "class " + key + ":\n")
+        recursive_py_save(value, file_writer, indent + "    ")

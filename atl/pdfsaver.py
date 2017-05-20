@@ -15,6 +15,7 @@ import fpdf
 from pubsub import pub
 
 from . import logger
+from .cli import cli_args
 from .metadata import __app__, __vendor__, __version__
 
 
@@ -119,7 +120,7 @@ class PdfSaver(object):
         self._last_dt = datetime.datetime.now()  # date of last saving
         self.cache_dir = os.path.join(tempfile.gettempdir(), '.atl-cache')
         self.config = config
-        if config.CreatePdf:
+        if config.create_pdf or cli_args.create_pdf:
             self.start()
 
     @logger.log_it
@@ -176,7 +177,7 @@ class PdfSaver(object):
             self.monthly_pdf(dt)
 
         # delete files older than x days
-        cleanup(self.config.PdfDir, 33)  # TODO: make span configurable
+        cleanup(self.config.pdf_dir, 33)  # TODO: make span configurable
         cleanup(self.cache_dir, 33)  # keep at least 31 days for monthly
 
     @logger.log_it
@@ -184,7 +185,7 @@ class PdfSaver(object):
         mdt = dt.replace(month=dt.month-1)
 
         src_path = make_path(self.cache_dir, mdt)
-        pdf_file = make_monthly_filename(self.config.PdfDir, '.pdf', mdt)
+        pdf_file = make_monthly_filename(self.config.pdf_dir, '.pdf', mdt)
 
         files = []
         for (dirpath, dirnames, filenames) in walk(src_path):
@@ -200,7 +201,7 @@ class PdfSaver(object):
 
     @logger.log_it
     def daily_pdf(self, dt):
-        pdf_file = make_daily_filename(self.config.PdfDir, '.pdf', dt)
+        pdf_file = make_daily_filename(self.config.pdf_dir, '.pdf', dt)
 
         # TODO: Sicherstellen das Ereignisse nicht auf nächste Seite überlaufen
         date = dt - datetime.timedelta(days=1)

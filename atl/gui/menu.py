@@ -373,7 +373,7 @@ def get_menu_tools(config):
         helpString='Tägliche und monatliche PDF-Logdateien erstellen',
         kind=wx.ITEM_CHECK
     )
-    item.Check(config.CreatePdf)
+    item.Check(config.create_pdf or cli_args.create_pdf)
     # item.SetBitmap(get_bitmap(wx.ART_PDF))
 
     mnu.Append(item)

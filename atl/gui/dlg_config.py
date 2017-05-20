@@ -18,11 +18,11 @@ from .itemspicker import (
     ItemsPicker,
 )
 from .. import logger
-from ..utils import get_data_dir
+from ..cli import cli_args
 
 
 class ConfigDialog(wx.Dialog):
-    def __init__(self, parent, config, serialcfg, devices):
+    def __init__(self, parent, config, devices):
         super().__init__(
             parent=parent,
             id=wx.ID_ANY,
@@ -51,7 +51,7 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
-        self.page_comport = ComPortPage(book, serialcfg)
+        self.page_comport = ComPortPage(book, config.serialcfg)
         book.AddPage(
             page=self.page_comport,
             text='Schnittstelle',
@@ -113,8 +113,8 @@ class ConfigDialog(wx.Dialog):
         return self.page_loglist.get_selection()
 
     def get_config(self):
-        self.config.update(self.page_general.get_config())
-        self.config.update(serial=self.page_comport.get_config())
+        self.page_general.get_config(self.config)
+        self.page_comport.get_config(self.config)
 
 
 class BasePage(wx.Panel):
@@ -203,8 +203,8 @@ class ComPortPage(BasePage):
         self.prefsarea.Add(self.serialConfig, 1, wx.EXPAND)
         self.do_layout()
 
-    def get_config(self):
-        return self.serialConfig.get_config()
+    def get_config(self, config):
+        self.serialConfig.get_config(config)
 
 
 class GeneralPage(BasePage):
@@ -225,8 +225,8 @@ class GeneralPage(BasePage):
             label='Ereignisspeicher automatisch als PDF sichern '
                   '(tägliche und monatliche Sicherung)'
         )
-        self.create_pdf.SetValue(config.CreatePdf)
-        self.pdf_dir = wx.DirPickerCtrl(parent=box, path=config.PdfDir)
+        self.create_pdf.SetValue(config.create_pdf or cli_args.create_pdf)
+        self.pdf_dir = wx.DirPickerCtrl(parent=box, path=config.pdf_dir)
 
         box_pdf.Add(self.create_pdf, 0, wx.ALL, 5)
         box_pdf.Add(self.pdf_dir, 1, wx.EXPAND)
@@ -279,11 +279,9 @@ class GeneralPage(BasePage):
         # self.prefsarea.AddStretchSpacer()
         # self.do_layout()
 
-    def get_config(self):
-        return dict(
-            CreatePdf=self.create_pdf.IsChecked(),
-            PdfDir=self.pdf_dir.GetPath(),
-        )
+    def get_config(self, config):
+        config.create_pdf = self.create_pdf.IsChecked()
+        config.pdf_dir = self.pdf_dir.GetPath()
 
         # _config = wx.GetApp()._config
         # for idx in range(self.checklist.GetItemCount()):
@@ -332,7 +330,8 @@ class SerialConfig(wx.Panel):
         self.SetSizer(sizer_main)
 
     def __set_values(self):
-        ports = [i for i, j, k in list_ports()]
+        # ports = [i for i, j, k in list_ports()]
+        ports = [p.device for p in list_ports()]
         self.pg_port.SetChoices(pg.PGChoices(sorted(ports)))
         if self.serialcfg['port'] in ports:
             self.pg_port.SetValueFromString(self.serialcfg['port'])
@@ -388,13 +387,11 @@ class SerialConfig(wx.Panel):
         else:
             pg_property.SetChoiceSelection(0)
 
-    def get_config(self):
-        return dict(
-            port=self.pg_port.GetValueAsString(),
-            baudrate=self.pg_baud.GetValue(),
-            bytesize=self.pg_data.GetValue(),
-            stopbits=serial.Serial.STOPBITS[self.pg_stop.GetValue()],
-            parity=chr(self.pg_parity.GetValue()),
-            rtscts=self.pg_rts.GetValue(),
-            xonxoff=self.pg_xon.GetValue(),
-        )
+    def get_config(self, config):
+        config.serialcfg['port'] = self.pg_port.GetValueAsString()
+        config.serialcfg['baudrate'] = self.pg_baud.GetValue()
+        config.serialcfg['bytesize'] = self.pg_data.GetValue()
+        config.serialcfg['stopbits'] = serial.Serial.STOPBITS[self.pg_stop.GetValue()]
+        config.serialcfg['parity'] = chr(self.pg_parity.GetValue())
+        config.serialcfg['rtscts'] = self.pg_rts.GetValue()
+        config.serialcfg['xonxoff'] = self.pg_xon.GetValue()

@@ -24,14 +24,14 @@ from .statusbar import CustomStatusBar
 from .toolbar import create_toolbars
 from .. import logger
 from ..atlevents import ComportStatusEvent, NewEntryEvent
+from ..cli import cli_args
 from ..comport import SerialProcess
+from ..config import Config
 from ..devices import Devices
 from ..ids import ids
 from ..metadata import __app__, __copyright__, __version__
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
-from ..config import Config
-
 
 # ----------------------------------------------------------------------------
 # The following code is needed for pyinstaller --onefile
@@ -118,11 +118,10 @@ class MainFrame(wx.Frame):
         self.serial_proc = SerialProcess(raw_queue, serial_queue, serial_cmd)
         self.serial_proc.start()
 
-        serialcfg = self.load_serial_config()
-        self.serial_proc_cmd.send(('set_config', serialcfg))
+        self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
 
         self.devices = Devices(self, raw_queue, serial_queue, cmd_parser)
-        last_device = self.config.read('LastDevice', str(self.devices[0]))
+        last_device = self.config.get('last_device', str(self.devices[0]))
         self.set_device(self.devices[last_device])
         dev_chc = self.FindWindowById(ids.ID_DEVICE)
         dev_chc.Set(list(self.devices.keys()))
@@ -177,7 +176,7 @@ class MainFrame(wx.Frame):
         if not rcv:
             return
         decoded = self.devices.decode_text(rcv)
-        if self.config.CreatePdf:
+        if self.config.create_pdf or cli_args.create_pdf:
             self.pdfsaver.append_text(decoded)
         self.logctrl.append_text(decoded)
 
@@ -216,11 +215,11 @@ class MainFrame(wx.Frame):
     @logger.log_it
     def on_comport_error(self, ):
         wx.Bell()
-        serialcfg = self.load_serial_config()
         dlg = wx.MessageDialog(
             parent=self,
-            message=f'Schnittstellenfehler ({serialcfg["port"]})!\n'
-                    f'Bitte Einstellungen überprüfen.',
+            message=
+            f'Schnittstellenfehler ({self.config.serialcfg["port"]})!\n'
+            f'Bitte Einstellungen überprüfen.',
             caption='Fehler',
             style=wx.OK | wx.ICON_EXCLAMATION
         )
@@ -261,7 +260,7 @@ class MainFrame(wx.Frame):
         # call the timer method on each timer event...
         self.Bind(wx.EVT_TIMER, self.on_timer, id=ids.ID_SAVE_TIMER)
         # and on start of the app.
-        if self.config.CreatePdf:
+        if self.config.create_pdf or cli_args.create_pdf:
             self.on_timer(self.dailyTimer)
 
     @logger.log_it
@@ -318,8 +317,7 @@ class MainFrame(wx.Frame):
             self.cfgdlg.Show()
             wx.CallAfter(self.cfgdlg.SetFocus)
             return
-        serialcfg = self.load_serial_config()
-        self.cfgdlg = ConfigDialog(self, self.config, serialcfg, self.devices)
+        self.cfgdlg = ConfigDialog(self, self.config, self.devices)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
         self.cfgdlg.Show()
@@ -336,36 +334,10 @@ class MainFrame(wx.Frame):
     def on_config_ok(self, event):
         self.cfgdlg.get_config()
         self.on_config_close(event)
+        self.config.save()
 
-        self.serial_proc_cmd.send(('set_config', self.config["serial"]))
-        self.save_serial_config()
-
+        self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
         self.start_stop_pdf()
-
-    @logger.log_it
-    def load_serial_config(self):
-        config = self.config
-        serialcfg = dict(
-            port=config.read('port', 'COM1', '/Serial-Settings'),
-            baudrate=config.read_int('baudrate', 9600, '/Serial-Settings'),
-            bytesize=config.read_int('bytesize', 8, '/Serial-Settings'),
-            stopbits=config.read_float('stopbits', 1, '/Serial-Settings'),
-            parity=config.read('parity', 'N', '/Serial-Settings'),
-            rtscts=config.read_bool('rtscts', False, '/Serial-Settings'),
-            xonxoff=config.read_bool('xonxoff', False, '/Serial-Settings')
-        )
-        return serialcfg
-
-    def save_serial_config(self):
-        config = self.config
-        serialcfg = config['serial']
-        config.write('port', serialcfg['port'], '/Serial-Settings'),
-        config.write_int('baudrate', serialcfg['baudrate'], '/Serial-Settings')
-        config.write_int('bytesize', serialcfg['bytesize'], '/Serial-Settings')
-        config.write_float('stopbits', serialcfg['stopbits'], '/Serial-Settings')
-        config.write('parity', serialcfg['parity'], '/Serial-Settings')
-        config.write_bool('rtscts', serialcfg['rtscts'], '/Serial-Settings')
-        config.write_bool('xonxoff', serialcfg['xonxoff'], '/Serial-Settings')
 
     @logger.log_it
     def set_device(self, device):
@@ -376,7 +348,7 @@ class MainFrame(wx.Frame):
         self.event_filter.SetChecked(device.event_filter)
         self.parser_proc_cmd.send(('set_device', dev.get_parser()))
         self.serial_proc_cmd.send('get_status')
-        self.config.write('LastDevice', str(device))
+        self.config.last_device = str(device)
 
     @logger.log_it
     def on_save_log_as(self, event):
@@ -389,16 +361,16 @@ class MainFrame(wx.Frame):
         rc = dlg.ShowModal()
         if rc != wx.ID_OK:
             return
-        fname = dlg.GetFilename()  # only filename
-        pth = dlg.GetPath()  # fname with path
+        # fname = dlg.GetFilename()  # only filename
+        pth = dlg.GetPath()  # filename with path
         dlg.Destroy()
-        self.config.write('LastLogfile', pth)
+        self.config.last_logfile = pth
         wx.CallAfter(self.logctrl.save, pth)
 
     @logger.log_it
     def on_save_log(self, event):
         event.Skip()
-        pth = self.config.read('LastLogfile', '')
+        pth = self.config.last_logfile = ''
         if pth:
             wx.CallAfter(self.logctrl.save, pth)
 
@@ -418,24 +390,24 @@ class MainFrame(wx.Frame):
     @logger.log_it
     def on_pdf(self, event):
         event.Skip()
-        self.config.CreatePdf = event.IsChecked()
+        self.config.create_pdf = event.IsChecked()
         self.start_stop_pdf()
 
     @logger.log_it
     def start_stop_pdf(self):
-        self.pdfsaver.start_stop(self.config.CreatePdf)
-        if self.config.CreatePdf:
+        self.pdfsaver.start_stop(self.config.create_pdf or cli_args.create_pdf)
+        if self.config.create_pdf or cli_args.create_pdf:
             self.on_timer(self.dailyTimer)
         else:
             self.dailyTimer.Stop()
 
         mn = self.GetMenuBar().FindItemById(ids.ID_MN_PDF)
-        mn.Check(self.config.CreatePdf)
+        mn.Check(self.config.create_pdf or cli_args.create_pdf)
 
         tool = self.tb_tools.FindTool(ids.ID_PDF)
         tool.SetState(
             aui.AUI_BUTTON_STATE_CHECKED
-            if self.config.CreatePdf
+            if self.config.create_pdf or cli_args.create_pdf
             else aui.AUI_BUTTON_STATE_NORMAL
         )
         self.tb_tools.Refresh()

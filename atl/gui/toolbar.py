@@ -5,6 +5,7 @@
 # All Rights Reserved.
 #
 import sys
+
 import wx
 import wx.lib.agw.aui as aui
 from wx.adv import DP_DROPDOWN, DatePickerCtrl
@@ -12,6 +13,7 @@ from xlrd.formatting import excel_default_palette_b8
 
 from .colourchoice import ColourChoice
 from ..atlevents import EVT_COMPORT_STATUS
+from ..cli import cli_args
 from ..ids import ids
 from ..images import get_bitmap
 
@@ -25,7 +27,7 @@ def create_toolbars(parent, aui_mgr, config):
     tools = create_toolbar_tools(parent, aui_mgr, config)
     if (
         not hasattr(sys, 'frozen')
-        and (config.debug or config.verbose)
+        and (cli_args.debug or cli_args.verbose)
     ):
         create_toolbar_debug(parent, aui_mgr)
     create_toolbar_search(parent, aui_mgr)
@@ -344,7 +346,7 @@ def create_toolbar_tools(parent, aui_mgr, config):
         [
             aui.AUI_BUTTON_STATE_NORMAL,
             aui.AUI_BUTTON_STATE_CHECKED
-        ][config.CreatePdf]
+        ][config.create_pdf or cli_args.create_pdf]
     )
 
     tb.AddSeparator()
