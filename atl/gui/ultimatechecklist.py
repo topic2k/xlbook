@@ -16,6 +16,13 @@ ULC_KIND_RADIO = 2  # A radiobutton-type item
 ULC_COUNTER_IN_HEADER = 0x100000000
 
 
+def dummy(*args, **kwargs):
+    """
+     A dummy function to speed up some functions (SetChoices, SetChecked).
+    """
+    pass
+
+
 class UltimateChecklist(ULC.UltimateListCtrl):
     def __init__(
         self,
@@ -169,9 +176,18 @@ class UltimateChecklist(ULC.UltimateListCtrl):
             for col in range(1, len(columns)):
                 insert_column(col, columns[col], ULC.ULC_ALIGN_LEFT)
 
+    def _toggle_nitro(self, inject=True):
+        if inject:
+            self._mainWin.SendNotify = dummy
+            self._mainWin.RefreshLines = dummy
+        else:
+            self._mainWin.SendNotify = ULC.UltimateListMainWindow.SendNotify
+            self._mainWin.RefreshLines = ULC.UltimateListMainWindow.RefreshLines
+
     def SetChoices(self, choices):
         self.Freeze()
         self.Unbind(wx.EVT_IDLE, handler=self._update_header)
+        self._toggle_nitro(True)
         wx.Yield()
         self.DeleteAllItems()
         col = self.GetColumn(0)
@@ -180,6 +196,7 @@ class UltimateChecklist(ULC.UltimateListCtrl):
         self.choices = {}
         for choice in choices:
             self.AddChoice(choice)
+        self._toggle_nitro(False)
         self.Thaw()
         self.Bind(wx.EVT_IDLE, self._update_header)
 
@@ -187,13 +204,6 @@ class UltimateChecklist(ULC.UltimateListCtrl):
         idx = self.GetItemCount()
         self.choices.update({idx: choice})
         new_item = ULC.UltimateListItem()
-        new_item.SetMask(
-            ULC.ULC_MASK_CHECK
-            | ULC.ULC_MASK_STATE
-            | ULC.ULC_MASK_TEXT
-            | ULC.ULC_MASK_KIND
-            | ULC.ULC_MASK_PYDATA
-        )
         new_item.SetId(idx)
         new_item.SetColumn(0)
         new_item.SetKind(ULC_KIND_CHECKBOX)
@@ -229,10 +239,13 @@ class UltimateChecklist(ULC.UltimateListCtrl):
     def SetChecked(self, checked):
         self.Freeze()
         self.Unbind(wx.EVT_IDLE, handler=self._update_header)
+        self._toggle_nitro(True)
+        wx.Yield()
         for idx in range(self.GetItemCount()):
             item = self.GetItem(idx)
             val = item.GetText() in checked
             self.CheckItem(item, val)
+        self._toggle_nitro(False)
         self.Thaw()
         self.Bind(wx.EVT_IDLE, self._update_header)
 
