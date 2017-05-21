@@ -525,8 +525,8 @@ class DeviceBase(CommonBase):
     #     dlg.ShowModal()
     #     dlg.Destroy()
 
-    def get_options_panel(self, parent):
-        return self.options_panel(parent)
+    def get_options_panel(self, parent, config=None):
+        return self.options_panel(parent, config)
 
     @staticmethod
     def prepare_for_loglist(item):
@@ -534,9 +534,10 @@ class DeviceBase(CommonBase):
 
 
 class OptionsPanel(wx.Panel):
-    def __init__(self, parent):
+    def __init__(self, parent, config):
         super().__init__(parent)
 
+        self.config = config
         lbl = wx.StaticText(
             parent=self,
             label='Keine zusätzlichen Einstellungen vorhanden.'
@@ -545,8 +546,6 @@ class OptionsPanel(wx.Panel):
         szr.Add(lbl, 0, wx.ALL, 15)
         self.SetSizer(szr)
 
-    def on_ok(self):
-        pass
-
-    def on_cancel(self):
-        pass
+    @staticmethod
+    def get_config():
+        return dict()

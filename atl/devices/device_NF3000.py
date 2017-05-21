@@ -4,6 +4,7 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+import locale
 import os
 import re
 import wx
@@ -1073,13 +1074,10 @@ class Device(DeviceBase):
         #     'VORALARM',
         # ]
 
-        self.event_list = [v[0] for v in DEVICE_EVENTS.values()]
-        self.event_list.sort()  # TODO: sortierung ÖÄÜ anpassen (Natürliche Sortierung?)
-        # import re
-        #
-        # def natural_sort_key(s, _nsre=re.compile('([0-9]+)')):
-        #     return [int(text) if text.isdigit() else text.lower()
-        #             for text in re.split(_nsre, s)]
+        self.event_list = sorted(
+            [v[0] for v in DEVICE_EVENTS.values()],
+            key=locale.strxfrm
+        )
 
     @logger.log_it_with_return
     def get_device_menu(self):
@@ -1097,6 +1095,11 @@ class Device(DeviceBase):
             item='Statistik aus Anlagenprogrammierung erstellen'
         )
         return mnu
+
+    def get_config(self, config):
+        """ save the settings to the global config """
+        pass
+
 
     def prepare_for_loglist(self, item):
         if 'Datum' in item:
@@ -1517,7 +1520,7 @@ class Device(DeviceBase):
 
 
 class OptionsPanel(wx.Panel):
-    def __init__(self, parent):
+    def __init__(self, parent, config):
         super().__init__(parent)
 
         self.chk = wx.CheckBox(
@@ -1525,12 +1528,10 @@ class OptionsPanel(wx.Panel):
             label='Daten von Ausdruck benutzen, um Tabelle zu '
                   'erstellen/ergänzen'
         )
+        self.chk.SetValue(config.get('extract_from_printout', False))
         szr = wx.BoxSizer(wx.HORIZONTAL)
         szr.Add(self.chk, 0, wx.ALL, 15)
         self.SetSizer(szr)
 
-    def on_ok(self):
-        pass
-
-    def on_cancel(self):
-        pass
+    def get_config(self):
+        return dict(extract_from_printout=self.chk.IsChecked())

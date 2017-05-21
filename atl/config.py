@@ -7,6 +7,7 @@
 
 import os
 from os.path import exists
+from collections import defaultdict
 
 import wx
 from serial import Serial
@@ -62,6 +63,7 @@ class Section:
 
 class Config(Section):
     create_pdf = False
+    device_cfg = defaultdict(dict)
     last_device = None
     pdf_dir = None
     serialcfg = Serial().get_settings()
@@ -82,7 +84,10 @@ class Config(Section):
                     code = f.read()
                 exec(
                     compile(code, self._config_file_path, 'exec'),
-                    {"__metaclass__": make_section_meta_class},
+                    {
+                        "__metaclass__": make_section_meta_class,
+                        "defaultdict": defaultdict
+                    },
                     self.__dict__
                 )
             except:
@@ -121,13 +126,20 @@ def recursive_py_save(obj, file_writer, indent=""):
         if key.startswith("_") or callable(key):
             continue
         value = obj_dict[key]
-        if isinstance(value, type):
+        if isinstance(value, defaultdict):
+            line = (
+                indent + key + " = defaultdict(dict, " +
+                repr(dict(value.items())) + ")\n"
+            )
+            file_writer(line)
+        elif isinstance(value, type):
             class_keys.append(key)
         elif callable(value):
             continue
         else:
             line = indent + key + " = " + repr(value) + "\n"
             file_writer(line)
+
     for key in class_keys:
         value = obj_dict[key]
         file_writer(indent + "class " + key + ":\n")

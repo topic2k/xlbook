@@ -59,7 +59,11 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
-        self.device_options = devices.get_options_panel(book)
+        self.device_options = DeviceSpecialSettingsPage(
+            parent=book,
+            devices=devices,
+            config=config.device_cfg
+        )
         book.AddPage(
             page=self.device_options,
             text='Anlage',
@@ -115,6 +119,7 @@ class ConfigDialog(wx.Dialog):
     def get_config(self):
         self.page_general.get_config(self.config)
         self.page_comport.get_config(self.config)
+        self.config.device_cfg = self.device_options.get_config()
 
 
 class BasePage(wx.Panel):
@@ -211,8 +216,6 @@ class GeneralPage(BasePage):
     def __init__(self, parent, config):
         BasePage.__init__(self, parent)
 
-        # _config = wx.GetApp()._config
-        # _config.SetPath('/')
         # updateCheck = _config.ReadBool('CheckForUpdate', True)
         # updateIntervall = _config.ReadInt('UpdateChekIntervall', 14)
 
@@ -395,3 +398,52 @@ class SerialConfig(wx.Panel):
         config.serialcfg['parity'] = chr(self.pg_parity.GetValue())
         config.serialcfg['rtscts'] = self.pg_rts.GetValue()
         config.serialcfg['xonxoff'] = self.pg_xon.GetValue()
+
+
+class DeviceSpecialSettingsPage(BasePage):
+    def __init__(self, parent, config, devices):
+        super().__init__(parent)
+
+        self.config = config
+        self.devices = devices
+        self.selected_dev = devices.current
+        self.selected_str = str(self.selected_dev)
+
+        devs = list(devices.keys())
+        btn_device = wx.Choice(self, wx.ID_ANY, choices=devs)
+        btn_device.SetStringSelection(self.selected_str)
+        btn_device.Bind(wx.EVT_CHOICE, self._on_device_changed)
+        self.infotext.SetValue("Geräteabhängige Einstellungen")
+
+        self.dev_prefs = devices.get_options_panel(
+            parent=self,
+            config=config[self.selected_str]['special']
+        )
+        self.prefsarea.Add(btn_device, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
+        self.prefsarea.Add(self.dev_prefs, 1, wx.EXPAND)
+        self.do_layout()
+
+    def _on_device_changed(self, event):
+        # aktuelle Einstellungen übernehmen
+        self.config[self.selected_str]['special'] = self.dev_prefs.get_config()
+        # Config panel von neuem Device anzeigen
+        selected = event.GetString()
+        self.selected_dev = self.devices[selected]
+        self.selected_str = str(self.selected_dev)
+
+        self.Freeze()
+        self.RemoveChild(self.dev_prefs)
+        self.dev_prefs.Destroy()
+        self.dev_prefs = self.selected_dev.get_options_panel(
+            parent=self,
+            config=self.config[self.selected_str]['special']
+        )
+        self.prefsarea.Add(self.dev_prefs, 1, wx.EXPAND)
+        self.Layout()
+        self.Thaw()
+        self.Refresh()
+
+    def get_config(self):
+        # letzte Änderungen übernehmen
+        self.config[self.selected_str]['special'] = self.dev_prefs.get_config()
+        return self.config
