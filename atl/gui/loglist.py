@@ -19,6 +19,7 @@ from ..ids import ids
 MAX_COUNT = 10000  # Maximum number printout_items in list before oldest will be removed
 SECONDS_BETWEEN_UPDATES = 1
 
+
 class DateTimeFilterPanel(wx.Panel):
     def __init__(self, parent):
         super().__init__(

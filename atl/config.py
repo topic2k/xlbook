@@ -62,6 +62,10 @@ class Section:
 
 
 class Config(Section):
+    class UserFilter:
+        active = list()
+        inactive = list()
+
     create_pdf = False
     device_cfg = defaultdict(dict)
     last_device = None
@@ -69,6 +73,8 @@ class Config(Section):
     serialcfg = Serial().get_settings()
     serialcfg['port'] = def_port
     version = __version__
+    event_filter = defaultdict(list)
+    user_filter = defaultdict(list)
 
     def __init__(self):
         Section.__init__(self)

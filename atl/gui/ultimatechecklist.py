@@ -36,13 +36,16 @@ class UltimateChecklist(ULC.UltimateListCtrl):
     ):
         super().__init__(parent, id=wxid, agwStyle=agw_style)
 
+        self._bak_SendNotify = self._mainWin.SendNotify
+        self._bak_RefreshLines = self._mainWin.RefreshLines
         self._dirty = False
 
         def GetCheckedItemCount(col=0):
             """
             Returns the number of checked printout_items in the given column.
 
-            :param 'col': an integer specifying the column index.
+            :param col: an integer specifying the column index.
+            :type col: int
             :returns: the number of checked printout_items.
             :rtype: int
             """
@@ -181,8 +184,8 @@ class UltimateChecklist(ULC.UltimateListCtrl):
             self._mainWin.SendNotify = dummy
             self._mainWin.RefreshLines = dummy
         else:
-            self._mainWin.SendNotify = ULC.UltimateListMainWindow.SendNotify
-            self._mainWin.RefreshLines = ULC.UltimateListMainWindow.RefreshLines
+            self._mainWin.SendNotify = self._bak_SendNotify
+            self._mainWin.RefreshLines = self._bak_RefreshLines
 
     def SetChoices(self, choices):
         self.Freeze()

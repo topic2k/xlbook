@@ -251,6 +251,8 @@ class MainFrame(wx.Frame):
 
         self.serial_queue.close()
         self.serial_queue.join_thread()
+
+        self.config.save()
         self.Destroy()
 
     @logger.log_it
@@ -344,8 +346,13 @@ class MainFrame(wx.Frame):
         dev = self.devices
         dev.activate(device)
         self.loglist.SetColumns(dev.get_columns())
+
+        event_filter = self.config.event_filter[str(device)]
+        if not event_filter:
+            event_filter = device.event_filter
+
         self.event_filter.SetChoices(device.event_list)
-        self.event_filter.SetChecked(device.event_filter)
+        self.event_filter.SetChecked(event_filter)
         self.parser_proc_cmd.send(('set_device', dev.get_parser()))
         self.serial_proc_cmd.send('get_status')
         self.config.last_device = str(device)
