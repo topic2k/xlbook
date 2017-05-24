@@ -128,8 +128,11 @@ def recursive_py_save(obj, file_writer, indent=""):
         value = obj_dict[key]
         if isinstance(value, defaultdict):
             line = (
-                indent + key + " = defaultdict(dict, " +
-                repr(dict(value.items())) + ")\n"
+                indent + key + " = defaultdict(\n" +
+                indent + "    dict,\n" +
+                indent + "    " +
+                pprintdict(dict(value.items()), indent + "    ") +
+                ")\n"
             )
             file_writer(line)
         elif isinstance(value, type):
@@ -144,3 +147,22 @@ def recursive_py_save(obj, file_writer, indent=""):
         value = obj_dict[key]
         file_writer(indent + "class " + key + ":\n")
         recursive_py_save(value, file_writer, indent + "    ")
+
+
+def pprintdict(dictionary, indent=''):
+    def prt(d, ind):
+        line = ''
+        for key, value in d.items():
+            line += ind + repr(key) + ':'
+            if isinstance(value, dict):
+                line += ' {\n'
+                line += prt(value, ind + '    ')
+                line += ind + '},\n'
+            else:
+                line += ' ' + repr(value) + ',\n'
+        return line
+
+    result = '{\n'
+    result += prt(dictionary, indent + '    ')
+    result += indent + '}\n'
+    return result
