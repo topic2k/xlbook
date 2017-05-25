@@ -62,7 +62,6 @@ class UltimateChecklist(ULC.UltimateListCtrl):
         self._mainWin.GetCheckedItemCount = GetCheckedItemCount
 
         self.columns = None
-        self.choices = {}
         if not columns and choices:
             columns = choices[0].keys()
         if columns:
@@ -187,6 +186,9 @@ class UltimateChecklist(ULC.UltimateListCtrl):
             self._mainWin.SendNotify = self._bak_SendNotify
             self._mainWin.RefreshLines = self._bak_RefreshLines
 
+    def GetChoices(self):
+        return self.GetItemsList()
+
     def SetChoices(self, choices):
         self.Freeze()
         self.Unbind(wx.EVT_IDLE, handler=self._update_header)
@@ -196,7 +198,6 @@ class UltimateChecklist(ULC.UltimateListCtrl):
         col = self.GetColumn(0)
         col.Check(False)
         self.SetColumn(0, col)
-        self.choices = {}
         for choice in choices:
             self.AddChoice(choice)
         self._toggle_nitro(False)
@@ -205,7 +206,6 @@ class UltimateChecklist(ULC.UltimateListCtrl):
 
     def AddChoice(self, choice, checked=False, item_data=None):
         idx = self.GetItemCount()
-        self.choices.update({idx: choice})
         new_item = ULC.UltimateListItem()
         new_item.SetId(idx)
         new_item.SetColumn(0)
@@ -227,7 +227,9 @@ class UltimateChecklist(ULC.UltimateListCtrl):
             new_item.SetText(choice)
             self.InsertItem(new_item)
         else:
-            raise TypeError('Unhandled type for parameter \'choice\'')
+            raise TypeError(
+                f'Unhandled type "{type(choice)}" for parameter \'choice\''
+            )
 
         self._dirty = True
         return idx
@@ -269,8 +271,9 @@ class UltimateChecklist(ULC.UltimateListCtrl):
     def GetChecked(self):
         checked = []
         for idx in range(self.GetItemCount()):
-            if self.GetItem(idx).IsChecked():
-                checked.append(self.choices[idx])
+            item = self.GetItem(idx)
+            if item.IsChecked():
+                checked.append(item.GetText())
         return checked
 
     def GetCheckedItemsData(self):

@@ -120,6 +120,11 @@ class MainFrame(wx.Frame):
 
         self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
 
+        self.user_filter.SetChoices(sorted(
+            self.config.user_filter_active +
+            self.config.user_filter_inactive
+        ))
+        self.user_filter.SetChecked(self.config.user_filter_active)
         self.devices = Devices(self, raw_queue, serial_queue, cmd_parser)
         last_device = self.config.get('last_device', str(self.devices[0]))
         self.set_device(self.devices[last_device])
@@ -252,6 +257,13 @@ class MainFrame(wx.Frame):
         self.serial_queue.close()
         self.serial_queue.join_thread()
 
+        self.config.event_filter[str(self.devices)] = self.event_filter.GetChecked()
+        self.config.user_filter_active = self.user_filter.GetChecked()
+        self.config.user_filter_inactive = list(
+            set(self.user_filter.GetChoices()).difference(
+                self.config.user_filter_active
+            )
+        )
         self.config.save()
         self.Destroy()
 
@@ -343,6 +355,9 @@ class MainFrame(wx.Frame):
 
     @logger.log_it
     def set_device(self, device):
+        if self.devices.current:
+            self.config.event_filter[str(self.devices)] = self.event_filter.GetChecked()
+
         dev = self.devices
         dev.activate(device)
         self.loglist.SetColumns(dev.get_columns())

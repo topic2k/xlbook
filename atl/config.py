@@ -62,9 +62,6 @@ class Section:
 
 
 class Config(Section):
-    class UserFilter:
-        active = list()
-        inactive = list()
 
     create_pdf = False
     device_cfg = defaultdict(dict)
@@ -74,7 +71,8 @@ class Config(Section):
     serialcfg['port'] = def_port
     version = __version__
     event_filter = defaultdict(list)
-    user_filter = defaultdict(list)
+    user_filter_active = list()
+    user_filter_inactive = list()
 
     def __init__(self):
         Section.__init__(self)
@@ -149,10 +147,10 @@ def recursive_py_save(obj, file_writer, indent=""):
             line = indent + key + " = " + repr(value) + "\n"
             file_writer(line)
 
-    for key in class_keys:
-        value = obj_dict[key]
-        file_writer(indent + "class " + key + ":\n")
-        recursive_py_save(value, file_writer, indent + "    ")
+    # for key in class_keys:
+    #     value = obj_dict[key]
+    #     file_writer(indent + "class " + key + ":\n")
+    #     recursive_py_save(value, file_writer, indent + "    ")
 
 
 def pprintdict(dictionary, indent=''):

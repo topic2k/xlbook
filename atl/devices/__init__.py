@@ -48,6 +48,12 @@ class Devices(dict):
     def __getattr__(self, item):
         return getattr(self.current, item)
 
+    def __str__(self):
+        return str(self.current) if self.current else ''
+
+    def __repr__(self):
+        return repr(self.current) if self.current else ''
+
     # def get_parser(self):
     #         return self.current.parser
 
