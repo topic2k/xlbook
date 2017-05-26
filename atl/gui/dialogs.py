@@ -12,6 +12,7 @@ from wx.adv import HyperlinkCtrl
 from wx.lib.agw.infobar import AutoWrapStaticText
 from wx.lib.scrolledpanel import ScrolledPanel
 
+from .ultimatechecklist import UltimateChecklist
 from ..utils import get_data_dir
 from ..ids import ids
 from ..images import get_logo
@@ -779,3 +780,60 @@ class LinkColumnsDialog(wx.Dialog):
             else:
                 self.btn_ok.Disable()
         self.Thaw()
+
+
+class UltimateCheckListDialog(wx.Dialog):
+    def __init__(
+        self,
+        parent,
+        columns,
+        choices=list(),
+        id=wx.ID_ANY,
+        message='',
+        title='',
+        pos=wx.DefaultPosition,
+        size=wx.DefaultSize,
+        style=wx.DEFAULT_DIALOG_STYLE,
+        name=wx.DialogNameStr
+    ):
+        super().__init__(
+            parent,
+            id=id,
+            title=title,
+            pos=pos,
+            size=size,
+            style=style | wx.RESIZE_BORDER,
+            name=name
+        )
+
+        self._init_choices = choices
+        self._init_columns = columns
+        self.checklist = None
+
+    def create_gui(self, message, choices, columns):
+        txt = wx.StaticText(
+            parent=self,
+            id=wx.ID_ANY,
+            style=wx.ALIGN_CENTRE,
+            label=message
+        )
+        self.checklist = UltimateChecklist(self, wx.ID_ANY, choices, columns)
+        self.checklist.AutoSizeColumns()
+        self.checklist.SetDefaultSize()
+        szr_main = wx.BoxSizer(wx.VERTICAL)
+        szr_main.Add(txt, 0, wx.ALIGN_CENTER | wx.ALL, 5)
+        szr_main.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
+        szr_main.Add(
+            self.CreateSeparatedButtonSizer(wx.OK | wx.CANCEL),
+            0,
+            wx.ALL | wx.EXPAND,
+            5
+        )
+        self.SetSizerAndFit(szr_main)
+
+    def get_checked_count(self):
+        return self.checklist.GetCheckedItemCount()
+
+    def get_checked(self):
+        return self.checklist.GetChecked()
+

@@ -96,8 +96,8 @@ class Devices(dict):
     # def open_log(self, logfile, codec='utf16'):
     #     self.current.open_log(logfile, codec)
     #
-    # def CreateServiceFile(self, *args, **kw):
-    #     return self.current.CreateServiceFile(*args, **kw)
+    # def create_service_file(self, *args, **kw):
+    #     return self.current.create_service_file(*args, **kw)
     #
     # def FillServiceFile(self, *args, **kw):
     #     return self.current.FillServiceFile(*args, **kw)

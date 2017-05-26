@@ -196,14 +196,20 @@ class LoglistPanel(wx.Panel):
     #     self.loglist.RepopulateList()
     #
 
-    def _on_user_filter(self, event):
-        event.Skip()
+    def refresh_filters(self):
+        self._on_event_filter()
+        self._on_user_filter()
+
+    def _on_user_filter(self, event=None):
+        if event:
+            event.Skip()
         items = self.user_filter.GetChecked()
         self._user_filter = [i.lower() for i in items]
         self.__dirty = True
 
-    def _on_event_filter(self, event):
-        event.Skip()
+    def _on_event_filter(self, event=None):
+        if event:
+            event.Skip()
         items = self.event_filter.GetChecked()
         self._event_filter = [i.lower() for i in items]
         self.__dirty = True

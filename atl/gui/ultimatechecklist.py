@@ -217,7 +217,7 @@ class UltimateChecklist(ULC.UltimateListCtrl):
             new_item.SetText(choice[self.columns[0]])
             self.InsertItem(new_item)
             for col in range(1, len(self.columns)):
-                self.SetStringItem(idx, col, choice[self.columns[col]])
+                self.SetStringItem(idx, col, str(choice[self.columns[col]]))
         elif isinstance(choice, (list, tuple)):
             new_item.SetText(choice[0])
             self.InsertItem(new_item)

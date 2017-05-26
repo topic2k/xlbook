@@ -18,9 +18,7 @@ from .metadata import __version__
 from .utils import get_data_dir
 
 port_list = list_ports()
-def_port = None
-if port_list:
-    def_port = port_list[0].device
+def_port = None if not port_list else port_list[0].device
 
 
 def get_config_dir():
@@ -66,7 +64,8 @@ class Config(Section):
     create_pdf = False
     device_cfg = defaultdict(dict)
     last_device = None
-    pdf_dir = None
+    pdf_dir = ''
+    last_servicefile = ''
     serialcfg = Serial().get_settings()
     serialcfg['port'] = def_port
     version = __version__

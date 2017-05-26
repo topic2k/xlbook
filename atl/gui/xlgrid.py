@@ -121,7 +121,7 @@ class BookCtrl(xlbook.Book):
         return headers
 
     @logger.log_it
-    def find_and_set_default_service_sheet(self):
+    def find_and_set_default_sheet(self):
         # Im Workbook nach einem Blatt mit den nötigen Spalten suchen.
         #
         old_default = self.default_sheet  # get_default_page(gridxl)

@@ -94,6 +94,8 @@ class DeviceBase(CommonBase):
         self.raw_queue = raw_queue
         self.serial_queue = serial_queue
         self.parser = ParserBase
+        self.xlbook = parent.xlbook
+        self.config = parent.config
         self.device_menu = None
         self.relativ_to_date = wx.DateTime.Today()
         self.options_panel = OptionsPanel
@@ -282,7 +284,7 @@ class DeviceBase(CommonBase):
         # self.raw_queue.put_nowait(buf)
 
 
-    # def CreateServiceFile(self):
+    # def create_service_file(self):
     #     raise NotImplementedError
     #
     # def FillServiceFile(self, loglist, gridxl, dat1, dat2):

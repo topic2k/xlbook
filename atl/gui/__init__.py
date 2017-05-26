@@ -100,6 +100,7 @@ class MainFrame(wx.Frame):
         self.logctrl = self.FindWindowById(ids.ID_LOGCTRL)
         self.loglist = self.FindWindowById(ids.ID_LOGLIST)
         self.user_filter = self.FindWindowById(ids.ID_QUICKFILTER_USR)
+        self.xlbook = self.FindWindowById(ids.ID_XLBOOK)
 
         wx.CallAfter(self.post_init)
 
@@ -132,6 +133,8 @@ class MainFrame(wx.Frame):
         dev_chc.Set(list(self.devices.keys()))
         dev_chc.SetStringSelection(last_device)
         dev_chc.SetInitialSize(dev_chc.GetEffectiveMinSize())
+        pnl = self.FindWindowById(ids.ID_LOGLIST_PANEL)
+        pnl.refresh_filters()
         self.aui_mgr.Update()
 
         self.pdfsaver = PdfSaver(self.config)
