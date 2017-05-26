@@ -206,7 +206,7 @@ class BookCtrl(xlbook.Book):
             return None
 
     def unmark_default_page(self):
-        if self.defaultSheet is not None:
+        if self.default_sheet is not None:
             self.SetPageTextColour(self.default_sheet, wx.BLACK)
 
     def mark_default_page(self):
