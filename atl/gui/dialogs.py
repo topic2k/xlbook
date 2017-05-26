@@ -398,14 +398,16 @@ class BaseDialog(wx.Dialog):
         return self.contentsizer
 
     def read_show_again_from_config(self):
+        return True, None
         # Konfiguration für Dialoge laden
         pth = '/Dialoge/%s' % self.GetName()
         # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
-        show_again = self.config.read_ool('ShowAgain', True, pth)
+        show_again = self.config.xxx('ShowAgain', True, pth)
         rc = self.config.read_int('ReturnCode', wx.ID_CANCEL, pth)
         return show_again, rc
 
     def save_show_again_value(self, rc):
+        return
         if rc in (wx.ID_YES, wx.ID_NO, wx.ID_OK):
             show_again = not self.btn_check.GetValue()
             pth = '/Dialoge/%s' % self.GetName()
@@ -484,7 +486,7 @@ class SingleChoiceDialog(BaseDialog):
         style=wx.CHOICEDLG_STYLE,
         pos=wx.DefaultPosition
     ):
-        super().__init__(parent, id, caption=caption, style=style, pos=pos)
+        super().__init__(parent, wxid, caption=caption, style=style, pos=pos)
         self.choice_list = None
         self.add_content(message, choices)
         self.create_dialog()
@@ -505,7 +507,7 @@ class SingleChoiceDialog(BaseDialog):
             choices=choices,
             style=style
         )
-        self.get_selection(0)
+        self.set_selection(0)
         sizer.Add(
             self.choice_list,
             1,
@@ -835,5 +837,5 @@ class UltimateCheckListDialog(wx.Dialog):
         return self.checklist.GetCheckedItemCount()
 
     def get_checked(self):
-        return self.checklist.GetChecked()
+        return self.checklist.GetCheckedItemsData()
 

@@ -138,7 +138,7 @@ class BookCtrl(xlbook.Book):
                 self, ids.DLG_SINGLECHOICE,
                 'Mehrere passende Tabellen gefunden.\n'
                 'Bitte eine Tabelle auswählen:',
-                'Wartungstabelle', choices=sheets.keys()
+                'Wartungstabelle', choices=list(sheets.keys())
             )
             if dlg.ShowModal() != wx.ID_OK:
                 self.set_default_service_page(old_default)

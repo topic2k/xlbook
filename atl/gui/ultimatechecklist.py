@@ -199,7 +199,7 @@ class UltimateChecklist(ULC.UltimateListCtrl):
         col.Check(False)
         self.SetColumn(0, col)
         for choice in choices:
-            self.AddChoice(choice)
+            self.AddChoice(choice, item_data=choice)
         self._toggle_nitro(False)
         self.Thaw()
         self.Bind(wx.EVT_IDLE, self._update_header)
