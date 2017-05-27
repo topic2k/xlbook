@@ -4,26 +4,26 @@
 # Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+import collections
 import locale
 import os
 import re
 
 import adodbapi
 import wx
-import collections
-
-from wx.lib.agw.ultimatelistctrl import ULC_FORMAT_LEFT, ULC_FORMAT_CENTER
-
-from ..gui.dialogs import UltimateCheckListDialog
-from ..utils import get_data_dir
-from ..gui.dlg_printout import MGListDialog
-from ..ids import ids
-from .base_device import DeviceBase, ParserBase
-from ..gui.xlgrid import XlEmNotFound, XlMgNotFound
-from .. import logger
-from ..metadata import __app__
-
 from ObjectListView import ColumnDefn
+from wx.lib.agw import aui
+from wx.lib.agw.ultimatelistctrl import ULC_FORMAT_CENTER, ULC_FORMAT_LEFT
+
+from .base_device import DeviceBase, ParserBase
+from .. import logger
+from ..gui.dialogs import UltimateCheckListDialog
+from ..gui.dlg_printout import MGListDialog
+from ..gui.xlgrid import XlEmNotFound, XlMgNotFound
+from ..ids import ids
+from ..images import get_bitmap
+from ..metadata import __app__
+from ..utils import get_data_dir
 
 COLUMNS = [
     ColumnDefn(
@@ -1082,6 +1082,28 @@ class Device(DeviceBase):
             [v[0] for v in DEVICE_EVENTS.values()],
             key=locale.strxfrm
         )
+
+    # def enable(self):
+    #     super().enable()
+    #     btn = wx.FindWindowById(id=ids.ID_NEW_SHEET)
+
+    @staticmethod
+    def get_new_sheet_popup(tb):
+        bmp = get_bitmap('empty.png')
+        return [
+            tb.AddSeparator(),
+            tb.AddSimpleTool(
+                tool_id=ids.ID_NEW_SHEET_DEVICE,
+                label='Neue Tabelle/Blatt von Anlage',
+                bitmap=bmp,
+                short_help_string='Neue Tabelle/Blatt von Anlage',
+                kind=aui.ITEM_LABEL
+            )
+        ]
+
+    def do_new_sheet_popup(self, rc):
+        if rc == ids.ID_NEW_SHEET_DEVICE:
+            wx.CallAfter(self.do_new_sheet)
 
     @logger.log_it_with_return
     def get_device_menu(self):

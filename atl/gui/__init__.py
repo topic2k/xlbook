@@ -29,6 +29,7 @@ from ..comport import SerialProcess
 from ..config import Config
 from ..devices import Devices
 from ..ids import ids
+from ..images import get_bitmap
 from ..metadata import __app__, __copyright__, __version__
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
@@ -167,6 +168,73 @@ class MainFrame(wx.Frame):
             id=ids.ID_TB_DEVICE,
             id2=ids.ID_TB_TOOLS
         )
+        self.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown,
+                  id=ids.ID_NEW_SHEET)
+
+    def on_new_sheet_dropdown(self, event):
+        # if event.IsDropDownClicked():
+        wxid = event.GetToolId()
+        tb_service = event.GetEventObject()
+        tb_service.SetToolSticky(wxid, True)
+        art_provider = tb_service.GetArtProvider()
+        # tool = tb_service.FindTool(wxid)
+
+        tb_popup = aui.AuiToolBar(self, wx.ID_ANY, agwStyle=aui.AUI_TB_OVERFLOW)
+        tb_popup.SetName('Popup')
+        tb_popup.Hide()
+
+        bmp = get_bitmap('empty.png')
+        menu_popup = [
+            tb_popup.AddSimpleTool(
+                tool_id=ids.ID_NEW_BOOK_EMPTY,
+                label='Neue leere Tabelle',
+                bitmap=bmp,
+                short_help_string='Neue leere Tabelle',
+                kind=aui.ITEM_LABEL
+            ),
+            tb_popup.AddSimpleTool(
+                tool_id=ids.ID_NEW_BOOK_TEMPLATE,
+                label='Neue Tabelle von Vorlage',
+                bitmap=bmp,
+                short_help_string='Neue Tabelle von Vorlage',
+                kind=aui.ITEM_LABEL
+            ),
+            *self.devices.get_new_sheet_popup(tb_popup)
+        ]
+
+        if self.xlbook.IsLoaded():
+            menu_popup.extend([
+                tb_popup.AddSeparator(),
+                tb_popup.AddSimpleTool(
+                    tool_id=ids.ID_NEW_SHEET_EMPTY,
+                    label='Neues leeres Blatt',
+                    bitmap=bmp,
+                    short_help_string='Neues leeres Blatt',
+                    kind=aui.ITEM_LABEL
+                ),
+                tb_popup.AddSimpleTool(
+                    tool_id=ids.ID_NEW_SHEET_TEMPLATE,
+                    label='Neues Blatt von Vorlage',
+                    bitmap=bmp,
+                    short_help_string='Neues Blatt von Vorlage',
+                    kind=aui.ITEM_LABEL
+                )
+            ])
+
+        rc = art_provider.ShowDropDown(tb_service, menu_popup)
+        tb_service.SetToolSticky(wxid, False)
+        if rc == ids.ID_NEW_BOOK_EMPTY:
+            self.NewServiceFile(self.GetFile('Empty.xls'))
+        # elif rc == ids.ID_NEW_BOOK_TEMPLATE:
+        #     self.NewBookFromTemplate()
+        # elif rc == ids.ID_NEW_SHEET_EMPTY:
+        #     self.gui_gridxl.ImportSheet(self.GetFile(u'Empty.xls'))
+        # elif rc == ids.ID_NEW_SHEET_TEMPLATE:
+        #     self.ImportTemplate()
+        # elif rc == ids.ID_NEW_SHEET_DEVICE:
+        #     self.NewServiceFileFromDevice()
+        else:
+            self.devices.do_new_sheet_popup(rc)
 
     def check_event_queue(self):
         if self.event_queue.empty():

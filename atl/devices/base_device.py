@@ -201,9 +201,12 @@ class DeviceBase(CommonBase):
     def get_columns(self):
         return self.columns
 
-    # def GetColumnLinkItems(self):
-    #     return False
-    #     #return self.extra_info_items
+    @staticmethod
+    def get_new_sheet_popup(tb):
+        pass
+
+    def do_new_sheet_popup(self, rc):
+        pass
 
     @logger.log_it
     def on_open_logfile(self, event):

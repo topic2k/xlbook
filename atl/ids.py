@@ -64,6 +64,8 @@ all_ids = [
     'ID_NEW_BOOK_TEMPLATE',
     'ID_NEW_SHEET',
     'ID_NEW_SHEET_DEVICE',
+    'ID_NEW_SHEET_EMPTY',
+    'ID_NEW_SHEET_TEMPLATE',
     'ID_OPEN_LOG',
     'ID_OPEN_SERVICE',
     'ID_PDF',
