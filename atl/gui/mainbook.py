@@ -51,7 +51,7 @@ class Mainbook(aui.AuiNotebook):
 
         loglistpanel = LoglistPanel(self)
         self.loglist = loglistpanel.loglist
-        self.AddPage(LogCtrl(self), 'Ereignisspeicher')
+        self.AddPage(LogCtrl(self, config), 'Ereignisspeicher')
         self.AddPage(loglistpanel, 'Ereignisliste')
         self.AddPage(BookCtrl(self, config), 'Service')
         self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')

@@ -417,7 +417,7 @@ class DeviceSpecialSettingsPage(BasePage):
 
         self.dev_prefs = devices.get_options_panel(
             parent=self,
-            config=config[self.selected_str]['special']
+            config=config[self.selected_str]
         )
         self.prefsarea.Add(btn_device, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
         self.prefsarea.Add(self.dev_prefs, 1, wx.EXPAND)
@@ -425,7 +425,7 @@ class DeviceSpecialSettingsPage(BasePage):
 
     def _on_device_changed(self, event):
         # aktuelle Einstellungen übernehmen
-        self.config[self.selected_str]['special'] = self.dev_prefs.get_config()
+        self.config[self.selected_str] = self.dev_prefs.get_config()
         # Config panel von neuem Device anzeigen
         selected = event.GetString()
         self.selected_dev = self.devices[selected]
@@ -436,7 +436,7 @@ class DeviceSpecialSettingsPage(BasePage):
         self.dev_prefs.Destroy()
         self.dev_prefs = self.selected_dev.get_options_panel(
             parent=self,
-            config=self.config[self.selected_str]['special']
+            config=self.config[self.selected_str]
         )
         self.prefsarea.Add(self.dev_prefs, 1, wx.EXPAND)
         self.Layout()
@@ -445,5 +445,5 @@ class DeviceSpecialSettingsPage(BasePage):
 
     def get_config(self):
         # letzte Änderungen übernehmen
-        self.config[self.selected_str]['special'] = self.dev_prefs.get_config()
+        self.config[self.selected_str] = self.dev_prefs.get_config()
         return self.config

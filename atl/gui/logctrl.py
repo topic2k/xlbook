@@ -18,7 +18,7 @@ MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
 
 class LogCtrl(wx.TextCtrl):
     @logger.log_it
-    def __init__(self, parent):
+    def __init__(self, parent, config):
         super().__init__(
             parent=parent,
             id=ids.ID_LOGCTRL,
@@ -30,14 +30,23 @@ class LogCtrl(wx.TextCtrl):
             name='Loogbook'
         )
         self.dirty = False
+        self.parent = parent
         self.toplevel = parent.GetTopLevelParent()
+        self.config = config
         self.Bind(wx.EVT_IDLE, self.on_idle)
-        self.toplevel.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+        self.tb = wx.FindWindowById(id=ids.ID_TB_LOGBOOK)
+        self.tb.EnableTool(ids.ID_SAVE_LOG, False)
+        self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
+        self.tb.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+        self.tb.Bind(wx.EVT_TOOL, self.on_save_log, id=ids.ID_SAVE_LOG)
+        self.tb.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
 
     def append_text(self, txt):
         self.AppendText(txt)
         if not self.dirty:
             self.dirty = True
+            self.tb.EnableTool(ids.ID_SAVE_LOG_AS, True)
+            self.tb.Refresh()
             wx.PostEvent(self.toplevel, NBPageChanged(page=self))
 
     @logger.log_it
@@ -45,6 +54,11 @@ class LogCtrl(wx.TextCtrl):
         event.Skip()
         self.Clear()
         self.dirty = False
+        self.set_tooltip('')
+        self.config.last_logfile = ''
+        self.tb.EnableTool(ids.ID_SAVE_LOG, False)
+        self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
+        self.tb.Refresh()
         wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
 
     def on_idle(self, event):
@@ -66,10 +80,36 @@ class LogCtrl(wx.TextCtrl):
         with open(fname, 'w') as fh:
             fh.write(self.GetValue())
         self.dirty = False
+        self.set_tooltip(fname)
+        self.config.last_logfile = fname
+        self.tb.EnableTool(ids.ID_SAVE_LOG, True)
+        self.tb.Refresh()
         wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
-        sb = self.toplevel.GetStatusBar()
-        sb.SetStatusText(fname, ids.SB_LOGFILE)
-        sb.set_tooltip(
-            f'Datei für Ereignisspeicher:  {fname}',
-            ids.SB_LOGFILE
+
+    @logger.log_it
+    def on_save_log(self, event):
+        event.Skip()
+        pth = self.config.last_logfile
+        if pth:
+            wx.CallAfter(self.save, pth)
+
+    @logger.log_it
+    def on_save_log_as(self, event):
+        event.Skip()
+        dlg = wx.FileDialog(
+            parent=None,
+            message='Ereignisspeicher speichern',
+            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
+        )
+        rc = dlg.ShowModal()
+        if rc != wx.ID_OK:
+            return
+        pth = dlg.GetPath()
+        dlg.Destroy()
+        wx.CallAfter(self.save, pth)
+
+    def set_tooltip(self, fname):
+        self.parent.SetPageTooltip(
+            page_idx=self.parent.GetPageIndex(self),
+            tooltip=f'{fname}'
         )

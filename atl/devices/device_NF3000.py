@@ -1462,6 +1462,10 @@ class Device(DeviceBase):
             return wx.DateTime.FromDMY(int(d), self.monthnames.index(m), y)
 
     def on_printout(self, items):
+        if not self.config.device_cfg[self.__str__()].get(
+            'extract_from_printout', False
+        ):
+            return
         if len(items) == 0:
             return
         # aname = wx.GetApp().GetAppName()

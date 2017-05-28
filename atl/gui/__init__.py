@@ -160,8 +160,6 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
         # self.Bind(wx.EVT_TOOL, self.on_pycrust, id=ids.ID_PYCRUST)
         self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
-        self.Bind(wx.EVT_TOOL, self.on_save_log, id=ids.ID_SAVE_LOG)
-        self.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
         self.Bind(
             event=wx.EVT_MENU,
             handler=self.on_toggle_pane,
@@ -384,9 +382,9 @@ class MainFrame(wx.Frame):
         atexit.register(aui_mgr.UnInit)
 
         self.SetStatusBar(CustomStatusBar(self))
+        self.tb_tools = create_toolbars(self, aui_mgr, self.config)
         create_pane_quickfilter(self, aui_mgr)
         create_notebook(self, aui_mgr, self.config)
-        self.tb_tools = create_toolbars(self, aui_mgr, self.config)
         aui_mgr.Update()
 
         self.SetMenuBar(get_menubar(self, aui_mgr, self.config))
@@ -444,30 +442,6 @@ class MainFrame(wx.Frame):
         self.config.last_device = str(device)
 
     @logger.log_it
-    def on_save_log_as(self, event):
-        event.Skip()
-        dlg = wx.FileDialog(
-            parent=None,
-            message='Ereignisspeicher laden',
-            style=wx.FD_SAVE
-        )
-        rc = dlg.ShowModal()
-        if rc != wx.ID_OK:
-            return
-        # fname = dlg.GetFilename()  # only filename
-        pth = dlg.GetPath()  # filename with path
-        dlg.Destroy()
-        self.config.last_logfile = pth
-        wx.CallAfter(self.logctrl.save, pth)
-
-    @logger.log_it
-    def on_save_log(self, event):
-        event.Skip()
-        pth = self.config.last_logfile = ''
-        if pth:
-            wx.CallAfter(self.logctrl.save, pth)
-
-    @logger.log_it
     def on_toggle_pane(self, event):
         wxid = event.GetId()
         status = event.IsChecked()
@@ -509,5 +483,6 @@ class MainFrame(wx.Frame):
         """
         Startet eine Python-Shell (PyCrust)
         """
+        event.Skip()
         pycrust = wx.py.crust.CrustFrame(self)
         pycrust.Show()
