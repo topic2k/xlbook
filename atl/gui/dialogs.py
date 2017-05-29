@@ -351,20 +351,20 @@ class BaseDialog(wx.Dialog):
         wxid=wx.ID_ANY,
         caption='Base Dialog',
         pos=wx.DefaultPosition,
-        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.OK | wx.OK_DEFAULT,
         name='BaseDialog',
-        config=None
     ):
         super().__init__(
             parent=parent,
             id=wxid,
             title=caption,
-            style=style | wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+            style=style,
             name=name,
             pos=pos
         )
+
         self.btn_check = None
-        self.config = config
+        self.config = wx.GetApp().GetTopWindow().config
         self.dlgsizer = wx.BoxSizer(wx.VERTICAL)
         self.contentsizer = wx.BoxSizer(wx.HORIZONTAL)
         wx.CallAfter(self.CenterOnParent)
@@ -390,7 +390,7 @@ class BaseDialog(wx.Dialog):
 
     def on_button(self, event):
         btn_id = event.GetId()
-        if self.GetId() > 0:
+        if self.config and self.GetId() > 0:
             self.save_show_again_value(btn_id)
         self.EndModal(btn_id)
 
@@ -398,22 +398,27 @@ class BaseDialog(wx.Dialog):
         return self.contentsizer
 
     def read_show_again_from_config(self):
-        return True, None
         # Konfiguration für Dialoge laden
-        pth = '/Dialoge/%s' % self.GetName()
-        # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
-        show_again = self.config.xxx('ShowAgain', True, pth)
-        rc = self.config.read_int('ReturnCode', wx.ID_CANCEL, pth)
-        return show_again, rc
+        key = self.get_id_name()
+        if not key:
+            return True, None
+        return self.config.dialog_show_again[key]
 
     def save_show_again_value(self, rc):
-        return
         if rc in (wx.ID_YES, wx.ID_NO, wx.ID_OK):
+            key = self.get_id_name()
+            if not key:
+                return
             show_again = not self.btn_check.GetValue()
-            pth = '/Dialoge/%s' % self.GetName()
-            # '/Dialoge/%s' % ids.dialogConfigs[self.GetId()]['ConfigPath']
-            self.config.write_bool('ShowAgain', show_again, pth)
-            self.config.write_int('ReturnCode', rc, pth)
+            self.config.dialog_show_again[key] = show_again, rc
+
+    def get_id_name(self):
+        for k, v in ids.__dict__.items():
+            if v == self.GetId():
+                break
+        else:
+            return ''
+        return k
 
     def create_std_button_sizer(self):
         stdbtnbox = wx.BoxSizer(wx.HORIZONTAL)
@@ -473,6 +478,54 @@ class BaseDialog(wx.Dialog):
             btn.Bind(wx.EVT_BUTTON, self.on_button)
 
         return stdbtnbox
+
+
+class MessageDialog(BaseDialog):
+    def __init__(
+        self,
+        parent,
+        message,
+        caption='Message Dialog',
+        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.OK | wx.OK_DEFAULT,
+        name='MessageDialog',
+        wxid=wx.ID_ANY,
+        pos=wx.DefaultPosition,
+    ):
+        super().__init__(
+            parent=parent,
+            wxid=wxid,
+            caption=caption,
+            style=style,
+            name=name,
+            pos=pos,
+        )
+        self.add_content(message)
+        self.create_dialog()
+
+    def add_content(self, message):
+        sizer = self.get_content_sizer()
+        art_id = None
+        style = self.GetWindowStyle()
+        if style & wx.ICON_ERROR or style & wx.ICON_EXCLAMATION:
+            art_id = wx.ART_WARNING
+        elif style & wx.ICON_INFORMATION:
+            art_id = wx.ART_INFORMATION
+        elif style & wx.ICON_QUESTION:
+            art_id = wx.ART_QUESTION
+        if art_id:
+            bmp = wx.StaticBitmap(
+                parent=self,
+                id=wx.ID_ANY,
+                label=wx.ArtProvider.GetBitmap(art_id)
+            )
+            sizer.AddSpacer(10)
+            sizer.Add(bmp, 0, wx.ALL, 15)
+
+        stxt = AutoWrapStaticText(self, message)
+        # colBg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_FRAMEBK)
+        # stxt.SetBackgroundColour(colBg)
+        sizer.Add(stxt, 1, wx.EXPAND | wx.ALL, 15)
+        stxt.SetSize((500, -1))
 
 
 class SingleChoiceDialog(BaseDialog):

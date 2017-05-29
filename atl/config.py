@@ -63,6 +63,7 @@ class Config(Section):
 
     create_pdf = False
     device_cfg = defaultdict(dict)
+    dialog_show_again = defaultdict(lambda: [True, None])
     last_device = None
     pdf_dir = ''
     last_servicefile = ''

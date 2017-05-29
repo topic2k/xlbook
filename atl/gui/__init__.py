@@ -15,7 +15,7 @@ import wx.py
 from pubsub import pub
 from wx.lib.agw import aui
 
-from .dialogs import AboutDialog
+from .dialogs import AboutDialog, MessageDialog
 from .dlg_config import ConfigDialog
 from .mainbook import create_notebook
 from .menu import get_menubar
@@ -151,6 +151,7 @@ class MainFrame(wx.Frame):
         event.RequestMore()
 
     def bindings(self):
+        self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.main)
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
@@ -168,6 +169,12 @@ class MainFrame(wx.Frame):
         )
         self.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown,
                   id=ids.ID_NEW_SHEET)
+
+    def on_test(self, event):
+        event.Skip()
+        dlg = MessageDialog(self, "this is a short message for testing",
+                            "the caption", wxid=ids.DLG_TEST)
+        dlg.ShowModal()
 
     def on_new_sheet_dropdown(self, event):
         # if event.IsDropDownClicked():

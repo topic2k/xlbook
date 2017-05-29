@@ -22,6 +22,7 @@ all_ids = [
     'DLG_LINK_COLUMNS',
     'DLG_PRINTOUT',
     'DLG_SINGLECHOICE',
+    'DLG_TEST',
     'ID_ABOUT',
     'ID_ACCUCALC',
     'ID_ALIGN_BOTTOM',

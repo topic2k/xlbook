@@ -30,6 +30,7 @@ class LogCtrl(wx.TextCtrl):
             name='Loogbook'
         )
         self.dirty = False
+        self.saved = True
         self.parent = parent
         self.toplevel = parent.GetTopLevelParent()
         self.config = config
@@ -43,6 +44,7 @@ class LogCtrl(wx.TextCtrl):
 
     def append_text(self, txt):
         self.AppendText(txt)
+        self.saved = False
         if not self.dirty:
             self.dirty = True
             self.tb.EnableTool(ids.ID_SAVE_LOG_AS, True)
@@ -80,6 +82,7 @@ class LogCtrl(wx.TextCtrl):
         with open(fname, 'w') as fh:
             fh.write(self.GetValue())
         self.dirty = False
+        self.saved = True
         self.set_tooltip(fname)
         self.config.last_logfile = fname
         self.tb.EnableTool(ids.ID_SAVE_LOG, True)
@@ -113,3 +116,7 @@ class LogCtrl(wx.TextCtrl):
             page_idx=self.parent.GetPageIndex(self),
             tooltip=f'{fname}'
         )
+
+    def ask_on_close_if_needed(self):
+        if self.saved:
+            return
