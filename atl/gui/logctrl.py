@@ -8,6 +8,7 @@
 
 import wx
 
+from .dialogs import MessageDialog
 from .. import logger
 from ..atlevents import NBPageChanged, NBPageUnchanged
 from ..ids import ids
@@ -97,8 +98,9 @@ class LogCtrl(wx.TextCtrl):
             wx.CallAfter(self.save, pth)
 
     @logger.log_it
-    def on_save_log_as(self, event):
-        event.Skip()
+    def on_save_log_as(self, event=None):
+        if event:
+            event.Skip()
         dlg = wx.FileDialog(
             parent=None,
             message='Ereignisspeicher speichern',
@@ -117,6 +119,19 @@ class LogCtrl(wx.TextCtrl):
             tooltip=f'{fname}'
         )
 
-    def ask_on_close_if_needed(self):
+    def on_close(self):
         if self.saved:
-            return
+            return wx.ID_OK
+        dlg = MessageDialog(
+            parent=self,
+            message='Der empfangene Ereignisspeicher wurde noch nicht '
+                    'gesichert.\nJetzt speichern?',
+            style=wx.DEFAULT_DIALOG_STYLE
+            | wx.YES_NO
+            | wx.YES_DEFAULT
+            | wx.CANCEL
+        )
+        rc = dlg.ShowModal()
+        if rc == wx.ID_YES:
+            self.on_save_log_as()
+        return rc

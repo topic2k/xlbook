@@ -308,9 +308,14 @@ class MainFrame(wx.Frame):
 
     @logger.log_it
     def on_close(self, event):
+        rc = self.logctrl.on_close()
+        if event.CanVeto() and rc == wx.ID_CANCEL:
+            event.Veto()
+            return
+
         self.Unbind(wx.EVT_IDLE)
         self.DeletePendingEvents()
-        self.on_config_close(event)
+        self.on_config_close()
 
         # make sure every received logs are saved
         self.pdfsaver.stop()
@@ -413,12 +418,13 @@ class MainFrame(wx.Frame):
         self.cfgdlg.Show()
 
     @logger.log_it
-    def on_config_close(self, event):
+    def on_config_close(self, event=None):
         if self.cfgdlg:
             self.cfgdlg.Unbind(wx.EVT_CLOSE)
             self.cfgdlg.Destroy()
             self.cfgdlg = None
-        event.Skip()
+        if event:
+            event.Skip()
 
     @logger.log_it
     def on_config_ok(self, event):

@@ -19,6 +19,7 @@ __all__ = ['ids']
 
 all_ids = [
     'DLG_ABOUT',
+    'DLG_ASK_SAVE_LOGBOOK',
     'DLG_LINK_COLUMNS',
     'DLG_PRINTOUT',
     'DLG_SINGLECHOICE',
