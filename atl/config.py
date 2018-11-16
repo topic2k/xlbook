@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import os
-from os.path import exists
+from os.path import exists, expandvars, join
 from collections import defaultdict
 
 import wx
@@ -15,28 +15,11 @@ from serial.tools.list_ports import comports as list_ports
 
 from . import logger
 from .metadata import __version__
-from .utils import get_data_dir
+from .utils import get_data_dir, get_temp_dir
+from .devices.base_device import DeviceBase
 
 port_list = list_ports()
 def_port = None if not port_list else port_list[0].device
-
-
-def get_config_dir():
-    paths = wx.StandardPaths.Get()
-    cfg_dir = paths.GetConfigDir()
-    if (
-        not os.path.exists(cfg_dir)
-        or os.path.isfile(cfg_dir)
-    ):
-        try:
-            os.makedirs(cfg_dir, exist_ok=True)
-        except FileExistsError:
-            nr = 0
-            while os.path.exists(cfg_dir):
-                nr += 1
-                cfg_dir = f'{paths.GetUserConfigDir()} ({nr:02})'
-            os.makedirs(cfg_dir, exist_ok=True)
-    return cfg_dir
 
 
 class Section:
@@ -61,6 +44,7 @@ class Section:
 
 class Config(Section):
 
+    autoscroll = True
     create_pdf = False
     device_cfg = defaultdict(dict)
     dialog_show_again = defaultdict(lambda: [True, None])
@@ -71,12 +55,15 @@ class Config(Section):
     serialcfg['port'] = def_port
     version = __version__
     event_filter = defaultdict(list)
+    temp_dir = get_temp_dir()
+    temp_logfile = join(temp_dir, 'temp_log')
     user_filter_active = list()
     user_filter_inactive = list()
 
     def __init__(self):
         Section.__init__(self)
-        config_dir = get_config_dir()
+        os.makedirs(self.temp_dir, exist_ok=True)
+        config_dir = get_data_dir()
         self._config_file_path = os.path.join(config_dir, "config.py")
         self.pdf_dir = get_data_dir()
         self.load()
@@ -130,7 +117,10 @@ def recursive_py_save(obj, file_writer, indent=""):
         if key.startswith("_") or callable(key):
             continue
         value = obj_dict[key]
-        if isinstance(value, defaultdict):
+        if isinstance(value, DeviceBase):
+            line = indent + key + " = '" + str(value) + "'\n"
+            file_writer(line)
+        elif isinstance(value, defaultdict):
             line = (
                 indent + key + " = defaultdict(\n" +
                 indent + "    dict,\n" +

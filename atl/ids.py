@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -13,11 +13,11 @@ To add a new constant, just add it to the `all_ids`-list. A unique
 number will then automatically be assigned on module import.
 """
 
-from wx import ID_HIGHEST
+from wx import ID_HIGHEST, NewIdRef
+import sys
 
-__all__ = ['ids']
 
-all_ids = [
+__all__ = [
     'DLG_ABOUT',
     'DLG_ASK_SAVE_LOGBOOK',
     'DLG_LINK_COLUMNS',
@@ -104,6 +104,10 @@ all_ids = [
     'ID_XLBOOK',
 ]
 
+thismodule = sys.modules[__name__]
+
+for label in __all__:
+    setattr(thismodule, label, NewIdRef())
 
 # def enum(*sequential, **named):
 #     enums = dict(
@@ -122,26 +126,34 @@ all_ids = [
 # ids = enum(*all_ids)
 
 
-class IdBase:
-    # Field numbers in StatusBar
-    SB_HELP = 0
-    SB_LOGLIST_COUNTER = 1
-    SB_LOGFILE = 2
-    SB_GAUGE = 3
-
-
-def class_factory(name):
-    enums = dict(
-        zip(
-            all_ids,
-            range(
-                ID_HIGHEST + 1,
-                ID_HIGHEST + 1 + len(all_ids),
-                1
-            )
-        ),
-    )
-    newclass = type(name, (IdBase,), enums)
-    return newclass
-
-ids = class_factory("ids")
+# class IdBase:
+#     # Field numbers in StatusBar
+#     SB_HELP = 0
+#     SB_LOGLIST_COUNTER = 1
+#     SB_LOGFILE = 2
+#     SB_GAUGE = 3
+#
+#     def get_id_name(self, attr, default=''):
+#         for k, v in self.__dict__.items():
+#             if v == attr:
+#                 break
+#         else:
+#             return default
+#         return k
+#
+#
+# def class_factory(name):
+#     enums = dict(
+#         zip(
+#             all_ids,
+#             range(
+#                 ID_HIGHEST + 1,
+#                 ID_HIGHEST + 1 + len(all_ids),
+#                 1
+#             )
+#         ),
+#     )
+#     newclass = type(name, (IdBase,), enums)
+#     return newclass
+#
+# ids = class_factory("ids")

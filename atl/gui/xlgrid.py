@@ -1,7 +1,7 @@
 ﻿# -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 import re
@@ -11,8 +11,9 @@ import xlbook
 import wx
 
 from .dialogs import SingleChoiceDialog
-from ..ids import ids
+from .. import ids
 from .. import logger
+
 
 HEADER_REGEX = dict(
     MG=re.compile(r'(?i)(\AM)?(?(1)((elder)?)).?G(?(1)(ruppe)?|(ruppe)+)\Z'),

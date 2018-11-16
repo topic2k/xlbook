@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -11,7 +11,7 @@ import wx
 
 from ..logger import get_logger
 
-__all__ = ["get_bitmap"]
+__all__ = ['get_bitmap', 'get_logo']
 
 log = get_logger()
 bitmap_cache = {}
@@ -56,6 +56,5 @@ def get_bitmap(icon_name, size=24):
 
 
 def get_logo():
-    file = os.path.join(os.path.dirname(__file__), 'Newsfire.png')
-    return wx.Bitmap(file, wx.BITMAP_TYPE_ANY)
-
+    fname = os.path.join(os.path.dirname(__file__), 'Newsfire.png')
+    return wx.Bitmap(fname, wx.BITMAP_TYPE_ANY)

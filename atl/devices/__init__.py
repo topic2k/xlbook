@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -14,6 +14,7 @@ from .device_NF3000 import Device as Nf3000
 # from .device_ABI_CSV import Device as ABIcsv
 # from .device_integral_revi import Device as IntegralRevi
 # from .device_integral_log import Device as IntegralLog
+from .device_integral_v6 import Device as IntegralV6
 
 logger = get_logger()
 dev_modules = [
@@ -25,6 +26,7 @@ dev_modules = [
     # IQ8csv,
     # Nf30,
     Nf3000,
+    IntegralV6
 ]
 # dev_modules.sort()
 
@@ -60,7 +62,7 @@ class Devices(dict):
     def activate(self, device):
         """
         Set current Device. Disable previous device_parser and enable the new.
-        
+
         :param device: The device_parser to set as current device_parser
         :type device: str, Device
         """
@@ -70,7 +72,8 @@ class Devices(dict):
             self.current = self[device]
         else:
             self.current = device
-        self.current.enable()
+        if self.current:
+            self.current.enable()
 
     def do_cmd(self, cmd, args):
         func = getattr(self.current, cmd)

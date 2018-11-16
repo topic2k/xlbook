@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -11,9 +11,9 @@ from wx.adv import DP_DROPDOWN, DatePickerCtrl, EVT_DATE_CHANGED
 from wx.lib.masked import TimeCtrl, EVT_TIMEUPDATE
 import wx.lib.agw.ultimatelistctrl as ULC
 
+from .. import ids
 from .. import logger
 from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
-from ..ids import ids
 
 # TODO: make MAX_COUNT configurable (respecting os max length)
 MAX_COUNT = 10000  # Maximum number printout_items in list before oldest will be removed
@@ -334,6 +334,7 @@ class Loglist(ObjectListView):
         self.parent = parent
         self.dirty = False
         self.toplevel = parent.GetTopLevelParent()
+        self.autoscroll = self.toplevel.config.autoscroll
         self.Bind(wx.EVT_IDLE, self.on_idle)
         self.toplevel.Bind(EVT_NEW_ENTRY, self.on_new_entry)
         self.toplevel.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
@@ -353,11 +354,20 @@ class Loglist(ObjectListView):
                 self.dirty = True
                 wx.PostEvent(self.toplevel, NBPageChanged(page=self.parent))
 
+    def EnsureVisibleLastItem(self):
+        if self.GetItemCount() > 1:
+            self.EnsureVisible(self.GetItemCount()-1)
+
     def on_idle(self, event):
         event.Skip()
         cnt = self.GetItemCount()
+        if self.autoscroll:
+            wx.CallAfter(self.EnsureVisibleLastItem)
         if cnt <= MAX_COUNT:
             return
         diff = cnt - MAX_COUNT
         items = self.GetObjects()
         self.SetObjects(items[diff:])
+        if self.autoscroll:
+            wx.CallAfter(self.EnsureVisibleLastItem)
+

@@ -1,7 +1,7 @@
 ﻿# -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -11,9 +11,9 @@ import re
 import wx
 from ObjectListView import ColumnDefn
 
+from .. import ids
 from .. import logger
 from ..gui.dialogs import LCD_ALLOW_NONE, LinkColumnsDialog
-from ..ids import ids
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
 # ctrl_chars = ''.join(c for c in all_chars if unicodedata.category(c) == 'Cc')
@@ -62,9 +62,14 @@ class ParserBase(CommonBase):
         super().__init__(cmd_pipe)
         self.event_queue = event_queue
         self.evententry = dict()
-        self.post_init()
+        self.parse = None
+        # self.post_init()
 
     def post_init(self):
+        pass
+
+    def parse_line(self, eventstring):
+        """ This will be called by the parser process """
         pass
 
     @logger.log_it

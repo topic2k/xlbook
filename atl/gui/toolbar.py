@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 import sys
@@ -12,9 +12,9 @@ from wx.adv import DP_DROPDOWN, DatePickerCtrl
 from xlrd.formatting import excel_default_palette_b8
 
 from .colourchoice import ColourChoice
+from .. import ids
 from ..atlevents import EVT_COMPORT_STATUS
 from ..cli import cli_args
-from ..ids import ids
 from ..images import get_bitmap
 
 palette = [repr(item) for item in excel_default_palette_b8]
@@ -116,6 +116,7 @@ def create_toolbar_device(parent, aui_mgr):
         parent=tb,
         id=ids.ID_DEVICE,
         name='Toolbar_Device_Selection',
+        size=(wx.Size(220, -1))
     )
 
     tb.AddControl(control=dev_select, label='Anlagentyp')

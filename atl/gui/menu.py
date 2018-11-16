@@ -1,7 +1,7 @@
 ﻿# -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -10,8 +10,8 @@ import sys
 import logging
 import wx
 
+from .. import ids
 from ..cli import cli_args
-from ..ids import ids
 from ..images import get_bitmap
 from .. import logger
 
@@ -150,7 +150,7 @@ def get_menu_file():
     item = wx.MenuItem(
         id=wx.ID_PREVIEW_PRINT,
         text='Druck&vorscha',
-        helpString='Druckvorscha',
+        helpString='Druckvorschau',
     )
     item.SetBitmap(get_bitmap(wx.ART_REPORT_VIEW))
     mnu.Append(item)
@@ -373,7 +373,7 @@ def get_menu_tools(config):
         helpString='Tägliche und monatliche PDF-Logdateien erstellen',
         kind=wx.ITEM_CHECK
     )
-    item.Check(config.create_pdf or cli_args.create_pdf)
+    # item.Check(config.create_pdf or cli_args.create_pdf)
     # item.SetBitmap(get_bitmap(wx.ART_PDF))
 
     mnu.Append(item)

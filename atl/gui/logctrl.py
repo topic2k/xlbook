@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
-
+from os import  remove
 import wx
 
 from .dialogs import MessageDialog
+from .. import ids
 from .. import logger
 from ..atlevents import NBPageChanged, NBPageUnchanged
-from ..ids import ids
 
 # TODO: make MAX_LEN configurable (respecting os max length)
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
@@ -45,6 +45,8 @@ class LogCtrl(wx.TextCtrl):
 
     def append_text(self, txt):
         self.AppendText(txt)
+        with open(self.config.temp_logfile, 'ta') as fh:
+            fh.write(txt)
         self.saved = False
         if not self.dirty:
             self.dirty = True
@@ -63,6 +65,7 @@ class LogCtrl(wx.TextCtrl):
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Refresh()
         wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
+        remove(self.config.temp_logfile)
 
     def on_idle(self, event):
         current_text = self.GetValue()
@@ -89,6 +92,7 @@ class LogCtrl(wx.TextCtrl):
         self.tb.EnableTool(ids.ID_SAVE_LOG, True)
         self.tb.Refresh()
         wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
+        remove(self.config.temp_logfile)
 
     @logger.log_it
     def on_save_log(self, event):
@@ -134,4 +138,5 @@ class LogCtrl(wx.TextCtrl):
         rc = dlg.ShowModal()
         if rc == wx.ID_YES:
             self.on_save_log_as()
+        remove(self.config.temp_logfile)
         return rc

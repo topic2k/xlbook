@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -10,6 +10,7 @@ import wx
 import wx.propgrid as pg
 from serial.tools.list_ports import comports as list_ports
 from wx.lib.agw import labelbook
+from wx.lib.agw.ultimatelistctrl import ULC_AUTOSIZE_FILL
 
 from .itemspicker import (
     IP_REMOVE_FROM_CHOICES,
@@ -17,6 +18,7 @@ from .itemspicker import (
     IP_SORT_SELECTED,
     ItemsPicker,
 )
+from .ultimatechecklist import UltimateChecklist
 from .. import logger
 from ..cli import cli_args
 
@@ -213,9 +215,13 @@ class ComPortPage(BasePage):
 
 
 class GeneralPage(BasePage):
+    dialoge = dict(
+        DLG_ASK_SAVE_LOGBOOK='Ereignisspeicher sichern',
+    )
+
     def __init__(self, parent, config):
         BasePage.__init__(self, parent)
-
+        self.config = config
         # updateCheck = _config.ReadBool('CheckForUpdate', True)
         # updateIntervall = _config.ReadInt('UpdateChekIntervall', 14)
 
@@ -252,35 +258,27 @@ class GeneralPage(BasePage):
         # update_box.add(txt, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
         # update_box.add(self.intervall, 0, wx.ALL, 5)
         #
-        # choices = []
-        # box = wx.StaticBox(self, wx.ID_ANY, label='Dialoge an-/abschalten')
-        # dialogs_box = wx.StaticBoxSizer(box, wx.VERTICAL)
-        # self.checklist = UltimateChecklist(self, wx.ID_ANY,
-        #                                    columns=['Dialog anzeigen'])
-        # dialogs_box.add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
-        #
-        # # col = self.checklist.GetColumn(0)
-        # # col.SetWidth(ULC.ULC_AUTOSIZE)
-        # self.checklist.SetColumnWidth(0, ULC.ULC_AUTOSIZE_FILL)
-        #
-        # # selections = []
-        # for dlg in ids.dialogConfigs:
-        #     _config.SetPath(
-        #         '/Dialoge/%s' % ids.dialogConfigs[dlg]['ConfigPath'])
-        #     showAgain = _config.ReadBool('ShowAgain', True)
-        #     self.checklist.AddChoice(checked=showAgain, itemData=dlg,
-        #                              choice=ids.dialogConfigs[dlg][
-        #                                  'Description'])
-        # self.checklist.AutoSizeColumns()
-        # self.checklist.SetDefaultSize()
-        #
-        # _config.SetPath('/')
-        #
+        self.checklist = UltimateChecklist(
+            parent=self,
+            wxid=wx.ID_ANY,
+            columns=['Dialog Titel', 'anzeigen/verbergen']
+        )
+        self.checklist.SetColumnWidth(0, ULC_AUTOSIZE_FILL)
+        for dlg, descr in self.dialoge.items():
+            self.checklist.AddChoice(
+                choice=[descr, 'anzeigen'],
+                checked=config.dialog_show_again[dlg],
+                item_data=dlg,
+            )
+
+        box = wx.StaticBox(self, wx.ID_ANY, label='Dialoge an-/abschalten')
+        dialogs_box = wx.StaticBoxSizer(box, wx.VERTICAL)
+        dialogs_box.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
+
         self.prefsarea.Add(box_pdf, 0, wx.ALL | wx.EXPAND, 5)
-        # self.prefsarea.add(update_box, 0, wx.ALL, 5)
-        # self.prefsarea.add(dialogs_box, 1, wx.ALL | wx.EXPAND, 5)
+        # self.prefsarea.Add(update_box, 0, wx.ALL, 5)
+        self.prefsarea.Add(dialogs_box, 1, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.AddStretchSpacer()
-        # self.do_layout()
 
     def get_config(self, config):
         config.create_pdf = self.create_pdf.IsChecked()

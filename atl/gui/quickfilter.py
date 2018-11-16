@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-from atl.gui.ultimatechecklist import UltimateChecklist, ULC_COUNTER_IN_HEADER
-from .. import logger
 import wx
 import wx.lib.agw.aui as aui
-from ..ids import ids
 import wx.lib.agw.ultimatelistctrl as ULC
+
+from atl.gui.ultimatechecklist import UltimateChecklist, ULC_COUNTER_IN_HEADER
+from .. import ids
+from .. import logger
 
 
 def create_pane_quickfilter(parent, aui_mgr):

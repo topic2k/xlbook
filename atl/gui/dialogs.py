@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 import os
@@ -13,8 +13,8 @@ from wx.lib.agw.infobar import AutoWrapStaticText
 from wx.lib.scrolledpanel import ScrolledPanel
 
 from .ultimatechecklist import UltimateChecklist
+from .. import ids
 from ..utils import get_data_dir
-from ..ids import ids
 from ..images import get_logo
 from ..metadata import __app__, __author__, __copyright_year__, \
     __vendor_full__, __version__
@@ -52,11 +52,11 @@ licences = {
         'lictype': 'released under a free software license',
         'licurl': 'http://pyserial.sourceforge.net/appendix.html#license'
     },
-    'pywin32': {
-        'home': 'http://sourceforge.net/projects/pywin32/',
-        'lictype': 'OSI Approved : Python Software Foundation License',
-        'licurl': 'http://opensource.org/licenses/Python-2.0'
-    },
+    # 'pywin32': {
+    #     'home': 'http://sourceforge.net/projects/pywin32/',
+    #     'lictype': 'OSI Approved : Python Software Foundation License',
+    #     'licurl': 'http://opensource.org/licenses/Python-2.0'
+    # },
     'adodbapi': {
         'home': 'http://adodbapi.sourceforge.net',
         'lictype': 'LGPL license',
@@ -102,7 +102,8 @@ class AboutDialog(wx.Dialog):
         cfg_empty = os.path.join(datadir, 'Empty.cfg')  # TODO: User-Documnets
         cfg_template = os.path.join(datadir, 'Template.cfg')
         logname = __app__ + u'.exe.log'
-        ad = os.environ['APPDATA']
+        # ad = os.environ['APPDATA']
+        ad = wx.StandardPaths.Get().GetAppDocumentsDir()
         logfile = os.path.join(ad, logname)
 
         font_normal = wx.Font(
@@ -149,7 +150,7 @@ class AboutDialog(wx.Dialog):
         st2 = wx.StaticText(
             pnl_main,
             wx.ID_ANY,
-            f'Version {__version__} (1.Q 2017)')
+            f'Version {__version__} (1.Q 2019)')
         st2.SetFont(font_normal)
         szr_prog_info.Add(st2, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
 
@@ -486,7 +487,12 @@ class MessageDialog(BaseDialog):
         parent,
         message,
         caption='Message Dialog',
-        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.OK | wx.OK_DEFAULT,
+        style=(
+            wx.DEFAULT_DIALOG_STYLE
+            | wx.RESIZE_BORDER
+            | wx.OK
+            | wx.OK_DEFAULT
+        ),
         name='MessageDialog',
         wxid=wx.ID_ANY,
         pos=wx.DefaultPosition,
@@ -516,7 +522,7 @@ class MessageDialog(BaseDialog):
             bmp = wx.StaticBitmap(
                 parent=self,
                 id=wx.ID_ANY,
-                label=wx.ArtProvider.GetBitmap(art_id)
+                bitmap=wx.ArtProvider.GetBitmap(art_id)
             )
             sizer.AddSpacer(10)
             sizer.Add(bmp, 0, wx.ALL, 15)

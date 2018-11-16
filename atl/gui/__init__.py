@@ -1,7 +1,7 @@
 ﻿# -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -22,14 +22,14 @@ from .menu import get_menubar
 from .quickfilter import create_pane_quickfilter
 from .statusbar import CustomStatusBar
 from .toolbar import create_toolbars
+from .. import ids
 from .. import logger
 from ..atlevents import ComportStatusEvent, NewEntryEvent
 from ..cli import cli_args
 from ..comport import SerialProcess
 from ..config import Config
 from ..devices import Devices
-from ..ids import ids
-from ..images import get_bitmap
+from ..images import get_bitmap, get_logo
 from ..metadata import __app__, __copyright__, __version__
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
@@ -94,6 +94,8 @@ class MainFrame(wx.Frame):
         self.serialcfg = None
         self.tb_tools = None
 
+        self.SetIcon(wx.Icon(get_logo()))
+
         self.config = Config()
         self.create_gui()
         self.applog = self.FindWindowById(ids.ID_APP_LOG)
@@ -102,9 +104,9 @@ class MainFrame(wx.Frame):
         self.loglist = self.FindWindowById(ids.ID_LOGLIST)
         self.user_filter = self.FindWindowById(ids.ID_QUICKFILTER_USR)
         self.xlbook = self.FindWindowById(ids.ID_XLBOOK)
-
         wx.CallAfter(self.post_init)
 
+    @logger.log_it
     def post_init(self):
         self.event_queue = event_queue = multiprocessing.Queue()
         self.raw_queue = raw_queue = multiprocessing.Queue()
@@ -141,8 +143,18 @@ class MainFrame(wx.Frame):
         self.pdfsaver = PdfSaver(self.config)
         self.bindings()
         wx.CallAfter(self.init_timer)
+        wx.CallAfter(self.check_for_temp_log)
 
-    def main(self, event):
+    @logger.log_it
+    def check_for_temp_log(self):
+        pass
+        # if exists(self.config.temp_logfile):
+        #   ask iif found temp should be opened and which device-type
+        #   if yes:
+        #       change device type
+        #       self.device.open_log(self.config.temp_logfile)
+
+    def main_on_idle(self, event):
         """ will be called on idle """
         self.check_cmd_pipe(self.serial_proc_cmd)
         self.check_cmd_pipe(self.parser_proc_cmd)
@@ -153,13 +165,14 @@ class MainFrame(wx.Frame):
     def bindings(self):
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_CLOSE, self.on_close)
-        self.Bind(wx.EVT_IDLE, self.main)
+        self.Bind(wx.EVT_IDLE, self.main_on_idle)
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
         # self.Bind(wx.EVT_TOOL, self.on_pycrust, id=ids.ID_PYCRUST)
+        self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
         self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
         self.Bind(
             event=wx.EVT_MENU,
@@ -170,12 +183,18 @@ class MainFrame(wx.Frame):
         self.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown,
                   id=ids.ID_NEW_SHEET)
 
+    @logger.log_it
     def on_test(self, event):
         event.Skip()
-        dlg = MessageDialog(self, "this is a short message for testing",
-                            "the caption", wxid=ids.DLG_TEST)
+        dlg = MessageDialog(
+            parent=self,
+            message="this is a short message for testing",
+            caption="the caption",
+            wxid=ids.DLG_TEST
+        )
         dlg.ShowModal()
 
+    @logger.log_it
     def on_new_sheet_dropdown(self, event):
         # if event.IsDropDownClicked():
         wxid = event.GetToolId()
@@ -377,8 +396,8 @@ class MainFrame(wx.Frame):
                 - wx.DateTime().Now()
             )
         else:
-            # zum Testen. Alle 10 Sekunden
-            span = wx.TimeSpan().Seconds(10)
+            # zum Testen. Z.B. alle 10 Sekunden
+            span = wx.TimeSpan().Minutes(60)
         self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
     @logger.log_it
@@ -436,6 +455,10 @@ class MainFrame(wx.Frame):
         self.start_stop_pdf()
 
     @logger.log_it
+    def on_device_selected(self, event):
+        self.set_device(event.GetString())
+
+    @logger.log_it
     def set_device(self, device):
         if self.devices.current:
             self.config.event_filter[str(self.devices)] = self.event_filter.GetChecked()
@@ -446,13 +469,13 @@ class MainFrame(wx.Frame):
 
         event_filter = self.config.event_filter[str(device)]
         if not event_filter:
-            event_filter = device.event_filter
+            event_filter = dev.event_filter
 
-        self.event_filter.SetChoices(device.event_list)
+        self.event_filter.SetChoices(dev.event_list)
         self.event_filter.SetChecked(event_filter)
         self.parser_proc_cmd.send(('set_device', dev.get_parser()))
         self.serial_proc_cmd.send('get_status')
-        self.config.last_device = str(device)
+        self.config.last_device = device
 
     @logger.log_it
     def on_toggle_pane(self, event):

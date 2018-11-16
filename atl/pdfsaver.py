@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -62,8 +62,9 @@ def make_path(path, dt):
 
 @logger.log_it_with_return
 def make_daily_filename(path, ext, dt):
-    d1 = d2 = "{0:02}_{1}".format(
+    d1 = d2 = "{0:02}.{1}_{2}".format(
         dt.day,
+        dt.strftime("%B"),
         dt.strftime('%A')
     )
 
@@ -130,14 +131,14 @@ class PdfSaver(object):
         self._is_running = True
         self._content = ''
         self._last_dt = datetime.datetime.now()  # date of last saving
-        pub.subscribe(self.save_and_cleanup_when_needed, 'DailyTimer')
+        pub.subscribe(self.on_daily_timer, 'DailyTimer')
 
     @logger.log_it
     def stop(self):
         if self._is_running:
             self._is_running = False
-            pub.unsubscribe(self.save_and_cleanup_when_needed, 'DailyTimer')
-        self.save_and_cleanup_when_needed()
+            pub.unsubscribe(self.on_daily_timer, 'DailyTimer')
+        self.on_daily_timer()
 
     @logger.log_it
     def start_stop(self, status):
@@ -152,7 +153,7 @@ class PdfSaver(object):
         #       (could happen in case of app crash)
 
     @logger.log_it
-    def save_and_cleanup_when_needed(self):
+    def on_daily_timer(self):
         dt = datetime.datetime.now()
 
         if self._content:

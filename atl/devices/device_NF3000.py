@@ -1,9 +1,10 @@
 ﻿# -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-Tec GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2018 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2018 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
 import collections
 import locale
 import os
@@ -16,11 +17,11 @@ from wx.lib.agw import aui
 from wx.lib.agw.ultimatelistctrl import ULC_FORMAT_CENTER, ULC_FORMAT_LEFT
 
 from .base_device import DeviceBase, ParserBase
+from .. import ids
 from .. import logger
 from ..gui.dialogs import UltimateCheckListDialog
 from ..gui.dlg_printout import MGListDialog
 from ..gui.xlgrid import XlEmNotFound, XlMgNotFound
-from ..ids import ids
 from ..images import get_bitmap
 from ..metadata import __app__
 from ..utils import get_data_dir
@@ -358,8 +359,8 @@ DEVICE_EVENTS = {
     'Meldernummerzuweisung fehlerhaft': ('Meldernummerzuweisung fehlerhaft', False),
     'Meldertest über Zentrale: FEHLER': ('Meldertest Fehler', True, 'parsing_stage4'),
     'MODUL NICHT ABGESCHLOSSEN/STÖRUNG': ('Störung Element', True, 'parsing_stage4'),
-    'Neues Ringelement HINZUGEFÜGT': ('Neues Ringelement hinzugefügt', True, 'parsing_stage4'),
     'Neues Ringelement ENTFERNT': ('Neues Ringelement entfernt', True, 'parsing_stage4'),
+    'Neues Ringelement HINZUGEFÜGT': ('Neues Ringelement hinzugefügt', True, 'parsing_stage4'),
     'NEUSTART-AKUSTIK': ('Neustart Akustik', False),
     'Niedrige Spannung Akku': ('niedrige Akkuspannung', False),
     'Niedrige Spannung externes Netzteil': ('Niedrige Spannung externes Netzteil', False),
@@ -406,13 +407,14 @@ DEVICE_EVENTS = {
     'Schnittst.-Platine entfernt im Betrieb': ('Schnittst.-Platine entfernt im Betrieb', False),
     'Schnittstelle Löschen AB': ('Schnittstelle Löschen AB', False),
     'Schnittstelle Löschen AN': ('Schnittstelle Löschen AN', False),
-    'STEUERMATRIX: EINTRAG HINZUGEFÜGT': ('Steuermatrix: Eintrag hinzugefügt', False),
     'STEUERMATRIX: EINTRAG AUFGEHOBEN': ('Steuermatrix: Eintrag aufgehoben', False),
+    'STEUERMATRIX: EINTRAG HINZUGEFÜGT': ('Steuermatrix: Eintrag hinzugefügt', False),
     'STEUERVERKNÜPFUNG: GRUPPE AUFGEHOBEN': ('Steuerverknüpfung: Gruppe aufgehoben', False),
     'STEUERVERKNÜPFUNG: GRUPPE HINZUGEFÜGT': ('Steuerverknüpfung: Gruppe hinzugefügt', False),
     'Störung Akku': ('Akkustoerung', False),
     'Störung Ausgang Aux. 1': ('Störung Ausgang Aux. 1', False),
     'Störung Ausgang Aux. 2': ('Störung Ausgang Aux. 2', False),
+    'Störung Leitung Löschanlage' : ('Störung Leitung Löschanlage', False),
     'Störung Leitung': ('Störung Leitung', False),
     'Störung Löschanlage': ('Störung Löschanlage', False),
     'Störung Netzteil: AUX-Spannung zu hoch': ('Störung Netzteil: AUX-Spannung zu hoch', False),
@@ -444,11 +446,11 @@ DEVICE_EVENTS = {
     'SYSTEM-STÖRUNG 1 - Ring 6 LIB-CPU Störung': ('System-Störung 1: Ring 6 LIB-CPU Störung', False),
     'SYSTEM-STÖRUNG 1 - Ring 7 LIB-CPU Störung': ('System-Störung 1: Ring 7 LIB-CPU Störung', False),
     'SYSTEM-STÖRUNG 1 - Ring 8 LIB-CPU Störung': ('System-Störung 1: Ring 8 LIB-CPU Störung', False),
-    'SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler': ('System-Störung 105: ID²net Laufzeitfehler', False),
     'SYSTEM-STÖRUNG 40 - Störung: CPU.Watchdog war aktiv': ('System-Störung 40: Störung: CPU.Watchdog war aktiv', False),
     'SYSTEM-STÖRUNG 46 - Fehler: Software': ('System-Störung 46: Fehler Software', False),
     'SYSTEM-STÖRUNG 66 - Störung Überwachung Prozessortakt': ('System-Störung 66: Überwachung Prozessortakt', False),
     'SYSTEM-STÖRUNG 79 - Ring 3/4 Störung E-LIB oder nicht vorhanden': ('System--STÖRUNG 79 - Ring 3/4 Störung E-LIB oder nicht vorhanden', False),
+    'SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler': ('System-Störung 105: ID²net Laufzeitfehler', False),
     'SYSTEM-UHR EINGESTELLT': ('Uhr gestellt', False),
     'TA-AN': ('TA an', True, 'parsing_stage4'),
     'TA-AUS': ('TA aus', True, 'parsing_stage4'),
@@ -469,6 +471,7 @@ DEVICE_EVENTS = {
     'Wieder Vorhanden': ('Element wieder vorhanden', True, 'parsing_stage4'),
     'ZENTRALE ZURÜCKSETZEN (FBF)': ('Reset (FBF)', False),
     'ZENTRALE ZURÜCKSETZEN': ('Reset', False),
+    'Zugriffsebene': ('Zugriffsebene', False),
     'ÄNDERUNGEN GESPEICHERT': ('Änderungen gespeichert', False),
     'ÄNDERUNGEN VERWORFEN': ('Änderungen verworfen', False),
     'Übertragungsfehler: Ring-Element': ('Übertragungsfehler', True, 'parsing_stage4'),
@@ -669,19 +672,22 @@ PATTERN = (
 #     return (a > b) - (a < b)
 
 
-class Parser(ParserBase):
+class Common:
     def __str__(self):
         return 'NF 300-5000'
 
     def __repr__(self):
         return 'Notifier NF300 - NF5000'
 
+
+class Parser(Common, ParserBase):
     @logger.log_it
-    def post_init(self):
+    def __init__(self, event_queue, cmd_pipe):
+        ParserBase.__init__(self, event_queue, cmd_pipe)
         self.buffer = ''
         self.evententry = None
         self.printout_items = []
-        self.parse = None
+        self.parse = self.parsing_stage1
         self.printout_mw = None
         self.special = False
         self.specialend = False
@@ -1039,15 +1045,9 @@ class Parser(ParserBase):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)
 
 
-class Device(DeviceBase):
-    def __str__(self):
-        return 'NF 300-5000'
-
-    def __repr__(self):
-        return 'Notifier NF300 - NF5000'
-
+class Device(Common, DeviceBase):
     def post_init(self):
-        # self.has_fill_service = True
+        self.has_fill_service = True
         # self.has_reviewer_report = True
         # self.has_seriell_support = True
         # self.can_create_servicefile = True
