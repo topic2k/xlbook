@@ -3,7 +3,8 @@ ObjectListView==1.3.1
 pypubsub==4.0.0
 fpdf==1.7.2
 pywin32==224
-# pyserial==3.4
+pyserial==3.4
 xlrd==1.1.0
 xlwt==1.3.0
-wx==4.0.3
+# wx==4.0.3
+wxPython==4.0.3

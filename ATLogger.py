@@ -21,7 +21,7 @@ if __name__ == '__main__':
     # import cgitb
     # cgitb.enable(display=0, logdir=get_data_dir(), context=10, format="text")
 
-    from atl.gui import MainFrame
+    from atl.gui.mainframe import MainFrame
     win = MainFrame()
     win.Show()
     app.MainLoop()

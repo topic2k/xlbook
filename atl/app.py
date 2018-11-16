@@ -14,7 +14,7 @@ from .metadata import __app__, __copyright__, __vendor__, __vendor_full__
 class ATLogger(InspectableApp):
     def __init__(self):
         super().__init__(redirect=False)
-        self.locale = wx.Locale(wx.LANGUAGE_GERMAN)
+        # self.locale = wx.Locale(wx.LANGUAGE_GERMAN)
 
         self.SetAppDisplayName(__app__ + "  " + __copyright__)
         self.SetAppName(__app__)
