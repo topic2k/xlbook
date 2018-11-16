@@ -37,9 +37,12 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         logger.info("XLBook init")
         self.parent = parent
         self.xlstyle = xlstyle
-        #self.CreateBook()
         self.SetLoaded(False)
         self.SetChanged(False)
+        if filename:
+            self.LoadBook(filename)
+
+    def bind_change(self):
         self.Bind(EVT_XLGRID_CELL_CHANGED, self.OnChanged)
         self.Bind(EVT_XLGRID_SHEET_CHANGED, self.OnChanged)
         self.Bind(EVT_XLGRID_ROW_DELETED, self.OnChanged)
@@ -49,9 +52,22 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.Bind(EVT_XLGRID_COL_INSERTED, self.OnChanged)
         self.Bind(EVT_XLGRID_COL_APPENDED, self.OnChanged)
 
+    def unbind_change(self):
+        self.Unbind(EVT_XLGRID_CELL_CHANGED)
+        self.Unbind(EVT_XLGRID_SHEET_CHANGED)
+        self.Unbind(EVT_XLGRID_ROW_DELETED)
+        self.Unbind(EVT_XLGRID_ROW_INSERTED)
+        self.Unbind(EVT_XLGRID_ROW_APPENDED)
+        self.Unbind(EVT_XLGRID_COL_DELETED)
+        self.Unbind(EVT_XLGRID_COL_INSERTED)
+        self.Unbind(EVT_XLGRID_COL_APPENDED)
+
     def CloseBook(self):
+        self.unbind_change()
         logger.info("XLBook CloseBook")
         for cnt in range(self.GetPageCount()):
+            sheet = self.GetPage(0)
+            sheet.delete()
             self.DeletePage(0)
         self.SetLoaded(False)
 
@@ -72,7 +88,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.is_changed = value
 
     def OnChanged(self, event):
-        logger.info("XLBook OnChanged")
         self.SetChanged(True)
         event.Skip()
 
@@ -81,7 +96,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def GoToCell(self, *args, **kwargs):
         p = self.GetCurrentPage()
-        if p: p.GoToCell(*args, **kwargs)
+        if p:
+            p.GoToCell(*args, **kwargs)
 
     def GetColLabelValue(self, col):
         return self.GetCurrentPage().GetColLabelValue(col)
@@ -125,7 +141,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
     def AddSheet(self, label, nrows, ncols):
         logger.info("XLBook AddSheet")
         gridSheet = Sheet(self, self.xlstyle, nrows=nrows-1, ncols=ncols-1)
-        #self.AddPage(page=gridSheet, caption=label, select=True)
         self.AppendSheet(page=gridSheet, caption=label, select=True)
         self.SetChanged(True)
 
@@ -147,7 +162,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         logger.info("XLBook AppendPage")
         label = CheckDuplicateLabel(caption)
         self.AddPage(page, label, select, bitmap, disabled_bitmap, control, tooltip)
-        #self.AppendPage(page, label, select, bitmap, disabled_bitmap, control, tooltip)
 
     def InsertSheet(self, idx, label, nrows, ncols):
         ''' Insert a new Sheet to the book with the given index.
@@ -177,11 +191,15 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         if self.ReadBook(filename):
             self._BookLoaded(filename)
+            wx.CallAfter(self.bind_change)
             return
 
-        dlg = wx.MessageDialog(self, caption='Fehler',
-                               message='Tabelle konnte nicht geladen werden.',
-                               style=wx.OK | wx.ICON_ERROR)
+        dlg = wx.MessageDialog(
+            self,
+            caption='Fehler',
+            message='Tabelle konnte nicht geladen werden.',
+            style=wx.OK | wx.ICON_ERROR
+        )
         dlg.ShowModal()
 
     def _BookLoaded(self, filename):
@@ -201,7 +219,10 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         rb.biff_version = 80
         xlrd.formatting.initialise_colour_map(rb)
         self.colour_map = rb.colour_map.copy()
-        self.width_factor, self.height_factor = GetFactorFromWxFont(self.GetDefaultAttributes().font)
+        self.width_factor, self.height_factor = GetFactorFromWxFont(
+            self.GetFont()
+            # self.GetDefaultAttributes().font
+        )
 
         # send an event because we changed something
         self._BookLoaded(None)
@@ -249,7 +270,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 if rowinfo.height:
                     height = rowinfo.height * self.height_factor
                 else:
-                    logger.warn('No height for row %d in rowinfo.' % row)
+                    logger.warning('No height for row %d in rowinfo.' % row)
             newSheet.SetRowSize(row, height)
 
         for col in range(rbSheet.ncols):
@@ -262,13 +283,12 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     width = colinfo.width * self.width_factor
                     newSheet.SetColSize(col, width)
                 else:
-                    logger.warn('No width for col %d' % col)
+                    logger.warning('No width for col %d' % col)
 
         logger.info("XLBook ReadSheet done")
         return newSheet
 
     def ReadCell(self, rbSheet, row, col, colinfo, newSheet):
-        logger.info("XLBook ReadCell")
         newSheet.AddCell(row, col)
         xfIndex = rbSheet.cell_xf_index(row, col)
         xf = rbSheet.book.xf_list[xfIndex]
@@ -318,12 +338,9 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         newSheet._table.SetFormatType(row, col, format_type)
         cellAttr.IncRef()
         newSheet._table.SetAttr(cellAttr, row, col)
-        logger.info("XLBook ReadCell done")
 
     def GetXf(self, rbSheet, rowinfo, colinfo):
-        logger.info("XLBook GetXf")
         def Inner(rbSheet, colinfo):
-            logger.info("XLBook GetXf Inner")
             try:
                 xf = rbSheet.book.xf_list[colinfo.xf_index]
             except (AttributeError, KeyError):
@@ -340,26 +357,22 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         return xf
 
     def GetAlignment(self, rbSheet, row, col, xf, rowinfo, colinfo):
-        logger.info("XLBook GetAlignment")
         if not xf._alignment_flag:
             xf = self.GetXf(rbSheet, rowinfo, colinfo)
         hAlign = XLRD2XLGRID_ALIGN_H[xf.alignment.hor_align]
         vAlign = XLRD2XLGRID_ALIGN_V[xf.alignment.vert_align]
-        #logger.info(u'align_h = %s' % XLGRID2XLWT_ALIGN_H[hAlign])
-        #logger.info(u'align_v = %s' % XLGRID2XLWT_ALIGN_V[vAlign])
         return hAlign, vAlign
 
     def GetBackground(self, rbSheet, row, col, xf, rowinfo, colinfo):
-        logger.info("XLBook GetBackground")
         if not xf._background_flag:
             xf = self.GetXf(rbSheet, rowinfo, colinfo)
-            #print('row:', row, 'col', col, 'xf bg-flag:', xf._background_flag)
-            #return wx.Colour(wx.TRANSPARENT)
+            # TODO: no background?
+            # return wx.Colour(wx.TRANSPARENT)
             return None
         bg = xf.background
         colour = self.GetColourFromBook(rbSheet.book, bg.pattern_colour_index)
-        #formatting.bg_pattern = bg.fill_pattern
-        #formatting.bg_colour = self.GetColourFromBook(rbSheet.book, bg.background_colour_index)
+        # formatting.bg_pattern = bg.fill_pattern
+        # formatting.bg_colour = self.GetColourFromBook(rbSheet.book, bg.background_colour_index)
         return colour
 
     def GetCellBorder(self, rbSheet, row, col, xf, rowinfo, colinfo, cellAttr):

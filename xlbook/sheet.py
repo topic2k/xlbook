@@ -26,7 +26,7 @@ class Sheet(wx.grid.Grid):
         if xlgridStyle & XLGRID_ENABLE_POPUPMENU:
             self.Bind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK, self.OnGridPopupMenu)
             self.Bind(wx.grid.EVT_GRID_LABEL_RIGHT_CLICK, self.OnGridPopupMenu)
-        wx.GetTopLevelParent(self).Bind(wx.EVT_CLOSE, self.OnClose)
+            wx.GetTopLevelParent(self).Bind(wx.EVT_CLOSE, self.delete)
 
         self._table = XLGridTable(self)
         self.SetTable(self._table)
@@ -36,11 +36,14 @@ class Sheet(wx.grid.Grid):
         self.SetDefaultRenderer(XLCellRenderer())
         self.GetGridWindow().SetValidator(XLValidator())
 
-    def OnClose(self, event):
-        if self.IsCellEditControlEnabled():
-            print('jupp')
-            self.HideCellEditControl()
-        event.Skip()
+    def delete(self, event=None):
+        try:
+            if self.IsCellEditControlEnabled():
+                self.HideCellEditControl()
+        except RuntimeError:
+            pass
+        if event:
+            event.Skip()
 
     def OnKeyUp(self, event):
         logger.debug('Sheet OnKeyUp')

@@ -7,9 +7,6 @@ import wx.grid
 
 from .defs import *
 
-logger = logging.getLogger('xlbook.cell')
-logger.debug('importing %s' % __file__)
-
 
 class Cell(object):
     def __init__(self):
@@ -25,11 +22,9 @@ class Cell(object):
 class XLGridCellAttr(wx.grid.GridCellAttr):
     def __init__(self, *args, **kwargs):
         super(XLGridCellAttr, self).__init__(*args, **kwargs)
-        logger.debug('XLGridCellAttr init')
         self.SetDefaultFormatting()
 
     def SetDefaultFormatting(self):
-        logger.debug('XLGridCellAttr SetDefaultFormatting')
         # Alignment
         self.align_h = XLGRID_ALIGN_INVALID
         self.align_v = XLGRID_ALIGN_TOP
@@ -54,7 +49,6 @@ class XLGridCellAttr(wx.grid.GridCellAttr):
         self.border_diag_down = False
 
     def HasBorder(self, border):
-        logger.debug('XLGridCellAttr HasBorder')
         if border == XLGRID_BORDER_TOP:
             return(bool(self.border_top_line_style))
         elif border == XLGRID_BORDER_RIGHT:
@@ -71,7 +65,6 @@ class XLGridCellAttr(wx.grid.GridCellAttr):
             raise ValueError
 
     def SetBorder(self, border, lineStyle=None, colour=None):
-        logger.debug('XLGridCellAttr SetBorder')
         if border == XLGRID_BORDER_TOP:
             if lineStyle: self.border_top_line_style = lineStyle
             if colour: self.border_top_line_colour = colour
@@ -102,7 +95,6 @@ class XLGridCellAttr(wx.grid.GridCellAttr):
             if colour: self.border_diag_line_colour = colour
 
     def GetBorder(self, border):
-        logger.debug('XLGridCellAttr GetBorder')
         if border == XLGRID_BORDER_TOP:
             return(self.border_top_line_style, self.border_top_line_colour)
         elif border == XLGRID_BORDER_RIGHT:

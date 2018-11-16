@@ -9,7 +9,7 @@ from xlrd import xldate_as_tuple
 
 from .defs import *
 
-logger = logging.getLogger('xlbook'.utils)
+logger = logging.getLogger('xlbook.utils')
 logger.debug('importing %s' % __file__)
 
 

@@ -23,7 +23,6 @@ class XLGridTable(wx.grid.GridTableBase):
         self.book = book
 
     def DeleteCols(self, pos=0, numCols=1):
-        logger.debug('XLGridTable DeleteCols')
         try:
             cols = len(self.cells[0])
         except (KeyError, IndexError):
@@ -47,7 +46,6 @@ class XLGridTable(wx.grid.GridTableBase):
         wx.PostEvent(xlgrid, evt)
 
     def AppendCols(self, numCols=1):
-        logger.debug('XLGridTable AppendCols')
         self._AppendOrInsertCols(sys.maxsize, numCols)
         self.NotifyColAppended(numCols)
         return True
@@ -64,13 +62,11 @@ class XLGridTable(wx.grid.GridTableBase):
         wx.PostEvent(xlgrid, evt)
 
     def InsertCols(self, pos=0, numCols=1):
-        logger.debug('XLGridTable InsertCols')
         self._AppendOrInsertCols(pos, numCols)
         self.NotifyColInserted(pos, numCols)
         return True
 
     def _AppendOrInsertCols(self, pos=0, numCols=1):
-        logger.debug('XLGridTable AppendOrInsertCols')
         rows = self.GetNumberRows()
         if not self.cells:
             self.cells = []
@@ -84,7 +80,6 @@ class XLGridTable(wx.grid.GridTableBase):
                     self.cells[row].insert(pos, Cell())
 
     def _AppendOrInsertRows(self, pos=0, numRows=1):
-        logger.debug('XLGridTable AppendOrInsertRows')
         cols = self.GetNumberCols()
         if not self.cells:
             self.cells = []
@@ -99,7 +94,6 @@ class XLGridTable(wx.grid.GridTableBase):
         return self.cells[row][col]
 
     def AddCell(self, row, col):
-        logger.debug('XLGridTable AddCell')
         ncols = self.GetNumberCols()
         if ncols < col+1:
             self.AppendCols(col-ncols+1)
@@ -108,7 +102,6 @@ class XLGridTable(wx.grid.GridTableBase):
             self.AppendRows(row-nrows+1)
 
     def InsertRows(self, pos=0, numRows=1):
-        logger.debug('XLGridTable InsertRows')
         self._AppendOrInsertRows(pos, numRows)
         self.NotifyRowInserted(pos, numRows)
         return True
@@ -136,7 +129,6 @@ class XLGridTable(wx.grid.GridTableBase):
         wx.PostEvent(xlgrid, evt)
 
     def AppendRows(self, numRows=1):
-        logger.debug('XLGridTable AppendRows')
         self._AppendOrInsertRows(sys.maxsize, numRows)
         self.NotifyRowAppended(numRows)
         return True
@@ -153,7 +145,6 @@ class XLGridTable(wx.grid.GridTableBase):
         wx.PostEvent(xlgrid, evt)
 
     def DeleteRows(self, pos=0, numRows=1):
-        logger.debug('XLGridTable DeleteRows')
         rows = self.GetNumberRows()
         cols = self.GetNumberCols()
         if rows<1:
@@ -175,11 +166,9 @@ class XLGridTable(wx.grid.GridTableBase):
         wx.PostEvent(xlgrid, evt)
 
     def SetAttr(self, attr, row, col):
-        logger.debug('XLGridTable SetAttr')
         self.cells[row][col].attr = attr
 
     def GetAttr(self, row, col, kind=wx.grid.GridCellAttr.Any):
-        #logger.debug('XLGridTable GetAttr')
         try:
           attr = self.cells[row][col].attr
           if not isinstance(attr, XLGridCellAttr):
@@ -190,63 +179,50 @@ class XLGridTable(wx.grid.GridTableBase):
         return attr
 
     def GetNumberRows(self):
-        logger.debug('XLGridTable GetNumberRows')
         if not self.cells:
             return 0
         else:
             return len(self.cells)
 
     def GetNumberCols(self):
-        logger.debug('XLGridTable GetNumberCols')
         if not self.cells:
             return 0
         else:
             return len(self.cells[0])
 
     def CanGetValueAs(self, row, col, typeName):
-        logger.debug('XLGridTable CanGetValueAs')
-        cellType = self.cells[row][col].type
-
-        if WXGRID_TYPE_TO_XLGRID_TYPE[typeName] == cellType:
+        cell_type = self.cells[row][col].type
+        if WXGRID_TYPE_TO_XLGRID_TYPE[typeName] == cell_type:
             return True
         else:
             return False
 
     def GetValue(self, row, col):
-        logger.debug('XLGridTable GetValue')
         val = self.cells[row][col].value
-        #print(row, col, XLGRID_CELL_TYPE[self.cells[row][col].type], type(val))
         return val if isinstance(val, str) else self.GetValueAsString(row, col)
 
     def GetValueAsString(self, row, col):
-        logger.debug('XLGridTable GetValueAsString')
         cell = self.cells[row][col]
         text = FormatValue(cell)
         return(text)
 
     def GetValueAsBool(self, row, col):
-        logger.debug('XLGridTable GetValueAsBool')
         return self.GetValue(row, col)
 
     def GetValueAsCustom(self, row, col, typeName):
-        logger.debug('XLGridTable GetValueAsCustom (typeName=%s' % typeName)
         return self.cells[row][col].value
 
     def GetValueAsDouble(self, row, col):
-        logger.debug('XLGridTable GetValueAsDouble')
         return float(self.cells[row][col].value)
 
     def GetValueAsLong(self, row, col):
-        logger.debug('XLGridTable GetValueAsLong')
         return float(self.cells[row][col].value)
 
     def GetValueAsDateTime(self, row, col):
-        logger.debug('XLGridTable GetValueAsDateTime')
         # TODO; prüfen ob 'value' wirklich 'DateTime' ist.
         return self.cells[row][col].value
 
     def SetValueAs(self, row, col, value):
-        logger.debug('XLGridTable SetValueAs')
         # TODO: format_str beachten
         new_type = XLGRID_CELL_EMPTY
 
@@ -270,7 +246,6 @@ class XLGridTable(wx.grid.GridTableBase):
         self.SetValue(row, col, value)
 
     def SetValue(self, row, col, value):
-        logger.debug('XLGridTable SetValue')
         self.cells[row][col].value = value
 
         sheet = self.GetView()
@@ -284,7 +259,6 @@ class XLGridTable(wx.grid.GridTableBase):
             wx.PostEvent(xlgrid, evt)
 
     def SetType(self, row, col, cell_type):
-        logger.debug('XLGridTable SetType')
         self.cells[row][col].type = cell_type
         attr = self.GetAttr(row, col, wx.grid.GridCellAttr.Any)
         if cell_type == XLGRID_CELL_DATE:
@@ -310,29 +284,22 @@ class XLGridTable(wx.grid.GridTableBase):
             pass
 
     def SetFormatStr(self, row, col, format_str):
-        logger.debug('XLGridTable SetFormatStr')
         self.cells[row][col].format_str = format_str
 
     def GetFormatStr(self, row, col):
-        logger.debug('XLGridTable GetFormatStr')
         return self.cells[row][col].format_str
 
     def SetFormatType(self, row, col, format_type):
-        logger.debug('XLGridTable SetFormatType')
         self.cells[row][col].format_type = format_type
 
     def GetFormatType(self, row, col):
-        logger.debug('XLGridTable GetFormatType')
         return self.cells[row][col].format_type
 
     def GetDtFormatStr(self, row, col):
-        logger.debug('XLGridTable GetDtFormatStr')
         return self.cells[row][col].dt_format_str
 
     def SetDtFormatStr(self, row, col, dt_format_str):
-        logger.debug('XLGridTable SetDtFormatStr')
         self.cells[row][col].dt_format_str = dt_format_str
 
     def GetType(self, row, col):
-        logger.debug('XLGridTable GetType')
         return self.cells[row][col].type

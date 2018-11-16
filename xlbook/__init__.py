@@ -8,5 +8,3 @@ from .book import Book
 
 # TODO: beim einlesen der Zellen prüfen ob Hintergrundfarbe
 # TODO: gesetzt ist oder nicht (= weiss => Transparent bei Draw)
-
-__author__ = 'topic2k'

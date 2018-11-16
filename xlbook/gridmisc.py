@@ -1,7 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
 
-import logging
-
 import wx
 import wx.adv
 import wx.grid
@@ -11,21 +9,16 @@ import wx.lib.newevent
 
 from .defs import *
 
-logger = logging.getLogger('xlbook.gridmisc')
-logger.debug('importing %s' % __file__)
-
 
 class XLBaseRenderer(wx.grid.GridCellRenderer):
     def __init__(self):
         super(XLBaseRenderer, self).__init__()
-        logger.debug('XLBaseRenderer init')
 
         system_settings = wx.SystemSettings()
         self._selectcolor = system_settings.GetColour(index=wx.SYS_COLOUR_HIGHLIGHT)
         self._gridlinecolour = system_settings.GetColour(index=wx.SYS_COLOUR_3DLIGHT)
 
     def DrawLine(self, dc, x, y, w, h, lineStyle, lineColour):
-        logger.debug('XLBaseRenderer DrawLine')
         if lineStyle == XLGRID_LINE_STYLE_NO_LINE:
             penColour = wx.LIGHT_GREY
             penWidth = 1
@@ -38,10 +31,8 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         pen = penlist.FindOrCreatePen(penColour, penWidth, penStyle)
         dc.SetPen(pen)
         dc.DrawLine(x, y, w, h)
-        logger.debug('XLBaseRenderer DrawLine done')
 
     def DrawBG(self, grid, attr, dc, rect, row, col, isSelected):
-        logger.debug('XLBaseRenderer DrawBG')
         x = rect.GetX()
         y = rect.GetY()
         w = rect.GetWidth()
@@ -93,13 +84,10 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
             self.DrawLine(dc, x, y-spaceY, x+w, y+h-spaceY, typ, clr) # DIAGONAL DOWN
         dc.SetLogicalFunction(wx.COPY)
 
-        logger.debug('XLBaseRenderer DrawBG done')
-
 
 class XLBoolRenderer(XLBaseRenderer):
     def __init__(self, parent, row, col):
         super(XLBoolRenderer, self).__init__()
-        logger.debug('XLBoolRenderer Init')
         if not parent: return
         self._chkbox = wx.CheckBox(parent.GetGridWindow(), wx.ID_ANY)
         self._parent = parent
@@ -108,18 +96,14 @@ class XLBoolRenderer(XLBaseRenderer):
         self._chkbox.Bind(wx.EVT_CHECKBOX, self.OnCheckbox)
 
     def OnCheckbox(self, event):
-        logger.debug('XLBoolRenderer OnCheckbox')
+        event.Skip()
         _gridData = self._parent.GetTable()
         value = self._chkbox.GetValue()
         _gridData.SetValue(self._row, self._col, value)
-        logger.debug('XLBoolRenderer OnCheckbox done')
 
     def Draw(self, grid, attr, dc, rect, row, col, isSelected):
-        logger.debug('XLBoolRenderer Draw')
         x = rect.GetX()
         y = rect.GetY()
-        w = rect.GetWidth()
-        h = rect.GetHeight()
 
         _gridData = self._parent.GetTable()
         attr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Any)
@@ -128,20 +112,16 @@ class XLBoolRenderer(XLBaseRenderer):
         self._chkbox.SetPosition((x+4, y+2))
         value = _gridData.GetValue(row, col)
         self._chkbox.SetValue(value)
-        logger.debug('XLBoolRenderer Draw done')
 
     def GetBestSize(self, grid, attr, dc, row, col):
-        logger.debug('XLBoolRenderer GetBestSize')
         return self._chkbox.GetBestSize()
 
     def Clone(self):
-        logger.debug('XLBoolRenderer Clone')
         return XLBoolRenderer(self._parent, self._row, self._col)
 
 
 class XLCellRenderer(XLBaseRenderer):
     def Draw(self, grid, attr, dc, rect, row, col, isSelected):
-        logger.debug('XLBoolRenderer Draw')
         x = rect.GetX()
         y = rect.GetY()
         w = rect.GetWidth()
@@ -175,30 +155,24 @@ class XLCellRenderer(XLBaseRenderer):
         dc.SetClippingRegion(rect)
         dc.DrawText(text, x, y)
         dc.DestroyClippingRegion()
-        logger.debug('XLBoolRenderer Draw done')
 
     def GetBestSize(self, grid, attr, dc, row, col):
-        logger.debug('XLBoolRenderer GetBestSize')
         gridData = grid.GetTable()
         text = gridData.GetValueAsString(row, col)
         dc.SetFont(attr.GetFont())
         w, h = dc.GetTextExtent(text)
-        logger.debug('XLBoolRenderer GetBestSize done')
         return wx.Size(w, h)
 
     def Clone(self):
-        logger.debug('XLBoolRenderer Clone')
         return XLCellRenderer()
 
 
 class XLBoolEditor(wx.grid.GridCellEditor):
     def __init__(self):
         super(XLBoolEditor, self).__init__()
-        logger.debug('XLBoolEditor init')
         self._handler = None
 
     def Create(self, parent, id, evtHandler):
-        logger.debug('XLBoolEditor Create')
         self._chkbox = wx.CheckBox(parent, wx.ID_ANY)
         self.SetControl(self._chkbox)
         if evtHandler:
@@ -212,12 +186,10 @@ class XLBoolEditor(wx.grid.GridCellEditor):
         wx.grid.GridCellEditor.Destroy(self)
 
     def SetSize(self, rect):
-        logger.debug('XLBoolEditor SetSize')
         self._chkbox.SetSize(rect.x, rect.y,
             -1, -1, wx.SIZE_AUTO)
 
     def BeginEdit(self, row, col, grid):
-        logger.debug('XLBoolEditor BeginEdit')
         self._startValue = grid.GetTable().GetValue(row, col)
         x,y = self._chkbox.GetPosition()
         self._chkbox.SetPosition((x+4, y+2))
@@ -225,7 +197,6 @@ class XLBoolEditor(wx.grid.GridCellEditor):
         self._chkbox.SetFocus()
 
     def EndEdit(self, row, col, grid, oldVal):
-        logger.debug('XLBoolEditor EndEdit')
         val = self._chkbox.GetValue()
         if val != self._startValue:
             return val
@@ -233,28 +204,23 @@ class XLBoolEditor(wx.grid.GridCellEditor):
             return None
 
     def ApplyEdit(self, row, col, grid):
-        logger.debug('XLBoolEditor ApplyEdit')
         val = self._chkbox.GetValue()
         grid.GetTable().SetValue(row, col, val)
         self._startValue = False
 
     def Reset(self):
-        logger.debug('XLBoolEditor Reset')
         self._chkbox.SetValue(self._startValue)
 
     def Clone(self):
-        logger.debug('XLBoolEditor Clone')
         return XLBoolEditor()
 
 
 class XLDateEditor(wx.grid.GridCellEditor):
     def __init__(self):
         super(XLDateEditor, self).__init__()
-        logger.debug('XLDateEditor init')
         self._handler = None
 
     def Create(self, parent, id, evtHandler):
-        logger.debug('XLDateEditor Create')
         self._dtpicker = wx.adv.DatePickerCtrl(parent, id, style=wx.adv.DP_DROPDOWN)
         self.SetControl(self._dtpicker)
         if evtHandler:
@@ -268,18 +234,15 @@ class XLDateEditor(wx.grid.GridCellEditor):
         wx.grid.GridCellEditor.Destroy(self)
 
     def SetSize(self, rect):
-        logger.debug('XLDateEditor SetSize')
         self._dtpicker.SetSize(rect.x, rect.y,
             rect.width+2, rect.height+2, wx.SIZE_AUTO)
 
     def BeginEdit(self, row, col, grid):
-        logger.debug('XLDateEditor BeginEdit')
         self._startValue = grid.GetTable().GetValueAsDateTime(row, col)
         self._dtpicker.SetValue(self._startValue)
         self._dtpicker.SetFocus()
 
     def EndEdit(self, row, col, grid, oldVal):
-        logger.debug('XLDateEditor EndEdit')
         val = self._dtpicker.GetValue()
         if self._handler:
             self._dtpicker.RemoveEventHandler(self._handler)
@@ -290,27 +253,22 @@ class XLDateEditor(wx.grid.GridCellEditor):
             return None
 
     def ApplyEdit(self, row, col, grid):
-        logger.debug('XLDateEditor ApplyEdit')
         val = self._dtpicker.GetValue()
         grid.GetTable().SetValue(row, col, val)
         self._startValue = wx.DefaultDateTime
 
     def Reset(self):
-        logger.debug('XLDateEditor Reset')
         self._dtpicker.SetValue(self._startValue)
 
     def Clone(self):
-        logger.debug('XLDateEditor Clone')
         return XLDateEditor()
 
 class XLNumberEditor(wx.grid.GridCellEditor):
     def __init__(self):
         super(XLNumberEditor, self).__init__()
-        logger.debug('XLNumberEditor init')
         self._handler = None
 
     def Create(self, parent, id, evtHandler):
-        logger.debug('XLNumberEditor Create')
         self._nmbCtrl = wx.lib.masked.NumCtrl(parent, id) #, value=None, allowNone=True, groupDigits=True, groupChar='.', decimalChar = ',',)
         self.SetControl(self._nmbCtrl)
         if evtHandler:
@@ -324,18 +282,15 @@ class XLNumberEditor(wx.grid.GridCellEditor):
         wx.grid.GridCellEditor.Destroy(self)
 
     def SetSize(self, rect):
-        logger.debug('XLNumberEditor SetSize')
         self._nmbCtrl.SetSize(rect.x, rect.y,
             rect.width+2, rect.height+2, wx.SIZE_AUTO)
 
     def BeginEdit(self, row, col, grid):
-        logger.debug('XLNumberEditor BeginEdit')
         self._startValue = grid.GetTable().GetValueAsLong(row, col)
         self._nmbCtrl.SetValue(self._startValue)
         self._nmbCtrl.SetFocus()
 
     def EndEdit(self, row, col, grid, oldVal):
-        logger.debug('XLNumberEditor EndEdit')
         val = self._nmbCtrl.GetValue()
         if self._handler:
             self._nmbCtrl.RemoveEventHandler(self._handler)
@@ -346,17 +301,14 @@ class XLNumberEditor(wx.grid.GridCellEditor):
             return None
 
     def ApplyEdit(self, row, col, grid):
-        logger.debug('XLNumberEditor ApplyEdit')
         val = self._nmbCtrl.GetValue()
         grid.GetTable().SetValue(row, col, val)
         self._startValue = 0
 
     def Reset(self):
-        logger.debug('XLNumberEditor Reset')
         self._nmbCtrl.SetValue(self._startValue)
 
     def Clone(self):
-        logger.debug('XLNumberEditor Clone')
         return XLNumberEditor()
 
 
@@ -366,7 +318,7 @@ class XLNumberEditor(wx.grid.GridCellEditor):
 class XLValidator(wx.Validator):
     def __init__(self):
         super(XLValidator, self).__init__()
-        self.Bind(wx.EVT_CHAR_HOOK, self.OnChar)
+        self.Bind(wx.EVT_CHAR_HOOK, self.on_char)
 
     def Clone(self):
         return XLValidator()
@@ -374,19 +326,17 @@ class XLValidator(wx.Validator):
     def Validate(self, win):
         return True
 
-    def OnChar(self, event):
+    def on_char(self, event):
         key = event.GetKeyCode()
-
         if event.ControlDown() and key == 46:
-            logger.info("Ctrl-.")
+            # Ctrl-. pressed
             self.OnInsertDateToday()
         elif key == wx.WXK_DELETE:
-            logger.info("Delete")
+            # Delete pressed
             self.OnDelete()
         else:
-            logger.info("skip()")
+            # skip other keys
             event.Skip()
-        return
 
     def OnInsertDateToday(self):
         grid = self.GetWindow().GetParent()
