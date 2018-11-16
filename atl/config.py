@@ -84,11 +84,15 @@ class Config(Section):
             except:
                 raise
         else:
-            logger.info(f'File "{self._config_file_path}" does not exist.')
+            logger.info(
+                f'File "{self._config_file_path}" does not exist.\n'
+                f'Creating new config file.'
+            )
+            self.save()
 
     def save(self):
         self.version = __version__
-        with open(self._config_file_path, 'w+') as f:
+        with open(self._config_file_path, 'wt') as f:
             recursive_py_save(self, f.write)
 
     def get(self, attr, default=None):
