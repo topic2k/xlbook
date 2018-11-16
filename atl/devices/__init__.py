@@ -14,7 +14,7 @@ from .device_NF3000 import Device as Nf3000
 # from .device_ABI_CSV import Device as ABIcsv
 # from .device_integral_revi import Device as IntegralRevi
 # from .device_integral_log import Device as IntegralLog
-# from .device_integral_v6 import Device as IntegralV6
+from .device_integral_v6 import Device as IntegralV6
 
 logger = get_logger()
 dev_modules = [
@@ -26,7 +26,7 @@ dev_modules = [
     # IQ8csv,
     # Nf30,
     Nf3000,
-    # IntegralV6
+    IntegralV6
 ]
 # dev_modules.sort()
 
