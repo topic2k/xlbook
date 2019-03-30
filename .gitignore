@@ -1,6 +1,4 @@
-
-venv371/
-
-\.idea/
-
-__pycache__/
+venv37/
+.idea/
+**/*\.pyc
+**/__pycache__/

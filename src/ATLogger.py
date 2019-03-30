@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2017 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2017 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -9,14 +9,13 @@
 # import signal  # wenn ohne GUI protokolliert werden soll
 
 
-import sentry_sdk
-sentry_sdk.init("https://cd157bce8b8e4a71a8fc70e3c3a0bc26@sentry.io/1427344")
-
-
 if __name__ == '__main__':
     # Need to call this to freeze the app (py2exe, PyInstaller)
     import multiprocessing
     multiprocessing.freeze_support()
+
+    import sentry_sdk
+    sentry_sdk.init("https://cd157bce8b8e4a71a8fc70e3c3a0bc26@sentry.io/1427344")
 
     from atl.app import ATLogger
     app = ATLogger()

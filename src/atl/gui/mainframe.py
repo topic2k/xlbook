@@ -7,8 +7,6 @@
 
 import atexit
 import multiprocessing
-import os
-import queue
 import sys
 
 import wx
@@ -34,41 +32,6 @@ from ..images import get_bitmap, get_logo
 from ..metadata import __app__, __copyright__, __version__
 from ..parser import ParserProcess
 from ..pdfsaver import PdfSaver
-
-# ----------------------------------------------------------------------------
-# The following code is needed for pyinstaller --onefile
-# https://github.com/pyinstaller/pyinstaller/wiki/Recipe-Multiprocessing
-#
-# Module multiprocessing is organized differently in Python 3.4+
-if sys.platform.startswith('win'):
-    import multiprocessing.popen_spawn_win32 as forking
-else:
-    import multiprocessing.popen_fork as forking
-
-if sys.platform.startswith('win'):
-    # First define a modified version of Popen.
-    class _Popen(forking.Popen):
-        def __init__(self, *args, **kw):
-            if hasattr(sys, 'frozen'):
-                # We have to set original _MEIPASS2 value from sys._MEIPASS
-                # to get --onefile mode working.
-                os.putenv('_MEIPASS2', getattr(sys, '_MEIPASS'))
-            try:
-                super(_Popen, self).__init__(*args, **kw)
-            finally:
-                if hasattr(sys, 'frozen'):
-                    # On some platforms (e.g. AIX) 'os.unsetenv()' is not
-                    # available. In those cases we cannot delete the variable
-                    # but only set it to the empty string. The bootloader
-                    # can handle this case.
-                    if hasattr(os, 'unsetenv'):
-                        os.unsetenv('_MEIPASS2')
-                    else:
-                        os.putenv('_MEIPASS2', '')
-
-    # Second override 'Popen' class with our modified version.
-    forking.Popen = _Popen
-# ----------------------------------------------------------------------------
 
 
 class MainFrame(wx.Frame):
@@ -112,8 +75,6 @@ class MainFrame(wx.Frame):
         self.event_queue = event_queue = multiprocessing.Queue()
         self.raw_queue = raw_queue = multiprocessing.Queue()
         self.serial_queue = multiprocessing.Queue()
-        self.serial_queue.put("First")
-        print("int:", self.serial_queue)
 
         # start the thread for device_parser event parsing
         self.parser_proc_cmd, cmd_parser = multiprocessing.Pipe()
@@ -217,14 +178,16 @@ class MainFrame(wx.Frame):
                 label='Neue leere Tabelle',
                 bitmap=bmp,
                 short_help_string='Neue leere Tabelle',
-                kind=aui.ITEM_LABEL
+                # kind=aui.ITEM_LABEL
+                kind=aui.ITEM_NORMAL
             ),
             tb_popup.AddSimpleTool(
                 tool_id=ids.ID_NEW_BOOK_TEMPLATE,
                 label='Neue Tabelle von Vorlage',
                 bitmap=bmp,
                 short_help_string='Neue Tabelle von Vorlage',
-                kind=aui.ITEM_LABEL
+                # kind=aui.ITEM_LABEL
+                kind=aui.ITEM_NORMAL
             ),
             *self.devices.get_new_sheet_popup(tb_popup)
         ]
@@ -237,21 +200,23 @@ class MainFrame(wx.Frame):
                     label='Neues leeres Blatt',
                     bitmap=bmp,
                     short_help_string='Neues leeres Blatt',
-                    kind=aui.ITEM_LABEL
+                    kind=aui.ITEM_NORMAL
+                    # kind=aui.ITEM_LABEL
                 ),
                 tb_popup.AddSimpleTool(
                     tool_id=ids.ID_NEW_SHEET_TEMPLATE,
                     label='Neues Blatt von Vorlage',
-                    bitmap=bmp,
+                    # bitmap=bmp,
                     short_help_string='Neues Blatt von Vorlage',
-                    kind=aui.ITEM_LABEL
+                    kind=aui.ITEM_NORMAL
+                    # kind=aui.ITEM_LABEL
                 )
             ])
 
         rc = art_provider.ShowDropDown(tb_service, menu_popup)
         tb_service.SetToolSticky(wxid, False)
         if rc == ids.ID_NEW_BOOK_EMPTY:
-            self.NewServiceFile(self.GetFile('Empty.xls'))
+            self.new_service_file()  # self.GetFile('Empty.xls'))
         # elif rc == ids.ID_NEW_BOOK_TEMPLATE:
         #     self.NewBookFromTemplate()
         # elif rc == ids.ID_NEW_SHEET_EMPTY:
@@ -525,3 +490,39 @@ class MainFrame(wx.Frame):
         event.Skip()
         pycrust = wx.py.crust.CrustFrame(self)
         pycrust.Show()
+
+    @logger.log_it
+    def new_service_file_from_device(self, event=None):
+        logger.debug('NewServiceFileFromDevice')
+        self._new_service_file_from_device()
+
+    @logger.log_it
+    def _new_service_file_from_device(self):
+        new = not self.gui_gridxl.IsLoaded()
+        if new:
+            self.gui_gridxl.CreateBook()
+            self._config.Write('ServiceFile', '')
+            self._config.Flush()
+        done = self.devices.CreateServiceFile(self.gui_gridxl, self.gui_StatusBar)
+        if new and not done:
+            self.gui_gridxl.CloseBook()
+        self.gui_gridxl.Refresh()
+        wx.Yield()
+        if done:
+            excel.FindAndSetDefaultSheet(self.gui_gridxl)
+
+    @logger.log_it
+    def new_service_file(self, filename=None):
+        # if not filename:
+        #     return
+        # result = self.AskSaveChanges()
+        # if not result:
+        #     return
+        # self.xlbook.Freeze()
+        self.xlbook.AddSheet('empty', 10, 10)
+        # self.xlbook.LoadBook(filename)
+        # self.xlbook.Thaw()
+        self.SetStatusText('* <neue Datei>', 2)
+        # self._config.Write('ServiceFile', ur'')
+        # self._config.Flush()
+

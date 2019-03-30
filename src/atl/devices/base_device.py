@@ -41,6 +41,7 @@ class CommonBase:
 
     def decode_text(self, text):
         try:
+            print(text)
             return text.decode(self.codepage)
         except UnicodeDecodeError:
             self.post_app_msg(f'Decodierfehler: {repr(text)}')
@@ -267,7 +268,6 @@ class DeviceBase(CommonBase):
 
     @logger.log_it
     def open_log(self, logfile):
-        bffr = None
         for cp in ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16'):
             try:
                 fh = open(logfile, 'rt', encoding=cp, buffering=1)
@@ -286,11 +286,6 @@ class DeviceBase(CommonBase):
             encoded = buf.encode(self.codepage)
             self.serial_queue.put(encoded)
             self.raw_queue.put(encoded)
-
-        # buf = ''
-        #         buf = buffer.decode(cp) #.encode(self.codepage)
-        # self.serial_queue.put_nowait(buf)
-        # self.raw_queue.put_nowait(buf)
 
 
     # def create_service_file(self):
