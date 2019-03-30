@@ -5,9 +5,13 @@
 # All Rights Reserved.
 #
 
+# pip install -U --pre -f https://wxpython.org/Phoenix/snapshot-builds/ wxPython
 # import signal  # wenn ohne GUI protokolliert werden soll
 
-import wx
+
+import sentry_sdk
+sentry_sdk.init("https://cd157bce8b8e4a71a8fc70e3c3a0bc26@sentry.io/1427344")
+
 
 if __name__ == '__main__':
     # Need to call this to freeze the app (py2exe, PyInstaller)

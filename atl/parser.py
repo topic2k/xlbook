@@ -8,8 +8,8 @@
 
 import multiprocessing
 import os
+import queue
 import sys
-# import threading
 
 from . import logger
 
@@ -127,11 +127,13 @@ class ParserProcess(multiprocessing.Process):
         self.__stop_process__.set()
 
     def parser(self):
-        serqueue = self.serial_queue
         device = self.device_parser
-        if not device or serqueue.empty():
+        if not device:
             return
-        text = serqueue.get_nowait()
+        try:
+            text = self.serial_queue.get_nowait()
+        except (queue.Empty, OSError):
+            return
         if not text:
             return
         buffer = self.buffer

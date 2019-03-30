@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-from os import  remove
+import os
 import wx
 
 from .dialogs import MessageDialog
@@ -65,7 +65,7 @@ class LogCtrl(wx.TextCtrl):
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Refresh()
         wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
-        remove(self.config.temp_logfile)
+        os.remove(self.config.temp_logfile)
 
     def on_idle(self, event):
         current_text = self.GetValue()
@@ -92,7 +92,7 @@ class LogCtrl(wx.TextCtrl):
         self.tb.EnableTool(ids.ID_SAVE_LOG, True)
         self.tb.Refresh()
         wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
-        remove(self.config.temp_logfile)
+        os.remove(self.config.temp_logfile)
 
     @logger.log_it
     def on_save_log(self, event):
@@ -138,5 +138,6 @@ class LogCtrl(wx.TextCtrl):
         rc = dlg.ShowModal()
         if rc == wx.ID_YES:
             self.on_save_log_as()
-        remove(self.config.temp_logfile)
+        if os.path.exists(self.config.temp_logfile):
+            os.remove(self.config.temp_logfile)
         return rc

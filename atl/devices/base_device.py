@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 #
 # Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
@@ -214,8 +214,8 @@ class DeviceBase(CommonBase):
         pass
 
     @logger.log_it
-    def on_open_logfile(self, event):
-        event.Skip()
+    def on_open_logfile(self, _):
+        # event.Skip()
         dlg = wx.FileDialog(
             parent=None,
             message='Ereignisspeicher laden',
@@ -224,7 +224,7 @@ class DeviceBase(CommonBase):
         rc = dlg.ShowModal()
         if rc != wx.ID_OK:
             return
-        fname = dlg.GetFilename()  # only filename
+        # fname = dlg.GetFilename()  # only filename
         pth = dlg.GetPath()  # fname with path
         dlg.Destroy()
         wx.CallAfter(self.open_log, pth)
@@ -283,8 +283,9 @@ class DeviceBase(CommonBase):
 
         for line in bffr:
             buf = self.remove_control_chars(line)
-            self.serial_queue.put_nowait(buf.encode(self.codepage))
-            self.raw_queue.put_nowait(buf.encode(self.codepage))
+            encoded = buf.encode(self.codepage)
+            self.serial_queue.put(encoded)
+            self.raw_queue.put(encoded)
 
         # buf = ''
         #         buf = buffer.decode(cp) #.encode(self.codepage)

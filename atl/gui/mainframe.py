@@ -8,6 +8,7 @@
 import atexit
 import multiprocessing
 import os
+import queue
 import sys
 
 import wx
@@ -110,16 +111,18 @@ class MainFrame(wx.Frame):
     def post_init(self):
         self.event_queue = event_queue = multiprocessing.Queue()
         self.raw_queue = raw_queue = multiprocessing.Queue()
-        self.serial_queue = serial_queue = multiprocessing.Queue()
+        self.serial_queue = multiprocessing.Queue()
+        self.serial_queue.put("First")
+        print("int:", self.serial_queue)
 
         # start the thread for device_parser event parsing
         self.parser_proc_cmd, cmd_parser = multiprocessing.Pipe()
-        self.parser_proc = ParserProcess(serial_queue, cmd_parser, event_queue)
+        self.parser_proc = ParserProcess(self.serial_queue, cmd_parser, event_queue)
         self.parser_proc.start()
 
         # start the serial receiver process
         self.serial_proc_cmd, serial_cmd = multiprocessing.Pipe()
-        self.serial_proc = SerialProcess(raw_queue, serial_queue, serial_cmd)
+        self.serial_proc = SerialProcess(raw_queue, self.serial_queue, serial_cmd)
         self.serial_proc.start()
 
         self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
@@ -129,7 +132,7 @@ class MainFrame(wx.Frame):
             self.config.user_filter_inactive
         ))
         self.user_filter.SetChecked(self.config.user_filter_active)
-        self.devices = Devices(self, raw_queue, serial_queue, cmd_parser)
+        self.devices = Devices(self, raw_queue, self.serial_queue, cmd_parser)
         last_device = self.config.get('last_device', str(self.devices[0]))
         self.set_device(self.devices[last_device])
         dev_chc = self.FindWindowById(ids.ID_DEVICE)

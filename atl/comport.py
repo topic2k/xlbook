@@ -131,7 +131,7 @@ class SerialProcess(multiprocessing.Process):
                 if com.inWaiting():
                     text += com.read(com.inWaiting())
                 self.raw_queue.put_nowait(text)
-                self.serial_queue.put_nowait(text)
+                self.serial_queue.put(text)
 
     # ----- commands (executed through command pipe) -----
 
