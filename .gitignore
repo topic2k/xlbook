@@ -1,4 +1,5 @@
 venv37/
+venv/
 .idea/
 **/*\.pyc
 **/__pycache__/
