@@ -528,8 +528,6 @@ class MessageDialog(BaseDialog):
             sizer.Add(bmp, 0, wx.ALL, 15)
 
         stxt = AutoWrapStaticText(self, message)
-        # colBg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_FRAMEBK)
-        # stxt.SetBackgroundColour(colBg)
         sizer.Add(stxt, 1, wx.EXPAND | wx.ALL, 15)
         stxt.SetSize((500, -1))
 

@@ -657,21 +657,6 @@ PATTERN = (
 )
 
 
-# def wxTime2String(wxtime):
-#     return ("{0:02}:{1:02}:{2:02}.{3:03}".format(
-#         wxtime.GetHour(),
-#         wxtime.GetMinute(),
-#         wxtime.GetSecond(),
-#         wxtime.GetMillisecond()
-#     ))
-
-
-# def sortByTime(value1, value2):
-#     a = wxTime2String(value1)
-#     b = wxTime2String(value2)
-#     return (a > b) - (a < b)
-
-
 class Common:
     def __str__(self):
         return 'NF 300-5000'
@@ -1047,7 +1032,7 @@ class Parser(Common, ParserBase):
 
 class Device(Common, DeviceBase):
     def post_init(self):
-        self.has_fill_service = True
+        # self.has_fill_service = True
         # self.has_reviewer_report = True
         # self.has_seriell_support = True
         # self.can_create_servicefile = True

@@ -9,7 +9,7 @@ from ..logger import get_logger
 from .device_NF3000 import Device as Nf3000
 # from .device_NF30 import Device as Nf30
 # from .device_IQ8control_CSV import Device as IQ8csv
-# from .device_complex import Device as Complex
+from .device_complex import Device as Complex
 # from .device_comfire import Device as Comfire
 # from .device_ABI_CSV import Device as ABIcsv
 # from .device_integral_revi import Device as IntegralRevi
@@ -20,7 +20,7 @@ logger = get_logger()
 dev_modules = [
     # ABIcsv,
     # Comfire,
-    # Complex,
+    Complex,
     # IntegralLog,
     # IntegralRevi,
     # IQ8csv,

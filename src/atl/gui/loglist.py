@@ -354,7 +354,7 @@ class Loglist(ObjectListView):
                 self.dirty = True
                 wx.PostEvent(self.toplevel, NBPageChanged(page=self.parent))
 
-    def EnsureVisibleLastItem(self):
+    def ensure_visible_last_item(self):
         if self.GetItemCount() > 1:
             self.EnsureVisible(self.GetItemCount()-1)
 
@@ -362,12 +362,12 @@ class Loglist(ObjectListView):
         event.Skip()
         cnt = self.GetItemCount()
         if self.autoscroll:
-            wx.CallAfter(self.EnsureVisibleLastItem)
+            wx.CallAfter(self.ensure_visible_last_item)
         if cnt <= MAX_COUNT:
             return
         diff = cnt - MAX_COUNT
         items = self.GetObjects()
         self.SetObjects(items[diff:])
         if self.autoscroll:
-            wx.CallAfter(self.EnsureVisibleLastItem)
+            wx.CallAfter(self.ensure_visible_last_item)
 

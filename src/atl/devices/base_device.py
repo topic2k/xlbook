@@ -4,7 +4,7 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import datetime
 import os
 import re
 
@@ -41,7 +41,6 @@ class CommonBase:
 
     def decode_text(self, text):
         try:
-            print(text)
             return text.decode(self.codepage)
         except UnicodeDecodeError:
             self.post_app_msg(f'Decodierfehler: {repr(text)}')
@@ -64,6 +63,9 @@ class ParserBase(CommonBase):
         self.event_queue = event_queue
         self.evententry = dict()
         self.parse = None
+        # Wenn keine Jahreszahl im eriegnisspeicher auftauch, dann nutze dieses
+        # Datum als Bezugspunkt.
+        self.relativ_to_date = wx.DateTime.Today()
         # self.post_init()
 
     def post_init(self):
@@ -71,7 +73,7 @@ class ParserBase(CommonBase):
 
     def parse_line(self, eventstring):
         """ This will be called by the parser process """
-        pass
+        raise NotImplementedError
 
     @logger.log_it
     def post_new_entry(self, new_entry):
@@ -228,6 +230,7 @@ class DeviceBase(CommonBase):
         # fname = dlg.GetFilename()  # only filename
         pth = dlg.GetPath()  # fname with path
         dlg.Destroy()
+        self.relativ_to_date, _ = self.on_before_read_logfile(pth)
         wx.CallAfter(self.open_log, pth)
 
     @logger.log_it_with_return
@@ -534,8 +537,25 @@ class DeviceBase(CommonBase):
     def get_options_panel(self, parent, config=None):
         return self.options_panel(parent, config)
 
-    @staticmethod
-    def prepare_for_loglist(item):
+    def prepare_for_loglist(self, item):
+        # Uhrzeit-Anzeigeformat anpassen
+        dt = wx.DateTime()
+        try:
+            dt.ParseTime(item['Uhrzeit'])
+            item['Uhrzeit'] = wx.wxdate2pydate(dt)
+        except KeyError:
+            item['Uhrzeit'] = datetime.time()
+            self.post_app_msg('Keine Uhrzeit: %s' % repr(item))
+
+        # Datums-Anzeigeformat anpassen
+        d, m = item['Datum'].split('.')
+        d = int(d)
+        m = int(m) - 1
+        y = self.relativ_to_date.GetYear()
+        if m > self.relativ_to_date.GetMonth():
+            y -= 1
+        item['Datum'] = wx.wxdate2pydate(dt.FromDMY(d, m, y))
+
         return item
 
 
