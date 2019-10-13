@@ -26,6 +26,15 @@ from .db_reader import NF3000
 # NF nutzt aber 'Mrz' statt 'Mär'
 MONTH_ABBR = ['Jan', 'Feb', 'Mrz', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 
+# from db_reader
+MG = 0
+EM = 1
+UGRP = 2
+TYP = 3
+LOOP = 4
+ADR = 5
+EM_TEXT = 6
+
 
 class Device(BaseDevice):
     long_name = "Notifire NF300-NF5000"
@@ -108,7 +117,7 @@ class Device(BaseDevice):
             return wx.DateTime()
         else:
             y = int(y)
-            cy = wx.Now().GetCurrentYear()
+            cy = wx.DateTime().GetCurrentYear()
             cy2 = int(str(cy)[2:4])
             if y > cy2:
                 y += 1900
@@ -175,6 +184,16 @@ class Device(BaseDevice):
         sb.PopStatusText()
 
     def create_servicefile(self, gui_xlbook):
+        return self.do_with_device_config(gui_xlbook, self.do_fill_servicefile_from_db)
+
+    def create_mg_list(self, gui_xlbook):
+        return self.do_with_device_config(gui_xlbook, self.do_create_mg_list)
+
+    def create_statistic(self, gui_xlbook):
+        return False
+
+    @staticmethod
+    def do_with_device_config(gui_xlbook, func):
         wildcard = "NF300-5000 Konfiguration (*.mdb)|*.mdb"
         dlg = wx.FileDialog(
             parent=None,
@@ -207,17 +226,18 @@ class Device(BaseDevice):
             if gui_xlbook.IsFrozen():
                 gui_xlbook.Thaw()
             return False
-        self.do_fill_servicefile_from_db(sheets, gui_xlbook)
+        func(gui_xlbook, sheets)
         if gui_xlbook.IsFrozen():
             gui_xlbook.Thaw()
         return True
 
-    def do_fill_servicefile_from_db(self, sheets, gui_xlbook):
+    @staticmethod
+    def do_fill_servicefile_from_db(gui_xlbook, sheets):
         for label in sheets:
             sheet = sheets[label]
             gui_xlbook.add_sheet(label, len(sheet[0]) + 1, 15)
             row = 1
-            year = wx.Now().GetCurrentYear()
+            year = wx.DateTime().GetCurrentYear()
             gui_xlbook.SetCellValueAs(0, 0, 'MG')
             gui_xlbook.SetCellValueAs(0, 1, 'EM')
             gui_xlbook.SetCellValueAs(0, 2, 'Untergruppe')
@@ -241,21 +261,130 @@ class Device(BaseDevice):
             gui_xlbook.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             for item in sheet[0]:
-                gui_xlbook.SetCellValueAs(row, 0, item[0])  # MG
-                gui_xlbook.SetCellValueAs(row, 1, item[1])  # EM
-                gui_xlbook.SetCellValueAs(row, 2, item[2])  # Untergruppe
-                gui_xlbook.SetCellValueAs(row, 3, item[3])  # Typ
-                gui_xlbook.SetCellValueAs(row, 4, item[4])  # Ring
-                gui_xlbook.SetCellValueAs(row, 5, item[5])  # Adresse
+                gui_xlbook.SetCellValueAs(row, 0, item[MG])  # MG
+                gui_xlbook.SetCellValueAs(row, 1, item[EM])  # EM
+                gui_xlbook.SetCellValueAs(row, 2, item[UGRP])  # Untergruppe
+                gui_xlbook.SetCellValueAs(row, 3, item[TYP])  # Typ
+                gui_xlbook.SetCellValueAs(row, 4, item[LOOP])  # Ring
+                gui_xlbook.SetCellValueAs(row, 5, item[ADR])  # Adresse
                 try:
-                    gui_xlbook.SetCellValueAs(row, 6, sheet[1][item[0]])  # Gruppentext
+                    gui_xlbook.SetCellValueAs(row, 6, sheet[1][item[MG]])  # Gruppentext
                 except KeyError:
                     # kein Gruppentext
                     pass
                 try:
-                    gui_xlbook.SetCellValueAs(row, 7, item[6])  # Meldertext
+                    gui_xlbook.SetCellValueAs(row, 7, item[EM_TEXT])  # Meldertext
                 except KeyError:
                     # kein Meldertext
                     pass
                 row += 1
             gui_xlbook.AutoSizeColumns()
+
+    @staticmethod
+    def do_create_mg_list(gui_xlbook, sheets):
+        def count(the_set, the_list):
+            cnt = 0
+            for x in the_set:
+                cnt += the_list.count(x)
+            return cnt
+
+        for label in sheets:
+            sheet = sheets[label]
+
+            groups = dict()
+            sheet[0].sort(key=lambda x: x[0])
+            for item in sheet[0]:
+                try:
+                    groups[item[0]].append(item[3])
+                except KeyError:
+                    groups[item[0]] = [item[3]]
+
+            gui_xlbook.add_sheet(
+                label='Gruppenübersicht',
+                nrows=len(groups) + 2,
+                ncols=9
+            )
+
+            gui_xlbook.SetCellValueAs(0, 0, 'MG')
+            gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
+            gui_xlbook.SetCellValueAs(0, 2, 'DKM')
+            gui_xlbook.SetCellValueAs(0, 3, 'ORM')
+            gui_xlbook.SetCellValueAs(0, 4, 'Thermo')
+            gui_xlbook.SetCellValueAs(0, 5, 'Multi')
+            gui_xlbook.SetCellValueAs(0, 6, 'Akustik')
+            gui_xlbook.SetCellValueAs(0, 7, 'Andere')
+            gui_xlbook.SetCellValueAs(0, 8, 'Gruppentext')
+            gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(6, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(7, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(8, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+
+            row = 1
+            dkm = {'DKM'}
+            opt = {'Optisch', 'ION', 'VIEW'}
+            thermo = {'THERMO'}
+            multi = {'MULTI', 'SMT2', 'SMT3', 'SMT4'}
+            ak = {'AKUSTIK'}
+            other = dkm | opt | thermo | multi | ak
+
+            dc = wx.MemoryDC()
+
+            for grp, item in groups.items():
+                gui_xlbook.SetCellValueAs(row, 0, grp)
+
+                cnt_set = dkm.intersection(item)
+                cnt_dkm = count(cnt_set, item)
+                cnt_set = opt.intersection(item)
+                cnt_opt = count(cnt_set, item)
+                cnt_set = thermo.intersection(item)
+                cnt_thermo = count(cnt_set, item)
+                cnt_set = multi.intersection(item)
+                cnt_multi = count(cnt_set, item)
+                cnt_set = ak.intersection(item)
+                cnt_ak = count(cnt_set, item)
+                cnt_set = set(item) - other
+                cnt_other = count(cnt_set, item)
+                cnt_all = (
+                    cnt_dkm
+                    + cnt_opt
+                    + cnt_thermo
+                    + cnt_multi
+                    + cnt_ak
+                    + cnt_other
+                )
+
+                if cnt_all:
+                    gui_xlbook.SetCellValueAs(row, 1, cnt_all)
+                if cnt_dkm:
+                    gui_xlbook.SetCellValueAs(row, 2, cnt_dkm)
+                if cnt_opt:
+                    gui_xlbook.SetCellValueAs(row, 3, cnt_opt)
+                if cnt_thermo:
+                    gui_xlbook.SetCellValueAs(row, 4, cnt_thermo)
+                if cnt_multi:
+                    gui_xlbook.SetCellValueAs(row, 5, cnt_multi)
+                if cnt_ak:
+                    gui_xlbook.SetCellValueAs(row, 6, cnt_ak)
+                if cnt_set:
+                    txt = ''
+                    for i in cnt_set:
+                        txt += f'{item.count(i)} {i}\n'
+                    gui_xlbook.SetCellValueAs(row, 7, txt.strip())
+                    gui_xlbook.SetRowSize(
+                        row=row,
+                        height=dc.GetMultiLineTextExtent(txt.strip()).GetHeight() + 2
+                    )
+                try:
+                    # Gruppentext
+                    gui_xlbook.SetCellValueAs(row, 8, sheet[1][grp])
+                except KeyError:
+                    # kein Gruppentext
+                    pass
+
+                row += 1
+            wx.CallAfter(gui_xlbook.AutoSizeColumns)

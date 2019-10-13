@@ -183,6 +183,14 @@ class BaseDevice:
             pass
         return t
 
+    def create_servicefile(self, gui_xlbook):
+        return False
+
+    def create_mg_list(self, gui_xlbook):
+        return False
+
+    def create_statistic(selfself, gui_xlbook):
+        return False
 
 class CommonBase:
     @logger.log_it

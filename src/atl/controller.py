@@ -340,23 +340,22 @@ class MCP:
         # elif popup_rc == ids.ID_NEW_SHEET_TEMPLATE:
         #     self.ImportTemplate()
         elif popup_rc == ids.ID_NEW_SHEET_DEVICE:
-            self.new_service_file_from_device()
-        else:
-            self.devices.do_new_sheet_popup(popup_rc)
+            self.sheet_from_device(self.devices.create_servicefile)
+        elif popup_rc == ids.ID_MG_LIST_FROM_CONFIG:
+            self.sheet_from_device(self.devices.create_mg_list)
+        elif popup_rc == ids.ID_MG_STATISTIC:
+            self.sheet_from_device(self.devices.create_statistic)
 
-    def new_service_file_from_device(self):
+    def sheet_from_device(self, func):
         new = not self.gui_xlbook.is_loaded()
         if new:
             self.gui_xlbook.create()
             self.config.last_servicefile = ''
             self.config.save()
-        done = self.devices.create_servicefile(self.gui_xlbook)
+        done = func(self.gui_xlbook)
         if new and not done:
             self.gui_xlbook.close()
         self.gui_xlbook.Refresh()
-        # wx.Yield()
-        # if done:
-        #     excel.FindAndSetDefaultSheet(self.gui_xlbook)
 
     def new_service_file(self, filename=None):
         if not filename:

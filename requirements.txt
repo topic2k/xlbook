@@ -6,6 +6,7 @@ wxPython>=4.1.0a1
 wx>=4.1.0a1
 # fpdf==1.7.2
 ObjectListView==1.0.1
+pyodbc==4.0.27
 pyserial==3.4
 serial==3.4
 xlbook>=0.1.3

@@ -8,18 +8,14 @@
 import collections
 import os
 
-import adodbapi
 import wx
-from wx.lib.agw.ultimatelistctrl import ULC_FORMAT_CENTER, ULC_FORMAT_LEFT
 
-from .base import DeviceBase
-from .. import ids
-from .. import logger
-from atl.gui.dlg_printout import MGListDialog
-from atl.gui.xlgrid import XlEmNotFound, XlMgNotFound
-from ..metadata import __app__
-from ..utils import get_data_dir
-
+from ..base import DeviceBase
+from ... import ids
+from ...gui.dlg_printout import MGListDialog
+from ...gui.xlgrid import XlEmNotFound, XlMgNotFound
+from ... import __app__
+from ...utils import get_data_dir
 
 
 class Device(DeviceBase):
@@ -46,52 +42,6 @@ class Device(DeviceBase):
         # ]
 
 
-    def do_new_sheet_popup(self, rc):
-        if rc == ids.ID_NEW_SHEET_DEVICE:
-            wx.CallAfter(self.do_new_sheet)
-
-
-    def on_new_sheet(self, event):
-        event.Skip()
-        wx.CallAfter(self.do_new_sheet)
-
-    def do_new_sheet(self):
-        xl = self.xlbook
-        new = not xl.is_loaded()
-        if new:
-            self.config.last_servicefile = ''
-            xl.create()
-        done = self.create_servicefile()
-        if new and not done:
-            xl.close()
-        xl.Refresh()
-        if done:
-            xl.find_and_set_default_sheet()
-
-
-    @staticmethod
-    def timestring_to_wx_date(timestr):
-        t = wx.DateTime()
-        try:
-            t.ParseTime(timestr)
-        except TypeError:
-            pass
-        return t
-
-    def datestring_to_wx_date(self, datestr):
-        try:
-            d, m, y = datestr.split('-')
-        except (KeyError, ValueError):
-            return wx.DateTime()
-        else:
-            y = int(y)
-            cy = wx.DateTime.GetCurrentYear()
-            cy2 = int(str(cy)[2:4])
-            if y > cy2:
-                y += 1900
-            else:
-                y += 2000
-            return wx.DateTime.FromDMY(int(d), self.monthnames.index(m), y)
 
     def on_printout(self, items):
         if not self.config.device_cfg[self.__str__()].get(

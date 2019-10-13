@@ -5,7 +5,29 @@
 # All Rights Reserved.
 #
 
-import adodbapi
+# https://github.com/mkleehammer/pyodbc/wiki/Connecting-to-Microsoft-Access
+#
+# https://stackoverflow.com/questions/25596737/working-
+# with-an-access-database-in-python-on-non-windows-platform-linux-or-mac
+#
+# https://www.connectionstrings.com/using-jet-in-64-bit-environments/
+
+# "Microsoft Access Driver (*.mdb)" - This is the older 32-bit "Jet" ODBC driver.
+# "Microsoft Access Driver (*.mdb, *.accdb)" - This is the newer "ACE" ODBC driver.
+# https://www.microsoft.com/de-DE/download/details.aspx?id=13255
+# https://www.microsoft.com/en-US/download/details.aspx?id=13255
+#
+# The easiest way to check if one of the Microsoft Access ODBC drivers is
+# available to your Python environment (on Windows) is to do
+#
+# >>> import pyodbc
+# >>> [x for x in pyodbc.drivers() if x.startswith('Microsoft Access Driver')]
+#
+# If you see an empty list then you are running 64-bit Python and you need to
+# install the 64-bit version of the "ACE" driver. If you only see ['Microsoft Access Driver (*.mdb)'] and
+# you need to work with an .accdb file then you need to install the 32-bit version of the "ACE" driver.
+
+import pyodbc
 import wx
 from wx.lib.agw.ultimatelistctrl import ULC_FORMAT_CENTER, ULC_FORMAT_LEFT
 from ...gui.dialogs import UltimateCheckListDialog
@@ -25,20 +47,21 @@ NETWORK_TYPES = {
 class NF3000:
     def get_elements(self, database):
         # connect to the database
-        constr = 'Provider=Microsoft.Jet.OLEDB.4.0; Data Source=%s' % database
-        conn = adodbapi.connect(constr)
+        conn_str = 'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};' \
+                   f'DBQ={database};'
+        conn = pyodbc.connect(conn_str)
 
         # create a cursor
-        tbl_panel_header = conn.cursor()
+        cursor = conn.cursor()
 
         # Datenbank version prüfen
         sql = 'SELECT DbVersion FROM tblDbVersion'
         try:
-            tbl_panel_header.execute(sql)
-        except adodbapi.DatabaseError:
+            cursor.execute(sql)
+        except pyodbc.DatabaseError:
             print(f'Keine Versionsinfo in Programmierdatei {repr(database)}')
         else:
-            dbver = tbl_panel_header.fetchone()
+            dbver = cursor.fetchone()
             if dbver.DbVersion != '1.1':
                 dlg = wx.MessageDialog(
                     parent=None,
@@ -55,26 +78,26 @@ class NF3000:
         # Informationen über Anlagen holen
         sql = 'SELECT PanelId, Description, NetworkType, ' \
               'UseNetworkZones FROM tblPanelHeader'
-        tbl_panel_header.execute(sql)
+        cursor.execute(sql)
 
         sheets = {}
-        if tbl_panel_header.rowcount == 0:
+        if cursor.rowcount == 0:
             # Keine Anlagendaten vorhanden !?
             # close the cursor and connection
-            tbl_panel_header.close()
+            cursor.close()
             conn.close()
             del conn
             return wx.NOT_FOUND
-        elif tbl_panel_header.rowcount > 1:
+        elif cursor.rowcount > 1:
             # Mehr als eine Anlage, also abfragen welche Anlagendaten und ob
             # eine Tabelle oder eine per Anlage erstellt werden soll.
-            panel_headers = tbl_panel_header.fetchall()
+            panel_headers = cursor.fetchall()
             panels, one_sheet = self.panel_multiple_choice_dialog(
                 conn, panel_headers)
 
             if panels == wx.ID_CANCEL or not panels:
                 # close the cursor and connection
-                tbl_panel_header.close()
+                cursor.close()
                 conn.close()
                 del conn
                 return wx.ID_CANCEL
@@ -82,7 +105,7 @@ class NF3000:
             sheet_label = panels[0]['Bezeichnung']
             for panel in panels:
                 elements, zones = self.get_elements_from_panel(
-                    tbl_panel_header,
+                    cursor,
                     panel['PanelId'],
                     panel['NetworkType'],
                     panel['UseNetworkZones']
@@ -102,9 +125,9 @@ class NF3000:
                     sheets.update({panel['Bezeichnung']: [elements, zones]})
         else:
             # Nur eine Anlage in der Datei vorhanden
-            panel_headers = tbl_panel_header.fetchone()
+            panel_headers = cursor.fetchone()
             elements, zones = self.get_elements_from_panel(
-                tbl_panel_header,
+                cursor,
                 panel_headers.PanelId,
                 panel_headers.NetworkType,
                 panel_headers.UseNetworkZones
@@ -112,16 +135,16 @@ class NF3000:
             sheets.update({panel_headers.Description: [elements, zones]})
 
         # close the cursor and connection
-        tbl_panel_header.close()
+        cursor.close()
         conn.close()
         del conn
         return sheets
 
     @staticmethod
-    def get_elements_from_panel(cur, panel_nr, nwType, network_zones):
+    def get_elements_from_panel(cur, panel_nr, nw_type, network_zones):
         # Melder/-gruppen auslesen
         sql = f'SELECT * FROM tblDevices WHERE PanelId={panel_nr} ' \
-              f'AND NetworkType={nwType} ORDER BY '
+              f'AND NetworkType={nw_type} ORDER BY '
         if network_zones:
             sql += 'NetworkZoneNum, ZoneRefNum'
         else:
@@ -139,7 +162,7 @@ class NF3000:
             em = dev.ZoneRefNum if network_zones else adr
             # MG, EM, UMG, Typ, Ring, Adr, Meldertext
             elements.append(
-                (
+                (  # TODO: change to namedlist, dict, class, etc.
                     mg, em, dev.CellNumber,
                     dev.PhysicalDevType, ring,
                     adr, dev.Description
@@ -148,11 +171,11 @@ class NF3000:
 
         if network_zones:
             sql = f'SELECT Description, NetworkZoneID FROM ' \
-                  f'tblZoneReference WHERE PanelId={panel_nr} AND NetworkType={nwType} ' \
+                  f'tblZoneReference WHERE PanelId={panel_nr} AND NetworkType={nw_type} ' \
                   f'ORDER BY NetworkZoneId'
         else:
             sql = f'SELECT Description, LocalZoneID FROM ' \
-                  f'tblZoneReference WHERE PanelId={panel_nr} AND NetworkType={nwType} ' \
+                  f'tblZoneReference WHERE PanelId={panel_nr} AND NetworkType={nw_type} ' \
                   f'ORDER BY LocalZoneID'
 
         cur.execute(sql)
@@ -306,6 +329,7 @@ class PanelsDialog(UltimateCheckListDialog):
             item = self.checklist.GetItem(
                 idx, self.checklist.columns.index('Netzwerk-Typ')
             )
+            # noinspection PyProtectedMember
             self.checklist._mainWin.CheckItem(
                 self.checklist.GetItem(idx),
                 item.GetText() == NETWORK_TYPES[nwtype]
