@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+# pip install --no-deps -e .
+
 from setuptools import setup
 
 import xlbook
@@ -12,5 +14,5 @@ setup(
     options={},
     scripts=[],
     data_files=[],
-    install_requires=['xlwt', 'xlrd', 'wx']
+    install_requires=['xlwt', 'xlrd', 'wx', 'defaultlist']
 )

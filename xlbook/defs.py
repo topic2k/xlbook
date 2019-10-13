@@ -7,8 +7,7 @@ import xlrd
 
 
 DEFAULT_BACKGROUNDCOLOUR = wx.WHITE
-
-wxlocale = wx.Locale()
+wxlocale = wx.GetLocale()
 LOCALE_DATE_FORMAT = wxlocale.GetInfo(wx.LOCALE_SHORT_DATE_FMT, wx.LOCALE_CAT_DATE)
 LOCALE_SEP = wxlocale.GetInfo(wx.LOCALE_THOUSANDS_SEP, wx.LOCALE_CAT_NUMBER)
 LOCALE_DECIMAL_POINT = wxlocale.GetInfo(wx.LOCALE_DECIMAL_POINT, wx.LOCALE_CAT_NUMBER)
