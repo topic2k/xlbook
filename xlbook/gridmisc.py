@@ -10,7 +10,9 @@ import wx.lib.newevent
 from .defs import *
 
 
+# noinspection PyPep8Naming
 class XLBaseRenderer(wx.grid.GridCellRenderer):
+
     def __init__(self):
         super(XLBaseRenderer, self).__init__()
 
@@ -18,14 +20,15 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         self._selectcolor = system_settings.GetColour(index=wx.SYS_COLOUR_HIGHLIGHT)
         self._gridlinecolour = system_settings.GetColour(index=wx.SYS_COLOUR_3DLIGHT)
 
-    def DrawLine(self, dc, x, y, w, h, lineStyle, lineColour):
+    @staticmethod
+    def DrawLine(dc, x, y, w, h, lineStyle, lineColour):
         if lineStyle == XLGRID_LINE_STYLE_NO_LINE:
             penColour = wx.LIGHT_GREY
             penWidth = 1
             penStyle = wx.PENSTYLE_SOLID
         else:
             penColour = lineColour
-            penWidth = 3 if lineStyle >= 2 else 1 #2 if lineStyle == LINE_STYLE_MEDIUM else 1
+            penWidth = 3 if lineStyle >= 2 else 1  # 2 if lineStyle == LINE_STYLE_MEDIUM else 1
             penStyle = wx.PENSTYLE_SOLID
         penlist = wx.PenList()
         pen = penlist.FindOrCreatePen(penColour, penWidth, penStyle)
@@ -37,8 +40,7 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         y = rect.GetY()
         w = rect.GetWidth()
         h = rect.GetHeight()
-
-        #print('row', row, 'col', col, 'x', x, 'y', y, 'w', w, 'h', h)
+        colour = wx.WHITE
 
         dc.SetBackgroundMode(wx.SOLID)
         try:
@@ -46,49 +48,51 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         except AssertionError:
             print(row, col)
         dc.SetBrush(wx.Brush(colour, wx.SOLID))
-        #dc.SetPen(wx.TRANSPARENT_PEN)
-        dc.DrawRectangle(x, y, w-1, h-1)
+        # dc.SetPen(wx.TRANSPARENT_PEN)
+        dc.DrawRectangle(x, y, w - 1, h - 1)
         if isSelected:
             dc.SetPen(wx.Pen(self._selectcolor))
             dc.SetBrush(wx.Brush(self._selectcolor, wx.SOLID))
-            dc.DrawRectangle(x-1, y-1, w+1, h+1)
+            dc.DrawRectangle(x - 1, y - 1, w + 1, h + 1)
 
         # draw grid lines
         dc.SetPen(wx.Pen(self._gridlinecolour))
-        dc.DrawRectangle(x-1, y-1, w+1, h+1)
-
+        dc.DrawRectangle(x - 1, y - 1, w + 1, h + 1)
 
         dc.SetBackgroundMode(wx.TRANSPARENT)
 
-        spaceX = 1 if col == grid.GetNumberCols()-1 else 0
-        spaceY = 1 if row == grid.GetNumberRows()-1 else 0
+        space_x = 1 if col == grid.GetNumberCols() - 1 else 0
+        space_y = 1 if row == grid.GetNumberRows() - 1 else 0
 
-        #dc.SetLogicalFunction(wx.SET)
+        # dc.SetLogicalFunction(wx.SET)
         if attr.HasBorder(XLGRID_BORDER_TOP):
             typ, clr = attr.GetBorder(XLGRID_BORDER_TOP)
-            self.DrawLine(dc, x, y, x+w, y, typ, clr) # TOP
+            self.DrawLine(dc, x, y, x + w, y, typ, clr)  # TOP
         if attr.HasBorder(XLGRID_BORDER_RIGHT):
             typ, clr = attr.GetBorder(XLGRID_BORDER_RIGHT)
-            self.DrawLine(dc, x+w-spaceX, y, x+w-spaceX, y+h, typ, clr) # RIGHT
+            self.DrawLine(dc, x + w - space_x, y, x + w - space_x, y + h, typ, clr)  # RIGHT
         if attr.HasBorder(XLGRID_BORDER_BOTTOM):
             typ, clr = attr.GetBorder(XLGRID_BORDER_BOTTOM)
-            self.DrawLine(dc, x, y+h-spaceY, x+w, y+h-spaceY, typ, clr) # BOTTOM
+            self.DrawLine(dc, x, y + h - space_y, x + w, y + h - space_y, typ, clr)  # BOTTOM
         if attr.HasBorder(XLGRID_BORDER_LEFT):
             typ, clr = attr.GetBorder(XLGRID_BORDER_LEFT)
-            self.DrawLine(dc, x, y, x, y+h, typ, clr) # LEFT
+            self.DrawLine(dc, x, y, x, y + h, typ, clr)  # LEFT
         if attr.HasBorder(XLGRID_BORDER_DIAG_UP):
             typ, clr = attr.GetBorder(XLGRID_BORDER_DIAG_UP)
-            self.DrawLine(dc, x, y+h-spaceY, x+w, y-spaceY, typ, clr) # DIAGONAL UP
+            self.DrawLine(dc, x, y + h - space_y, x + w, y - space_y, typ, clr)  # DIAGONAL UP
         if attr.HasBorder(XLGRID_BORDER_DIAG_DOWN):
             typ, clr = attr.GetBorder(XLGRID_BORDER_DIAG_DOWN)
-            self.DrawLine(dc, x, y-spaceY, x+w, y+h-spaceY, typ, clr) # DIAGONAL DOWN
+            self.DrawLine(dc, x, y - space_y, x + w, y + h - space_y, typ, clr)  # DIAGONAL DOWN
         dc.SetLogicalFunction(wx.COPY)
 
 
+# noinspection PyPep8Naming
 class XLBoolRenderer(XLBaseRenderer):
+
     def __init__(self, parent, row, col):
         super(XLBoolRenderer, self).__init__()
-        if not parent: return
+        if not parent:
+            return
         self._chkbox = wx.CheckBox(parent.GetGridWindow(), wx.ID_ANY)
         self._parent = parent
         self._row = row
@@ -109,7 +113,7 @@ class XLBoolRenderer(XLBaseRenderer):
         attr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Any)
         self.DrawBG(grid, attr, dc, rect, row, col, isSelected)
 
-        self._chkbox.SetPosition((x+4, y+2))
+        self._chkbox.SetPosition((x + 4, y + 2))
         value = _gridData.GetValue(row, col)
         self._chkbox.SetValue(value)
 
@@ -121,7 +125,8 @@ class XLBoolRenderer(XLBaseRenderer):
 
 
 class XLCellRenderer(XLBaseRenderer):
-    def Draw(self, grid, attr, dc, rect, row, col, isSelected):
+
+    def Draw(self, grid, attr, dc, rect, row, col, is_selected):
         x = rect.GetX()
         y = rect.GetY()
         w = rect.GetWidth()
@@ -129,7 +134,7 @@ class XLCellRenderer(XLBaseRenderer):
 
         _gridData = grid.GetTable()
         attr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
-        self.DrawBG(grid, attr, dc, rect, row, col, isSelected)
+        self.DrawBG(grid, attr, dc, rect, row, col, is_selected)
 
         dc.SetFont(attr.GetFont())
         text = _gridData.GetValueAsString(row, col)
@@ -137,17 +142,17 @@ class XLCellRenderer(XLBaseRenderer):
             text = str(text)
 
         tw, th = dc.GetTextExtent(text)
-        hAlign, vAlign = attr.GetAlignment()
+        h_align, v_align = attr.GetAlignment()
 
-        if hAlign == XLGRID_ALIGN_RIGHT:
+        if h_align == XLGRID_ALIGN_RIGHT:
             x += w - tw - 1
-        elif hAlign == XLGRID_ALIGN_CENTER:
-            x += w/2 - tw/2
+        elif h_align == XLGRID_ALIGN_CENTER:
+            x += w / 2 - tw / 2
         else:
             x += 1
-        if vAlign == XLGRID_ALIGN_CENTER:
-            y += h/2 - th/2
-        elif vAlign == XLGRID_ALIGN_BOTTOM:
+        if v_align == XLGRID_ALIGN_CENTER:
+            y += h / 2 - th / 2
+        elif v_align == XLGRID_ALIGN_BOTTOM:
             y += h - th
         else:
             y += 1
@@ -157,8 +162,8 @@ class XLCellRenderer(XLBaseRenderer):
         dc.DestroyClippingRegion()
 
     def GetBestSize(self, grid, attr, dc, row, col):
-        gridData = grid.GetTable()
-        text = gridData.GetValueAsString(row, col)
+        grid_data = grid.GetTable()
+        text = grid_data.GetValueAsString(row, col)
         dc.SetFont(attr.GetFont())
         w, h = dc.GetTextExtent(text)
         return wx.Size(w, h)
@@ -168,16 +173,19 @@ class XLCellRenderer(XLBaseRenderer):
 
 
 class XLBoolEditor(wx.grid.GridCellEditor):
+
     def __init__(self):
         super(XLBoolEditor, self).__init__()
         self._handler = None
+        self._chkbox = None
+        self._startValue = None
 
-    def Create(self, parent, id, evtHandler):
+    def Create(self, parent, wxid, evt_handler):
         self._chkbox = wx.CheckBox(parent, wx.ID_ANY)
         self.SetControl(self._chkbox)
-        if evtHandler:
-            self._handler = evtHandler
-            self._chkbox.PushEventHandler(evtHandler)
+        if evt_handler:
+            self._handler = evt_handler
+            self._chkbox.PushEventHandler(evt_handler)
 
     def Destroy(self):
         if self._handler:
@@ -187,16 +195,16 @@ class XLBoolEditor(wx.grid.GridCellEditor):
 
     def SetSize(self, rect):
         self._chkbox.SetSize(rect.x, rect.y,
-            -1, -1, wx.SIZE_AUTO)
+                             -1, -1, wx.SIZE_AUTO)
 
     def BeginEdit(self, row, col, grid):
         self._startValue = grid.GetTable().GetValue(row, col)
-        x,y = self._chkbox.GetPosition()
-        self._chkbox.SetPosition((x+4, y+2))
+        x, y = self._chkbox.GetPosition()
+        self._chkbox.SetPosition((x + 4, y + 2))
         self._chkbox.SetValue(self._startValue)
         self._chkbox.SetFocus()
 
-    def EndEdit(self, row, col, grid, oldVal):
+    def EndEdit(self, row, col, grid, old_val):
         val = self._chkbox.GetValue()
         if val != self._startValue:
             return val
@@ -216,16 +224,19 @@ class XLBoolEditor(wx.grid.GridCellEditor):
 
 
 class XLDateEditor(wx.grid.GridCellEditor):
+
     def __init__(self):
         super(XLDateEditor, self).__init__()
         self._handler = None
+        self._dtpicker = None
+        self._startValue = None
 
-    def Create(self, parent, id, evtHandler):
-        self._dtpicker = wx.adv.DatePickerCtrl(parent, id, style=wx.adv.DP_DROPDOWN)
+    def Create(self, parent, wxid, evt_handler):
+        self._dtpicker = wx.adv.DatePickerCtrl(parent, wxid, style=wx.adv.DP_DROPDOWN)
         self.SetControl(self._dtpicker)
-        if evtHandler:
-            self._handler = evtHandler
-            self._dtpicker.PushEventHandler(evtHandler)
+        if evt_handler:
+            self._handler = evt_handler
+            self._dtpicker.PushEventHandler(evt_handler)
 
     def Destroy(self):
         if self._handler:
@@ -235,14 +246,14 @@ class XLDateEditor(wx.grid.GridCellEditor):
 
     def SetSize(self, rect):
         self._dtpicker.SetSize(rect.x, rect.y,
-            rect.width+2, rect.height+2, wx.SIZE_AUTO)
+                               rect.width + 2, rect.height + 2, wx.SIZE_AUTO)
 
     def BeginEdit(self, row, col, grid):
         self._startValue = grid.GetTable().GetValueAsDateTime(row, col)
         self._dtpicker.SetValue(self._startValue)
         self._dtpicker.SetFocus()
 
-    def EndEdit(self, row, col, grid, oldVal):
+    def EndEdit(self, row, col, grid, old_val):
         val = self._dtpicker.GetValue()
         if self._handler:
             self._dtpicker.RemoveEventHandler(self._handler)
@@ -263,17 +274,22 @@ class XLDateEditor(wx.grid.GridCellEditor):
     def Clone(self):
         return XLDateEditor()
 
+
 class XLNumberEditor(wx.grid.GridCellEditor):
+
     def __init__(self):
         super(XLNumberEditor, self).__init__()
         self._handler = None
+        self._nmbCtrl = None
+        self._startValue = None
 
-    def Create(self, parent, id, evtHandler):
-        self._nmbCtrl = wx.lib.masked.NumCtrl(parent, id) #, value=None, allowNone=True, groupDigits=True, groupChar='.', decimalChar = ',',)
+    def Create(self, parent, wxid, evt_handler):
+        self._nmbCtrl = wx.lib.masked.NumCtrl(parent, wxid)
+        # , value=None, allowNone=True, groupDigits=True, groupChar='.', decimalChar = ',',)
         self.SetControl(self._nmbCtrl)
-        if evtHandler:
-            self._handler = evtHandler
-            self._nmbCtrl.PushEventHandler(evtHandler)
+        if evt_handler:
+            self._handler = evt_handler
+            self._nmbCtrl.PushEventHandler(evt_handler)
 
     def Destroy(self):
         if self._handler:
@@ -282,15 +298,14 @@ class XLNumberEditor(wx.grid.GridCellEditor):
         wx.grid.GridCellEditor.Destroy(self)
 
     def SetSize(self, rect):
-        self._nmbCtrl.SetSize(rect.x, rect.y,
-            rect.width+2, rect.height+2, wx.SIZE_AUTO)
+        self._nmbCtrl.SetSize(rect.x, rect.y, rect.width + 2, rect.height + 2, wx.SIZE_AUTO)
 
     def BeginEdit(self, row, col, grid):
         self._startValue = grid.GetTable().GetValueAsLong(row, col)
         self._nmbCtrl.SetValue(self._startValue)
         self._nmbCtrl.SetFocus()
 
-    def EndEdit(self, row, col, grid, oldVal):
+    def EndEdit(self, row, col, grid, old_val):
         val = self._nmbCtrl.GetValue()
         if self._handler:
             self._nmbCtrl.RemoveEventHandler(self._handler)
@@ -312,10 +327,9 @@ class XLNumberEditor(wx.grid.GridCellEditor):
         return XLNumberEditor()
 
 
-
-###########################################################################
-
+# noinspection PyPep8Naming
 class XLValidator(wx.Validator):
+
     def __init__(self):
         super(XLValidator, self).__init__()
         self.Bind(wx.EVT_CHAR_HOOK, self.on_char)
@@ -360,13 +374,13 @@ class XLValidator(wx.Validator):
             self.DeleteOne(grid, row, col)
 
     def DeleteMany(self, grid):
-        cols     = grid.GetSelectedCols()
-        rows     = grid.GetSelectedRows()
-        cells    = grid.GetSelectedCells()
+        cols = grid.GetSelectedCols()
+        rows = grid.GetSelectedRows()
+        cells = grid.GetSelectedCells()
         block_tl = grid.GetSelectionBlockTopLeft()
         block_br = grid.GetSelectionBlockBottomRight()
-        col_cnt  = grid.GetNumberCols()
-        row_cnt  = grid.GetNumberRows()
+        col_cnt = grid.GetNumberCols()
+        row_cnt = grid.GetNumberRows()
 
         # a column
         for row in range(row_cnt):
@@ -386,10 +400,11 @@ class XLValidator(wx.Validator):
         for nr in range(len(block_tl)):
             row_start, col_start = block_tl[nr]
             row_end, col_end = block_br[nr]
-            for row in range(row_start, row_end+1):
-                for col in range(col_start, col_end+1):
+            for row in range(row_start, row_end + 1):
+                for col in range(col_start, col_end + 1):
                     self.DeleteOne(grid, row, col)
 
-    def DeleteOne(self, grid, row, col):
+    @staticmethod
+    def DeleteOne(grid, row, col):
         grid.SetCellValueAs(row, col, None)
-        grid.GetParent().SetChanged(True)
+        grid.GetParent().set_changed(True)
