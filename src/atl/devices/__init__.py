@@ -62,4 +62,4 @@ class Devices(list):
                 break
         else:
             self.current = None
-            raise KeyError
+            raise KeyError(f'config-Fehler: device-name unbekannt: {device}')

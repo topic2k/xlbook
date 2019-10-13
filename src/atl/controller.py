@@ -37,7 +37,11 @@ class MCP:
 
         self.devices = Devices(self.serial_queue, self.raw_queue, config)
         last_device = config.get('last_device', self.devices.get_names()[0])
-        self.devices.set_device(last_device)
+        try:
+            self.devices.set_device(last_device)
+        except KeyError:
+            last_device = self.devices.get_names()[0]
+            self.devices.set_device(last_device)
 
         # start the thread for device_parser event parsing
         self.parser_proc_cmd, parser2mcp_cmd_pipe = multiprocessing.Pipe()
