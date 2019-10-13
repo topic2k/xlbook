@@ -12,6 +12,7 @@ from serial.tools.list_ports import comports as list_ports
 from wx.lib.agw import labelbook
 from wx.lib.agw.ultimatelistctrl import ULC_AUTOSIZE_FILL
 
+
 from .itemspicker import (
     IP_REMOVE_FROM_CHOICES,
     IP_SORT_CHOICES,

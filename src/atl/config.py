@@ -6,17 +6,17 @@
 #
 
 import os
-from os.path import exists, expandvars, join
 from collections import defaultdict
+from os.path import exists
 
-import wx
 from serial import Serial
 from serial.tools.list_ports import comports as list_ports
 
 from . import logger
-from .metadata import __version__
+from .devices.base import DeviceBase
+from . import __version__
 from .utils import get_data_dir, get_temp_dir
-from .devices.base_device import DeviceBase
+
 
 port_list = list_ports()
 def_port = None if not port_list else port_list[0].device
@@ -25,7 +25,7 @@ def_port = None if not port_list else port_list[0].device
 class Section:
     def __init__(self, defaults=None):
         if defaults:
-            for key, value in defaults.__dict__.iteritems():
+            for key, value in defaults.__dict__.items():
                 if isinstance(value, type):
                     setattr(self, key, Section(value))
                 elif not hasattr(self, key):
@@ -36,7 +36,7 @@ class Section:
             setattr(self, key, Section(default))
         else:
             section = self.__dict__[key]
-            for key2, value in default.__dict__.iteritems():
+            for key2, value in default.__dict__.items():
                 if not hasattr(section, key2):
                     setattr(section, key2, value)
         return getattr(self, key)
@@ -56,43 +56,38 @@ class Config(Section):
     version = __version__
     event_filter = defaultdict(list)
     temp_dir = get_temp_dir()
-    temp_logfile = join(temp_dir, 'temp_log')
     user_filter_active = list()
     user_filter_inactive = list()
 
     def __init__(self):
         Section.__init__(self)
         os.makedirs(self.temp_dir, exist_ok=True)
-        config_dir = get_data_dir()
-        self._config_file_path = os.path.join(config_dir, "config.py")
+        self.config_file_path = os.path.join(get_data_dir(), "config.py")
         self.pdf_dir = get_data_dir()
         self.load()
 
     def load(self):
-        if exists(self._config_file_path):
-            try:
-                with open(self._config_file_path) as f:
-                    code = f.read()
-                exec(
-                    compile(code, self._config_file_path, 'exec'),
-                    {
-                        "__metaclass__": make_section_meta_class,
-                        "defaultdict": defaultdict
-                    },
-                    self.__dict__
-                )
-            except:
-                raise
+        if exists(self.config_file_path):
+            with open(self.config_file_path) as f:
+                code = f.read()
+            exec(
+                compile(code, self.config_file_path, 'exec'),
+                {
+                    "__metaclass__": make_section_meta_class,
+                    "defaultdict": defaultdict
+                },
+                self.__dict__
+            )
         else:
             logger.info(
-                f'File "{self._config_file_path}" does not exist.\n'
+                f'File "{self.config_file_path}" does not exist.\n'
                 f'Creating new config file.'
             )
             self.save()
 
     def save(self):
         self.version = __version__
-        with open(self._config_file_path, 'wt') as f:
+        with open(self.config_file_path, 'wt') as f:
             recursive_py_save(self, f.write)
 
     def get(self, attr, default=None):
@@ -140,11 +135,6 @@ def recursive_py_save(obj, file_writer, indent=""):
         else:
             line = indent + key + " = " + repr(value) + "\n"
             file_writer(line)
-
-    # for key in class_keys:
-    #     value = obj_dict[key]
-    #     file_writer(indent + "class " + key + ":\n")
-    #     recursive_py_save(value, file_writer, indent + "    ")
 
 
 def pprintdict(dictionary, indent=''):

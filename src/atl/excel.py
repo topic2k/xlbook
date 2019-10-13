@@ -17,65 +17,65 @@ import wx.grid
 
 def OnAlignLeft(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionAlignment(wx.ALIGN_INVALID, None)
+    parent.gui_gridxl.set_selection_alignment(wx.ALIGN_INVALID, None)
 
 def OnAlignCenter(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionAlignment(wx.ALIGN_CENTER, None)
+    parent.gui_gridxl.set_selection_alignment(wx.ALIGN_CENTER, None)
 
 def OnAlignRight(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionAlignment(wx.ALIGN_RIGHT, None)
+    parent.gui_gridxl.set_selection_alignment(wx.ALIGN_RIGHT, None)
 
 def OnAlignTop(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionAlignment(None, wx.ALIGN_INVALID)
+    parent.gui_gridxl.set_selection_alignment(None, wx.ALIGN_INVALID)
 
 def OnAlignVCenter(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionAlignment(None, wx.ALIGN_CENTER)
+    parent.gui_gridxl.set_selection_alignment(None, wx.ALIGN_CENTER)
 
 def OnAlignBottom(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionAlignment(None, wx.ALIGN_BOTTOM)
+    parent.gui_gridxl.set_selection_alignment(None, wx.ALIGN_BOTTOM)
 
 def OnBold(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionBold()
+    parent.gui_gridxl.set_selection_bold()
 
 def OnItalic(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionItalic()
+    parent.gui_gridxl.set_selection_italic()
 
 def OnUnderline(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionUnderline()
+    parent.gui_gridxl.set_selection_underline()
 
 def OnStrikethrough(event):
     parent = event.GetEventObject().GetTopLevelParent()
-    parent.gui_gridxl.SetSelectionStrikethrough()
+    parent.gui_gridxl.set_selection_strikethrough()
 
 def OnBackgroundColour(event):
     obj = event.GetEventObject()
     parent = obj.GetTopLevelParent()
     color = obj.GetColour()
-    parent.gui_gridxl.SetSelectionBackgroundColour(color)
+    parent.gui_gridxl.set_selection_background_colour(color)
 
 def OnTextColour(event):
     parent = event.GetEventObject().GetTopLevelParent()
     color = parent.gui_Font_Color.GetColour()
-    parent.gui_gridxl.SetSelectionTextColour(color)
+    parent.gui_gridxl.set_selection_text_colour(color)
 
 def OnFont(event):
     parent = event.GetEventObject().GetTopLevelParent()
     grid =  parent.gui_gridxl
-    fontData = grid.GetCellFontData()
+    fontData = grid.get_cell_font_data()
     dlg = wx.FontDialog(parent, fontData)
     if dlg.ShowModal() != wx.ID_OK: return
     fontData = dlg.GetFontData()
     font  = fontData.GetChosenFont()
     color = fontData.GetColour()
-    grid.SetSelectionFont(font, color)
+    grid.set_selection_font(font, color)
 
 def OnSelectCell(event):
     parent = event.GetEventObject().GetTopLevelParent()
@@ -132,7 +132,7 @@ def WriteRow(gridxl, row, values):
 def ColorizeRows(event, gridxl):
     ''' Meldergruppen farblich abwechselnd unterlegen
     '''
-    if not gridxl.IsLoaded() or gridxl.defaultSheet is None:
+    if not gridxl.is_loaded() or gridxl.defaultSheet is None:
         return
     sheet = GetDefaultPage(gridxl)
     table = sheet.GetTable()
@@ -150,7 +150,7 @@ def ColorizeRows(event, gridxl):
     for col in range(cols):
         cell_attr = table.GetAttr(1, col, wx.grid.GridCellAttr.Cell)
         new_attr = gui.xlgrid.XLGridAttr()
-        new_attr.SetAlignment(*cell_attr.GetAlignment())
+        new_attr.SetAlignment(*cell_attr.get_alignment())
         new_attr.SetEditor(cell_attr.GetEditor(sheet, 1, col))
         new_attr.SetFont(cell_attr.GetFont())
         new_attr.SetKind(cell_attr.GetKind())
@@ -172,7 +172,7 @@ def ColorizeRows(event, gridxl):
             for col in range(cols):
                 cell_attr = table.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
                 new_attr = gui.xlgrid.XLGridAttr()
-                new_attr.SetAlignment(*cell_attr.GetAlignment())
+                new_attr.SetAlignment(*cell_attr.get_alignment())
                 new_attr.SetEditor(cell_attr.GetEditor(sheet, row, col))
                 new_attr.SetFont(cell_attr.GetFont())
                 new_attr.SetKind(cell_attr.GetKind())
@@ -259,7 +259,7 @@ def OnTabPopupMenu(event):
     menu.Destroy()
 
 def OnColumnMapping(gridxl):
-    if not gridxl.IsLoaded():
+    if not gridxl.is_loaded():
         return
     sheetIdx = gridxl.get_selection()
     ColumnMappingDialog(gridxl, sheetIdx)

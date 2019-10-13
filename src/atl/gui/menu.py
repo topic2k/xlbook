@@ -5,47 +5,18 @@
 # All Rights Reserved.
 #
 
+import logging
 import sys
 
-import logging
 import wx
 
 from .. import ids
+from .. import logger
 from ..cli import cli_args
 from ..images import get_bitmap
-from .. import logger
 
 
-def get_menubar(parent, aui_mgr, config):
-    menubar = wx.MenuBar()
-    menubar.Append(get_menu_file(), '&Datei')
-    menubar.Append(get_menu_edit(), '&Bearbeiten')
-    menubar.Append(get_menu_view(), '&Ansicht')
-    menubar.Append(get_menu_tools(config), '&Tools')
-    menubar.Append(get_menu_help(), '&Hilfe')
-
-    for wxid in (
-        ids.ID_TB_DEVICE,
-        ids.ID_TB_LOGBOOK,
-        ids.ID_TB_SERVICE,
-        ids.ID_TB_SEARCH,
-        ids.ID_TB_TOOLS,
-        ids.ID_TB_EDITXL_ALIGN,
-        ids.ID_TB_EDITXL_FONT,
-    ):
-        tb = parent.FindWindowById(wxid)
-        pane = aui_mgr.GetPaneByWidget(tb)
-        menubar.Check(wxid, pane.IsShown())
-
-    if cli_args.debug or cli_args.verbose:
-        tb = parent.FindWindowById(ids.ID_TB_DEBUG)
-        pane = aui_mgr.GetPaneByWidget(tb)
-        menubar.Check(ids.ID_TB_DEBUG, pane.IsShown())
-
-    return menubar
-
-
-def get_menu_file():
+def create_menu_file():
     submenu = wx.Menu()
     submenu.Append(
         id=ids.ID_NEW_BOOK_EMPTY,
@@ -178,7 +149,7 @@ def get_menu_file():
     return mnu
 
 
-def get_menu_edit():
+def create_menu_edit():
     mnu = wx.Menu()
 
     item = wx.MenuItem(
@@ -242,7 +213,7 @@ def get_menu_edit():
     return mnu
 
 
-def get_menu_view():
+def create_menu_view():
     submenu = wx.Menu()
 
     item = wx.MenuItem(
@@ -359,7 +330,7 @@ def get_menu_view():
     return mnu
 
 
-def get_menu_tools(config):
+def create_menu_tools():
     mnu = wx.Menu()
     mnu.Append(
         id=ids.ID_ACCUCALC,
@@ -390,7 +361,7 @@ def get_menu_tools(config):
     return mnu
 
 
-def get_menu_help():
+def create_menu_help():
     mnu = wx.Menu()
     mnu.Append(
         id=wx.ID_HELP,
@@ -419,3 +390,34 @@ def get_menu_help():
         helpString='Informationen über das Programm.'
     )
     return mnu
+
+
+class UIMenubar:
+
+    def create_menubar(self):
+        menubar = wx.MenuBar()
+        menubar.Append(create_menu_file(), '&Datei')
+        menubar.Append(create_menu_edit(), '&Bearbeiten')
+        menubar.Append(create_menu_view(), '&Ansicht')
+        menubar.Append(create_menu_tools(), '&Tools')
+        menubar.Append(create_menu_help(), '&Hilfe')
+
+        for wxid in (
+            ids.ID_TB_DEVICE,
+            ids.ID_TB_LOGBOOK,
+            ids.ID_TB_SERVICE,
+            ids.ID_TB_SEARCH,
+            ids.ID_TB_TOOLS,
+            ids.ID_TB_EDITXL_ALIGN,
+            ids.ID_TB_EDITXL_FONT,
+        ):
+            tb = wx.FindWindowById(wxid)
+            pane = self.aui_mgr.GetPaneByWidget(tb)
+            menubar.Check(wxid, pane.IsShown())
+
+        if cli_args.debug or cli_args.verbose:
+            tb = wx.FindWindowById(ids.ID_TB_DEBUG)
+            pane = self.aui_mgr.GetPaneByWidget(tb)
+            menubar.Check(ids.ID_TB_DEBUG, pane.IsShown())
+
+        return menubar

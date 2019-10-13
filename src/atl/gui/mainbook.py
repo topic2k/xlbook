@@ -10,31 +10,37 @@ from wx.lib.agw import aui
 
 from .applogctrl import AppLogCtrl
 from .logctrl import LogCtrl
-from .loglist import LoglistPanel
+from .loglistctrl import LoglistPanel
+from .xlgrid import BookCtrl
 from .. import logger
 from ..atlevents import EVT_NB_PAGE_CHANGED, EVT_NB_PAGE_UNCHANGED
-from.xlgrid import BookCtrl
 
 
-def create_notebook(parent, aui_mgr, config):
-    pane_info = (
-        aui.AuiPaneInfo()
+class UINotebook:
+    def create_notebook(self):
+        aui_mgr = wx.GetApp().GetTopWindow().aui_mgr
+        persist_mgr = wx.GetApp().GetTopWindow().persist_mgr
+
+        pane_info = (
+            aui.AuiPaneInfo()
             .Caption('Notebook')
             .Name('Notebook')
             .CaptionVisible(False)
             .Floatable(False)
             .Center()
-    )
-    notebook = Mainbook(parent, config)
-    aui_mgr.AddPane(
-        window=notebook,
-        arg1=pane_info,
-    )
+        )
+
+        mainbook = Mainbook(self)
+        aui_mgr.AddPane(
+            window=mainbook,
+            arg1=pane_info,
+        )
+        persist_mgr.RegisterAndRestore(mainbook)
 
 
 class Mainbook(aui.AuiNotebook):
     @logger.log_it
-    def __init__(self, parent, config):
+    def __init__(self, parent):
         super().__init__(
             parent=parent,
             id=wx.ID_ANY,
@@ -45,16 +51,14 @@ class Mainbook(aui.AuiNotebook):
             | aui.AUI_NB_TAB_FLOAT,
             name='Mainbook'
         )
-        self.toplevel = parent.GetTopLevelParent()
-        self.toplevel.Bind(EVT_NB_PAGE_CHANGED, self.on_page_changed)
-        self.toplevel.Bind(EVT_NB_PAGE_UNCHANGED, self.on_page_unchanged)
 
-        loglistpanel = LoglistPanel(self)
-        self.loglist = loglistpanel.loglist
-        self.AddPage(LogCtrl(self, config), 'Ereignisspeicher')
-        self.AddPage(loglistpanel, 'Ereignisliste')
-        self.AddPage(BookCtrl(self, config), 'Service')
+        self.AddPage(LogCtrl(self), 'Ereignisspeicher')
+        self.AddPage(LoglistPanel(self), 'Ereignisliste')
+        self.AddPage(BookCtrl(self), 'Service')
         self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')
+
+        self.Bind(EVT_NB_PAGE_CHANGED, self.on_page_changed)
+        self.Bind(EVT_NB_PAGE_UNCHANGED, self.on_page_unchanged)
 
     def on_page_changed(self, event):
         event.Skip()

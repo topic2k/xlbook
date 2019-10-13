@@ -16,7 +16,7 @@ from .ultimatechecklist import UltimateChecklist
 from .. import ids
 from ..utils import get_data_dir
 from ..images import get_logo
-from ..metadata import __app__, __author__, __copyright_year__, \
+from .. import __app__, __author__, __copyright_year__, \
     __vendor_full__, __version__
 
 
@@ -208,7 +208,8 @@ class AboutDialog(wx.Dialog):
         szr_scroll.Add(
             sl3,
             0,
-            wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
+            wx.EXPAND | wx.LEFT | wx.RIGHT,
+            # wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
             120
         )
 
@@ -267,7 +268,8 @@ class AboutDialog(wx.Dialog):
         sl4 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
         szr_scroll.Add(
             sl4, 0,
-            wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
+            wx.EXPAND | wx.LEFT | wx.RIGHT,
+            # wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
             120
         )
 
@@ -291,7 +293,8 @@ class AboutDialog(wx.Dialog):
         sl5 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
         szr_scroll.Add(
             sl5, 0,
-            wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
+            wx.EXPAND | wx.LEFT | wx.RIGHT,
+            # wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
             120
         )
 
@@ -322,7 +325,8 @@ class AboutDialog(wx.Dialog):
         sl6 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
         szr_scroll.Add(
             sl6, 0,
-            wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
+            wx.EXPAND | wx.LEFT | wx.RIGHT,
+            # wx.ALIGN_CENTER_HORIZONTAL | wx.EXPAND | wx.LEFT | wx.RIGHT,
             120
         )
 
@@ -339,7 +343,8 @@ class AboutDialog(wx.Dialog):
 
         pnl_main.SetSizerAndFit(szr_main)
 
-        szr_frame.Add(pnl_main, 1, wx.ALIGN_CENTER | wx.EXPAND, 0)
+        szr_frame.Add(pnl_main, 1, wx.EXPAND, 0)
+        # szr_frame.Add(pnl_main, 1, wx.ALIGN_CENTER | wx.EXPAND, 0)
 
         self.SetSizer(szr_frame)
         self.Centre(wx.BOTH)

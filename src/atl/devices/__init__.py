@@ -5,105 +5,61 @@
 # All Rights Reserved.
 #
 
-from ..logger import get_logger
-from .device_NF3000 import Device as Nf3000
-# from .device_NF30 import Device as Nf30
-# from .device_IQ8control_CSV import Device as IQ8csv
-from .device_complex import Device as Complex
-# from .device_comfire import Device as Comfire
-# from .device_ABI_CSV import Device as ABIcsv
-# from .device_integral_revi import Device as IntegralRevi
-# from .device_integral_log import Device as IntegralLog
-from .device_integral_v6 import Device as IntegralV6
+import importlib
 
-logger = get_logger()
-dev_modules = [
-    # ABIcsv,
-    # Comfire,
-    Complex,
-    # IntegralLog,
-    # IntegralRevi,
-    # IQ8csv,
-    # Nf30,
-    Nf3000,
-    IntegralV6
-]
-# dev_modules.sort()
+import setuptools
+import wx
+
+from .. import logger
+from ..ids import ID_NEW_SHEET_DEVICE
 
 
-class Devices(dict):
-    def __init__(self, parent, raw_queue, serial_queue, cmd_pipe):
+class Devices(list):
+    def __init__(self, serial_queue, raw_queue, config):
         super().__init__()
+        self.serial_queue = serial_queue
+        self.raw_queue = raw_queue
+        device_packages = setuptools.find_packages(__path__[0])
+        for device in device_packages:
+            if device.startswith('_'):
+                continue
+            device_module = importlib.import_module(f'.{device}.device', 'atl.devices')
+            self.append(device_module.Device(serial_queue, raw_queue, config))
         self.current = None
-
-        for dev in dev_modules:
-            logger.debug(f'setup device_parser: {str(dev)}')
-            device = dev(parent, raw_queue, serial_queue, cmd_pipe)
-            device.post_init()
-            self.update({str(device): device})
 
     def __getitem__(self, item):
         if isinstance(item, str):
-            return self.get(item)
-        return self.get(list(self.keys())[item])
+            for d in self:
+                if item == d.long_name:
+                    return d
+        else:
+            return super().__getitem__(item)
 
-    def __getattr__(self, item):
+    def __str__(self) -> str:
+        return self.current.long_name
+
+    def __getattr__(self, item) -> None:
         return getattr(self.current, item)
 
-    def __str__(self):
-        return str(self.current) if self.current else ''
-
-    def __repr__(self):
-        return repr(self.current) if self.current else ''
-
-    # def get_parser(self):
-    #         return self.current.parser
-
-    def activate(self, device):
-        """
-        Set current Device. Disable previous device_parser and enable the new.
-
-        :param device: The device_parser to set as current device_parser
-        :type device: str, Device
-        """
-        if self.current:
-            self.current.disable()
-        if isinstance(device, str):
-            self.current = self[device]
-        else:
-            self.current = device
-        if self.current:
-            self.current.enable()
-
-    def do_cmd(self, cmd, args):
+    def do_cmd(self, cmd, args) -> None:
         func = getattr(self.current, cmd)
         func(args)
 
-    #
-    # @property
-    # def has_fill_service(self):
-    #     return self.current.has_fill_service
-    #
-    # @property
-    # def has_reviewer_report(self):
-    #     return self.current.has_reviewer_report
-    #
-    # @property
-    # def has_seriell_support(self):
-    #     return self.current.has_seriell_support
-    #
-    # @property
-    # def can_create_servicefile(self):
-    #     return self.current.can_create_servicefile
-    #
-    # def open_log(self, logfile, codec='utf16'):
-    #     self.current.open_log(logfile, codec)
-    #
-    # def create_service_file(self, *args, **kw):
-    #     return self.current.create_service_file(*args, **kw)
-    #
-    # def FillServiceFile(self, *args, **kw):
-    #     return self.current.FillServiceFile(*args, **kw)
-    #
-    # def ReviewerReport(self, *args, **kw):
-    #     return self.current.ReviewerReport(*args, **kw)
+    def do_new_sheet_popup(self, rc):
+        if rc == ID_NEW_SHEET_DEVICE:
+            wx.CallAfter(self.do_new_sheet)
+
+    def get_names(self) -> list:
+        """ Return a list with long descriptional names for the devices. """
+        return [d.long_name for d in self]
+
+    @logger.log_it
+    def set_device(self, device: str) -> None:
+        """ Set `device` as the current device to which methods will be forwarded. """
+        for d in self:
+            if device == d.long_name:
+                self.current = d
+                break
+        else:
+            self.current = None
+            raise KeyError

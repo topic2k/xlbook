@@ -16,7 +16,7 @@ from pubsub import pub
 
 from . import logger
 from .cli import cli_args
-from .metadata import __app__, __vendor__, __version__
+from . import __app__, __vendor__, __version__
 
 
 @logger.log_it

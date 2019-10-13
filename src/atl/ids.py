@@ -59,6 +59,8 @@ __all__ = [
     'ID_LOGLIST_COLUMNS',
     'ID_LOGLIST_PANEL',
     'ID_MG_COLOUR',
+    'ID_MG_LIST_FROM_CONFIG',
+    'ID_MG_STATISTIC',
     'ID_MN_CONFIG',
     'ID_MN_PDF',
     'ID_NEW_BOOK_DEVICE',

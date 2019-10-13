@@ -4,16 +4,15 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-import datetime
+
 import os
 import re
 
 import wx
-from ObjectListView import ColumnDefn
 
-from .. import ids
 from .. import logger
 from ..gui.dialogs import LCD_ALLOW_NONE, LinkColumnsDialog
+
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
 # ctrl_chars = ''.join(c for c in all_chars if unicodedata.category(c) == 'Cc')
@@ -24,14 +23,177 @@ ctrl_chars = ''.join(map(chr, lst))
 control_char_re = re.compile('[%s]' % re.escape(ctrl_chars))
 
 
+class BaseDevice:
+    columns = None
+    events = None
+    codepage = 'cp850'
+    openlog_codepage = ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16')
+    relativ_to_date = wx.Now()
+    column_for_event_filter = 0
+    wildcard = "Alle Dateien (*.*)|*.*"
+
+    def __init__(self, serial_queue, raw_queue, config):
+        super().__init__()
+        self.config = config
+        self.serial_queue = serial_queue
+        self.raw_queue = raw_queue
+
+    @staticmethod
+    def get_device_menu():
+        return None
+
+    @staticmethod
+    def get_new_sheet_popup(popup_menu):
+        """
+        Add device specific menu items for new sheet popup.
+        """
+        return []
+
+    def get_wildcard(self) -> str:
+        return self.wildcard
+
+    def get_columns(self):
+        return self.columns
+
+    def get_list_of_events(self):
+        return [self.events[evt][0] for evt in self.events]
+
+    def get_column_for_event_filter(self) -> int:
+        return self.column_for_event_filter
+
+    def decode_text(self, text):
+        try:
+            return text.decode(self.codepage)
+        except UnicodeDecodeError:
+            # self.post_app_msg(f'Decodierfehler: {repr(text)}')
+            print(f'Decodierfehler: {repr(text)}')
+            return repr(text)
+        except AttributeError:
+            return text
+
+    @staticmethod
+    def prepare_for_loglist(item: dict) -> dict:
+        """
+        Convert date and time for current locale.
+
+        :param item: Dictionary of elements of the event
+        :type item: dict
+        :return:  Dictionary of elements of the event with date/time converted
+        :rtype: dict
+        """
+        return item
+
+    @logger.log_it_with_return
+    def get_file_info(self, filename: str) -> (wx.DateTime, int):
+        """
+        Wird aufgerufen bevor ein Ereignisspeicher aus einer Datei
+        geladen wird. Z.b. um das Jahr zu ermitteln, in dem die Datei
+        gespeichert wurde und damit das Jahr für die Ereignisse festzulegen.
+
+        :return: wx.DateTime, int
+        :rtype: wx.DateTime, int
+        :type filename: str
+        """
+
+        # get self.relativ_to_date from file (or eventually from User?)
+        # self.relativ_to_date = wx.DateTimeFromTimeT(os.path.getctime(fname))
+        stat = os.stat(filename)
+        relativ_to_date = wx.DateTime().FromTimeT(stat.st_mtime)
+        logger.info(f'relativ_to_date: {repr(relativ_to_date)}')
+        size = stat.st_size
+        return relativ_to_date, size
+
+    @logger.log_it
+    def open_logfile(self, logfile):
+        relativ_to_date, _ = self.get_file_info(logfile)
+        self.relativ_to_date = relativ_to_date
+        bffr = ''
+        for cp in self.openlog_codepage:
+            try:
+                fh = open(logfile, 'rt', encoding=cp, buffering=1)
+                bffr = fh.readlines()
+                fh.close()
+            except (UnicodeError, UnicodeDecodeError):
+                continue
+            else:
+                break
+        if not bffr:
+            raise BufferError
+
+        self.serial_queue.put_nowait(bffr)
+        self.raw_queue.put_nowait(bffr)
+
+    def get_extra_items(self, gridxl):
+        link_items = self.extra_info_items
+        if not link_items:
+            return {}
+        free_col_idx = {i: (-1, '') for i in link_items.keys()}
+        colidx = gridxl.col_idx
+        headers = gridxl.get_headers(gridxl.get_default_page())
+        for key in colidx:
+            headers.pop(colidx[key][0], None)
+        dlg = LinkColumnsDialog(
+            self.parent,
+            # wx.GetApp().AppDisplayName,
+            info='Zuordnung weiterer Tabellenspalten möglich',
+            headers=headers,
+            colidx=free_col_idx,
+            labels=link_items,
+            flags=LCD_ALLOW_NONE
+        )
+        dlg.ShowModal()
+        extra_items = dlg.get_header_values()
+        extra_items.pop(-1, None)
+        dlg.Destroy()
+        return extra_items
+
+    @logger.log_it_with_return
+    def mg_em_from_entry(self, entry):
+        if 'MG' in entry:
+            mg = entry.get('MG', None)
+            if mg and isinstance(mg, str):
+                if mg.isdigit():
+                    mg = int(mg)
+            if 'EM' in entry:
+                em = entry["EM"]
+                if em and isinstance(em, str):
+                    if em.isdigit():
+                        em = int(em)
+            else:
+                em = None  # keine Meldernummer vorhanden
+        else:
+            mg = em = None
+        return mg, em
+
+    @staticmethod
+    def timestring_to_wx_date(timestr):
+        t = wx.DateTime()
+        try:
+            t.ParseTime(timestr)
+        except TypeError:
+            pass
+        return t
+
+    @staticmethod
+    def datestring_to_wx_date(datestr):
+        t = wx.DateTime()
+        try:
+            t.ParseDate(datestr)
+        except TypeError:
+            pass
+        return t
+
+
 class CommonBase:
     @logger.log_it
-    def __init__(self, cmd_pipe):
+    def __init__(self, cmd_pipe, event_queue):
+        self.event_queue = event_queue
         self.cmd_pipe = cmd_pipe
         self.codepage = 'cp850'
 
     @staticmethod
     def remove_control_chars(text):
+        # print(type(text), repr(text))
         if text.startswith('\ufeff'):
             text = text[1:]
         # text = text.replace('\x05', '')
@@ -45,6 +207,8 @@ class CommonBase:
         except UnicodeDecodeError:
             self.post_app_msg(f'Decodierfehler: {repr(text)}')
             return repr(text)
+        except AttributeError:
+            return text
 
     @logger.log_it
     def post_app_msg(self, app_msg):
@@ -58,26 +222,39 @@ class CommonBase:
 
 class ParserBase(CommonBase):
     @logger.log_it
-    def __init__(self, event_queue, cmd_pipe):
-        super().__init__(cmd_pipe)
+    def __init__(self, mcp_cmd_pipe, event_queue):
+        super().__init__(mcp_cmd_pipe, event_queue)
         self.event_queue = event_queue
         self.evententry = dict()
         self.parse = None
-        # Wenn keine Jahreszahl im eriegnisspeicher auftauch, dann nutze dieses
-        # Datum als Bezugspunkt.
-        self.relativ_to_date = wx.DateTime.Today()
-        # self.post_init()
+        self._cache = []
+        self.use_cache = False
 
-    def post_init(self):
+    def post_init(self, cmd_pipe, event_queue):
         pass
 
+    def parse_list(self, eventlist):
+        """ This will be called by the parser process for a list of events. """
+        self._cache = []
+        self.use_cache = True
+        for item in eventlist:
+            line = item.strip()
+            if line:
+                self.parse_line(line)
+        self.use_cache = False
+        self.post_new_entry(self._cache)
+        self._cache = []
+
     def parse_line(self, eventstring):
-        """ This will be called by the parser process """
-        raise NotImplementedError
+        """ This will be called by the parser process for single events. """
+        return
 
     @logger.log_it
     def post_new_entry(self, new_entry):
-        self.event_queue.put_nowait(new_entry)
+        if self.use_cache:
+            self._cache.append(new_entry)
+        else:
+            self.event_queue.put_nowait(new_entry)
 
     @logger.log_it
     def prepare_evententry(self):
@@ -94,89 +271,23 @@ class DeviceBase(CommonBase):
         return 'Base Device'
 
     @logger.log_it
-    def __init__(self, parent, raw_queue, serial_queue, cmd_pipe):
-        super().__init__(cmd_pipe)
+    def __init__(self, parent, event_queue, raw_queue, serial_queue, cmd_pipe):
+        super().__init__(cmd_pipe, event_queue)
 
         self.parent = parent
         self.toplevel = parent.GetTopLevelParent()
-        self.raw_queue = raw_queue
-        self.serial_queue = serial_queue
-        self.parser = ParserBase
-        self.xlbook = parent.xlbook
-        self.config = parent.config
+        self.cmd_pipe = cmd_pipe
         self.device_menu = None
-        self.relativ_to_date = wx.DateTime.Today()
+        self.relativ_to_date = wx.DateTime().Today()
         self.options_panel = OptionsPanel
-        dt = wx.DateTime()
-        self.monthnames = [dt.GetMonthName(i, dt.Name_Abbr) for i in range(12)]
-        parent.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
-        # self.has_fill_service = False
-        # self.has_seriell_support = False
-        # self.has_reviewer_report = False
-        # self.can_create_servicefile = False
-
-        # Liste der möglichen Ereignisse
-        self.events = {}  # key: [event, ...]
-        self.event_list = []
-
-        # RegEx-Pattern zur Auswertung der Erieignisse
-        self.pattern = ()
+        self.has_fill_service = False
+        self.has_seriell_support = False
+        self.has_reviewer_report = False
+        self.can_create_servicefile = False
+        self.can_get_elements = False
 
         # Spalten die mit Daten aus dem Ereignisspeicher gefüllt werden können
         self.extra_info_items = {}
-
-        # Liste der Spalten
-        self.columns = [
-            ColumnDefn(
-                title='Datum',
-                valueGetter='Datum',
-                align='left',
-                width=80,
-                minimumWidth=40,
-                # stringConverter='%x'
-            ),
-            ColumnDefn(
-                title='Uhrzeit',
-                valueGetter='Uhrzeit',
-                align='left',
-                width=80,
-                minimumWidth=40,
-                # stringConverter='%X'
-            ),
-            ColumnDefn(
-                title='Meldergruppe',
-                valueGetter='MG',
-                align='left',
-                width=80,
-                minimumWidth=40
-            ),
-            ColumnDefn(
-                title='Meldernummer',
-                valueGetter='EM',
-                align='left',
-                width=80,
-                minimumWidth=40
-            ),
-        ]
-
-        self._post_init_1()
-        self.post_init()
-        self._post_init_2()
-
-    @logger.log_it
-    def post_init(self):
-        pass
-
-    @logger.log_it
-    def _post_init_1(self):
-        pass
-
-    @logger.log_it
-    def _post_init_2(self):
-        # Filter für Ereignis-Liste
-        # TODO: load event_filter from config file
-        # else:
-        self.event_filter = self.event_list.copy()
 
     @logger.log_it
     def disable(self):
@@ -198,65 +309,6 @@ class DeviceBase(CommonBase):
                 title='Anla&ge'
             )
 
-    @logger.log_it_with_return
-    def get_device_menu(self):
-        return None
-
-    def get_parser(self):
-        return self.parser
-
-    @logger.log_it_with_return
-    def get_columns(self):
-        return self.columns
-
-    @staticmethod
-    def get_new_sheet_popup(tb):
-        pass
-
-    def do_new_sheet_popup(self, rc):
-        pass
-
-    @logger.log_it
-    def on_open_logfile(self, _):
-        # event.Skip()
-        dlg = wx.FileDialog(
-            parent=None,
-            message='Ereignisspeicher laden',
-            style=wx.FD_FILE_MUST_EXIST | wx.FD_OPEN
-        )
-        rc = dlg.ShowModal()
-        if rc != wx.ID_OK:
-            return
-        # fname = dlg.GetFilename()  # only filename
-        pth = dlg.GetPath()  # fname with path
-        dlg.Destroy()
-        self.relativ_to_date, _ = self.on_before_read_logfile(pth)
-        wx.CallAfter(self.open_log, pth)
-
-    @logger.log_it_with_return
-    def on_before_read_logfile(self, filename):
-        """
-        Wird aufgerufen bevor ein Ereignisspeicher aus einer Datei
-        geladen wird. Z.b. um das Jahr zu ermitteln, in dem die Datei
-        gespeichert wurde und damit das Jahr für die Ereignisse festzulegen.
-
-        :type filename: unicode
-        :return:
-        """
-
-        # get self.relativ_to_date from file (or eventually from User?)
-        # self.relativ_to_date = wx.DateTimeFromTimeT(os.path.getctime(fname))
-        try:
-            stat = os.stat(filename)
-        except WindowsError:
-            self.show_error()
-            relativ_to_date = size = None
-        else:
-            relativ_to_date = wx.DateTime().FromTimeT(stat.st_mtime)
-            logger.info(f'relativ_to_date: {repr(self.relativ_to_date)}')
-            size = stat.st_size
-        return relativ_to_date, size
-
     @staticmethod
     def show_error():
         dlg = wx.MessageDialog(
@@ -268,28 +320,6 @@ class DeviceBase(CommonBase):
         rc = dlg.ShowModal()
         dlg.Destroy()
         return rc
-
-    @logger.log_it
-    def open_log(self, logfile):
-        for cp in ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16'):
-            try:
-                fh = open(logfile, 'rt', encoding=cp, buffering=1)
-                bffr = fh.readlines()
-                fh.close()
-            except (UnicodeError, UnicodeDecodeError):
-                continue
-            else:
-                break
-        if not bffr:
-            self.show_error()
-            return
-
-        for line in bffr:
-            buf = self.remove_control_chars(line)
-            encoded = buf.encode(self.codepage)
-            self.serial_queue.put(encoded)
-            self.raw_queue.put(encoded)
-
 
     # def create_service_file(self):
     #     raise NotImplementedError
@@ -503,7 +533,7 @@ class DeviceBase(CommonBase):
     #                             'emtext': entry["EMText"] if 'EMText' in entry else '',
     #                         }
     #                     })
-    #     gridxl.AddSheet(u'Prüfbericht ' + dat1.Format("%d.%m.%Y"), 0, 8)
+    #     gridxl.add_sheet(u'Prüfbericht ' + dat1.Format("%d.%m.%Y"), 0, 8)
     #     gridxl.SetDefaultCellAlignment(wx.ALIGN_CENTER_HORIZONTAL, wx.ALIGN_CENTER_VERTICAL)
     #     excel.WriteRow(gridxl, 0, ['Meldergruppe', 'Melder', 'Typ', u'erste Auslösung',
     #                                u'letzte Auslösung', u'Anzahl Auslösungen', u'Gruppentext', u'Meldertext'])
@@ -537,27 +567,6 @@ class DeviceBase(CommonBase):
     def get_options_panel(self, parent, config=None):
         return self.options_panel(parent, config)
 
-    def prepare_for_loglist(self, item):
-        # Uhrzeit-Anzeigeformat anpassen
-        dt = wx.DateTime()
-        try:
-            dt.ParseTime(item['Uhrzeit'])
-            item['Uhrzeit'] = wx.wxdate2pydate(dt)
-        except KeyError:
-            item['Uhrzeit'] = datetime.time()
-            self.post_app_msg('Keine Uhrzeit: %s' % repr(item))
-
-        # Datums-Anzeigeformat anpassen
-        d, m = item['Datum'].split('.')
-        d = int(d)
-        m = int(m) - 1
-        y = self.relativ_to_date.GetYear()
-        if m > self.relativ_to_date.GetMonth():
-            y -= 1
-        item['Datum'] = wx.wxdate2pydate(dt.FromDMY(d, m, y))
-
-        return item
-
 
 class OptionsPanel(wx.Panel):
     def __init__(self, parent, config):
@@ -573,5 +582,5 @@ class OptionsPanel(wx.Panel):
         self.SetSizer(szr)
 
     @staticmethod
-    def get_config():
+    def get_config() -> dict:
         return dict()

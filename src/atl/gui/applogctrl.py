@@ -27,16 +27,18 @@ class AppLogCtrl(wx.TextCtrl):
         )
         self.dirty = False
         self.toplevel = parent.GetTopLevelParent()
-        self.toplevel.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+        tb = self.toplevel.FindWindowById(id=ids.ID_TB_LOGBOOK)
+        tb.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
 
     def append_text(self, txt):
         self.AppendText(txt)
         if not self.dirty:
             self.dirty = True
-            wx.PostEvent(self.toplevel, NBPageChanged(page=self))
+            wx.QueueEvent(self.toplevel, NBPageChanged(page=self))
 
+    @logger.log_it
     def on_clear(self, event):
         event.Skip()
         self.Clear()
         self.dirty = False
-        wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
+        wx.QueueEvent(self.toplevel, NBPageUnchanged(page=self))

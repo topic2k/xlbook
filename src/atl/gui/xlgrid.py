@@ -4,6 +4,7 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
 import re
 from collections import OrderedDict
 
@@ -11,8 +12,8 @@ import xlbook
 import wx
 
 from .dialogs import SingleChoiceDialog
-from .. import ids
-from .. import logger
+from atl import ids
+from atl import logger
 
 
 HEADER_REGEX = dict(
@@ -64,9 +65,9 @@ class XlEmNotFound(Exception):
 
 
 class BookCtrl(xlbook.Book):
-    def __init__(self, parent, config):
-        super().__init__(parent=parent, id=ids.ID_XLBOOK)
-        self.config = config
+    def __init__(self, parent):
+        super().__init__(parent=parent, wxid=ids.ID_XLBOOK, name='xlBook')
+        # self.config = config
         self.toplevel = parent.GetTopLevelParent()
         self.toplevel.Bind(wx.EVT_TOOL, self.on_open, id=ids.ID_OPEN_SERVICE)
         self.toplevel.Bind(wx.EVT_TOOL, self.on_close, id=ids.ID_CLOSE_SERVICE)
@@ -89,13 +90,9 @@ class BookCtrl(xlbook.Book):
         wx.CallAfter(self.open, pth)
 
     @logger.log_it
-    def open(self, fname):
-        self.LoadBook(fname)
-
-    @logger.log_it
     def on_close(self, event):
         event.Skip()
-        self.CloseBook()
+        self.close()
 
     @logger.log_it
     def new_service_file(self, filename):
@@ -105,7 +102,7 @@ class BookCtrl(xlbook.Book):
         # if not result:
         #     return
         self.Freeze()
-        self.LoadBook(filename)
+        self.open(filename)
         self.Thaw()
         self.toplevel.GetStatusBar().SetStatusText('* <neue Datei>', 2)
         self.config.write('ServiceFile', '')

@@ -6,53 +6,11 @@
 #
 
 import multiprocessing
-import os
-import sys
+import time
 
 import serial
 
 from . import logger
-
-# ----------------------------------------------------------------------------
-# The following code is needed for pyinstaller --onefile
-# https://github.com/pyinstaller/pyinstaller/wiki/Recipe-Multiprocessing
-#
-# Module multiprocessing is organized differently in Python 3.4+
-try:
-    # Python 3.4+
-    if sys.platform.startswith('win'):
-        import multiprocessing.popen_spawn_win32 as forking
-    else:
-        import multiprocessing.popen_fork as forking
-except ImportError:
-    # noinspection PyUnresolvedReferences
-    import multiprocessing.forking as forking
-
-if sys.platform.startswith('win'):
-    # First define a modified version of Popen.
-    class _Popen(forking.Popen):
-        # noinspection PyUnresolvedReferences,PyProtectedMember
-        def __init__(self, *args, **kw):
-            if hasattr(sys, 'frozen'):
-                # We have to set original _MEIPASS2 value from sys._MEIPASS
-                # to get --onefile mode working.
-                os.putenv('_MEIPASS2', sys._MEIPASS)
-            try:
-                super(_Popen, self).__init__(*args, **kw)
-            finally:
-                if hasattr(sys, 'frozen'):
-                    # On some platforms (e.g. AIX) 'os.unsetenv()' is not
-                    # available. In those cases we cannot delete the variable
-                    # but only set it to the empty string. The bootloader
-                    # can handle this case.
-                    if hasattr(os, 'unsetenv'):
-                        os.unsetenv('_MEIPASS2')
-                    else:
-                        os.putenv('_MEIPASS2', '')
-
-    # Second override 'Popen' class with our modified version.
-    forking.Popen = _Popen
-# ----------------------------------------------------------------------------
 
 
 class SerialProcess(multiprocessing.Process):
@@ -83,6 +41,7 @@ class SerialProcess(multiprocessing.Process):
         while not __stop_process__.is_set():
             check_cmd_pipe()
             serial_read()
+            time.sleep(.2)
         self.close()
         log.info('serial process ended')
 
@@ -120,18 +79,19 @@ class SerialProcess(multiprocessing.Process):
     def serial_read(self):
         com = self.com
         try:
-            if not com.inWaiting():
-                return
-            text = com.read(1)
+            text = com.readline()
+            # if not com.inWaiting():
+            #     return
+            # text = com.read(1)
         except (AttributeError, TypeError, serial.SerialException):
             # TODO: check for com error and give a message (dialog)
-            pass
-        else:
-            if text:
-                if com.inWaiting():
-                    text += com.read(com.inWaiting())
-                self.raw_queue.put_nowait(text)
-                self.serial_queue.put(text)
+            return
+
+        if text:
+            if com.inWaiting():
+                text += com.read(com.inWaiting())
+            self.serial_queue.put_nowait(text)
+            self.raw_queue.put_nowait(text)
 
     # ----- commands (executed through command pipe) -----
 

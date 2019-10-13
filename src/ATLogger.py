@@ -5,26 +5,40 @@
 # All Rights Reserved.
 #
 
-# pip install -U --pre -f https://wxpython.org/Phoenix/snapshot-builds/ wxPython
-# import signal  # wenn ohne GUI protokolliert werden soll
+import wx
+from wx.lib.mixins.inspection import InspectableApp
+
+from atl import __app__, __copyright__, __vendor__, __vendor_full__
 
 
-if __name__ == '__main__':
+class ATLogger(InspectableApp):
+    def __init__(self):
+        super().__init__(redirect=False)
+        self.locale = wx.Locale(wx.LANGUAGE_GERMAN)
+
+        self.SetAppDisplayName(__app__ + "  " + __copyright__)
+        self.SetAppName(__app__)
+        self.SetVendorName(__vendor__)
+        self.SetVendorDisplayName(__vendor_full__)
+
+
+def main():
     # Need to call this to freeze the app (py2exe, PyInstaller)
     import multiprocessing
     multiprocessing.freeze_support()
 
-    import sentry_sdk
-    sentry_sdk.init("https://cd157bce8b8e4a71a8fc70e3c3a0bc26@sentry.io/1427344")
+    # import sentry_sdk
+    # sentry_sdk.init("https://4c46c39536a545ddaba68338080f6df5@sentry.io/1545467")
 
-    from atl.app import ATLogger
+    # noinspection PyUnresolvedReferences,PyPackageRequirements
+    import wx.adv  # this is just to avoid a debug message (Adding duplicate image handler...)
+
     app = ATLogger()
-
-    # from atl.utils import get_data_dir
-    # import cgitb
-    # cgitb.enable(display=0, logdir=get_data_dir(), context=10, format="text")
-
     from atl.gui.mainframe import MainFrame
     win = MainFrame()
     win.Show()
     app.MainLoop()
+
+
+if __name__ == '__main__':
+    main()

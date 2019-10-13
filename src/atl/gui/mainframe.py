@@ -6,146 +6,117 @@
 #
 
 import atexit
-import multiprocessing
-import sys
+import os
 
 import wx
+import wx.lib.agw.persist as persist
 import wx.py
-from pubsub import pub
 from wx.lib.agw import aui
 
 from .dialogs import AboutDialog, MessageDialog
 from .dlg_config import ConfigDialog
-from .mainbook import create_notebook
-from .menu import get_menubar
-from .quickfilter import create_pane_quickfilter
+from .mainbook import UINotebook
+from .menu import UIMenubar
+from .quickfilter import UIQuickFilter
 from .statusbar import CustomStatusBar
-from .toolbar import create_toolbars
+from .toolbar import UIToolbars
 from .. import ids
 from .. import logger
-from ..atlevents import ComportStatusEvent, NewEntryEvent
-from ..cli import cli_args
-from ..comport import SerialProcess
 from ..config import Config
-from ..devices import Devices
+from ..controller import MCP
 from ..images import get_bitmap, get_logo
-from ..metadata import __app__, __copyright__, __version__
-from ..parser import ParserProcess
-from ..pdfsaver import PdfSaver
+from .. import __app__, __copyright__, __version__
+from ..utils import get_data_dir
 
 
-class MainFrame(wx.Frame):
+class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     @logger.log_it
     def __init__(self):
         super().__init__(
             parent=None,
             title=f"{__app__} {__version__} {__copyright__}",
-            size=(1024, 768)
+            size=(1024, 768),
+            name='MainFrame'
         )
-        self.aui_mgr = None
-        self.cfgdlg = None
-        self.dailyTimer = None
-        self.devices = None
-        self.event_queue = None
-        self.loglist = None
-        self.parser_proc = None
-        self.parser_proc_cmd = None
-        self.pdfsaver = None
-        self.raw_queue = None
-        self.serial_proc = None
-        self.serial_proc_cmd = None
-        self.serial_queue = None
-        self.serialcfg = None
-        self.tb_tools = None
-
         self.SetIcon(wx.Icon(get_logo()))
 
+        self.config_dlg = None
         self.config = Config()
+
+        self.aui_mgr = aui.AuiManager_DCP(
+            agwFlags=(
+                aui.AUI_MGR_ALLOW_FLOATING
+                | aui.AUI_MGR_ALLOW_ACTIVE_PANE
+                | aui.AUI_MGR_AUTONB_NO_CAPTION
+            )
+        )
+        self.aui_mgr.SetManagedWindow(self)
+        atexit.register(self.aui_mgr.UnInit)
+        self.persist_mgr = persist.PersistenceManager.Get()
+        self.persist_mgr.SetManagerStyle(persist.PM_DEFAULT_STYLE)
+        self.persist_mgr.SetPersistenceFile(
+            os.path.join(get_data_dir(), "persistence_data")
+        )
+        self.persist_mgr.Register(self)
         self.create_gui()
-        self.applog = self.FindWindowById(ids.ID_APP_LOG)
-        self.event_filter = self.FindWindowById(ids.ID_QUICKFILTER_DEV)
-        self.logctrl = self.FindWindowById(ids.ID_LOGCTRL)
-        self.loglist = self.FindWindowById(ids.ID_LOGLIST)
-        self.user_filter = self.FindWindowById(ids.ID_QUICKFILTER_USR)
-        self.xlbook = self.FindWindowById(ids.ID_XLBOOK)
-        wx.CallAfter(self.post_init)
+        self.mcp = MCP(self, self.config)
+        self.persist_mgr.Restore(self)
+        self.bindings()
 
     @logger.log_it
-    def post_init(self):
-        self.event_queue = event_queue = multiprocessing.Queue()
-        self.raw_queue = raw_queue = multiprocessing.Queue()
-        self.serial_queue = multiprocessing.Queue()
-
-        # start the thread for device_parser event parsing
-        self.parser_proc_cmd, cmd_parser = multiprocessing.Pipe()
-        self.parser_proc = ParserProcess(self.serial_queue, cmd_parser, event_queue)
-        self.parser_proc.start()
-
-        # start the serial receiver process
-        self.serial_proc_cmd, serial_cmd = multiprocessing.Pipe()
-        self.serial_proc = SerialProcess(raw_queue, self.serial_queue, serial_cmd)
-        self.serial_proc.start()
-
-        self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
-
-        self.user_filter.SetChoices(sorted(
-            self.config.user_filter_active +
-            self.config.user_filter_inactive
-        ))
-        self.user_filter.SetChecked(self.config.user_filter_active)
-        self.devices = Devices(self, raw_queue, self.serial_queue, cmd_parser)
-        last_device = self.config.get('last_device', str(self.devices[0]))
-        self.set_device(self.devices[last_device])
-        dev_chc = self.FindWindowById(ids.ID_DEVICE)
-        dev_chc.Set(list(self.devices.keys()))
-        dev_chc.SetStringSelection(last_device)
-        dev_chc.SetInitialSize(dev_chc.GetEffectiveMinSize())
-        pnl = self.FindWindowById(ids.ID_LOGLIST_PANEL)
-        pnl.refresh_filters()
+    def create_gui(self):
+        self.SetStatusBar(CustomStatusBar(self))
+        self.create_toolbars()
+        self.create_pane_quickfilter()
+        self.create_notebook()
+        self.SetMenuBar(self.create_menubar())
+        self.register_and_restore()
         self.aui_mgr.Update()
 
-        self.pdfsaver = PdfSaver(self.config)
-        self.bindings()
-        wx.CallAfter(self.init_timer)
-        wx.CallAfter(self.check_for_temp_log)
+        # define some global hotkeys
+        hotkeys = [
+            # wx.AcceleratorEntry(wx.ACCEL_CTRL, ord('f'), ID_SEARCH_DLG),
+            # wx.AcceleratorEntry(wx.ACCEL_CTRL, ord('q'), wx.ID_CLOSE),
+            wx.AcceleratorEntry(wx.ACCEL_NORMAL, wx.WXK_F3, ids.ID_SEARCH_NEXT),
+            wx.AcceleratorEntry(wx.ACCEL_SHIFT, wx.WXK_F3, ids.ID_SEARCH_PREV),
+        ]
+        self.SetAcceleratorTable(wx.AcceleratorTable(hotkeys))
 
-    @logger.log_it
-    def check_for_temp_log(self):
-        pass
-        # if exists(self.config.temp_logfile):
-        #   ask iif found temp should be opened and which device-type
-        #   if yes:
-        #       change device type
-        #       self.device.open_log(self.config.temp_logfile)
-
-    def main_on_idle(self, event):
-        """ will be called on idle """
-        self.check_cmd_pipe(self.serial_proc_cmd)
-        self.check_cmd_pipe(self.parser_proc_cmd)
-        self.check_event_queue()
-        self.check_raw_queue()
-        event.RequestMore()
-
+    # noinspection DuplicatedCode
     def bindings(self):
-        self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
+        self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
         self.Bind(wx.EVT_CLOSE, self.on_close)
-        self.Bind(wx.EVT_IDLE, self.main_on_idle)
+        self.Bind(wx.EVT_IDLE, self.on_idle)
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
-        # self.Bind(wx.EVT_TOOL, self.on_pycrust, id=ids.ID_PYCRUST)
-        self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
+        self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
+        self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
+        self.Bind(wx.EVT_TOOL, self.on_logging_switch, id=ids.ID_LOGGING_ON_OFF)
         self.Bind(
             event=wx.EVT_MENU,
             handler=self.on_toggle_pane,
             id=ids.ID_TB_DEVICE,
             id2=ids.ID_TB_TOOLS
         )
-        self.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown,
-                  id=ids.ID_NEW_SHEET)
+        self.Bind(
+            event=aui.EVT_AUITOOLBAR_TOOL_DROPDOWN,
+            handler=self.on_new_sheet_dropdown,
+            id=ids.ID_NEW_SHEET
+        )
+
+    def on_idle(self, event):
+        """ will be called on idle """
+        event.Skip()
+        self.mcp.do_on_idle()
+        # event.RequestMore()  # TODO: needed for pipe cmds?
+
+    def on_logging_switch(self, event):
+        event.Skip()
+        self.mcp.do_on_logging_switch(event.IsChecked())
 
     @logger.log_it
     def on_test(self, event):
@@ -160,12 +131,10 @@ class MainFrame(wx.Frame):
 
     @logger.log_it
     def on_new_sheet_dropdown(self, event):
-        # if event.IsDropDownClicked():
         wxid = event.GetToolId()
         tb_service = event.GetEventObject()
         tb_service.SetToolSticky(wxid, True)
         art_provider = tb_service.GetArtProvider()
-        # tool = tb_service.FindTool(wxid)
 
         tb_popup = aui.AuiToolBar(self, wx.ID_ANY, agwStyle=aui.AUI_TB_OVERFLOW)
         tb_popup.SetName('Popup')
@@ -189,10 +158,10 @@ class MainFrame(wx.Frame):
                 # kind=aui.ITEM_LABEL
                 kind=aui.ITEM_NORMAL
             ),
-            *self.devices.get_new_sheet_popup(tb_popup)
+            *self.mcp.devices.get_new_sheet_popup(tb_popup)
         ]
 
-        if self.xlbook.IsLoaded():
+        if self.mcp.gui_xlbook.is_loaded():
             menu_popup.extend([
                 tb_popup.AddSeparator(),
                 tb_popup.AddSimpleTool(
@@ -206,7 +175,7 @@ class MainFrame(wx.Frame):
                 tb_popup.AddSimpleTool(
                     tool_id=ids.ID_NEW_SHEET_TEMPLATE,
                     label='Neues Blatt von Vorlage',
-                    # bitmap=bmp,
+                    bitmap=bmp,
                     short_help_string='Neues Blatt von Vorlage',
                     kind=aui.ITEM_NORMAL
                     # kind=aui.ITEM_LABEL
@@ -215,235 +184,67 @@ class MainFrame(wx.Frame):
 
         rc = art_provider.ShowDropDown(tb_service, menu_popup)
         tb_service.SetToolSticky(wxid, False)
-        if rc == ids.ID_NEW_BOOK_EMPTY:
-            self.new_service_file()  # self.GetFile('Empty.xls'))
-        # elif rc == ids.ID_NEW_BOOK_TEMPLATE:
-        #     self.NewBookFromTemplate()
-        # elif rc == ids.ID_NEW_SHEET_EMPTY:
-        #     self.gui_gridxl.ImportSheet(self.GetFile(u'Empty.xls'))
-        # elif rc == ids.ID_NEW_SHEET_TEMPLATE:
-        #     self.ImportTemplate()
-        # elif rc == ids.ID_NEW_SHEET_DEVICE:
-        #     self.NewServiceFileFromDevice()
-        else:
-            self.devices.do_new_sheet_popup(rc)
-
-    def check_event_queue(self):
-        if self.event_queue.empty():
-            return
-        new_event = self.event_queue.get_nowait()
-        if not new_event:
-            return
-        item = self.devices.prepare_for_loglist(new_event)
-        wx.PostEvent(self, NewEntryEvent(item=item))
-
-    def check_raw_queue(self):
-        if self.raw_queue.empty():
-            return
-        rcv = self.raw_queue.get_nowait()
-        if not rcv:
-            return
-        decoded = self.devices.decode_text(rcv)
-        if self.config.create_pdf or cli_args.create_pdf:
-            self.pdfsaver.append_text(decoded)
-        self.logctrl.append_text(decoded)
-
-    @staticmethod
-    def error():
-        logger.warning("Something is wrong")
-
-    def check_cmd_pipe(self, cmd_pipe):
-        if cmd_pipe.poll():
-            func = None
-            args = []
-            cmd = cmd_pipe.recv()
-            if isinstance(cmd, (list, tuple)):
-                cmd, args = cmd[0], cmd[1:]
-            if callable(cmd):
-                if type(cmd) == type:
-                    # cmd is a class
-                    pass
-                else:
-                    # cmd is a function
-                    func = cmd
-            else:
-                func = getattr(self, cmd)
-            if func:
-                wx.CallAfter(func, *args)
-
-    @logger.log_it
-    def do_device_cmd(self, cmd, *args):
-        print("DEVICE COMMAND:", cmd, args)
-        self.devices.do_cmd(cmd, *args)
-
-    @logger.log_it
-    def on_comport_status(self, status):
-        wx.PostEvent(self, ComportStatusEvent(status=status))
-
-    @logger.log_it
-    def on_comport_error(self, ):
-        wx.Bell()
-        dlg = wx.MessageDialog(
-            parent=self,
-            message=
-            f'Schnittstellenfehler ({self.config.serialcfg["port"]})!\n'
-            f'Bitte Einstellungen überprüfen.',
-            caption='Fehler',
-            style=wx.OK | wx.ICON_EXCLAMATION
-        )
-        dlg.ShowModal()
+        wx.CallAfter(self.mcp.on_new_sheet_popup, rc)
 
     @logger.log_it
     def on_close(self, event):
-        rc = self.logctrl.on_close()
+        rc = self.mcp.gui_logbook.on_close()
         if event.CanVeto() and rc == wx.ID_CANCEL:
             event.Veto()
             return
-
-        self.Unbind(wx.EVT_IDLE)
-        self.DeletePendingEvents()
-        self.on_config_close()
-
-        # make sure every received logs are saved
-        self.pdfsaver.stop()
-
-        self.aui_mgr.UnInit()
-        self.serial_proc_cmd.send("stop")
-        if self.serial_proc:
-            self.serial_proc.join()
-
-        self.parser_proc_cmd.send("stop")
-        if self.parser_proc:
-            self.parser_proc.join()
-
-        self.event_queue.close()
-        self.event_queue.join_thread()
-
-        self.raw_queue.close()
-        self.raw_queue.join_thread()
-
-        self.serial_queue.close()
-        self.serial_queue.join_thread()
-
-        self.config.event_filter[str(self.devices)] = self.event_filter.GetChecked()
-        self.config.user_filter_active = self.user_filter.GetChecked()
-        self.config.user_filter_inactive = list(
-            set(self.user_filter.GetChoices()).difference(
-                self.config.user_filter_active
-            )
-        )
-        self.config.save()
+        self.mcp.do_on_close()
         self.Destroy()
 
-    @logger.log_it
-    def init_timer(self):
-        """ Start timer for PDF save. """
-        self.dailyTimer = wx.Timer(self, id=ids.ID_SAVE_TIMER)
-        # call the timer method on each timer event...
-        self.Bind(wx.EVT_TIMER, self.on_timer, id=ids.ID_SAVE_TIMER)
-        # and on start of the app.
-        if self.config.create_pdf or cli_args.create_pdf:
-            self.on_timer(self.dailyTimer)
-
-    @logger.log_it
-    def on_timer(self, event=None):
-        """
-        Will be called from timer event and on first start.
-        On each call, calculate the time till 00:00 and start
-        a timer with that value as intervall.
-        """
-        # if not event:  # and event.GetId() == ids.ID_SAVE_TIMER:
-        #     return
-        if isinstance(event, wx.TimerEvent):
-            pub.sendMessage('DailyTimer')
-        if hasattr(sys, 'frozen'):
-            # Täglich um 00:00 Uhr
-            span = (
-                wx.DateTime().Today()
-                + wx.DateSpan(days=1)
-                - wx.DateTime().Now()
-            )
-        else:
-            # zum Testen. Z.B. alle 10 Sekunden
-            span = wx.TimeSpan().Minutes(60)
-        self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
-
-    @logger.log_it
-    def create_gui(self):
-        self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
-            agwFlags=(
-                aui.AUI_MGR_ALLOW_FLOATING
-                | aui.AUI_MGR_ALLOW_ACTIVE_PANE
-                | aui.AUI_MGR_AUTONB_NO_CAPTION
-            )
-        )
-        aui_mgr.SetManagedWindow(self)
-        atexit.register(aui_mgr.UnInit)
-
-        self.SetStatusBar(CustomStatusBar(self))
-        self.tb_tools = create_toolbars(self, aui_mgr, self.config)
-        create_pane_quickfilter(self, aui_mgr)
-        create_notebook(self, aui_mgr, self.config)
-        aui_mgr.Update()
-
-        self.SetMenuBar(get_menubar(self, aui_mgr, self.config))
-
-    @logger.log_it
-    def on_app_message(self, msg):
-        self.applog.append_text(msg + '\n')
+    def register_and_restore(self):
+        pass
+        # menubar = self.GetMenuBar()
+        # view_menu = menubar.GetMenu(2)
+        # view_items = view_menu.GetMenuItems()
+        # tb_items = view_items[0].GetSubMenu().GetMenuItems()
+        # for item in tb_items:
+        #     widget = self.FindWindowById(item.GetId())
+        #     pane = self.aui_mgr.GetPaneByWidget(widget)
+        #     item.Check(pane.IsShown())
+        #
+        # menubar.Check(ID_QUICKFILTER, self.aui_mgr.GetPane(self.quickfilter).IsShown())
+        # if DEBUG:
+        #     self.aui_mgr.ShowPane(self.tb_debug, True)
+        #     menubar.Check(ID_TB_DEBUG, True)
 
     @logger.log_it
     def on_config(self, event):
         event.Skip()
-        if self.cfgdlg:
-            self.cfgdlg.Show()
-            wx.CallAfter(self.cfgdlg.SetFocus)
+        if self.config_dlg:
+            self.config_dlg.Show()
+            wx.CallAfter(self.config_dlg.SetFocus)
             return
-        self.cfgdlg = ConfigDialog(self, self.config, self.devices)
-        self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
-        self.cfgdlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
-        self.cfgdlg.Show()
+        self.config_dlg = ConfigDialog(self, self.config, self.devices)
+        self.config_dlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
+        self.config_dlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
+        self.config_dlg.Show()
 
     @logger.log_it
     def on_config_close(self, event=None):
-        if self.cfgdlg:
-            self.cfgdlg.Unbind(wx.EVT_CLOSE)
-            self.cfgdlg.Destroy()
-            self.cfgdlg = None
+        if self.config_dlg:
+            self.config_dlg.Unbind(wx.EVT_CLOSE)
+            self.config_dlg.Destroy()
+            self.config_dlg = None
+            del self.config_dlg
         if event:
             event.Skip()
 
     @logger.log_it
     def on_config_ok(self, event):
-        self.cfgdlg.get_config()
+        self.config_dlg.get_config()
         self.on_config_close(event)
         self.config.save()
 
-        self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
-        self.start_stop_pdf()
+        self.mcp.serial_proc_cmd.send(('set_config', self.config.serialcfg))
+        self.mcp.start_stop_pdf()
 
     @logger.log_it
     def on_device_selected(self, event):
-        self.set_device(event.GetString())
-
-    @logger.log_it
-    def set_device(self, device):
-        if self.devices.current:
-            self.config.event_filter[str(self.devices)] = self.event_filter.GetChecked()
-
-        dev = self.devices
-        dev.activate(device)
-        self.loglist.SetColumns(dev.get_columns())
-
-        event_filter = self.config.event_filter[str(device)]
-        if not event_filter:
-            event_filter = dev.event_filter
-
-        self.event_filter.SetChoices(dev.event_list)
-        self.event_filter.SetChecked(event_filter)
-        self.parser_proc_cmd.send(('set_device', dev.get_parser()))
-        self.serial_proc_cmd.send('get_status')
-        self.config.last_device = device
+        self.mcp.set_device(event.GetString())
 
     @logger.log_it
     def on_toggle_pane(self, event):
@@ -462,26 +263,7 @@ class MainFrame(wx.Frame):
     def on_pdf(self, event):
         event.Skip()
         self.config.create_pdf = event.IsChecked()
-        self.start_stop_pdf()
-
-    @logger.log_it
-    def start_stop_pdf(self):
-        self.pdfsaver.start_stop(self.config.create_pdf or cli_args.create_pdf)
-        if self.config.create_pdf or cli_args.create_pdf:
-            self.on_timer(self.dailyTimer)
-        else:
-            self.dailyTimer.Stop()
-
-        mn = self.GetMenuBar().FindItemById(ids.ID_MN_PDF)
-        mn.Check(self.config.create_pdf or cli_args.create_pdf)
-
-        tool = self.tb_tools.FindTool(ids.ID_PDF)
-        tool.SetState(
-            aui.AUI_BUTTON_STATE_CHECKED
-            if self.config.create_pdf or cli_args.create_pdf
-            else aui.AUI_BUTTON_STATE_NORMAL
-        )
-        self.tb_tools.Refresh()
+        self.mcp.start_stop_pdf()
 
     def on_pycrust(self, event):
         """
@@ -491,38 +273,18 @@ class MainFrame(wx.Frame):
         pycrust = wx.py.crust.CrustFrame(self)
         pycrust.Show()
 
-    @logger.log_it
-    def new_service_file_from_device(self, event=None):
-        logger.debug('NewServiceFileFromDevice')
-        self._new_service_file_from_device()
-
-    @logger.log_it
-    def _new_service_file_from_device(self):
-        new = not self.gui_gridxl.IsLoaded()
-        if new:
-            self.gui_gridxl.CreateBook()
-            self._config.Write('ServiceFile', '')
-            self._config.Flush()
-        done = self.devices.CreateServiceFile(self.gui_gridxl, self.gui_StatusBar)
-        if new and not done:
-            self.gui_gridxl.CloseBook()
-        self.gui_gridxl.Refresh()
-        wx.Yield()
-        if done:
-            excel.FindAndSetDefaultSheet(self.gui_gridxl)
-
-    @logger.log_it
-    def new_service_file(self, filename=None):
-        # if not filename:
-        #     return
-        # result = self.AskSaveChanges()
-        # if not result:
-        #     return
-        # self.xlbook.Freeze()
-        self.xlbook.AddSheet('empty', 10, 10)
-        # self.xlbook.LoadBook(filename)
-        # self.xlbook.Thaw()
-        self.SetStatusText('* <neue Datei>', 2)
-        # self._config.Write('ServiceFile', ur'')
-        # self._config.Flush()
-
+    def on_open_logfile(self, event):
+        event.Skip()
+        dlg = wx.FileDialog(
+            parent=None,
+            message='Ereignisspeicher laden',
+            wildcard=self.mcp.devices.get_wildcard(),
+            style=wx.FD_FILE_MUST_EXIST | wx.FD_OPEN
+        )
+        rc = dlg.ShowModal()
+        if rc != wx.ID_OK:
+            return
+        # fname = dlg.GetFilename()  # only filename
+        fname = dlg.GetPath()  # fname with path
+        dlg.Destroy()
+        wx.CallAfter(self.mcp.do_open_logfile, fname)

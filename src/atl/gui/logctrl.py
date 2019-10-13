@@ -5,13 +5,13 @@
 # All Rights Reserved.
 #
 
-import os
 import wx
 
 from .dialogs import MessageDialog
 from .. import ids
 from .. import logger
 from ..atlevents import NBPageChanged, NBPageUnchanged
+from .. import gui
 
 # TODO: make MAX_LEN configurable (respecting os max length)
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
@@ -19,7 +19,7 @@ MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
 
 class LogCtrl(wx.TextCtrl):
     @logger.log_it
-    def __init__(self, parent, config):
+    def __init__(self, parent):
         super().__init__(
             parent=parent,
             id=ids.ID_LOGCTRL,
@@ -28,15 +28,16 @@ class LogCtrl(wx.TextCtrl):
             | wx.TE_NOHIDESEL
             | wx.TE_DONTWRAP
             | wx.TE_RICH2,
-            name='Loogbook'
+            name='Logbook'
         )
+        gui.logctrl = self
         self.dirty = False
         self.saved = True
         self.parent = parent
         self.toplevel = parent.GetTopLevelParent()
-        self.config = config
+        self.config = self.toplevel.config
         self.Bind(wx.EVT_IDLE, self.on_idle)
-        self.tb = wx.FindWindowById(id=ids.ID_TB_LOGBOOK)
+        self.tb = self.toplevel.FindWindowById(id=ids.ID_TB_LOGBOOK)
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
@@ -45,14 +46,14 @@ class LogCtrl(wx.TextCtrl):
 
     def append_text(self, txt):
         self.AppendText(txt)
-        with open(self.config.temp_logfile, 'ta') as fh:
-            fh.write(txt)
+        # with open(self.config.temp_logfile, 'ta') as fh:
+        #     fh.write(txt)
         self.saved = False
         if not self.dirty:
             self.dirty = True
             self.tb.EnableTool(ids.ID_SAVE_LOG_AS, True)
             self.tb.Refresh()
-            wx.PostEvent(self.toplevel, NBPageChanged(page=self))
+            wx.QueueEvent(self.toplevel, NBPageChanged(page=self))
 
     @logger.log_it
     def on_clear(self, event):
@@ -64,8 +65,8 @@ class LogCtrl(wx.TextCtrl):
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Refresh()
-        wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
-        os.remove(self.config.temp_logfile)
+        wx.QueueEvent(self.toplevel, NBPageUnchanged(page=self))
+        # os.remove(self.config.temp_logfile)
 
     def on_idle(self, event):
         current_text = self.GetValue()
@@ -91,8 +92,8 @@ class LogCtrl(wx.TextCtrl):
         self.config.last_logfile = fname
         self.tb.EnableTool(ids.ID_SAVE_LOG, True)
         self.tb.Refresh()
-        wx.PostEvent(self.toplevel, NBPageUnchanged(page=self))
-        os.remove(self.config.temp_logfile)
+        wx.QueueEvent(self.toplevel, NBPageUnchanged(page=self))
+        # os.remove(self.config.temp_logfile)
 
     @logger.log_it
     def on_save_log(self, event):
@@ -138,6 +139,6 @@ class LogCtrl(wx.TextCtrl):
         rc = dlg.ShowModal()
         if rc == wx.ID_YES:
             self.on_save_log_as()
-        if os.path.exists(self.config.temp_logfile):
-            os.remove(self.config.temp_logfile)
+        # if os.path.exists(self.config.temp_logfile):
+        #     os.remove(self.config.temp_logfile)
         return rc

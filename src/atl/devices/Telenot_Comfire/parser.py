@@ -1,0 +1,150 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+
+from . import DEVICE_EVENTS, PATTERN
+from ..base import ParserBase
+from ... import logger
+
+
+class Parser(ParserBase):
+    @logger.log_it
+    def __init__(self, mcp_cmd_pipe, event_queue):
+        super().__init__(mcp_cmd_pipe, event_queue)
+        self.evententry = dict()
+        self.parse = self.line1
+        self.reset_parser()
+
+    @logger.log_it
+    def reset_parser(self, dummy=None):
+        """
+        Set some defaults for parsing.
+        Needs to be called on start and when a new event begins
+        """
+        self.parse = self.line1
+        self.evententry = dict()
+
+    def parse_line(self, eventstring):
+        """ Parse a received line. """
+        eventstring = self.remove_control_chars(eventstring)
+        if not eventstring:
+            return
+        self.parse(eventstring)
+
+    def line1(self, eventstring):
+        """ Erste Zeile eines Ereignisses """
+        mtch = PATTERN[0].match(eventstring)
+        if mtch:
+            # self.evententry = {}
+            self.evententry.update(mtch.groupdict())
+            self.parse = self.line2
+        else:
+            print(f"Pattern passt nicht (line1) >>> {eventstring}")
+            self.reset_parser()
+
+    def line2(self, eventstring):
+        """ Zweite Zeile eines Ereignisses """
+        mtch = PATTERN[1].match(eventstring)
+        if mtch:
+            self.evententry.update(mtch.groupdict())
+            if mtch.group('AW') or mtch.group('S'):
+                self.parse = self.line3
+                return
+            elif mtch.group('Loop'):
+                self.evententry['Event'] = "Störung Ringleitung"
+                if mtch.group('Fault').upper() == 'DB':
+                    self.evententry['Event'] += " (Drahtbruch)"
+                elif mtch.group('Fault').upper() == 'KS':
+                    self.evententry['Event'] += " (Kurzschluss)"
+            else:
+                try:
+                    self.evententry['Event'] = DEVICE_EVENTS[mtch.group('Event')][0]
+                except KeyError:
+                    print(f"Unbekannte Meldung (line2) >>> {eventstring}")
+                    self.reset_parser()
+                    return
+            self.finalize_entry()
+        elif eventstring in DEVICE_EVENTS:
+            self.evententry['Event'] = DEVICE_EVENTS[eventstring][0]
+            self.finalize_entry()
+        else:
+            print(f"Pattern passt nicht (line2) >>> {eventstring}")
+            self.reset_parser()
+
+    def line3(self, eventstring):
+        """ Dritte Zeile eines Ereignisses """
+        mtch = PATTERN[2].match(eventstring)
+        if mtch:
+            mdic = mtch.groupdict()
+            maw = mdic.pop('AW', None)
+            self.evententry['AW'] = self.evententry['AW'] or maw
+            self.evententry.update(mdic)
+            if mtch.group('AW'):
+                self.evententry['Event'] = "<unbekannte Meldung>"
+                self.finalize_entry()
+                return
+            else:
+                self.parse = self.line4
+        else:
+            print(f"Pattern passt nicht (line3) >>> {eventstring}")
+            self.reset_parser()
+
+    def line4(self, eventstring):
+        """ Vierte Zeile eines Ereignisses """
+        mtch = PATTERN[3].match(eventstring)
+        if mtch:
+            self.evententry.update(mtch.groupdict())
+            try:
+                self.evententry['Event'] = DEVICE_EVENTS[mtch.group('Event')][0]
+            except KeyError:
+                print(f"Unbekannte Meldung (line4) >>> {self.evententry['Event']} <<< : {eventstring}")
+                self.reset_parser()
+                return
+            else:
+                self.finalize_entry()
+        else:
+            print(f"Pattern passt nicht (line4) >>> {eventstring}")
+            self.reset_parser()
+
+    def finalize_entry(self):
+        # try:
+        #     dt = wx.DateTime()
+        #     dt.ParseFormat(self.evententry["Datum"], "%d-%m-%y")
+        #     self.evententry["Datum"] = dt
+        # except KeyError:
+        #     print 'Kein Datum: %s' % repr(self.evententry)
+        # else:
+        #     y = dt.GetYear()
+        #     cy = dt.GetCurrentYear()
+        #     cy2 = int(str(cy)[2:4])
+        #     if y > cy2:
+        #         y += 1900
+        #     else:
+        #         y += 2000
+        #     self.evententry["Datum"].SetYear(y)
+
+        # try:
+        #     dt = wx.DateTime()
+        #     dt.ParseTime(self.evententry["Uhrzeit"])
+        #     self.evententry["Uhrzeit"] = dt
+        # except KeyError:
+        #     self.evententry['Uhrzeit'] = wx.DateTime()
+        #     self.PostAppMsg('Keine Uhrzeit: %s' % repr(self.evententry))
+
+        # for key in ['AW', 'MG', 'EM']:
+        #     try:
+        #         self.evententry[key] = int(self.evententry[key])
+        #     except (ValueError, KeyError, TypeError):
+        #         pass
+
+        # 'Liste' informieren
+        self.post_event()
+
+    @logger.log_it
+    def post_event(self):
+        # self.prepare_evententry()
+        self.post_new_entry(self.evententry)
+        self.reset_parser()

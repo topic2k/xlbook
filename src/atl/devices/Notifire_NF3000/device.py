@@ -1,0 +1,261 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+
+import os
+
+import wx
+from wx.lib.agw import aui
+
+from . import COLUMNS, DEVICE_EVENTS
+from ..base import BaseDevice
+from ... import ids
+from ...gui.dlg_printout import MGListDialog
+from ...gui.xlgrid import XlEmNotFound, XlMgNotFound
+from ... import __app__
+from ...utils import get_data_dir
+from ...images import get_bitmap
+from .db_reader import NF3000
+
+# dt = wx.DateTime()
+# self.monthnames = [dt.GetMonthName(i, dt.Name_Abbr) for i in range(12)]
+# ^^ ergibt: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
+# NF nutzt aber 'Mrz' statt 'Mär'
+MONTH_ABBR = ['Jan', 'Feb', 'Mrz', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
+
+
+class Device(BaseDevice):
+    long_name = "Notifire NF300-NF5000"
+    short_name = "NF3000"
+    columns = COLUMNS
+    events = DEVICE_EVENTS
+    column_for_event_filter = 4
+
+    @staticmethod
+    def get_module_name():
+        return __package__
+
+    @staticmethod
+    def get_device_menu():
+        mnu = wx.Menu()
+        mnu.Append(
+            id=ids.ID_NEW_SHEET_DEVICE,
+            helpString='Wartungstabelle aus Anlagenprogrammierung erstellen',
+            item='Wartungstabelle aus Anlagenprogrammierung erstellen',
+            kind=wx.ITEM_NORMAL
+        )
+        mnu.Append(
+            id=ids.ID_MG_LIST_FROM_CONFIG,
+            helpString='Gruppenübersicht aus Anlagenprogrammierung erstellen',
+            item='Gruppenübersicht aus Anlagenprogrammierung erstellen',
+            kind=wx.ITEM_NORMAL
+        )
+        mnu.Append(
+            id=wx.ID_ANY,
+            helpString='Statistik aus Anlagenprogrammierung erstellen',
+            item='Statistik aus Anlagenprogrammierung erstellen',
+            kind=wx.ITEM_NORMAL
+        )
+        return mnu
+
+    @staticmethod
+    def get_new_sheet_popup(tb):
+        bmp = get_bitmap('empty.png')
+        return [
+            tb.AddSeparator(),
+            tb.AddSimpleTool(
+                tool_id=ids.ID_NEW_SHEET_DEVICE,
+                label='Wartungstabelle aus Anlagenprogrammierung erstellen',
+                bitmap=bmp,
+                short_help_string='Wartungstabelle aus Anlagenprogrammierung erstellen',
+                kind=aui.ITEM_NORMAL
+            ),
+            tb.AddSimpleTool(
+                tool_id=ids.ID_MG_LIST_FROM_CONFIG,
+                label='Gruppenübersicht aus Anlagenprogrammierung erstellen',
+                bitmap=bmp,
+                short_help_string='Gruppenübersicht aus Anlagenprogrammierung erstellen',
+                kind=aui.ITEM_NORMAL
+            ),
+            tb.AddSimpleTool(
+                tool_id=ids.ID_MG_STATISTIC,
+                label='Statistik aus Anlagenprogrammierung erstellen',
+                bitmap=bmp,
+                short_help_string='Statistik aus Anlagenprogrammierung erstellen',
+                kind=aui.ITEM_NORMAL
+            ),
+        ]
+
+    def prepare_for_loglist(self, item: dict) -> dict:
+        for k, v in item.items():
+            if v is None:
+                item[k] = ''
+
+        if 'Datum' in item:
+            item['Datum'] = self.datestring_to_wx_date(item['Datum'])
+        if 'Uhrzeit' in item:
+            item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        return item
+
+    @staticmethod
+    def datestring_to_wx_date(datestr):
+        try:
+            d, m, y = datestr.split('-')
+        except (KeyError, ValueError):
+            return wx.DateTime()
+        else:
+            y = int(y)
+            cy = wx.Now().GetCurrentYear()
+            cy2 = int(str(cy)[2:4])
+            if y > cy2:
+                y += 1900
+            else:
+                y += 2000
+            import calendar
+            return wx.DateTime().FromDMY(day=int(d), month=MONTH_ABBR.index(m), year=y)
+
+    def on_printout(self, items):
+        if not self.config.device_cfg[self.long_name].get(
+            'extract_from_printout', False
+        ):
+            return
+        if len(items) == 0:
+            return
+        # aname = wx.GetApp().GetAppName()
+        dlg = MGListDialog(
+            None,
+            'Sollen die ausgedruckten Melder in die Tabelle übernommen'
+            ' werden?\n(Ist keine Tabelle geladen, wird eine erstellt.)',
+            f'{__app__} {wx.Now()}',
+            msg2=items,
+        )
+        dlg.items = items
+        dlg.Bind(wx.EVT_BUTTON, self.add_items_from_printout)
+        dlg.Show()
+
+    def add_items_from_printout(self, event):
+        dlg = event.GetEventObject().GetTopLevelParent()
+        items = dlg.items[:]
+        wxid = event.GetId()
+        dlg.Destroy()
+        if wxid == wx.ID_CANCEL:
+            return
+
+        sb = self.toplevel.GetStatusBar()
+        sb.PushStatusText("Wartungstabelle ergänzen...")
+
+        xlgrid = self.toplevel.FindWindowById(ids.ID_XLBOOK)
+        if not xlgrid.is_loaded():
+            xlgrid.new_service_file(
+                os.path.join(get_data_dir(), 'Template.xls')
+            )
+            xlgrid.find_and_set_default_service_sheet()
+        sheetxl = xlgrid.get_default_page()
+        if not sheetxl:
+            xlgrid.import_sheet(
+                os.path.join(get_data_dir(), 'Template.xls')
+            )
+            xlgrid.find_and_set_default_service_sheet()
+        sheetxl = xlgrid.get_default_page()
+
+        extra_items = self.get_extra_items(xlgrid)
+        xlgrid.Freeze()
+        for entry in items:
+            mg, em = self.mg_em_from_entry(entry)
+            try:
+                xlgrid.find_cell(mg, em)
+            except (XlMgNotFound, XlEmNotFound):
+                row = xlgrid.find_best_row(mg, em)
+                sheetxl.InsertRows(row, 1)
+                xlgrid.update_item(row, mg, em, None, entry, extra_items)
+        xlgrid.Thaw()
+        sb.PopStatusText()
+
+    def create_servicefile(self, gui_xlbook):
+        wildcard = "NF300-5000 Konfiguration (*.mdb)|*.mdb"
+        dlg = wx.FileDialog(
+            parent=None,
+            message="NF-Konfigurationsdatei auswählen...",
+            wildcard=wildcard,
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
+        )
+        if dlg.ShowModal() != wx.ID_OK:
+            if gui_xlbook.IsFrozen():
+                gui_xlbook.Thaw()
+            return False
+        database = dlg.GetPath()
+        dlg.Destroy()
+
+        gui_xlbook.Freeze()
+        sheets = NF3000().get_elements(database)
+        if not sheets or sheets == wx.ID_CANCEL:
+            if gui_xlbook.IsFrozen():
+                gui_xlbook.Thaw()
+            return False
+        elif sheets == wx.NOT_FOUND:
+            dlg = wx.MessageDialog(
+                parent=None,
+                message='Die Datei enthält keine Anlagendaten '
+                        'oder ist defekt.',
+                caption='Fehler',
+                style=wx.OK | wx.ICON_EXCLAMATION
+            )
+            dlg.ShowModal()
+            if gui_xlbook.IsFrozen():
+                gui_xlbook.Thaw()
+            return False
+        self.do_fill_servicefile_from_db(sheets, gui_xlbook)
+        if gui_xlbook.IsFrozen():
+            gui_xlbook.Thaw()
+        return True
+
+    def do_fill_servicefile_from_db(self, sheets, gui_xlbook):
+        for label in sheets:
+            sheet = sheets[label]
+            gui_xlbook.add_sheet(label, len(sheet[0]) + 1, 15)
+            row = 1
+            year = wx.Now().GetCurrentYear()
+            gui_xlbook.SetCellValueAs(0, 0, 'MG')
+            gui_xlbook.SetCellValueAs(0, 1, 'EM')
+            gui_xlbook.SetCellValueAs(0, 2, 'Untergruppe')
+            gui_xlbook.SetCellValueAs(0, 3, 'Typ')
+            gui_xlbook.SetCellValueAs(0, 4, 'Ring')
+            gui_xlbook.SetCellValueAs(0, 5, 'Adresse')
+            gui_xlbook.SetCellValueAs(0, 6, 'Gruppentext')
+            gui_xlbook.SetCellValueAs(0, 7, 'Meldertext')
+            gui_xlbook.SetCellValueAs(0, 8, '1.Q %d' % year)
+            gui_xlbook.SetCellValueAs(0, 9, '2.Q %d' % year)
+            gui_xlbook.SetCellValueAs(0, 10, '3.Q %d' % year)
+            gui_xlbook.SetCellValueAs(0, 11, '4.Q %d' % year)
+            gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(8, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(9, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            for item in sheet[0]:
+                gui_xlbook.SetCellValueAs(row, 0, item[0])  # MG
+                gui_xlbook.SetCellValueAs(row, 1, item[1])  # EM
+                gui_xlbook.SetCellValueAs(row, 2, item[2])  # Untergruppe
+                gui_xlbook.SetCellValueAs(row, 3, item[3])  # Typ
+                gui_xlbook.SetCellValueAs(row, 4, item[4])  # Ring
+                gui_xlbook.SetCellValueAs(row, 5, item[5])  # Adresse
+                try:
+                    gui_xlbook.SetCellValueAs(row, 6, sheet[1][item[0]])  # Gruppentext
+                except KeyError:
+                    # kein Gruppentext
+                    pass
+                try:
+                    gui_xlbook.SetCellValueAs(row, 7, item[6])  # Meldertext
+                except KeyError:
+                    # kein Meldertext
+                    pass
+                row += 1
+            gui_xlbook.AutoSizeColumns()

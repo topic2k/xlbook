@@ -4,53 +4,59 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
 import wx
 import wx.lib.agw.aui as aui
-import wx.lib.agw.ultimatelistctrl as ULC
+import wx.lib.agw.ultimatelistctrl as ulc
 
-from atl.gui.ultimatechecklist import UltimateChecklist, ULC_COUNTER_IN_HEADER
 from .. import ids
 from .. import logger
+from ..gui.ultimatechecklist import UltimateChecklist, ULC_COUNTER_IN_HEADER
 
 
-def create_pane_quickfilter(parent, aui_mgr):
-    qfpnl = QuickFilterPanel(parent, ids.ID_QUICKFILTER)
+class UIQuickFilter:
 
-    aui_mgr.AddPane(
-        qfpnl,
-        aui.AuiPaneInfo().
-        Name('Pane_Quickfilter').
-        Caption('Filter für Ereignis-Liste').
-        Right().
-        MinSize(wx.Size(200, 200)).
-        Floatable(True).
-        Dockable(True).
-        CloseButton(True).
-        MaximizeButton(True).
-        MinimizeButton(True)
-    )
+    def create_pane_quickfilter(self):
+        aui_mgr = wx.GetApp().GetTopWindow().aui_mgr
+        persist_mgr = wx.GetApp().GetTopWindow().persist_mgr
+
+        qfpnl = QuickFilterPanel(self, ids.ID_QUICKFILTER)
+        persist_mgr.RegisterAndRestore(qfpnl)
+
+        aui_mgr.AddPane(
+            qfpnl,
+            aui.AuiPaneInfo().
+            Name('Pane_Quickfilter').
+            Caption('Filter für Ereignis-Liste').
+            Right().
+            MinSize(wx.Size(200, 200)).
+            Floatable(True).
+            Dockable(True).
+            CloseButton(True).
+            MaximizeButton(True).
+            MinimizeButton(True)
+        )
 
 
 class QuickFilterPanel(aui.AuiNotebook):
+
     @logger.log_it
     def __init__(self, parent, wxid=wx.ID_ANY):
         super().__init__(
             parent=parent,
             id=wxid,
             agwStyle=aui.AUI_NB_SCROLL_BUTTONS | aui.AUI_NB_TOP,
-            name='QuickfilterPanel'
+            name='QuickFilterPanel'
         )
-
-        self.user_filter = UserFilter(self)
-        self.event_filter = EventFilter(self)
-        self.AddPage(self.event_filter, 'Ereignisfilter')
-        self.AddPage(self.user_filter, 'Eigene Filter')
+        self.AddPage(UserFilter(self), 'Eigene Filter')
+        self.AddPage(EventFilter(self), 'Ereignisfilter')
 
 
 class UserFilter(wx.Panel):
+
     @logger.log_it
     def __init__(self, parent):
-        super().__init__(parent)
+        super().__init__(parent, name='UserFilterPanel')
 
         self.btn_del = wx.Button(self, wx.ID_ANY, 'mark. entfernen')
         self.btn_delAll = wx.Button(self, wx.ID_ANY, 'alle entfernen')
@@ -59,11 +65,12 @@ class UserFilter(wx.Panel):
             parent=self,
             wxid=ids.ID_QUICKFILTER_USR,
             agw_style=ULC_COUNTER_IN_HEADER
-            | ULC.ULC_REPORT
-            | ULC.ULC_AUTO_CHECK_CHILD
+            | ulc.ULC_REPORT
+            | ulc.ULC_AUTO_CHECK_CHILD
         )
+        self.checklist.SetName('UserFilter')
         self.checklist.SetColumns([''])
-        self.checklist.SetColumnWidth(0, ULC.ULC_AUTOSIZE_FILL)
+        self.checklist.SetColumnWidth(0, ulc.ULC_AUTOSIZE_FILL)
 
         btn_szr = wx.BoxSizer(wx.HORIZONTAL)
         btn_szr.Add(self.btn_del, 0, wx.ALL, 5)
@@ -141,20 +148,22 @@ class UserFilter(wx.Panel):
 
 
 class EventFilter(wx.Panel):
+
     @logger.log_it
     def __init__(self, parent):
-        super().__init__(parent)
+        super().__init__(parent, name='EventFilterPanel')
 
         self.checklist = UltimateChecklist(
             parent=self,
             wxid=ids.ID_QUICKFILTER_DEV,
             agw_style=ULC_COUNTER_IN_HEADER
-            | ULC.ULC_REPORT
-            | ULC.ULC_NO_HIGHLIGHT
-            | ULC.ULC_AUTO_CHECK_CHILD
+            | ulc.ULC_REPORT
+            | ulc.ULC_NO_HIGHLIGHT
+            | ulc.ULC_AUTO_CHECK_CHILD
         )
+        self.checklist.SetName('EventFilter')
         self.checklist.SetColumns([''])
-        self.checklist.SetColumnWidth(0, ULC.ULC_AUTOSIZE_FILL)
+        self.checklist.SetColumnWidth(0, ulc.ULC_AUTOSIZE_FILL)
 
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.checklist, 1, wx.EXPAND)

@@ -5,9 +5,10 @@
 # All Rights Reserved.
 #
 
-
+import importlib
 import multiprocessing
 import queue
+import time
 
 from . import logger
 
@@ -17,11 +18,12 @@ class ParserProcess(multiprocessing.Process):
     # ----- methods for process -----
 
     @logger.log_it
-    def __init__(self, serial_queue, cmd_pipe, event_queue):
+    def __init__(self, serial_queue, event_queue, mcp_cmd_pipe):
         super().__init__(name='ParserProcess')
         self.serial_queue = serial_queue
-        self.cmd_pipe = cmd_pipe
         self.event_queue = event_queue
+        self.mcp_cmd_pipe = mcp_cmd_pipe
+
         self.device_parser = None
         self.buffer = ''
         self.__stop_process__ = None
@@ -35,20 +37,21 @@ class ParserProcess(multiprocessing.Process):
         self.__stop_process__ = multiprocessing.Event()
         __stop_process__ = self.__stop_process__
         check_cmd_pipe = self.check_cmd_pipe
-        parser = self.parser
+        check_serial_queue = self.check_serial_queue
 
         log.info("starting parser loop")
         while not __stop_process__.is_set():
             check_cmd_pipe()
-            parser()
+            check_serial_queue()
+            time.sleep(0.2)
 
         log.info('parser process ended')
 
     def check_cmd_pipe(self):
         try:
-            if self.cmd_pipe.poll():
+            if self.mcp_cmd_pipe.poll():
                 try:
-                    cmd = self.cmd_pipe.recv()
+                    cmd = self.mcp_cmd_pipe.recv()
                 except EOFError:
                     return
                 if isinstance(cmd, (list, tuple)):
@@ -84,29 +87,43 @@ class ParserProcess(multiprocessing.Process):
         self.log.info('stop parser process requested')
         self.__stop_process__.set()
 
-    def parser(self):
-        device = self.device_parser
-        if not device:
-            return
+    def check_serial_queue(self):
         try:
             text = self.serial_queue.get_nowait()
-        except (queue.Empty, OSError):
+        except queue.Empty:
             return
-        if not text:
+        if text:
+            if isinstance(text, list):
+                self.parse_list(text)
+            else:
+                self.parser(text)
+
+    def parse_list(self, lines):
+        start = time.process_time()
+        self.device_parser.parse_list(lines)
+        t = time.process_time() - start
+        print("processed in ", t)
+
+        # with Pool() as pool:
+        #     r = pool.imap(f, range(60000))
+
+    @logger.log_it
+    def parser(self, text):
+        if not self.device_parser:
             return
         buffer = self.buffer
-        text = device.decode_text(text)
         buffer += text
         pos = buffer.find('\n')
         while pos != -1:
             line = buffer[:pos]
+            self.device_parser.parse_line(line)
             buffer = buffer[pos + 1:]
             pos = buffer.find('\n')
-            device.parse_line(line)
         self.buffer = buffer
 
     # ----- commands (executed through command pipe) -----
 
     @logger.log_it
-    def set_device(self, device_parser):
-        self.device_parser = device_parser(self.event_queue, self.cmd_pipe)
+    def set_device(self, device_mod_name):
+        parser = importlib.import_module(f'{device_mod_name}.parser')
+        self.device_parser = parser.Parser(self.mcp_cmd_pipe, self.event_queue)

@@ -6,10 +6,10 @@
 #
 
 import wx
-from ObjectListView import ObjectListView, BatchedUpdate
+from ObjectListView import ObjectListView
 from wx.adv import DP_DROPDOWN, DatePickerCtrl, EVT_DATE_CHANGED
 from wx.lib.masked import TimeCtrl, EVT_TIMEUPDATE
-import wx.lib.agw.ultimatelistctrl as ULC
+import wx.lib.agw.ultimatelistctrl as ulc
 
 from .. import ids
 from .. import logger
@@ -137,8 +137,9 @@ class DateTimeFilterPanel(wx.Panel):
 class LoglistPanel(wx.Panel):
     def __init__(self, parent):
         super().__init__(parent, id=ids.ID_LOGLIST_PANEL, name='LoglistPanel')
+        toplevel = parent.GetTopLevelParent()
         self.dt_filter = DateTimeFilterPanel(self)
-        self.loglist = Loglist(self)
+        self.loglist = LoglistCtrl(self)
         self.loglist.SetFilter(self.do_filter)
         # self.loglist = BatchedUpdate(
         #     loglist,
@@ -151,7 +152,7 @@ class LoglistPanel(wx.Panel):
 
         self.__dirty = False
         self._event_filter = []
-        self._filter_column = 4  # Spalte 'Ereignis'/'Event'
+        self._event_filter_column = 4  # Spalte 'Ereignis'/'Event'
         self._user_filter = []
         self._date_from = wx.DateTime()
         self._date_to = wx.DateTime()
@@ -161,21 +162,21 @@ class LoglistPanel(wx.Panel):
         self._filter_time = False
         self.__get_dt_filter_values()
 
-        self.user_filter = wx.FindWindowById(ids.ID_QUICKFILTER_USR)
-        self.user_filter.Bind(ULC.EVT_LIST_COL_CHECKED, self._on_user_filter)
-        self.user_filter.Bind(ULC.EVT_LIST_ITEM_CHECKED, self._on_user_filter)
-        self.user_filter.Bind(ULC.EVT_LIST_DELETE_ITEM, self._on_user_filter)
-        self.user_filter.Bind(ULC.EVT_LIST_DELETE_ALL_ITEMS, self._on_user_filter)
-        self.user_filter.Bind(ULC.EVT_LIST_INSERT_ITEM, self._on_user_filter)
-        self.user_filter.Bind(ULC.EVT_LIST_INSERT_ITEM, self._on_user_filter)
+        self.user_filter = toplevel.FindWindowById(ids.ID_QUICKFILTER_USR)
+        self.user_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_user_filter)
+        self.user_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_user_filter)
+        self.user_filter.Bind(ulc.EVT_LIST_DELETE_ITEM, self._on_user_filter)
+        self.user_filter.Bind(ulc.EVT_LIST_DELETE_ALL_ITEMS, self._on_user_filter)
+        self.user_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_user_filter)
+        self.user_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_user_filter)
 
-        self.event_filter = wx.FindWindowById(ids.ID_QUICKFILTER_DEV)
-        self.event_filter.Bind(ULC.EVT_LIST_COL_CHECKED, self._on_event_filter)
-        self.event_filter.Bind(ULC.EVT_LIST_ITEM_CHECKED, self._on_event_filter)
-        self.event_filter.Bind(ULC.EVT_LIST_DELETE_ITEM, self._on_event_filter)
-        self.event_filter.Bind(ULC.EVT_LIST_DELETE_ALL_ITEMS, self._on_event_filter)
-        self.event_filter.Bind(ULC.EVT_LIST_INSERT_ITEM, self._on_event_filter)
-        self.event_filter.Bind(ULC.EVT_LIST_INSERT_ITEM, self._on_event_filter)
+        self.event_filter = toplevel.FindWindowById(ids.ID_QUICKFILTER_DEV)
+        self.event_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_event_filter)
+        self.event_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_event_filter)
+        self.event_filter.Bind(ulc.EVT_LIST_DELETE_ITEM, self._on_event_filter)
+        self.event_filter.Bind(ulc.EVT_LIST_DELETE_ALL_ITEMS, self._on_event_filter)
+        self.event_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_event_filter)
+        self.event_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_event_filter)
         self.Bind(wx.EVT_CHECKBOX, self.on_date_time_filter_toggle)
         self.Bind(EVT_DATE_CHANGED, self.on_date_time_filter_toggle)
         self.Bind(EVT_TIMEUPDATE, self.on_date_time_filter_toggle)
@@ -195,6 +196,8 @@ class LoglistPanel(wx.Panel):
     #     # self.loglist._filter_column = self.devices.current.loglistEventFilterColumn
     #     self.loglist.RepopulateList()
     #
+    def set_column_for_event_filter(self, column_idx):
+        self._event_filter_column = column_idx
 
     def refresh_filters(self):
         self._on_event_filter()
@@ -215,8 +218,7 @@ class LoglistPanel(wx.Panel):
         self.__dirty = True
 
     def do_filter(self, model_objects):
-        # if self._filter_column and self._event_filter:
-        if self._filter_column and self._event_filter:
+        if self._event_filter_column:
             filtered = self.__do_event_filter(model_objects)
         else:
             filtered = model_objects
@@ -251,7 +253,7 @@ class LoglistPanel(wx.Panel):
 
     def __do_event_filter(self, model_objects):
         loglist = self.loglist
-        col = self._filter_column
+        col = self._event_filter_column
         fltr = self._event_filter
 
         def _is_in_filterlist(model_object):
@@ -270,9 +272,9 @@ class LoglistPanel(wx.Panel):
             colum_cnt = loglist.GetColumnCount()
             for col_nr in range(colum_cnt):
                 # if loglist.IsColumnShown(col_nr):
-                    value = loglist.GetStringValueAt(model_object, col_nr)
-                    if fltr_txt in value.lower():
-                        return True
+                value = loglist.GetStringValueAt(model_object, col_nr)
+                if fltr_txt in value.lower():
+                    return True
             return False
 
         for filter_text in self._user_filter:
@@ -322,7 +324,7 @@ class LoglistPanel(wx.Panel):
         return cmp_dt.IsBetween(from_dt, to_dt)
 
 
-class Loglist(ObjectListView):
+class LoglistCtrl(ObjectListView):
     @logger.log_it
     def __init__(self, parent):
         super().__init__(
@@ -334,8 +336,10 @@ class Loglist(ObjectListView):
         self.parent = parent
         self.dirty = False
         self.toplevel = parent.GetTopLevelParent()
-        self.autoscroll = self.toplevel.config.autoscroll
-        self.Bind(wx.EVT_IDLE, self.on_idle)
+        self.autoscroll = True  # self.toplevel.config.autoscroll
+        self.new_objects = list()
+
+        # self.Bind(wx.EVT_IDLE, self.on_idle)
         self.toplevel.Bind(EVT_NEW_ENTRY, self.on_new_entry)
         self.toplevel.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
 
@@ -344,15 +348,19 @@ class Loglist(ObjectListView):
         event.Skip()
         self.DeleteAllItems()
         self.dirty = False
-        wx.PostEvent(self.toplevel, NBPageUnchanged(page=self.parent))
+        wx.QueueEvent(self.toplevel, NBPageUnchanged(page=self.parent))
 
     def on_new_entry(self, event):
         event.Skip()
-        if 'Event' in event.item:
+        if isinstance(event.item, list):
+            self.AddObjects(event.item)
+            self.stEmptyListMsg.Hide()
+            self.SetEmptyListMsg(self.stEmptyListMsg.GetName())
+        else:
             self.AddObject(event.item)
-            if not self.dirty:
-                self.dirty = True
-                wx.PostEvent(self.toplevel, NBPageChanged(page=self.parent))
+        if not self.dirty:
+            self.dirty = True
+            wx.QueueEvent(self.toplevel, NBPageChanged(page=self.parent))
 
     def ensure_visible_last_item(self):
         if self.GetItemCount() > 1:
@@ -361,7 +369,15 @@ class Loglist(ObjectListView):
     def on_idle(self, event):
         event.Skip()
         cnt = self.GetItemCount()
-        if self.autoscroll:
+        vis = True
+        try:
+            if cnt > 1:
+                vis = self.IsVisible(
+                    cnt-1
+                )
+        except ValueError:
+            vis = True
+        if self.autoscroll and not vis:
             wx.CallAfter(self.ensure_visible_last_item)
         if cnt <= MAX_COUNT:
             return
@@ -369,5 +385,5 @@ class Loglist(ObjectListView):
         items = self.GetObjects()
         self.SetObjects(items[diff:])
         if self.autoscroll:
+            # TODO: get current position and try to keep it in view
             wx.CallAfter(self.ensure_visible_last_item)
-

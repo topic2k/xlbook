@@ -1,0 +1,47 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+
+import re
+
+from ObjectListView import ColumnDefn
+
+
+DEVICE_EVENTS = {
+    # IntegralAssistent v7
+    u'zu prüfen': (u'zu prüfen', None),
+    u'Geprüft': (u'Geprüft', None),
+    u'1x Geprüft': (u'1x Geprüft', None),
+    u'2x Geprüft': (u'2x Geprüft', None),
+    u'3x Geprüft': (u'3x Geprüft', None),
+    u'4x Geprüft': (u'4x Geprüft', None),
+    u'5x Geprüft': (u'5x Geprüft', None),
+    u'6x Geprüft': (u'6x Geprüft', None),
+    u'7x Geprüft': (u'7x Geprüft', None),
+    u'8x Geprüft': (u'8x Geprüft', None),
+    u'9x Geprüft': (u'9x Geprüft', None),
+}
+
+PATTERN = re.compile(
+    r'.*<RevisionEntry '
+    r'ElementNumber="(?P<MG>.*?)" '
+    r'End="(?P<Datum>(.{10})?) ?(?P<Uhrzeit>(.{8})?)" '
+    r'IndicatorNumber="(?P<EM>.*?)".*'
+    r'Slave="(?P<Typ>.*?)" '
+    r'Start="(?P<Datum2>(.{10})?) ?(?P<Uhrzeit2>(.{8})?)" '
+    r'State="(?P<checked>.*?)" .*'
+    r'Typ="(?P<Art>.*?)".*'
+)
+
+COLUMNS = (
+    ColumnDefn(title=u'Datum', valueGetter='Datum', align='left', width=80, minimumWidth=40, stringConverter="%d.%m.%Y"),
+    ColumnDefn(title=u'Uhrzeit', valueGetter='Uhrzeit', align='left', width=80, minimumWidth=40, stringConverter="%X"),
+    ColumnDefn(title=u'MG', valueGetter='ElementNumber', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title=u'EM', valueGetter='IndicatorNumber', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title=u'Typ', valueGetter='Typ', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title=u'Ereignis', valueGetter='Event', align='left', width=80, minimumWidth=40),
+    # ColumnDefn(title=u'TopAdresse', valueGetter='TopAdresse', align='left', width=80, minimumWidth=40),
+)

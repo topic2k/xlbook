@@ -22,15 +22,15 @@ else:
 
 
 def get_logger():
-    logger = multiprocessing.util.get_logger()
+    logger = multiprocessing.get_logger()
     if not logger.handlers:
-        multiprocessing.util.log_to_stderr()
+        multiprocessing.log_to_stderr()
     logger.setLevel(LOGLEVEL)
     fmt = (
         '%(asctime)s - '
         '%(levelname)s - '
         f'PID:{os.getpid()} - '
-        #'%(filename)s:%(lineno)d - '
+        # '%(filename)s:%(lineno)d - '
         '%(processName)s:%(threadName)s - '
         '%(message)s'
     )
@@ -38,6 +38,7 @@ def get_logger():
     sh = logger.handlers[0]
     sh.setFormatter(formatter)
     return logger
+
 
 log = get_logger()
 
@@ -62,13 +63,13 @@ def get_my_representation(value):
     """
     type_string = repr(type(value))
     if type_string.startswith("<class 'wx._core."):
-        return "=<wx.%s>" % type_string[len("<class 'wx._core."): -2]
+        return type_string[len("<class 'wx._core."): -2]
     if type_string.startswith("<class 'wx._controls."):
-        return "=<wx.%s>" % type_string[len("<class 'wx._controls."): -2]
+        return f'=<wx.{type_string[21:-2]}>'
     rpr = repr(value)
     if 'object at' in rpr:
-        return "=" + rpr[:rpr.find(" object at")] + ">"
-    return "=" + repr(value)
+        return f"={rpr[:rpr.find(' object at')]}>"
+    return f"={repr(value)}"
 
 
 def get_func_arg_string(func, args, kwargs):
@@ -87,7 +88,7 @@ def get_func_arg_string(func, args, kwargs):
     for key, value in kwargs.items():
         append(str(key) + get_my_representation(value))
     fname = classname + func.__name__
-    return fname, "(" + ", ".join(res) + ")"
+    return fname, f"({', '.join(res)})"
 
 
 def log_it(func):
@@ -125,8 +126,8 @@ def log_it_with_return(func):
             log.debug(func_name + arg_string)
         result = func(*args, **kwargs)
         if not cli_args.verbose:
-            log.info(func_name + " => " + repr(result))
+            log.info(f"{func_name} => {repr(result)}")
         else:
-            log.debug(func_name + " => " + repr(result))
+            log.debug(f"{func_name} => {repr(result)}")
         return result
     return update_wrapper(log_it_with_return_wrapper, func)
