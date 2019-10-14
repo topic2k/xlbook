@@ -190,6 +190,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid_sheet = Sheet(self, self.xlstyle, nrows=nrows - 1, ncols=ncols - 1)
         self.append_sheet(page=grid_sheet, caption=label, select=True)
         self.set_changed(True)
+        wx.YieldIfNeeded()
 
     def append_sheet(self, page, caption, select=False, bitmap=wx.NullBitmap,
                      disabled_bitmap=wx.NullBitmap, control=None, tooltip=''):
