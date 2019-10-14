@@ -59,15 +59,15 @@ __all__ = [
     'ID_LOGLIST_COLUMNS',
     'ID_LOGLIST_PANEL',
     'ID_MG_COLOUR',
-    'ID_MG_LIST_FROM_CONFIG',
-    'ID_MG_STATISTIC',
+    'ID_NEW_SHEET_DEVICE',     # -+
+    'ID_MG_LIST_FROM_CONFIG',  #  }- In Reihenfolge belassen für EVT_MENU
+    'ID_STATISTIC',            # -+
     'ID_MN_CONFIG',
     'ID_MN_PDF',
     'ID_NEW_BOOK_DEVICE',
     'ID_NEW_BOOK_EMPTY',
     'ID_NEW_BOOK_TEMPLATE',
     'ID_NEW_SHEET',
-    'ID_NEW_SHEET_DEVICE',
     'ID_NEW_SHEET_EMPTY',
     'ID_NEW_SHEET_TEMPLATE',
     'ID_OPEN_LOG',

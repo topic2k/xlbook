@@ -4,7 +4,7 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import locale
 import os
 
 import wx
@@ -63,7 +63,7 @@ class Device(BaseDevice):
             kind=wx.ITEM_NORMAL
         )
         mnu.Append(
-            id=wx.ID_ANY,
+            id=ids.ID_STATISTIC,
             helpString='Statistik aus Anlagenprogrammierung erstellen',
             item='Statistik aus Anlagenprogrammierung erstellen',
             kind=wx.ITEM_NORMAL
@@ -90,7 +90,7 @@ class Device(BaseDevice):
                 kind=aui.ITEM_NORMAL
             ),
             tb.AddSimpleTool(
-                tool_id=ids.ID_MG_STATISTIC,
+                tool_id=ids.ID_STATISTIC,
                 label='Statistik aus Anlagenprogrammierung erstellen',
                 bitmap=bmp,
                 short_help_string='Statistik aus Anlagenprogrammierung erstellen',
@@ -190,7 +190,7 @@ class Device(BaseDevice):
         return self.do_with_device_config(gui_xlbook, self.do_create_mg_list)
 
     def create_statistic(self, gui_xlbook):
-        return False
+        return self.do_with_device_config(gui_xlbook, self.do_create_statistic)
 
     @staticmethod
     def do_with_device_config(gui_xlbook, func):
@@ -388,3 +388,77 @@ class Device(BaseDevice):
 
                 row += 1
             wx.CallAfter(gui_xlbook.AutoSizeColumns)
+
+    @staticmethod
+    def do_create_statistic(gui_xlbook, sheets):
+        statistic = dict()
+        statistic['Gesamt'] = dict()
+        # statistic[ Zentrale ][ Ring ][ Meldertyp ]
+        lines = 1
+        for node in sheets:
+            lines += 2
+            statistic[node] = [dict()]
+            for element in sheets[node][0]:
+                try:
+                    statistic['Gesamt'][element[TYP]] += 1
+                except KeyError:
+                    statistic['Gesamt'][element[TYP]] = 1
+                    lines += 1
+
+                try:
+                    statistic[node][0][element[TYP]] += 1
+                except KeyError:
+                    statistic[node][0][element[TYP]] = 1
+                    lines += 1
+
+                try:
+                    loop = statistic[node][int(element[LOOP])]
+                    try:
+                        loop[element[TYP]] += 1
+                    except KeyError:
+                        loop[element[TYP]] = 1
+                        lines += 1
+                except IndexError:
+                    statistic[node].append({element[TYP]: 1})
+                    lines += 1
+
+        def make_bold(nrow, ncol):
+            fnt = gui_xlbook.GetCellFont(nrow, ncol)
+            if fnt.GetWeight() != wx.FONTWEIGHT_BOLD:
+                fnt.SetWeight(wx.FONTWEIGHT_BOLD)
+            else:
+                fnt.SetWeight(wx.FONTWEIGHT_NORMAL)
+            gui_xlbook.SetCellFont(nrow, ncol, fnt)
+
+        gui_xlbook.add_sheet(
+            label='Statistik',
+            nrows=lines + 10,
+            ncols=10
+        )
+
+        row = 0
+        gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetCellValueAs(row, 0, 'Gesamt Anlage')
+        make_bold(row, 0)
+        elements = sorted(statistic['Gesamt'], key=locale.strxfrm)
+        for item in elements:
+            row += 1
+            gui_xlbook.SetCellValueAs(row, 1, item)
+            gui_xlbook.SetCellValueAs(row, 2, statistic["Gesamt"][item])
+            gui_xlbook.SetCellAlignment(row, 2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        statistic.pop('Gesamt')
+        nodes = sorted(statistic, key=locale.strxfrm)
+
+        for node in nodes:
+            row += 2
+            gui_xlbook.SetCellValueAs(row, 0, node)
+            make_bold(row, 0)
+            for loop in range(len(statistic[node])):
+                row += 1
+                gui_xlbook.SetCellValueAs(row, 1, 'Gesamt Zentrale' if loop == 0 else f'\tRing {loop}')
+                elements = sorted(statistic[node][loop], key=locale.strxfrm)
+                for item in elements:
+                    row += 1
+                    gui_xlbook.SetCellValueAs(row, 2, item)
+                    gui_xlbook.SetCellValueAs(row, 3, statistic[node][loop][item])
+        wx.CallAfter(gui_xlbook.AutoSizeColumns)

@@ -92,6 +92,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
+        self.Bind(wx.EVT_MENU, self.on_device_menu, id=ids.ID_NEW_SHEET_DEVICE, id2=ids.ID_STATISTIC)
         self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
@@ -128,6 +129,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             wxid=ids.DLG_TEST
         )
         dlg.ShowModal()
+
+    def on_device_menu(self, event):
+        event.Skip()
+        wx.CallAfter(self.mcp.on_new_sheet_popup, event.GetId())
 
     @logger.log_it
     def on_new_sheet_dropdown(self, event):
