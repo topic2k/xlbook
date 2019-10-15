@@ -4,7 +4,7 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import locale
 import os
 import re
 
@@ -24,6 +24,8 @@ control_char_re = re.compile('[%s]' % re.escape(ctrl_chars))
 
 
 class BaseDevice:
+    long_name = 'Base Device (unknown device)'
+    short_name = 'BaseDevice'
     columns = None
     events = None
     codepage = 'cp850'
@@ -38,6 +40,8 @@ class BaseDevice:
         self.serial_queue = serial_queue
         self.raw_queue = raw_queue
 
+    def __str__(self):
+        return self.long_name
     @staticmethod
     def get_device_menu():
         return None
@@ -56,10 +60,14 @@ class BaseDevice:
         return self.columns
 
     def get_list_of_events(self):
-        return [self.events[evt][0] for evt in self.events]
+        return sorted([self.events[evt][0] for evt in self.events], key=locale.strxfrm)
 
     def get_column_for_event_filter(self) -> int:
         return self.column_for_event_filter
+
+    def get_options_panel(self, parent, config):
+        pnl = OptionsPanel(parent, config)
+        return pnl
 
     def decode_text(self, text):
         try:
@@ -191,6 +199,7 @@ class BaseDevice:
 
     def create_statistic(selfself, gui_xlbook):
         return False
+
 
 class CommonBase:
     @logger.log_it

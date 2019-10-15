@@ -47,6 +47,10 @@ class Device(BaseDevice):
     def get_module_name():
         return __package__
 
+    def get_options_panel(self, parent, config):
+        pnl = OptionsPanel(parent, config)
+        return pnl
+
     @staticmethod
     def get_device_menu():
         mnu = wx.Menu()
@@ -462,3 +466,21 @@ class Device(BaseDevice):
                     gui_xlbook.SetCellValueAs(row, 2, item)
                     gui_xlbook.SetCellValueAs(row, 3, statistic[node][loop][item])
         wx.CallAfter(gui_xlbook.AutoSizeColumns)
+
+
+class OptionsPanel(wx.Panel):
+    def __init__(self, parent, config):
+        super().__init__(parent)
+
+        self.chk = wx.CheckBox(
+            parent=self,
+            label='Daten von Ausdruck benutzen, um Tabelle zu '
+                  'erstellen/ergänzen'
+        )
+        self.chk.SetValue(config.get('extract_from_printout', False))
+        szr = wx.BoxSizer(wx.HORIZONTAL)
+        szr.Add(self.chk, 0, wx.ALL, 15)
+        self.SetSizer(szr)
+
+    def get_config(self):
+        return dict(extract_from_printout=self.chk.IsChecked())

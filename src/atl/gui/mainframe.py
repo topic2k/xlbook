@@ -218,12 +218,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     @logger.log_it
     def on_config(self, event):
+        self.mcp.save_eventfilter()
         event.Skip()
         if self.config_dlg:
             self.config_dlg.Show()
             wx.CallAfter(self.config_dlg.SetFocus)
             return
-        self.config_dlg = ConfigDialog(self, self.config, self.devices)
+        self.config_dlg = ConfigDialog(self, self.config, self.mcp.devices)
         self.config_dlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
         self.config_dlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
         self.config_dlg.Show()
@@ -234,7 +235,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             self.config_dlg.Unbind(wx.EVT_CLOSE)
             self.config_dlg.Destroy()
             self.config_dlg = None
-            del self.config_dlg
+            # del self.config_dlg
         if event:
             event.Skip()
 
@@ -244,8 +245,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.on_config_close(event)
         self.config.save()
 
-        self.mcp.serial_proc_cmd.send(('set_config', self.config.serialcfg))
-        self.mcp.start_stop_pdf()
+        wx.Yield()
+        wx.CallAfter(self.mcp.update_gui_event_filter)
+        wx.Yield()
+        # self.mcp.update_serial_port()
+        # self.mcp.start_stop_pdf()
 
     @logger.log_it
     def on_device_selected(self, event):

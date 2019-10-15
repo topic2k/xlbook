@@ -6,6 +6,7 @@
 #
 
 import importlib
+import locale
 
 import setuptools
 import wx
@@ -51,7 +52,7 @@ class Devices(list):
 
     def get_names(self) -> list:
         """ Return a list with long descriptional names for the devices. """
-        return [d.long_name for d in self]
+        return sorted([d.long_name for d in self], key=locale.strxfrm)
 
     @logger.log_it
     def set_device(self, device: str) -> None:

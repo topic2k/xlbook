@@ -78,7 +78,8 @@ class ConfigDialog(wx.Dialog):
             parent=book,
             devices=devices,
             infotext="Nur die ausgewählten Ereignisse werden in der Liste "
-                     "auf der Seite 'Ereignis-Liste' angezeigt."
+                     "auf der Seite 'Ereignis-Liste' angezeigt.",
+            config=config
         )
         book.AddPage(
             page=self.page_loglist,
@@ -116,12 +117,13 @@ class ConfigDialog(wx.Dialog):
         self.SetSize((650, 460))
         self.CenterOnParent()
 
-    def get_filter_items(self):
-        return self.page_loglist.get_selection()
+    # def get_filter_items(self):
+    #     return self.page_loglist.get_selection()
 
     def get_config(self):
         self.page_general.get_config(self.config)
         self.page_comport.get_config(self.config)
+        self.config.event_filter = self.page_loglist.get_config()
         self.config.device_cfg = self.device_options.get_config()
 
 
@@ -152,14 +154,15 @@ class BasePage(wx.Panel):
 
 
 class ItemsPage(BasePage):
-    def __init__(self, parent, devices, infotext):
+    def __init__(self, parent, devices, infotext, config):
         super().__init__(parent)
 
         self.devices = devices
-        self.selections = {dev: devices[dev].event_filter for dev in devices}
-        self.device = str(devices.current)
 
-        devs = list(devices.keys())
+        self.selections = {str(dev): config.event_filter[str(dev)] for dev in list(devices)}
+        self.device = str(devices)
+
+        devs = devices.get_names()
 
         btn_device = wx.Choice(self, wx.ID_ANY, choices=devs)
         btn_device.SetStringSelection(self.device)
@@ -170,7 +173,7 @@ class ItemsPage(BasePage):
             ip_style=IP_SORT_CHOICES
             | IP_SORT_SELECTED
             | IP_REMOVE_FROM_CHOICES,
-            choices=self.devices[self.device].event_list,
+            choices=self.devices.get_list_of_events(),
             selections=self.selections[self.device],
             src_label='verfügbare Elemente',
             dst_label='ausgewählte Elemente',
@@ -197,6 +200,9 @@ class ItemsPage(BasePage):
         # letzte Änderungen übernehmen
         self.selections[self.device] = self.itemspicker.get_selections()
         return self.selections
+
+    def get_config(self):
+        return self.get_selection()
 
 
 class ComPortPage(BasePage):
@@ -405,10 +411,10 @@ class DeviceSpecialSettingsPage(BasePage):
 
         self.config = config
         self.devices = devices
-        self.selected_dev = devices.current
-        self.selected_str = str(self.selected_dev)
+        self.selected_dev = str(devices)
+        self.selected_str = str(devices)
 
-        devs = list(devices.keys())
+        devs = devices.get_names()
         btn_device = wx.Choice(self, wx.ID_ANY, choices=devs)
         btn_device.SetStringSelection(self.selected_str)
         btn_device.Bind(wx.EVT_CHOICE, self._on_device_changed)

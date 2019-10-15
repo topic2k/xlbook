@@ -5,7 +5,6 @@
 # All Rights Reserved.
 #
 
-import locale
 import multiprocessing
 import os
 import queue
@@ -73,10 +72,10 @@ class MCP:
                 config.user_filter_inactive
             )
         )
-        self.update_gui_event_filter()
+        # self.update_gui_event_filter()
         self.set_device(last_device)
         self.gui_user_filter.SetChecked(config.user_filter_active)
-        self.gui_device_choice_ctrl.SetItems(sorted(self.devices.get_names()))
+        self.gui_device_choice_ctrl.SetItems(self.devices.get_names())
         self.gui_device_choice_ctrl.SetStringSelection(last_device)
 
         self.update_device_choice_ctrl()
@@ -88,7 +87,6 @@ class MCP:
 
         wx.CallAfter(self.init_timer)
         wx.CallAfter(self.check_for_temp_log)
-
 
     def do_on_close(self):
         self.toplevel.Unbind(wx.EVT_IDLE)
@@ -283,10 +281,14 @@ class MCP:
             span = wx.TimeSpan().Minutes(60)
         self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
+    def save_eventfilter(self):
+        self.config.event_filter[str(self.devices)] = self.gui_event_filter.GetChecked()
+        self.config.save()
+
     @logger.log_it
     def set_device(self, device):
         if self.devices.current:
-            self.config.event_filter[str(self.devices)] = self.gui_event_filter.GetChecked()
+            self.save_eventfilter()
             idx = self.gui_menubar.FindMenu(self.devices.short_name)
             if idx != wx.NOT_FOUND:
                 self.gui_menubar.Remove(idx)
@@ -304,12 +306,14 @@ class MCP:
         # self.serial_proc_cmd.send('get_status')
 
     def update_gui_event_filter(self):
-        evt_lst = sorted(
-            self.devices.get_list_of_events(),
-            key=locale.strxfrm
-        )
-        self.gui_event_filter.SetChoices(evt_lst)
-        self.gui_event_filter.SetChecked(self.config.event_filter[str(self.devices)])
+        self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
+        wx.Yield()
+        def upd_chkd():
+            self.gui_event_filter.SetChecked(list(self.config.event_filter[str(self.devices)]))
+        wx.CallAfter(upd_chkd)
+
+    def update_serial_port(self):
+        self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
 
     @logger.log_it
     def start_stop_pdf(self):
@@ -319,7 +323,7 @@ class MCP:
         else:
             self.dailyTimer.Stop()
 
-        mn = self.GetMenuBar().FindItemById(ids.ID_MN_PDF)
+        mn = self.toplevel.GetMenuBar().FindItemById(ids.ID_MN_PDF)
         mn.Check(self.config.create_pdf or cli_args.create_pdf)
 
         tool = self.tb_tools.FindTool(ids.ID_PDF)
