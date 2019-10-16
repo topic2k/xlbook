@@ -40,8 +40,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         )
         self.SetIcon(wx.Icon(get_logo()))
 
-        self.config_dlg = None
         self.config = Config()
+        self.config.load()
 
         self.aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
@@ -218,44 +218,21 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     @logger.log_it
     def on_config(self, event):
-        self.mcp.save_eventfilter()
         event.Skip()
-        if self.config_dlg:
-            self.config_dlg.Show()
-            wx.CallAfter(self.config_dlg.SetFocus)
-            return
-        self.config_dlg = ConfigDialog(self, self.config, self.mcp.devices)
-        self.config_dlg.Bind(wx.EVT_BUTTON, self.on_config_close, id=wx.ID_CANCEL)
-        self.config_dlg.Bind(wx.EVT_BUTTON, self.on_config_ok, id=wx.ID_OK)
-        self.config_dlg.Show()
+        self.mcp.save_eventfilter()
+        config_dlg = ConfigDialog(self, self.config, self.mcp.devices)
+        # TODO: serielle Verbindung trennen
+        if config_dlg.ShowModal() == wx.ID_OK:
+            config_dlg.get_config()
+            self.config.save()
+            # self.mcp.update_serial_port()
+            # self.mcp.start_stop_pdf()
+            wx.CallAfter(self.mcp.update_gui_event_filter)
+        config_dlg.Destroy()
 
-    @logger.log_it
-    def on_config_close(self, event=None):
-        if self.config_dlg:
-            self.config_dlg.Unbind(wx.EVT_CLOSE)
-            self.config_dlg.Destroy()
-            self.config_dlg = None
-            # del self.config_dlg
-        if event:
-            event.Skip()
-
-    @logger.log_it
-    def on_config_ok(self, event):
-        self.config_dlg.get_config()
-        self.on_config_close(event)
-        self.config.save()
-
-        wx.Yield()
-        wx.CallAfter(self.mcp.update_gui_event_filter)
-        wx.Yield()
-        # self.mcp.update_serial_port()
-        # self.mcp.start_stop_pdf()
-
-    @logger.log_it
     def on_device_selected(self, event):
         self.mcp.set_device(event.GetString())
 
-    @logger.log_it
     def on_toggle_pane(self, event):
         wxid = event.GetId()
         status = event.IsChecked()

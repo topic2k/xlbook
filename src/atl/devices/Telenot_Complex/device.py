@@ -12,7 +12,7 @@ from ..base import BaseDevice
 
 
 class Device(BaseDevice):
-    long_name = "Telenot Complex 200(H)/400(H)"
+    long_name = "Telenot Complex 200(H)-400(H)"
     short_name = "Complex"
     columns = COLUMNS
     events = DEVICE_EVENTS

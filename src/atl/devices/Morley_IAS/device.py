@@ -4,11 +4,13 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+from collections import Counter
 
 import wx
 from wx.lib.agw import aui
 
 from . import COLUMNS, DEVICE_EVENTS
+from .db_reader import MorleyDXcConfig
 from ..base import BaseDevice
 from ... import ids
 from ...images import get_bitmap
@@ -20,6 +22,7 @@ class Device(BaseDevice):
     columns = COLUMNS
     events = DEVICE_EVENTS
     column_for_event_filter = 4
+    codepage = "iso-8859-1"
 
     @staticmethod
     def get_module_name():
@@ -41,7 +44,7 @@ class Device(BaseDevice):
             kind=wx.ITEM_NORMAL
         )
         mnu.Append(
-            id=ids.ID_MG_STATISTIC,
+            id=ids.ID_STATISTIC,
             helpString='Statistik aus Anlagenprogrammierung erstellen',
             item='Statistik aus Anlagenprogrammierung erstellen',
             kind=wx.ITEM_NORMAL
@@ -68,7 +71,7 @@ class Device(BaseDevice):
                 kind=aui.ITEM_NORMAL
             ),
             tb.AddSimpleTool(
-                tool_id=ids.ID_MG_STATISTIC,
+                tool_id=ids.ID_STATISTIC,
                 label='Statistik aus Anlagenprogrammierung erstellen',
                 bitmap=bmp,
                 short_help_string='Statistik aus Anlagenprogrammierung erstellen',
@@ -86,3 +89,229 @@ class Device(BaseDevice):
         if 'Uhrzeit' in item:
             item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
         return item
+
+    def create_servicefile(self, gui_xlbook):
+        return self.do_with_device_config(gui_xlbook, self.do_create_servicefile)
+
+    def create_mg_list(self, gui_xlbook):
+        return self.do_with_device_config(gui_xlbook, self.do_create_mg_list)
+
+    def create_statistic(self, gui_xlbook):
+        return self.do_with_device_config(gui_xlbook, self.do_create_statistic)
+
+    @staticmethod
+    def do_with_device_config(gui_xlbook, func):
+        wildcard = "Morley Konfiguration (*.cpo)|*.cpo"
+        dlg = wx.FileDialog(
+            None,
+            message="Morley-Konfigurationsdatei auswählen...",
+            wildcard=wildcard,
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
+        )
+        if dlg.ShowModal() != wx.ID_OK:
+            return False
+        cpo_file = dlg.GetPath()
+        dlg.Destroy()
+
+        device_config = MorleyDXcConfig(cpo_file)
+        if not device_config.is_valid():
+            return False
+        func(gui_xlbook, device_config)
+        return True
+
+    @staticmethod
+    def do_create_servicefile(gui_xlbook, device_config):
+        label = ''
+        if device_config.projekt:
+            label += device_config.projekt
+        if device_config.objekt:
+            if label:
+                label += ', '
+            label += device_config.objekt
+        if device_config.ort:
+            if label:
+                label += ', '
+            label += device_config.ort
+
+        gui_xlbook.add_sheet(
+            label=label,
+            nrows=len(device_config),
+            ncols=11
+        )
+        year = wx.DateTime().GetCurrentYear()
+        gui_xlbook.SetCellValueAs(0, 0, 'MG')
+        gui_xlbook.SetCellValueAs(0, 1, 'Adresse')
+        gui_xlbook.SetCellValueAs(0, 2, 'Typ')
+        gui_xlbook.SetCellValueAs(0, 3, 'Meldertext')
+        gui_xlbook.SetCellValueAs(0, 4, 'Gruppentext')
+        gui_xlbook.SetCellValueAs(0, 5, f'1.Q {year}')
+        gui_xlbook.SetCellValueAs(0, 6, f'2.Q {year}')
+        gui_xlbook.SetCellValueAs(0, 7, f'3.Q {year}')
+        gui_xlbook.SetCellValueAs(0, 8, f'4.Q {year}')
+        gui_xlbook.SetCellValueAs(0, 9, 'Bemerkung')
+        gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(2, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(3, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(4, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(6, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(7, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(8, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        items = device_config.get_device_list()
+
+        row = 0
+        for item in items:
+            row += 1
+            cat = item['cat']
+            dvc_type = item['type']
+            d = device_config.DEVICE_TYPES[cat]
+            dev_type = d[dvc_type]
+
+            gui_xlbook.SetCellValueAs(row, 0, item['group'])
+            gui_xlbook.SetCellValueAs(row, 1, item['ref'])
+            gui_xlbook.SetCellValueAs(row, 2, dev_type[0])
+            gui_xlbook.SetCellValueAs(row, 3, item['label'])
+            gui_xlbook.SetCellValueAs(
+                row, 4, device_config.gruppentexte[item['group']]
+            )
+            if item.get('action'):
+                gui_xlbook.SetCellValueAs(
+                    row, 9, f"Modul-Aktion: {device_config.INPUT_ACTION[item['action']]}"
+                )
+        wx.CallAfter(gui_xlbook.AutoSizeColumns)
+        return True
+
+    @staticmethod
+    def do_create_mg_list(gui_xlbook, device_config):
+        groups = {}
+        for dvc in device_config.devices:
+            typ = device_config.DEVICE_TYPES[dvc['cat']][dvc['type']][1]
+            for inp in dvc['inputs']:
+                mg = inp.get('group', 0)
+                try:
+                    groups[mg].append(typ)
+                except KeyError:
+                    groups[mg] = [typ]
+            for out in dvc['outputs']:
+                mg = out.get('group', 0)
+                try:
+                    groups[mg].append(typ)
+                except KeyError:
+                    groups[mg] = [typ]
+
+        title = 'Meldergruppen'
+        if device_config.objekt:
+            title += ' - ' + device_config.objekt
+        if device_config.ort:
+            title += ' - ' + device_config.ort
+        gui_xlbook.add_sheet(
+            label=title,
+            nrows=len(groups) + 2,
+            ncols=9
+        )
+        gui_xlbook.SetCellValueAs(0, 0, u'MG')
+        gui_xlbook.SetCellValueAs(0, 1, u'Anzahl Gesamt')
+        gui_xlbook.SetCellValueAs(0, 2, u'DKM')
+        gui_xlbook.SetCellValueAs(0, 3, u'ORM')
+        gui_xlbook.SetCellValueAs(0, 4, u'Thermo')
+        gui_xlbook.SetCellValueAs(0, 5, u'Multi')
+        gui_xlbook.SetCellValueAs(0, 6, u'Akustik')
+        gui_xlbook.SetCellValueAs(0, 7, u'Andere')
+        gui_xlbook.SetCellValueAs(0, 8, u'Gruppentext')
+        gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(6, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(7, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(8, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+        dkm = {'DKM'}
+        opt = {'OPT', 'ION', 'LPX', 'LPR', 'FLT'}
+        thermo = {'TH', 'TFIX58', 'TDIFF', 'TFIX78'}
+        multi = {'MLT', 'SM2', 'SM3', 'SM4', 'SMT2', 'SMT3', 'SMT4'}
+        ak = {'AK'}
+        other = dkm | opt | thermo | multi | ak
+
+        def count(the_set, the_list):
+            cnt = 0
+            for x in the_set:
+                cnt += the_list.count(x)
+            return cnt
+
+        dc = wx.MemoryDC()
+        row = 0
+        for grp, item in groups.items():
+            row += 1
+            gui_xlbook.SetCellValueAs(row, 0, grp)
+
+            cnt_set = dkm.intersection(item)
+            cnt_dkm = count(cnt_set, item)
+            cnt_set = opt.intersection(item)
+            cnt_opt = count(cnt_set, item)
+            cnt_set = thermo.intersection(item)
+            cnt_thermo = count(cnt_set, item)
+            cnt_set = multi.intersection(item)
+            cnt_multi = count(cnt_set, item)
+            cnt_set = ak.intersection(item)
+            cnt_ak = count(cnt_set, item)
+            cnt_set = set(item) - other
+            cnt_other = count(cnt_set, item)
+            cnt_all = (
+                cnt_dkm
+                + cnt_opt
+                + cnt_thermo
+                + cnt_multi
+                + cnt_ak
+                + cnt_other
+            )
+
+            if cnt_all:
+                gui_xlbook.SetCellValueAs(row, 1, cnt_all)
+            if cnt_dkm:
+                gui_xlbook.SetCellValueAs(row, 2, cnt_dkm)
+            if cnt_opt:
+                gui_xlbook.SetCellValueAs(row, 3, cnt_opt)
+            if cnt_thermo:
+                gui_xlbook.SetCellValueAs(row, 4, cnt_thermo)
+            if cnt_multi:
+                gui_xlbook.SetCellValueAs(row, 5, cnt_multi)
+            if cnt_ak:
+                gui_xlbook.SetCellValueAs(row, 6, cnt_ak)
+            if cnt_set:
+                txt = ''
+                for i in cnt_set:
+                    txt += u'{} {}\n'.format(item.count(i), i)
+                gui_xlbook.SetCellValueAs(row, 7, txt.strip())
+                _, h, _ = dc.GetMultiLineTextExtent(txt.strip())
+                gui_xlbook.SetRowSize(row, h + 2)
+            gui_xlbook.SetCellValueAs(row, 8, device_config.gruppentexte[grp])
+        wx.CallAfter(gui_xlbook.AutoSizeColumns)
+        return True
+
+    @staticmethod
+    def do_create_statistic(gui_xlbook, device_config):
+        statistic = Counter()
+        for dvc in device_config.devices:
+            typ = device_config.DEVICE_TYPES[dvc['cat']][dvc['type']][1]
+            statistic[typ] += 1
+
+        title = 'Statistik'
+        if device_config.objekt:
+            title += ' - ' + device_config.objekt
+        if device_config.ort:
+            title += ' - ' + device_config.ort
+        gui_xlbook.add_sheet(
+            label=title,
+            nrows=len(statistic) + 10,
+            ncols=10
+        )
+
+        row = 0
+        for typ in statistic:
+            row += 1
+            gui_xlbook.SetCellValueAs(row, 0, typ)
+            gui_xlbook.SetCellValueAs(row, 1, statistic[typ])
+        return True

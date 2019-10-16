@@ -72,7 +72,7 @@ class MCP:
                 config.user_filter_inactive
             )
         )
-        # self.update_gui_event_filter()
+        self.update_gui_event_filter()
         self.set_device(last_device)
         self.gui_user_filter.SetChecked(config.user_filter_active)
         self.gui_device_choice_ctrl.SetItems(self.devices.get_names())
@@ -91,7 +91,6 @@ class MCP:
     def do_on_close(self):
         self.toplevel.Unbind(wx.EVT_IDLE)
         self.toplevel.DeletePendingEvents()
-        self.toplevel.on_config_close()
 
         if hasattr(self, 'pdfsaver'):
             self.pdfsaver.stop()  # make sure every received logs are saved
@@ -116,7 +115,7 @@ class MCP:
         self.serial_queue.close()
         self.serial_queue.join_thread()
 
-        self.config.event_filter[str(self.devices)] = self.gui_event_filter.GetChecked()
+        self.save_eventfilter()
         self.config.user_filter_active = self.gui_user_filter.GetChecked()
         self.config.user_filter_inactive = list(
             set(self.gui_user_filter.GetChoices()).difference(
@@ -283,7 +282,6 @@ class MCP:
 
     def save_eventfilter(self):
         self.config.event_filter[str(self.devices)] = self.gui_event_filter.GetChecked()
-        self.config.save()
 
     @logger.log_it
     def set_device(self, device):
@@ -295,7 +293,6 @@ class MCP:
 
         self.devices.set_device(device)
         self.config.last_device = device
-        self.config.save()
         mnu = self.devices.get_device_menu()
         if mnu:
             self.gui_menubar.Insert(3, mnu, self.devices.short_name)
@@ -307,10 +304,7 @@ class MCP:
 
     def update_gui_event_filter(self):
         self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
-        wx.Yield()
-        def upd_chkd():
-            self.gui_event_filter.SetChecked(list(self.config.event_filter[str(self.devices)]))
-        wx.CallAfter(upd_chkd)
+        self.gui_event_filter.SetChecked(list(self.config.event_filter[str(self.devices)]))
 
     def update_serial_port(self):
         self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
@@ -356,7 +350,9 @@ class MCP:
             self.gui_xlbook.create()
             self.config.last_servicefile = ''
             self.config.save()
+        self.gui_xlbook.Freeze()
         done = func(self.gui_xlbook)
+        self.gui_xlbook.Thaw()
         if new and not done:
             self.gui_xlbook.close()
         self.gui_xlbook.Refresh()

@@ -20,7 +20,6 @@ from ...utils import get_data_dir
 
 class Device(DeviceBase):
     def post_init(self, cmd_pipe, event_queue):
-        self.options_panel = OptionsPanel
 
         # Daten die aus dem Ereignisspeicher ausgelesen werden können
         # TODO: default Zuordnungen

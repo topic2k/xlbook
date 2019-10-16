@@ -344,7 +344,8 @@ class SerialConfig(wx.Panel):
         if self.serialcfg['port'] in ports:
             self.pg_port.SetValueFromString(self.serialcfg['port'])
         else:
-            self.pg_port.SetChoiceSelection(0)
+            if ports:
+                self.pg_port.SetChoiceSelection(0)
         self.__set_property(
             self.pg_baud,
             serial.Serial.BAUDRATES,

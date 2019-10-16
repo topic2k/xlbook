@@ -9,10 +9,10 @@
 # Version   Subversion
 #    3         12
 
+
 import codecs
 
 
-# noinspection DuplicatedCode
 class MorleyDXcConfig:
 
     projekt = ''
@@ -23,72 +23,76 @@ class MorleyDXcConfig:
     gruppentexte = None
 
     # device_types = {loopdevices['cat']: loopdevices['type']: Description}
-    device_types = {
+    DEVICE_TYPES = {
         0: {
-            1: (u"Allgemein Thermomelder", 'TH'),
-            2: (u"Allgemein Optischer Rauchmelder", 'OPT'),
-            3: (u"Allgemein Ionisationsmelder", 'ION'),
+            1: ("Allgemein Thermomelder", 'TH'),
+            2: ("Allgemein Optischer Rauchmelder", 'OPT'),
+            3: ("Allgemein Ionisationsmelder", 'ION'),
         },
         1: {
-            4: (u"Allgemein Überwachungsmodul/Handfeuermelder", 'DKM'),
-            5: (u"Allgemein AUX-Modul", 'AUX'),
-            6: (u"Allgemein Überwachungsmodul", 'UBW'),
-            7: (u"Allgemein Alarmgeber", 'AK'),
+            4: ("Allgemein Überwachungsmodul/Handfeuermelder", 'DKM'),
+            5: ("Allgemein AUX-Modul", 'AUX'),
+            6: ("Allgemein Überwachungsmodul", 'UBW'),
+            7: ("Allgemein Alarmgeber", 'AK'),
         },
         2: {
-            8: (u"Allgemein Relaismodul", 'REL'),
-            9: (u"Allgemein Steuermodul", 'CTL'),
-            10: (u"Allgemein Grenzwertmeldermodul", 'ZONE'),
-            11: (u"Allgemein Mehrfachsensormelder", 'MLT'),
+            8: ("Allgemein Relaismodul", 'REL'),
+            9: ("Allgemein Steuermodul", 'CTL'),
+            10: ("Allgemein Grenzwertmeldermodul", 'ZONE'),
+            11: ("Allgemein Mehrfachsensormelder", 'MLT'),
         },
         4: {
-            17: (u"Allgemein Lasermelder", 'LPX'),
-            18: (u"Allgemein E/A-Einheit", 'IO'),
+            17: ("Allgemein Lasermelder", 'LPX'),
+            18: ("Allgemein E/A-Einheit", 'IO'),
         },
         8: {
-            1: (u"Allgemein S200 Thermomelder", 'TH'),
-            2: (u"Allgemein S200A optischer Rauchmelder", 'OPT'),
+            1: ("Allgemein S200 Thermomelder", 'TH'),
+            2: ("Allgemein S200A optischer Rauchmelder", 'OPT'),
         },
         9: {
-            4: (u"Allgemein S200A Überwachungsmodul/Handfeuermelder", 'DKM'),
-            7: (u"Allgemein S200A Alarmgeber", 'AK'),
+            4: ("Allgemein S200A Überwachungsmodul/Handfeuermelder", 'DKM'),
+            7: ("Allgemein S200A Alarmgeber", 'AK'),
         },
         10: {
-            8: (u"Allgemein S200A Relaismodul", 'REL'),
-            9: (u"Allgemein S200A Steuermodul", 'CTL'),
-            10: (u"Allgemein S200A Grenzwertmeldermodul", 'ZONE'),
-            11: (u"Allgemein S200A Mehrfachsensor", 'MLT'),
+            8: ("Allgemein S200A Relaismodul", 'REL'),
+            9: ("Allgemein S200A Steuermodul", 'CTL'),
+            10: ("Allgemein S200A Grenzwertmeldermodul", 'ZONE'),
+            11: ("Allgemein S200A Mehrfachsensor", 'MLT'),
         },
-        17: {7: (u"Allgemein AP-Alarmgeber", 'AK')},
-        21: {22: (u"Allgemein FAAST LT Channel", 'FLT')}
+        17: {
+            7: ("Allgemein AP-Alarmgeber", 'AK'),
+        },
+        21: {
+            22: ("Allgemein FAAST LT Channel", 'FLT'),
+        }
     }
 
     # Input Action types:
     INPUT_ACTION = {
-        0: u"<keine Aktion>",
-        2: u"<UNKNOWN>",
-        3: u"Alarm",
-        4: u"Bombenalarm",
-        6: u"Störung",
-        8: u"Sicherheit",
-        10: u"Technischer Alarm",
-        11: u"Technischer Alarm",
-        12: u"Akustik Ab",
-        14: u"Rücksetzen",
-        16: u"Evakuieren",
-        18: u"Transparent",
-        20: u"Ebene 2 Zugriff",
-        22: u"Klassenwechsel",
-        24: u"Erkennungsmodus",
-        26: u"Störung externes Netzteil",
-        28: u"Zelle 1 abschalten",
-        30: u"Zelle 2 abschalten",
-        32: u"Alles gelöscht",
-        34: u"Systemtest",
-        36: u"Störung FAT/FBF",
-        38: u"ÜE ab",
-        40: u"Alle Relais abschalten",
-        44: u"IDS_FIRE_TX_FAULT",
+        0: "<keine Aktion>",
+        2: "<UNKNOWN>",
+        3: "Alarm",
+        4: "Bombenalarm",
+        6: "Störung",
+        8: "Sicherheit",
+        10: "Technischer Alarm",
+        11: "Technischer Alarm",
+        12: "Akustik Ab",
+        14: "Rücksetzen",
+        16: "Evakuieren",
+        18: "Transparent",
+        20: "Ebene 2 Zugriff",
+        22: "Klassenwechsel",
+        24: "Erkennungsmodus",
+        26: "Störung externes Netzteil",
+        28: "Zelle 1 abschalten",
+        30: "Zelle 2 abschalten",
+        32: "Alles gelöscht",
+        34: "Systemtest",
+        36: "Störung FAT/FBF",
+        38: "ÜE ab",
+        40: "Alle Relais abschalten",
+        44: "IDS_FIRE_TX_FAULT",
     }
 
     # Output Flags:
@@ -98,7 +102,6 @@ class MorleyDXcConfig:
     OUTPUT_FLAG_PULS = 8
     OUTPUT_FLAG_UBW = 16
 
-    # noinspection PyUnusedLocal
     def __init__(self, cpo_file):
         try:
             with codecs.open(cpo_file, encoding='iso-8859-1') as self.fh:
@@ -237,13 +240,7 @@ class MorleyDXcConfig:
                 di2=ord(fh.read(1)),
                 more=fh.read(1),
             )
-            if elem['more']:
-                c = elem['more']
-                lbl = ''
-                while ord(c) != 0:
-                    lbl += c
-                    c = fh.read(1)
-                elem.update({'label': lbl.strip()})
+            self._read_label(elem, fh)
             return elem
 
         for i in range(16):
@@ -255,6 +252,15 @@ class MorleyDXcConfig:
                 item = read_inp()
                 dev['inputs'].append(item)
         fh.read(2)
+
+    def _read_label(self, elem, fh):
+        if elem['more']:
+            c = elem['more']
+            lbl = ''
+            while ord(c) != 0:
+                lbl += c
+                c = fh.read(1)
+            elem.update({'label': lbl.strip()})
 
     def read_outputs(self):
         fh = self.fh
@@ -276,13 +282,7 @@ class MorleyDXcConfig:
                 ref=ord(fh.read(1)),
                 more=fh.read(1),
             )
-            if elem['more']:
-                c = elem['more']
-                lbl = ''
-                while ord(c) != 0:
-                    lbl += c
-                    c = fh.read(1)
-                elem.update({'label': lbl.strip()})
+            self._read_label(elem, fh)
             return elem
 
         for i in range(9):

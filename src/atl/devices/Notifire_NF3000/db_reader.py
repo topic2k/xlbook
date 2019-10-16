@@ -44,8 +44,36 @@ NETWORK_TYPES = {
 
 
 # noinspection SqlNoDataSourceInspection
-class NF3000:
+class NF3000Config:
+    def _check_driver(self):
+        drv = [x for x in pyodbc.drivers() if x.startswith('Microsoft Access Driver')]
+        if drv:
+            return True
+        dlg = wx.MessageDialog(
+            parent=None,
+            message='Um Daten aus der Anlagenprogrammierung auslesen zu können,'
+            'wird ein Microsoft Access Treiber benötigt. Dieser ist frei verfügbar:'
+            '\nhttps://www.microsoft.com/de-DE/download/details.aspx?id=13255'
+            # '\nfür 32-Bit-Betriebssystem: '
+            # 'https://download.microsoft.com/download/0/6/A/06AD225D-42E3-4A58-A35C-71CCF694C9C6/AccessDatabaseEngine.exe'
+            # '\nfür 64-Bit-Betriebssystem: '
+            # 'https://download.microsoft.com/download/0/6/A/06AD225D-42E3-4A58-A35C-71CCF694C9C6/AccessDatabaseEngine_X64.exe'
+            ,
+            caption='Hinweis',
+            style=wx.OK | wx.CANCEL,
+        )
+        dlg.SetOKLabel('Downloadseite')
+        rc = dlg.ShowModal()
+        if rc == wx.ID_OK:
+            import webbrowser
+            webbrowser.open('https://www.microsoft.com/de-DE/download/details.aspx?id=13255')
+        dlg.Destroy()
+        return False
+
     def get_elements(self, database):
+        if not self._check_driver():
+            return
+
         # connect to the database
         conn_str = 'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};' \
                    f'DBQ={database};'

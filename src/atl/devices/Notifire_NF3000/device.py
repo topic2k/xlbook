@@ -18,7 +18,7 @@ from ...gui.xlgrid import XlEmNotFound, XlMgNotFound
 from ... import __app__
 from ...utils import get_data_dir
 from ...images import get_bitmap
-from .db_reader import NF3000
+from .db_reader import NF3000Config
 
 # dt = wx.DateTime()
 # self.monthnames = [dt.GetMonthName(i, dt.Name_Abbr) for i in range(12)]
@@ -188,7 +188,7 @@ class Device(BaseDevice):
         sb.PopStatusText()
 
     def create_servicefile(self, gui_xlbook):
-        return self.do_with_device_config(gui_xlbook, self.do_fill_servicefile_from_db)
+        return self.do_with_device_config(gui_xlbook, self.do_create_servicefile)
 
     def create_mg_list(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_mg_list)
@@ -206,17 +206,12 @@ class Device(BaseDevice):
             style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
         )
         if dlg.ShowModal() != wx.ID_OK:
-            if gui_xlbook.IsFrozen():
-                gui_xlbook.Thaw()
             return False
         database = dlg.GetPath()
         dlg.Destroy()
 
-        gui_xlbook.Freeze()
-        sheets = NF3000().get_elements(database)
+        sheets = NF3000Config().get_elements(database)
         if not sheets or sheets == wx.ID_CANCEL:
-            if gui_xlbook.IsFrozen():
-                gui_xlbook.Thaw()
             return False
         elif sheets == wx.NOT_FOUND:
             dlg = wx.MessageDialog(
@@ -227,16 +222,12 @@ class Device(BaseDevice):
                 style=wx.OK | wx.ICON_EXCLAMATION
             )
             dlg.ShowModal()
-            if gui_xlbook.IsFrozen():
-                gui_xlbook.Thaw()
             return False
         func(gui_xlbook, sheets)
-        if gui_xlbook.IsFrozen():
-            gui_xlbook.Thaw()
         return True
 
     @staticmethod
-    def do_fill_servicefile_from_db(gui_xlbook, sheets):
+    def do_create_servicefile(gui_xlbook, sheets):
         for label in sheets:
             sheet = sheets[label]
             gui_xlbook.add_sheet(label, len(sheet[0]) + 1, 15)
