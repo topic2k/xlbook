@@ -9,6 +9,7 @@ import xlrd.formatting
 import xlrd.xldate
 import xlwt
 
+from .utils import DropTarget
 from .cell import XLGridCellAttr
 from .defs import *
 from .gridmisc import XLDateEditor, XLNumberEditor
@@ -45,6 +46,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     | wx.lib.agw.aui.AUI_NB_ORDER_BY_ACCESS
             )
         )
+        self.SetDropTarget(DropTarget(target=self))
 
         logger.info("XLBook init")
         self.parent = parent
@@ -152,6 +154,10 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.Unbind(EVT_XLGRID_COL_DELETED)
         self.Unbind(EVT_XLGRID_COL_INSERTED)
         self.Unbind(EVT_XLGRID_COL_APPENDED)
+
+    def on_drop_files(self, filenames):
+        for fname in filenames:
+            self.open(fname)
 
     def close(self):
         self._unbind_change()
@@ -414,7 +420,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         if rowinfo:
             if rowinfo.has_default_xf_index:
-                xf = sheet.book__getattr__.xf_list[rowinfo.xf_index]
+                xf = sheet.book.xf_list[rowinfo.xf_index]
             else:
                 xf = inner(sheet, colinfo)
         else:

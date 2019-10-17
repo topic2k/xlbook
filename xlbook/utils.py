@@ -210,3 +210,26 @@ def xf_fontweight_to_wx_fontweight(weight):
 
 def test_xf_fontweight_to_wx_fontweight():
     assert xf_fontweight_to_wx_fontweight(650) == 2
+
+
+class DropTarget(wx.FileDropTarget):
+    def __init__(self, target):
+        super().__init__()
+        self.target = target
+
+    def OnDropFiles(self, x, y, filenames):
+        # --- Workaround for (possible) DoubleCmd bug
+        # doubleCmd doesn't put the filenames in a list, instead a str in format
+        # /home/user/filename-1.txt\nfile:///home/user/filename-2.txt\nfile:///home/user/filename-3.txt
+        if len(filenames) == 1 and '\n' in filenames[0]:
+            filenames = filenames[0].split('\n')
+            for idx in range(len(filenames)):
+                if filenames[idx].startswith('file://'):
+                    filenames[idx] = filenames[idx][7:]
+        # ------
+
+        wx.CallAfter(
+            self.target.on_drop_files,
+            filenames
+        )
+        return True
