@@ -62,10 +62,7 @@ class Parser(ParserBase):
             self.evententry["Event"] = DEVICE_EVENTS[
                 self.evententry['Event']][0]
         except KeyError:
-            self.post_msg += u'Unbekanntes Ereignis: %s (%s)\n' % (
-                repr(self.evententry["Event"]),
-                repr(self.evententry)
-            )
+            self.post_msg += u'Unbekanntes Ereignis: %s\n' % repr(eventstring)
         else:
             self.post_event()
         if self.post_msg != '':
@@ -73,6 +70,9 @@ class Parser(ParserBase):
 
     def element_state(self, eventstring):
         mtch = PATTERN['ElementState'].match(eventstring)
+        if not mtch:
+            self.post_msg += u'Unbekanntes Ereignis: %s\n' % repr(eventstring)
+            return
         evt = self.evententry = mtch.groupdict()
         if evt['addinfo'] in ('1', '129'):
             evt['Event'] += ' Ende'
@@ -93,6 +93,9 @@ class Parser(ParserBase):
 
     def command(self, eventstring):
         mtch = PATTERN['Command'].match(eventstring)
+        if not mtch:
+            self.post_msg += u'Unbekanntes Ereignis: %s\n' % repr(eventstring)
+            return
         evt = self.evententry = mtch.groupdict()
         evt['Event'] += evt['type']
         if evt['rangeinfo'] == '0':
@@ -105,6 +108,9 @@ class Parser(ParserBase):
 
     def internal_state(self, eventstring):
         mtch = PATTERN['InternalState'].match(eventstring)
+        if not mtch:
+            self.post_msg += u'Unbekanntes Ereignis: %s\n' % repr(eventstring)
+            return
         self.evententry = mtch.groupdict()
         self.evententry['Event'] += self.evententry['substate']
         self.evententry['substate'] = ''

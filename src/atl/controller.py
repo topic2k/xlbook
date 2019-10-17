@@ -79,7 +79,6 @@ class MCP:
         self.gui_device_choice_ctrl.SetStringSelection(last_device)
 
         self.update_device_choice_ctrl()
-        self.gui_filter.refresh_filters()
         mainframe.aui_mgr.Update()
 
         # self.pdfsaver = PdfSaver(config)
@@ -132,7 +131,7 @@ class MCP:
         self.gui_toolbar.Realize()
         self.toplevel.aui_mgr.DoFrameLayout()
         self.toplevel.aui_mgr.Update()
-        self.toplevel.aui_mgr.Update()  # a second Update() is needed
+        self.toplevel.aui_mgr.Update()  # TODO: check why a second Update() is needed
 
     @logger.log_it
     def check_for_temp_log(self):
@@ -219,14 +218,6 @@ class MCP:
         self.devices.do_cmd(cmd, *args)
 
     @logger.log_it
-    def cmd_freeze_loglist(self):
-        self.gui_loglist.Freeze()
-
-    @logger.log_it
-    def cmd_thaw_loglist(self):
-        self.gui_loglist.Thaw()
-
-    @logger.log_it
     def on_app_message(self, msg):
         self.gui_applog.append_text(msg + '\n')
 
@@ -296,7 +287,8 @@ class MCP:
         mnu = self.devices.get_device_menu()
         if mnu:
             self.gui_menubar.Insert(3, mnu, self.devices.short_name)
-        self.gui_loglist.SetColumns(self.devices.get_columns())
+        self.gui_loglist.SetObjects([])
+        self.gui_loglist.SetColumns(self.devices.get_columns(), repopulate=False)
         self.gui_filter.set_column_for_event_filter(self.devices.get_column_for_event_filter())
         self.parser_proc_cmd.send(['set_device', self.devices.get_module_name()])
         self.update_gui_event_filter()
@@ -304,7 +296,8 @@ class MCP:
 
     def update_gui_event_filter(self):
         self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
-        self.gui_event_filter.SetChecked(list(self.config.event_filter[str(self.devices)]))
+        self.gui_event_filter.SetChecked(self.config.event_filter[str(self.devices)])
+        self.gui_filter.update_filters()
 
     def update_serial_port(self):
         self.serial_proc_cmd.send(('set_config', self.config.serialcfg))

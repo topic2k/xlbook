@@ -12,6 +12,7 @@ from .. import ids
 from .. import logger
 from ..atlevents import NBPageChanged, NBPageUnchanged
 from .. import gui
+from .loglistctrl import DropTarget
 
 # TODO: make MAX_LEN configurable (respecting os max length)
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
@@ -36,6 +37,7 @@ class LogCtrl(wx.TextCtrl):
         self.parent = parent
         self.toplevel = parent.GetTopLevelParent()
         self.config = self.toplevel.config
+        self.SetDropTarget(DropTarget())
         self.Bind(wx.EVT_IDLE, self.on_idle)
         self.tb = self.toplevel.FindWindowById(id=ids.ID_TB_LOGBOOK)
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)

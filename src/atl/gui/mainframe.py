@@ -274,3 +274,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         fname = dlg.GetPath()  # fname with path
         dlg.Destroy()
         wx.CallAfter(self.mcp.do_open_logfile, fname)
+
+    def on_drop_files(self, filenames):
+        for fname in filenames:
+            self.mcp.do_open_logfile(fname)

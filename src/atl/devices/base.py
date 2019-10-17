@@ -42,6 +42,11 @@ class BaseDevice:
 
     def __str__(self):
         return self.long_name
+
+    @property
+    def active(self):
+        return self.long_name
+
     @staticmethod
     def get_device_menu():
         return None
@@ -197,7 +202,7 @@ class BaseDevice:
     def create_mg_list(self, gui_xlbook):
         return False
 
-    def create_statistic(selfself, gui_xlbook):
+    def create_statistic(self, gui_xlbook):
         return False
 
 

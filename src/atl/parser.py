@@ -17,7 +17,6 @@ class ParserProcess(multiprocessing.Process):
 
     # ----- methods for process -----
 
-    @logger.log_it
     def __init__(self, serial_queue, event_queue, mcp_cmd_pipe):
         super().__init__(name='ParserProcess')
         self.serial_queue = serial_queue
@@ -29,23 +28,18 @@ class ParserProcess(multiprocessing.Process):
         self.__stop_process__ = None
         self.log = None
 
-    @logger.log_it
     def run(self):
-        self.log = log = logger.get_logger()
-        log.info(f'running parser process with PID {self.pid}')
+        self.log = logger.get_logger()
 
         self.__stop_process__ = multiprocessing.Event()
         __stop_process__ = self.__stop_process__
         check_cmd_pipe = self.check_cmd_pipe
         check_serial_queue = self.check_serial_queue
 
-        log.info("starting parser loop")
         while not __stop_process__.is_set():
             check_cmd_pipe()
             check_serial_queue()
             time.sleep(0.2)
-
-        log.info('parser process ended')
 
     def check_cmd_pipe(self):
         try:
@@ -70,21 +64,15 @@ class ParserProcess(multiprocessing.Process):
                         # func is a function
                         func(*args)
                 else:
-                    func = getattr(self, func, None)
-                    if func:
-                        func(*args)
-                    else:
-                        self.error()
+                    func = getattr(self, func, self.error)
+                    func(*args)
         except BrokenPipeError:
             return
 
-    @logger.log_it
-    def error(self):
-        self.log.warning("Something is wrong")
+    def error(self, *args, **kwargs):
+        self.log.warning(f"Parser says: Something is wrong (args={args}, kwargs={kwargs}")
 
-    @logger.log_it
     def stop(self):
-        self.log.info('stop parser process requested')
         self.__stop_process__.set()
 
     def check_serial_queue(self):
@@ -99,15 +87,8 @@ class ParserProcess(multiprocessing.Process):
                 self.parser(text)
 
     def parse_list(self, lines):
-        start = time.process_time()
         self.device_parser.parse_list(lines)
-        t = time.process_time() - start
-        print("processed in ", t)
 
-        # with Pool() as pool:
-        #     r = pool.imap(f, range(60000))
-
-    @logger.log_it
     def parser(self, text):
         if not self.device_parser:
             return
@@ -123,7 +104,6 @@ class ParserProcess(multiprocessing.Process):
 
     # ----- commands (executed through command pipe) -----
 
-    @logger.log_it
     def set_device(self, device_mod_name):
         parser = importlib.import_module(f'{device_mod_name}.parser')
         self.device_parser = parser.Parser(self.mcp_cmd_pipe, self.event_queue)

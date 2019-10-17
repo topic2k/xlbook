@@ -5,25 +5,13 @@
 # All Rights Reserved.
 #
 
-import collections
 
-from .base import DeviceBase
-
-
-class Common:
-    def __str__(self):
-        return 'Complex'
-
-    def __repr__(self):
-        return 'Telenot Complex 400(H)'
-
-
-class Device(Common, DeviceBase):
-    def post_init(self):
+class Device:
+    def __init__(self):
 
         # Daten die aus dem Ereignisspeicher ausgelesen werden können
         # TODO: default Zuordnungen
-        self.extra_info_items = collections.OrderedDict({
+        self.extra_info_items = dict({
             # Spaltenkey: Bezeichnung
             "Ort": "Ort",
             "Bereich": "Bereich",
