@@ -3,7 +3,7 @@
 import collections
 
 
-class Device():
+class Device:
     def __init__(self):
         self.extra_info_items = collections.OrderedDict({
             'Elementinfo': 'Meldertyp',
