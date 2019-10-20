@@ -4,11 +4,20 @@
 
 from setuptools import setup
 
-# import xlbook
+
+with open(r'xlbook/__init__.py') as fh:
+    while fh.readable():
+        v = fh.readline()
+        print(repr(v))
+        if v.strip().startswith('__version__'):
+            version = eval(v.split()[2])
+            break
+        elif v == '':
+            raise NameError('__version__ string not found')
 
 setup(
     name='xlbook',
-    version='0.1.6',  # xlbook.__version__,
+    version=version,
     description='spreadsheet widget based on wxPython',
     packages=['xlbook'],
     options={},
