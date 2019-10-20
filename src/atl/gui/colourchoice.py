@@ -71,4 +71,5 @@ class ColourChoice(OwnerDrawnComboBox):
         return width
 
     def GetColour(self):
-        return eval(self.GetValue())
+        val = self.GetValue()
+        return eval(val) if val else wx.WHITE

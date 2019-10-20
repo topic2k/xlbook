@@ -11,7 +11,7 @@ from wx.lib.agw import aui
 from .applogctrl import AppLogCtrl
 from .logctrl import LogCtrl
 from .loglistctrl import LoglistPanel
-from .xlgrid import BookCtrl
+from .servicefilectrl import ServiceFileCtrl
 from .. import logger
 from ..atlevents import EVT_NB_PAGE_CHANGED, EVT_NB_PAGE_UNCHANGED
 
@@ -54,7 +54,7 @@ class Mainbook(aui.AuiNotebook):
 
         self.AddPage(LogCtrl(self), 'Ereignisspeicher')
         self.AddPage(LoglistPanel(self), 'Ereignisliste')
-        self.AddPage(BookCtrl(self), 'Service')
+        self.AddPage(ServiceFileCtrl(self), 'Service')
         self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')
 
         self.Bind(EVT_NB_PAGE_CHANGED, self.on_page_changed)

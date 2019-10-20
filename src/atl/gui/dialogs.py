@@ -674,9 +674,9 @@ class LinkColumnsDialog(wx.Dialog):
 
         txt_titel = wx.StaticText(self, label=info, style=wx.ALIGN_CENTRE)
 
-        self.choice = OrderedDict()
+        self.choice = dict()
         for key in labels:
-            items = all_columns.values()
+            items = list(all_columns.values())
             for key2, col in colidx.items():
                 if key2 != key:
                     if col[0] > -1:
@@ -690,83 +690,74 @@ class LinkColumnsDialog(wx.Dialog):
             self.choice[key].SetLabel(selected)
             self.choice[key].SetStringSelection(selected)
         self.headers = {v: k for k, v in all_columns.items()}
-        # for k, v in all_columns.items():
-        #     self.headers.update({v: k})
+
         grid_bag_sizer1 = wx.GridBagSizer(hgap=20, vgap=6)
         grid_bag_sizer1.SetCols(3)
         grid_bag_sizer1.SetRows(len(self.colidx) + 3)
 
         grid_bag_sizer1.Add(
-            txt_titel,
-            (0, 0),
+            window=txt_titel,
+            pos=wx.GBPosition(0, 0),
             border=0,
             flag=wx.GROW | wx.EXPAND | wx.ALIGN_CENTER,
-            span=(1, 3)
+            span=wx.GBSpan(1, 3)
         )
         grid_bag_sizer1.Add(
-            wx.Size(10, 10),
-            (1, 0),
+            size=wx.Size(10, 10),
+            pos=wx.GBPosition(1, 0),
             border=0,
             flag=0,
-            span=(1, 3)
+            span=wx.GBSpan(1, 3)
         )
         grid_bag_sizer1.Add(
-            wx.Size(10, 10),
-            (2, 0),
+            size=wx.Size(10, 10),
+            pos=wx.GBPosition(2, 0),
             border=0,
             flag=0,
-            span=(1, 3)
+            span=wx.GBSpan(1, 3)
         )
 
-        # TODO: Auswahl des Blattes
 
-        # btn = wx.Choice(self)
-        # items = ["Blatt 1", "Blatt 2", "Blatt 3","<neues Blatte erstellen>"]
-        # btn.SetItems(items)
-        # btn.SetLabel("Blatt 1")
-        # btn.SetStringSelection("Blatt 1")
-        # gridBagSizer1.AddWindow(btn, (2, 0), border=5, flag=wx.ALIGN_CENTER, span=(1, 2))
-
-        t1 = wx.StaticText(self, label=u'Bezeichnung')
-        t2 = wx.StaticText(self, label=u'Spalte der Tabelle')
+        t1 = wx.StaticText(self, label="Bezeichnung")
+        t2 = wx.StaticText(self, label="Spalte der Tabelle")
         grid_bag_sizer1.Add(
-            t1,
-            (3, 0),
+            window=t1,
+            pos=wx.GBPosition(3, 0),
             border=0,
             flag=wx.ALIGN_CENTER,
-            span=(1, 1)
+            span=wx.GBSpan(1, 1)
         )
         grid_bag_sizer1.Add(
-            t2,
-            (3, 1),
+            window=t2,
+            pos=wx.GBPosition(3, 1),
             border=0,
             flag=wx.ALIGN_CENTER,
-            span=(1, 1)
+            span=wx.GBSpan(1, 1)
         )
         grid_bag_sizer1.Add(
-            wx.StaticLine(self),
-            (4, 0),
+            window=wx.StaticLine(self),
+            pos=wx.GBPosition(4, 0),
             border=0,
             flag=wx.ALIGN_CENTER,
-            span=(1, 2)
+            span=wx.GBSpan(1, 2)
         )
 
         row = 5
         for key in labels:
             t = wx.StaticText(self, label=labels[key])
             grid_bag_sizer1.Add(
-                t,
-                (row, 0),
+                window=t,
+                pos=wx.GBPosition(row, 0),
                 border=0,
                 flag=wx.ALIGN_LEFT,
-                span=(1, 1)
+                span=wx.GBSpan(1, 1)
             )
             grid_bag_sizer1.Add(
-                self.choice[key],
-                (row, 1),
+                window=self.choice[key],
+                pos=wx.GBPosition(row, 1),
                 border=0,
                 flag=wx.ALIGN_CENTER,
-                span=(1, 1)
+                span=wx.GBSpan(1, 1)
             )
             row += 1
 
@@ -813,10 +804,12 @@ class LinkColumnsDialog(wx.Dialog):
         return colidx
 
     def on_choice(self, event):
+        # TODO: in wx.Validate wandeln?
         obj = event.GetEventObject()
         new_value = obj.GetStringSelection()
         old_value = obj.GetLabel()
-        if old_value == new_value: return
+        if old_value == new_value:
+            return
         self.Freeze()
         # items = self.headers.keys()
         obj.SetLabel(new_value)

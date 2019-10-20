@@ -23,7 +23,7 @@ from .parser import ParserProcess
 from . import utils
 
 
-class MCP:
+class MCP(wx.EvtHandler):
     def __init__(self, mainframe, config):
         super().__init__()
 
@@ -133,7 +133,6 @@ class MCP:
         self.toplevel.aui_mgr.Update()
         self.toplevel.aui_mgr.Update()  # TODO: check why a second Update() is needed
 
-    @logger.log_it
     def check_for_temp_log(self):
         pass
         # if exists(self.config.temp_logfile):
@@ -168,10 +167,14 @@ class MCP:
 
             for item in obj:
                 new_events.append(self.devices.prepare_for_loglist(item))
-            wx.QueueEvent(self.toplevel, NewEntryEvent(item=new_events))
+            evt = NewEntryEvent(item=new_events, id=0)
+            evt.SetEventObject(self)
+            wx.QueueEvent(self.gui_loglist, evt)
         else:
             item = self.devices.prepare_for_loglist(obj)
-            wx.QueueEvent(self.toplevel, NewEntryEvent(item=item))
+            evt = NewEntryEvent(item=item, id=0)
+            evt.SetEventObject(self)
+            wx.QueueEvent(self.gui_loglist, evt)
 
     def check_raw_queue(self):
         try:
@@ -212,20 +215,16 @@ class MCP:
             if func:
                 wx.CallAfter(func, *args)
 
-    @logger.log_it
     def do_device_cmd(self, cmd, *args):
         print("DEVICE COMMAND:", cmd, args)
         self.devices.do_cmd(cmd, *args)
 
-    @logger.log_it
     def on_app_message(self, msg):
         self.gui_applog.append_text(msg + '\n')
 
-    @logger.log_it
     def on_comport_status(self, status):
-        wx.QueueEvent(self.toplevel, ComportStatusEvent(status=status))
+        wx.QueueEvent(self, ComportStatusEvent(status=status, id=0))
 
-    @logger.log_it
     def on_comport_error(self, ):
         wx.Bell()
         dlg = wx.MessageDialog(
@@ -238,7 +237,6 @@ class MCP:
         )
         dlg.ShowModal()
 
-    @logger.log_it
     def init_timer(self):
         """ Start timer for PDF save. """
         # call the timer method on each timer event...
@@ -247,7 +245,6 @@ class MCP:
         if self.config.create_pdf or cli_args.create_pdf:
             self.on_timer(self.dailyTimer)
 
-    @logger.log_it
     def on_timer(self, event=None):
         """
         Will be called from timer event and on first start.
@@ -274,7 +271,6 @@ class MCP:
     def save_eventfilter(self):
         self.config.event_filter[str(self.devices)] = self.gui_event_filter.GetChecked()
 
-    @logger.log_it
     def set_device(self, device):
         if self.devices.current:
             self.save_eventfilter()
@@ -302,7 +298,6 @@ class MCP:
     def update_serial_port(self):
         self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
 
-    @logger.log_it
     def start_stop_pdf(self):
         self.pdfsaver.start_stop(self.config.create_pdf or cli_args.create_pdf)
         if self.config.create_pdf or cli_args.create_pdf:
@@ -323,11 +318,11 @@ class MCP:
 
     def on_new_sheet_popup(self, popup_rc):
         if popup_rc == ids.ID_NEW_BOOK_EMPTY:
-            self.mcp.new_service_file()  # self.get_file('Empty.xls'))
+            self.new_service_file()  # self.find_path('Empty.xls'))
         elif popup_rc == ids.ID_NEW_BOOK_TEMPLATE:
             self.new_service_file_from_template()
         # elif popup_rc == ids.ID_NEW_SHEET_EMPTY:
-        #     self.gui_gridxl.import_sheet(self.get_file(u'Empty.xls'))
+        #     self.gui_gridxl.import_sheet(self.find_path(u'Empty.xls'))
         # elif popup_rc == ids.ID_NEW_SHEET_TEMPLATE:
         #     self.ImportTemplate()
         elif popup_rc == ids.ID_NEW_SHEET_DEVICE:
@@ -347,32 +342,37 @@ class MCP:
         done = func(self.gui_xlbook)
         self.gui_xlbook.Thaw()
         if new and not done:
-            self.gui_xlbook.close()
+            self.gui_xlbook.close_servicefile()
         self.gui_xlbook.Refresh()
 
     def new_service_file(self, filename=None):
         if not filename:
-            self.gui_xlbook.add_sheet('empty', 10, 10)
+            self.gui_xlbook.new_service_file('empty', 50, 20)
             return
         # result = self.AskSaveChanges()
         # if not result:
         #     return
         # self.gui_xlbook.Freeze()
-        self.gui_xlbook.open(filename)
+        self.gui_xlbook.load_servicefile(filename)
         # self.gui_xlbook.Thaw()
         # self.SetStatusText('* <neue Datei>', 2)
         self.config.last_servicefile = ''
         self.config.save()
 
     def new_service_file_from_template(self, event=None):
-        self.new_service_file(self.get_file(u'Template.xls'))
-        # excel.FindAndSetDefaultSheet(self.gui_gridxl)
+        self.gui_xlbook.create()
+        self.gui_xlbook.load_servicefile(self.find_path(u'Template.xls'))
 
-    @logger.log_it
+    def do_open_servicefile(self):
+        self.gui_xlbook.open_servicefile()
+
+    def do_close_servicefile(self):
+        self.gui_xlbook.close_servicefile()
+
     def do_open_logfile(self, filename: str):
         self.devices.open_logfile(filename)
 
-    def get_file(self, fname):
+    def find_path(self, fname):
         """ Pfad für Vorlagedatei ermitteln: Programmpfad oder Appdata. """
         filename = os.path.join(utils.get_user_documents_dir(), fname)
         if not os.path.isfile(filename):

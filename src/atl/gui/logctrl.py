@@ -55,7 +55,7 @@ class LogCtrl(wx.TextCtrl):
             self.dirty = True
             self.tb.EnableTool(ids.ID_SAVE_LOG_AS, True)
             self.tb.Refresh()
-            wx.QueueEvent(self.toplevel, NBPageChanged(page=self))
+            wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     @logger.log_it
     def on_clear(self, event):
@@ -67,7 +67,7 @@ class LogCtrl(wx.TextCtrl):
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Refresh()
-        wx.QueueEvent(self.toplevel, NBPageUnchanged(page=self))
+        wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
         # os.remove(self.config.temp_logfile)
 
     def on_idle(self, event):
@@ -94,7 +94,7 @@ class LogCtrl(wx.TextCtrl):
         self.config.last_logfile = fname
         self.tb.EnableTool(ids.ID_SAVE_LOG, True)
         self.tb.Refresh()
-        wx.QueueEvent(self.toplevel, NBPageUnchanged(page=self))
+        wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
         # os.remove(self.config.temp_logfile)
 
     @logger.log_it

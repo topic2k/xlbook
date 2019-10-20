@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-from ObjectListView import ColumnDefn
+from ObjectListView2 import ColumnDefn
 
 
 DEVICE_EVENTS = {

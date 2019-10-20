@@ -20,17 +20,16 @@ from .menu import UIMenubar
 from .quickfilter import UIQuickFilter
 from .statusbar import CustomStatusBar
 from .toolbar import UIToolbars
+from .. import __app__, __copyright__, __version__
 from .. import ids
 from .. import logger
 from ..config import Config
 from ..controller import MCP
 from ..images import get_bitmap, get_logo
-from .. import __app__, __copyright__, __version__
 from ..utils import get_data_dir
 
 
 class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
-    @logger.log_it
     def __init__(self):
         super().__init__(
             parent=None,
@@ -63,7 +62,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.persist_mgr.Restore(self)
         self.bindings()
 
-    @logger.log_it
     def create_gui(self):
         self.SetStatusBar(CustomStatusBar(self))
         self.create_toolbars()
@@ -84,6 +82,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     # noinspection DuplicatedCode
     def bindings(self):
+        self.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
+        self.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
         self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.on_idle)
@@ -134,7 +134,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         event.Skip()
         wx.CallAfter(self.mcp.on_new_sheet_popup, event.GetId())
 
-    @logger.log_it
     def on_new_sheet_dropdown(self, event):
         wxid = event.GetToolId()
         tb_service = event.GetEventObject()
@@ -191,7 +190,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         tb_service.SetToolSticky(wxid, False)
         wx.CallAfter(self.mcp.on_new_sheet_popup, rc)
 
-    @logger.log_it
     def on_close(self, event):
         rc = self.mcp.gui_logbook.on_close()
         if event.CanVeto() and rc == wx.ID_CANCEL:
@@ -216,7 +214,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         #     self.aui_mgr.ShowPane(self.tb_debug, True)
         #     menubar.Check(ID_TB_DEBUG, True)
 
-    @logger.log_it
     def on_config(self, event):
         event.Skip()
         self.mcp.save_eventfilter()
@@ -239,13 +236,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         widget = self.FindWindowById(wxid)
         self.aui_mgr.ShowPane(widget, status)
 
-    @staticmethod
     def on_about(event):
         event.Skip()
         dlg = AboutDialog(None)
         dlg.ShowModal()
 
-    @logger.log_it
     def on_pdf(self, event):
         event.Skip()
         self.config.create_pdf = event.IsChecked()
@@ -278,3 +273,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_drop_files(self, filenames):
         for fname in filenames:
             self.mcp.do_open_logfile(fname)
+
+    def on_open_servicefile(self, event):
+        event.Skip()
+        self.mcp.do_open_servicefile()
+
+    def on_close_servicefile(self, event):
+        event.Skip()
+        self.mcp.do_close_servicefile()

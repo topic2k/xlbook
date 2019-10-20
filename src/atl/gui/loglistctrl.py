@@ -6,7 +6,7 @@
 #
 
 import wx
-from ObjectListView import ObjectListView
+from ObjectListView2 import ObjectListView
 from wx.adv import DP_DROPDOWN, DatePickerCtrl, EVT_DATE_CHANGED
 from wx.lib.masked import TimeCtrl, EVT_TIMEUPDATE
 import wx.lib.agw.ultimatelistctrl as ulc
@@ -157,7 +157,6 @@ class DateTimeFilterPanel(wx.Panel):
 class LoglistPanel(wx.Panel):
     def __init__(self, parent):
         super().__init__(parent, id=ids.ID_LOGLIST_PANEL, name='LoglistPanel')
-        toplevel = parent.GetTopLevelParent()
         self.dt_filter = DateTimeFilterPanel(self)
         self.loglist = LoglistCtrl(self)
         self.loglist.SetFilter(self.do_filter)
@@ -179,7 +178,7 @@ class LoglistPanel(wx.Panel):
         self._filter_time = False
         self.__get_dt_filter_values()
 
-        self.user_filter = toplevel.FindWindowById(ids.ID_QUICKFILTER_USR)
+        self.user_filter = parent.GetTopLevelParent().FindWindowById(ids.ID_QUICKFILTER_USR)
         self.user_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_user_filter)
         self.user_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_user_filter)
         self.user_filter.Bind(ulc.EVT_LIST_DELETE_ITEM, self._on_user_filter)
@@ -187,7 +186,7 @@ class LoglistPanel(wx.Panel):
         self.user_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_user_filter)
         self.user_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_user_filter)
 
-        self.event_filter = toplevel.FindWindowById(ids.ID_QUICKFILTER_DEV)
+        self.event_filter = parent.GetTopLevelParent().FindWindowById(ids.ID_QUICKFILTER_DEV)
         self.event_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_event_filter)
         self.event_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_event_filter)
         self.Bind(wx.EVT_CHECKBOX, self.on_date_time_filter_toggle)
@@ -348,20 +347,19 @@ class LoglistCtrl(ObjectListView):
         )
         self.parent = parent
         self.dirty = False
-        self.toplevel = parent.GetTopLevelParent()
-        # self.autoscroll = True  # self.toplevel.config.autoscroll
+        # self.autoscroll = True  # parent.GetTopLevelParent().config.autoscroll
         self.new_objects = list()
 
         # self.Bind(wx.EVT_IDLE, self.on_idle)
-        self.toplevel.Bind(EVT_NEW_ENTRY, self.on_new_entry)
-        self.toplevel.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+        self.Bind(EVT_NEW_ENTRY, self.on_new_entry)
+        self.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
 
     @logger.log_it
     def on_clear(self, event):
         event.Skip()
         self.DeleteAllItems()
         self.dirty = False
-        wx.QueueEvent(self.toplevel, NBPageUnchanged(page=self.parent))
+        wx.QueueEvent(self, NBPageUnchanged(page=self.parent, id=0))
 
     def on_new_entry(self, event):
         if isinstance(event.item, list):
@@ -372,7 +370,7 @@ class LoglistCtrl(ObjectListView):
             self.AddObject(event.item)
         if not self.dirty:
             self.dirty = True
-            wx.QueueEvent(self.toplevel, NBPageChanged(page=self.parent))
+            wx.QueueEvent(self, NBPageChanged(page=self.parent, id=0))
 
     # def ensure_visible_last_item(self):
     #     if self.GetItemCount() > 1:

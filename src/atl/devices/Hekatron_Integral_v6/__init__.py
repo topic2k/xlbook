@@ -7,7 +7,7 @@
 
 import re
 
-from ObjectListView import ColumnDefn
+from ObjectListView2 import ColumnDefn
 
 
 evt_element_state = {

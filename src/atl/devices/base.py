@@ -370,7 +370,7 @@ class DeviceBase(CommonBase):
     #                 if rc:
     #                     checked += 1
     #                     try:
-    #                         excel.SetChecked(gridxl, mg, em, entry["Datum"])
+    #                         excel.set_checked(gridxl, mg, em, entry["Datum"])
     #                     except excel.XlMgNotFound as err:
     #                         if type(mg) == int:
     #                             ky = "%04d-%02d" % (err.MG, err.EM)
@@ -454,13 +454,13 @@ class DeviceBase(CommonBase):
     #                 self.parent.gui_StatusBar.set_gauge_value(gauge_size)
     #                 entry = notfound[key][0]
     #                 mg, em = self.mg_em_from_entry(entry)
-    #                 excel.AddAndSetChecked(gridxl, mg, em, entry["Datum"],
+    #                 excel.add_and_set_checked(gridxl, mg, em, entry["Datum"],
     #                                        entry, extra_items)
     #                 for idx in range(1, len(notfound[key])):
     #                     entry = notfound[key][idx]
     #                     mg, em = self.mg_em_from_entry(entry)
     #                     try:
-    #                         excel.SetChecked(gridxl, mg, em, entry["Datum"])
+    #                         excel.set_checked(gridxl, mg, em, entry["Datum"])
     #                     except:
     #                         pass
     #             gridxl.Thaw()
@@ -557,7 +557,7 @@ class DeviceBase(CommonBase):
     #                     })
     #     gridxl.add_sheet(u'Prüfbericht ' + dat1.Format("%d.%m.%Y"), 0, 8)
     #     gridxl.SetDefaultCellAlignment(wx.ALIGN_CENTER_HORIZONTAL, wx.ALIGN_CENTER_VERTICAL)
-    #     excel.WriteRow(gridxl, 0, ['Meldergruppe', 'Melder', 'Typ', u'erste Auslösung',
+    #     excel.write_row(gridxl, 0, ['Meldergruppe', 'Melder', 'Typ', u'erste Auslösung',
     #                                u'letzte Auslösung', u'Anzahl Auslösungen', u'Gruppentext', u'Meldertext'])
     #     for row, item in enumerate(check_list.itervalues()):
     #         line = [
@@ -570,7 +570,7 @@ class DeviceBase(CommonBase):
     #             item['mgtext'],
     #             item['emtext']
     #         ]
-    #         excel.WriteRow(gridxl, row + 1, line)
+    #         excel.write_row(gridxl, row + 1, line)
     #     gridxl.AutoSizeColumns()
     #
     #     gridxl.Thaw()

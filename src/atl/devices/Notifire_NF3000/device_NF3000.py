@@ -13,7 +13,7 @@ import wx
 from ..base import DeviceBase
 from ... import ids
 from ...gui.dlg_printout import MGListDialog
-from ...gui.xlgrid import XlEmNotFound, XlMgNotFound
+from ...gui.servicefilectrl import XlEmNotFound, XlMgNotFound
 from ... import __app__
 from ...utils import get_data_dir
 

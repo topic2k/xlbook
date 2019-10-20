@@ -10,6 +10,7 @@ import wx
 from .. import ids
 from .. import logger
 from ..atlevents import NBPageChanged, NBPageUnchanged
+from wx.lib.agw import aui
 
 
 class AppLogCtrl(wx.TextCtrl):
@@ -26,19 +27,21 @@ class AppLogCtrl(wx.TextCtrl):
             name='AppLog'
         )
         self.dirty = False
-        self.toplevel = parent.GetTopLevelParent()
-        tb = self.toplevel.FindWindowById(id=ids.ID_TB_LOGBOOK)
-        tb.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+
+        # self.toplevel = parent.GetTopLevelParent()
+        # tb = self.toplevel.FindWindowById(id=ids.ID_TB_LOGBOOK)
+        aui_mgr = aui.GetManager(parent)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
 
     def append_text(self, txt):
         self.AppendText(txt)
         if not self.dirty:
             self.dirty = True
-            wx.QueueEvent(self.toplevel, NBPageChanged(page=self))
+            wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     @logger.log_it
     def on_clear(self, event):
         event.Skip()
         self.Clear()
         self.dirty = False
-        wx.QueueEvent(self.toplevel, NBPageUnchanged(page=self))
+        wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
