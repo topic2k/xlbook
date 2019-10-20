@@ -18,22 +18,22 @@ def format_value(cell):
     cell_type = cell.type
     # logger.debug('cell type: %s' % cell_type)
     # logger.debug('cell value: %s' % repr(value))
-    # logger.debug('format type: %s' % XLGRID_FORMAT_TYPE[format_type])
+    # logger.debug('format type: %s' % XLBOOK_FORMAT_TYPE[format_type])
     # logger.debug('format string xl: %s' % format_str)
 
-    if cell_type == XLGRID_CELL_NUMBER:
+    if cell_type == XLBOOK_CELL_NUMBER:
         text = format_number(cell.value, cell.format_str)[0]
-    elif cell_type == XLGRID_CELL_ERROR:
+    elif cell_type == XLBOOK_CELL_ERROR:
         text = '### CELL_ERROR ###'
-    elif cell_type == XLGRID_CELL_DATE:
-        # print(XLGRID_CELL_TYPE[cell.type], type(cell.value), cell.value,
+    elif cell_type == XLBOOK_CELL_DATE:
+        # print(XLBOOK_CELL_TYPE[cell.type], type(cell.value), cell.value,
         #     cell.dt_format_str, cell.format_str, cell.format_type)
         if isinstance(cell.value, wx.DateTime):
             text = cell.value.Format(cell.dt_format_str)
         else:
             text = '### Datum ###'
     else:
-        # XLGRID_CELL_EMPTY, XLGRID_CELL_TEXT, XLGRID_CELL_BLANK
+        # XLBOOK_CELL_EMPTY, XLBOOK_CELL_TEXT, XLBOOK_CELL_BLANK
         text = cell.value
     return text
 

@@ -22,7 +22,7 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
 
     @staticmethod
     def DrawLine(dc, x, y, w, h, lineStyle, lineColour):
-        if lineStyle == XLGRID_LINE_STYLE_NO_LINE:
+        if lineStyle == XLBOOK_LINE_STYLE_NO_LINE:
             penColour = wx.LIGHT_GREY
             penWidth = 1
             penStyle = wx.PENSTYLE_SOLID
@@ -65,23 +65,23 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         space_y = 1 if row == grid.GetNumberRows() - 1 else 0
 
         # dc.SetLogicalFunction(wx.SET)
-        if attr.HasBorder(XLGRID_BORDER_TOP):
-            typ, clr = attr.GetBorder(XLGRID_BORDER_TOP)
+        if attr.HasBorder(XLBOOK_BORDER_TOP):
+            typ, clr = attr.GetBorder(XLBOOK_BORDER_TOP)
             self.DrawLine(dc, x, y, x + w, y, typ, clr)  # TOP
-        if attr.HasBorder(XLGRID_BORDER_RIGHT):
-            typ, clr = attr.GetBorder(XLGRID_BORDER_RIGHT)
+        if attr.HasBorder(XLBOOK_BORDER_RIGHT):
+            typ, clr = attr.GetBorder(XLBOOK_BORDER_RIGHT)
             self.DrawLine(dc, x + w - space_x, y, x + w - space_x, y + h, typ, clr)  # RIGHT
-        if attr.HasBorder(XLGRID_BORDER_BOTTOM):
-            typ, clr = attr.GetBorder(XLGRID_BORDER_BOTTOM)
+        if attr.HasBorder(XLBOOK_BORDER_BOTTOM):
+            typ, clr = attr.GetBorder(XLBOOK_BORDER_BOTTOM)
             self.DrawLine(dc, x, y + h - space_y, x + w, y + h - space_y, typ, clr)  # BOTTOM
-        if attr.HasBorder(XLGRID_BORDER_LEFT):
-            typ, clr = attr.GetBorder(XLGRID_BORDER_LEFT)
+        if attr.HasBorder(XLBOOK_BORDER_LEFT):
+            typ, clr = attr.GetBorder(XLBOOK_BORDER_LEFT)
             self.DrawLine(dc, x, y, x, y + h, typ, clr)  # LEFT
-        if attr.HasBorder(XLGRID_BORDER_DIAG_UP):
-            typ, clr = attr.GetBorder(XLGRID_BORDER_DIAG_UP)
+        if attr.HasBorder(XLBOOK_BORDER_DIAG_UP):
+            typ, clr = attr.GetBorder(XLBOOK_BORDER_DIAG_UP)
             self.DrawLine(dc, x, y + h - space_y, x + w, y - space_y, typ, clr)  # DIAGONAL UP
-        if attr.HasBorder(XLGRID_BORDER_DIAG_DOWN):
-            typ, clr = attr.GetBorder(XLGRID_BORDER_DIAG_DOWN)
+        if attr.HasBorder(XLBOOK_BORDER_DIAG_DOWN):
+            typ, clr = attr.GetBorder(XLBOOK_BORDER_DIAG_DOWN)
             self.DrawLine(dc, x, y - space_y, x + w, y + h - space_y, typ, clr)  # DIAGONAL DOWN
         dc.SetLogicalFunction(wx.COPY)
 
@@ -144,15 +144,15 @@ class XLCellRenderer(XLBaseRenderer):
         tw, th = dc.GetTextExtent(text)
         h_align, v_align = attr.GetAlignment()
 
-        if h_align == XLGRID_ALIGN_RIGHT:
+        if h_align == XLBOOK_ALIGN_RIGHT:
             x += w - tw - 1
-        elif h_align == XLGRID_ALIGN_CENTER:
+        elif h_align == XLBOOK_ALIGN_CENTER:
             x += w / 2 - tw / 2
         else:
             x += 1
-        if v_align == XLGRID_ALIGN_CENTER:
+        if v_align == XLBOOK_ALIGN_CENTER:
             y += h / 2 - th / 2
-        elif v_align == XLGRID_ALIGN_BOTTOM:
+        elif v_align == XLBOOK_ALIGN_BOTTOM:
             y += h - th
         else:
             y += 1

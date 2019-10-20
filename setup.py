@@ -4,11 +4,11 @@
 
 from setuptools import setup
 
-import xlbook
+# import xlbook
 
 setup(
     name='xlbook',
-    version=xlbook.__version__,
+    version='0.1.6',  # xlbook.__version__,
     description='spreadsheet widget based on wxPython',
     packages=['xlbook'],
     options={},

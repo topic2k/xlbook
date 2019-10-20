@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 
+from . import defs
 from .defs import *
 from .book import Book
 from .sheet import Sheet
-from .cell import Cell
+from .cell import Cell, XLGridCellAttr
 
 __author__ = 'topic2k'
-__version__ = '0.1.4'
+__version__ = '0.1.6'
 
-__all__ = ['Book', 'Sheet', 'Cell']
+# __all__ = ['Book', 'Sheet', 'Cell']
 
 # wFactor, hFactor code from gridxls from Andrea Giavanni
 # some code from xlrd

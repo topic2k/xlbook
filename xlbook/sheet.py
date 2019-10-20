@@ -18,7 +18,7 @@ logger.debug('importing %s' % __file__)
 class Sheet(wx.grid.Grid):
 
     def __init__(self, parent, xlgrid_style=0, nrows=0, ncols=0):
-        super(Sheet, self).__init__(parent, name='Sheet')
+        super().__init__(parent=parent, name='Sheet')
         logger.debug('Sheet init')
 
         self._xlgridStyle = xlgrid_style
@@ -30,7 +30,7 @@ class Sheet(wx.grid.Grid):
         self.EnableGridLines(False)
 
         self.Bind(wx.EVT_KEY_UP, self.OnKeyUp)
-        if xlgrid_style & XLGRID_ENABLE_POPUPMENU:
+        if xlgrid_style & XLBOOK_ENABLE_POPUPMENU:
             self.Bind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK, self.OnGridPopupMenu)
             self.Bind(wx.grid.EVT_GRID_LABEL_RIGHT_CLICK, self.OnGridPopupMenu)
             wx.GetTopLevelParent(self).Bind(wx.EVT_CLOSE, self.delete)
@@ -70,38 +70,33 @@ class Sheet(wx.grid.Grid):
             cols = self.GetSelectedCols()
 
         h_align_to_str = {
-            XLGRID_ALIGN_INVALID: 'inherit',
-            XLGRID_ALIGN_LEFT: 'left',
-            XLGRID_ALIGN_RIGHT: 'right',
-            XLGRID_ALIGN_CENTER: 'middle',
-            XLGRID_ALIGN_BLOCK: 'justify',
-            XLGRID_ALIGN_FILLED: 'middle'
+            XLBOOK_ALIGN_INVALID: 'inherit',
+            XLBOOK_ALIGN_LEFT: 'left',
+            XLBOOK_ALIGN_RIGHT: 'right',
+            XLBOOK_ALIGN_CENTER: 'middle',
+            XLBOOK_ALIGN_BLOCK: 'justify',
+            XLBOOK_ALIGN_FILLED: 'middle'
         }
         v_align_to_str = {
-            XLGRID_ALIGN_TOP: 'top',
-            XLGRID_ALIGN_CENTER: 'middle',
-            XLGRID_ALIGN_BOTTOM: 'bottom',
+            XLBOOK_ALIGN_TOP: 'top',
+            XLBOOK_ALIGN_CENTER: 'middle',
+            XLBOOK_ALIGN_BOTTOM: 'bottom',
         }
 
-        # print()
-        # print('isSelection', self.IsSelection())
-        # print('mode', self.GetSelectionMode())
-        # print('cells', len(Selection.cells), Selection.cells)
-        # print('sel rows', len(Selection.rows), Selection.rows)
-        # print('sel cols', len(Selection.cols), Selection.cols)
-        # print('blocks TL', len(Selection.blocksTL), Selection.blocksTL)
-        # print('blocks BR', len(Selection.blocksBR), Selection.blocksBR)
-        # print('-----------------------------------------------')
         block_cnt = len(Selection.blocksTL)
         cell_cnt = len(Selection.cells)
         if block_cnt > 1 or cell_cnt > 1:
-            dlg = wx.MessageDialog(self, 'Es kann nur ein/e einzelne/r Block/Zelle kopiert werden.', 'Hinweis',
-                                   wx.ICON_INFORMATION)
+            dlg = wx.MessageDialog(
+                parent=self,
+                message="Es kann nur ein/e einzelne/r Block/Zelle kopiert werden.",
+                caption="Hinweis",
+                style=wx.ICON_INFORMATION
+            )
             dlg.ShowModal()
             return
 
         copy_text = ''
-        copy_html = ''
+        copy_html = '<html>\n<body>\n'
         t_body = ''
         if not self.IsSelection():
             row_start = row_end = self.GetGridCursorRow()
@@ -120,37 +115,34 @@ class Sheet(wx.grid.Grid):
             row_end, col_end = Selection.cells[0]
         else:
             return
-        # print('von (%d, %d) bis (%d, %d)' % (row_start, col_start, row_end, col_end))
-        # print('-----------------------------------------------')
+
         for row in range(row_start, row_end + 1):
             row_text = ''
             row_html = ''
             for col in range(col_start, col_end + 1):
-                # print(row, col)
                 h, v = self.GetCellAlignment(row, col)
                 alignh = h_align_to_str[h]
                 alignv = v_align_to_str[v]
                 text = self.GetCellValueAsString(row, col)
-                row_text += '%s\t' % text
-                row_html += '<td style="text-align: %s; vertical-align: %s">%s</td>' % (alignh, alignv, text)
+                row_text += '%s' % text
+                row_html += '\t<td style="text-align: %s; vertical-align: %s">%s</td>' % (alignh, alignv, text)
             copy_text += '%s\n' % row_text
             t_body += '<tr>%s</tr>\n' % row_html
         copy_html += '<table>\n%s</table>' % t_body
-        # print(copyText)
-        # print('-----------------------------------------------')
+        copy_html += '\n</body>\n</html>'
+
         self.CopyToClipboard(copy_text, copy_html)
 
     @staticmethod
     def CopyToClipboard(copy_text, copy_html=None):
         data = wx.DataObjectComposite()
+        data.Add(wx.TextDataObject(text=copy_text))
         if copy_html:
-            data.Add(wx.HTMLDataObject(copy_html), True)
-        data.Add(wx.TextDataObject(copy_text))
+            data.Add(wx.HTMLDataObject(html=copy_html), preferred=True)
 
         if wx.TheClipboard.Open():
             wx.TheClipboard.SetData(data)
             wx.TheClipboard.Close()
-        return
 
     def OnGridPopupMenu(self, event):
         logger.debug('Sheet OnGridPopupMenu')
@@ -164,68 +156,74 @@ class Sheet(wx.grid.Grid):
         rc_row = event.GetRow()
         rc_col = event.GetCol()
 
-        selected_rows = len(self.GetSelectedRows())
-        selected_cols = len(self.GetSelectedCols())
+        selected_rows = self.GetSelectedRows()
+        selected_cols = self.GetSelectedCols()
+        selected_rows_count = len(selected_rows)
+        selected_cols_count = len(selected_cols)
+
+        row_label = self.GetRowLabelValue(rc_row)
+        col_label = self.GetColLabelValue(rc_col)
 
         menu = wx.Menu()
 
         if rc_row > -1:  # im Bereich von Zeilen
-            if selected_rows > 1:  # mehr als eine Zeile markiert
-                mn1 = menu.Append(wx.ID_ANY, "Zeilen vor dieser einfügen")
-                mn2 = menu.Append(wx.ID_ANY, "Zeilen am Ende anhängen")
-                mn3 = menu.Append(wx.ID_ANY, "Zeilen löschen")
+            if selected_rows_count > 1:  # mehr als eine Zeile markiert
+                mn1 = menu.Append(wx.ID_ANY, f"{selected_rows_count} Zeilen vor dieser (Zeile {row_label}) einfügen")
+                mn2 = menu.Append(wx.ID_ANY, f"{selected_rows_count} Zeilen am Ende anhängen")
+                mn3 = menu.Append(wx.ID_ANY, f"{selected_rows_count} markierte Zeilen löschen")
             else:  # keine oder nur eine Zeile markiert bzw. auf einer geklickt
-                mn1 = menu.Append(wx.ID_ANY, "Zeile vor dieser einfügen")
-                mn2 = menu.Append(wx.ID_ANY, "Zeile am Ende anhängen")
-                mn3 = menu.Append(wx.ID_ANY, "Zeile löschen")
-            self.Bind(wx.EVT_MENU, lambda func: self.OnInsertRow(rc_row, selected_rows), mn1)
-            self.Bind(wx.EVT_MENU, lambda func: self.OnAppendRow(selected_rows), mn2)
+                mn1 = menu.Append(wx.ID_ANY, f"eine Zeile vor dieser (Zeile {row_label}) einfügen")
+                mn2 = menu.Append(wx.ID_ANY, "eine Zeile am Ende anhängen")
+                mn3 = menu.Append(wx.ID_ANY, f"Zeile {row_label} löschen")
+            self.Bind(wx.EVT_MENU, lambda func: self.OnInsertRow(rc_row, selected_rows_count), mn1)
+            self.Bind(wx.EVT_MENU, lambda func: self.OnAppendRow(selected_rows_count), mn2)
             self.Bind(wx.EVT_MENU, lambda func: self.OnDeleteRow(rc_row), mn3)
-        # else:   # oberhalb der ersten Zeile (Spaltenheader)
+        # else:   # oberhalb der ersten Zeile (im Spaltenheader)
         #    pass
 
         if rc_col > -1:  # im Bereich von Spalten
-            if selected_cols > 1:
-                mn1 = menu.Append(wx.ID_ANY, "Spalten vor dieser einfügen")
-                mn2 = menu.Append(wx.ID_ANY, "Spalten am Ende anhängen")
-                mn3 = menu.Append(wx.ID_ANY, "Spalten löschen")
+            if selected_cols_count > 1:
+                mn1 = menu.Append(wx.ID_ANY, f"{selected_cols_count} Spalten vor dieser (Spalte {col_label}) einfügen")
+                mn2 = menu.Append(wx.ID_ANY, f"{selected_cols_count} Spalten am Ende anhängen")
+                mn3 = menu.Append(wx.ID_ANY, f"{selected_cols_count} Spalten löschen")
             else:
-                mn1 = menu.Append(wx.ID_ANY, "Spalte vor dieser einfügen")
-                mn2 = menu.Append(wx.ID_ANY, "Spalte am Ende anhängen")
-                mn3 = menu.Append(wx.ID_ANY, "Spalte löschen")
-            self.Bind(wx.EVT_MENU, lambda func: self.OnInsertCol(rc_col, selected_cols), mn1)
-            self.Bind(wx.EVT_MENU, lambda func: self.OnAppendCol(selected_cols), mn2)
+                mn1 = menu.Append(wx.ID_ANY, f"eine Spalte vor dieser (Spalte {col_label}) einfügen")
+                mn2 = menu.Append(wx.ID_ANY, "eine Spalte am Ende anhängen")
+                mn3 = menu.Append(wx.ID_ANY, f"Spalte {col_label} löschen")
+            self.Bind(wx.EVT_MENU, lambda func: self.OnInsertCol(rc_col, selected_cols_count), mn1)
+            self.Bind(wx.EVT_MENU, lambda func: self.OnAppendCol(selected_cols_count), mn2)
             self.Bind(wx.EVT_MENU, lambda func: self.OnDeleteCol(rc_col), mn3)
-        # else:   # links von der ersten Spalte (Zeilenheader)
+        # else:   # links von der ersten Spalte (im Zeilenheader)
         #    pass
+
         if rc_col > -1 or rc_row > -1:
             menu.AppendSeparator()
         if rc_col == -1:
             mn = menu.Append(wx.ID_ANY, "Optimale Spaltenbreite (alle)")
         else:
-            mn = menu.Append(wx.ID_ANY, "Optimale Spaltenbreite")
+            mn = menu.Append(wx.ID_ANY, f"Optimale Spaltenbreite (Spalte {col_label})")
         self.Bind(wx.EVT_MENU, lambda func: self.OnColAutosize(rc_col), mn)
         if rc_row == -1:
             mn = menu.Append(wx.ID_ANY, "Optimale Zeilenhöhe (alle)")
         else:
-            mn = menu.Append(wx.ID_ANY, "Optimale Zeilenhöhe")
+            mn = menu.Append(wx.ID_ANY, f"Optimale Zeilenhöhe (Zeile {row_label})")
         self.Bind(wx.EVT_MENU, lambda func: self.OnRowAutosize(rc_row), mn)
-        menu.AppendSeparator()
-        mn = menu.Append(wx.ID_ANY, "Kopieren")
-        self.Bind(wx.EVT_MENU, self.OnCopy, mn)
 
         text = ''
-        avail = False
         if wx.TheClipboard.Open():
             data = wx.TextDataObject()
-            avail = wx.TheClipboard.GetData(data)
-            if avail:
+            clipboard_has_data = wx.TheClipboard.GetData(data)
+            mn.Enable(clipboard_has_data)
+            if clipboard_has_data:
                 text = data.GetText()
             wx.TheClipboard.Close()
 
-        mn = menu.Append(wx.ID_ANY, "Einfügen")
-        mn.Enable(avail)
+        menu.AppendSeparator()
+        mn = menu.Append(wx.ID_ANY, "Kopieren")
+        self.Bind(wx.EVT_MENU, self.OnCopy, mn)
+        mn = menu.Append(wx.ID_ANY, f"Einfügen (in Zelle {col_label}:{row_label}")
         self.Bind(wx.EVT_MENU, lambda func: self.OnPaste(rc_row, rc_col, text), mn)
+
         self.PopupMenu(menu)
         menu.Destroy()
 

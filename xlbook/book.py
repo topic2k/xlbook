@@ -31,7 +31,7 @@ logger.debug('importing %s' % __file__)
 class Book(wx.lib.agw.aui.AuiNotebook):
 
     def __init__(self, parent, wxid=wx.ID_ANY, size=wx.DefaultSize,
-                 name='XLBook: Main Notebook', filename=None, xlstyle=XLGRID_ENABLE_POPUPMENU):
+                 name='XLBook: Main Notebook', filename=None, xlstyle=XLBOOK_ENABLE_POPUPMENU):
         super().__init__(
             parent=parent,
             id=wxid,
@@ -59,7 +59,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.height_factor = None
 
         if filename:
-            self.open(filename)
+            self.load(filename)
 
     def __getattr__(self, item) -> None:
         return getattr(self.GetCurrentPage(), item)
@@ -136,28 +136,28 @@ class Book(wx.lib.agw.aui.AuiNotebook):
     #     )
 
     def _bind_change(self):
-        self.Bind(EVT_XLGRID_CELL_CHANGED, self.on_changed)
-        self.Bind(EVT_XLGRID_SHEET_CHANGED, self.on_changed)
-        self.Bind(EVT_XLGRID_ROW_DELETED, self.on_changed)
-        self.Bind(EVT_XLGRID_ROW_INSERTED, self.on_changed)
-        self.Bind(EVT_XLGRID_ROW_APPENDED, self.on_changed)
-        self.Bind(EVT_XLGRID_COL_DELETED, self.on_changed)
-        self.Bind(EVT_XLGRID_COL_INSERTED, self.on_changed)
-        self.Bind(EVT_XLGRID_COL_APPENDED, self.on_changed)
+        self.Bind(EVT_XLBOOK_CELL_CHANGED, self.on_changed)
+        self.Bind(EVT_XLBOOK_SHEET_CHANGED, self.on_changed)
+        self.Bind(EVT_XLBOOK_ROW_DELETED, self.on_changed)
+        self.Bind(EVT_XLBOOK_ROW_INSERTED, self.on_changed)
+        self.Bind(EVT_XLBOOK_ROW_APPENDED, self.on_changed)
+        self.Bind(EVT_XLBOOK_COL_DELETED, self.on_changed)
+        self.Bind(EVT_XLBOOK_COL_INSERTED, self.on_changed)
+        self.Bind(EVT_XLBOOK_COL_APPENDED, self.on_changed)
 
     def _unbind_change(self):
-        self.Unbind(EVT_XLGRID_CELL_CHANGED)
-        self.Unbind(EVT_XLGRID_SHEET_CHANGED)
-        self.Unbind(EVT_XLGRID_ROW_DELETED)
-        self.Unbind(EVT_XLGRID_ROW_INSERTED)
-        self.Unbind(EVT_XLGRID_ROW_APPENDED)
-        self.Unbind(EVT_XLGRID_COL_DELETED)
-        self.Unbind(EVT_XLGRID_COL_INSERTED)
-        self.Unbind(EVT_XLGRID_COL_APPENDED)
+        self.Unbind(EVT_XLBOOK_CELL_CHANGED)
+        self.Unbind(EVT_XLBOOK_SHEET_CHANGED)
+        self.Unbind(EVT_XLBOOK_ROW_DELETED)
+        self.Unbind(EVT_XLBOOK_ROW_INSERTED)
+        self.Unbind(EVT_XLBOOK_ROW_APPENDED)
+        self.Unbind(EVT_XLBOOK_COL_DELETED)
+        self.Unbind(EVT_XLBOOK_COL_INSERTED)
+        self.Unbind(EVT_XLBOOK_COL_APPENDED)
 
     def on_drop_files(self, filenames):
         for fname in filenames:
-            self.open(fname)
+            self.load(fname)
 
     def close(self):
         self._unbind_change()
@@ -168,14 +168,14 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             self.DeletePage(0)
         self.set_loaded(False)
 
-        evt = BookClosed()
+        evt = BookClosed(id=0)
         evt.SetEventObject(self)
         wx.PostEvent(self, evt)
 
     def is_loaded(self):
         return self._is_loaded
 
-    def set_loaded(self, value):
+    def set_loaded(self, value=True):
         self._is_loaded = value
 
     def is_changed(self):
@@ -185,13 +185,18 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self._is_changed = value
 
     def on_changed(self, event):
-        self.set_changed(True)
         event.Skip()
+        self.set_changed(True)
 
     def get_colours(self):
-        return [value for value in list(self.colour_map.values())]
+        colours = list()
+        for value in list(self.colour_map.values()):
+            if value:
+                colours.append(value)
+        return colours
 
     def add_sheet(self, label, nrows, ncols):
+        # TODO: create if not loaded
         logger.info("XLBook add_sheet")
         grid_sheet = Sheet(self, self.xlstyle, nrows=nrows - 1, ncols=ncols - 1)
         self.append_sheet(page=grid_sheet, caption=label, select=True)
@@ -200,6 +205,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def append_sheet(self, page, caption, select=False, bitmap=wx.NullBitmap,
                      disabled_bitmap=wx.NullBitmap, control=None, tooltip=''):
+        # TODO: create if not loaded
 
         def check_duplicate_label(label_to_check, newlabel='', cnt=1):
             logger.info("XLBook AppendPage check_duplicate_label")
@@ -251,8 +257,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.append_sheet(grid_sheet, rb_sheet.name, True)
         self.set_changed(True)
 
-    def open(self, filename):
-        logger.info("XLBook open")
+    def load(self, filename):
+        logger.info("XLBook load")
         if not filename:
             return
 
@@ -273,7 +279,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         logger.info("XLBook _book_loaded")
         self.set_loaded(True)
 
-        evt = BookOpened(filename=filename)
+        evt = BookLoaded(filename=filename, id=0)
         evt.SetEventObject(self)
         wx.PostEvent(self, evt)
 
@@ -290,9 +296,11 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             self.GetFont()
             # self.GetDefaultAttributes().font
         )
-
-        # send an event because we changed something
-        self._book_loaded(None)
+        self.set_loaded(True)
+        # send an event because we changed something ?
+        evt = BookCreated(id=0)
+        evt.SetEventObject(self)
+        wx.PostEvent(self, evt)
 
     def read_book(self, filename):
         logger.info("XLBook read_book")
@@ -380,22 +388,22 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         value = rb_sheet.cell_value(row, col)
         cell_type = rb_sheet.cell_type(row, col)
-        if cell_type == XLGRID_CELL_DATE:
+        if cell_type == XLBOOK_CELL_DATE:
             try:
                 value = wx_datetime_from_xl_datetime(value, rb_sheet.book.datemode)
             except xlrd.xldate.XLDateAmbiguous:
-                cell_type = XLGRID_CELL_TEXT
+                cell_type = XLBOOK_CELL_TEXT
             else:
                 dt_format_str = get_dt_format_str_from_xl_format_str(value, format_str)
                 new_sheet.GetTable().SetDtFormatStr(row, col, dt_format_str)
                 cell_attr.SetEditor(XLDateEditor())
                 # cellAttr.SetRenderer(wx.grid.GridCellDateTimeRenderer(dt_format_str))
-        elif cell_type == XLGRID_CELL_BOOLEAN:
+        elif cell_type == XLBOOK_CELL_BOOLEAN:
             value = bool(value)
             cell_attr.SetReadOnly(True)
             cell_attr.SetEditor(None)  # XLBoolEditor())
             # cellAttr.SetRenderer(XLBoolRenderer(newSheet.GetTable(), row, col))
-        elif cell_type == XLGRID_CELL_NUMBER:
+        elif cell_type == XLBOOK_CELL_NUMBER:
             # cellAttr.SetRenderer(wx.grid.GridCellNumberRenderer())
             cell_attr.SetEditor(XLNumberEditor())
             # cellAttr.SetEditor(wx.grid.GridCellFloatEditor(format=wx.grid.GRID_FLOAT_FORMAT_COMPACT))
@@ -432,8 +440,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         # noinspection PyProtectedMember
         if not xf._alignment_flag:
             xf = self.get_xf(sheet, rowinfo, colinfo)
-        h_align = XLRD2XLGRID_ALIGN_H[xf.alignment.hor_align]
-        v_align = XLRD2XLGRID_ALIGN_V[xf.alignment.vert_align]
+        h_align = XLRD2XLBOOK_ALIGN_H[xf.alignment.hor_align]
+        v_align = XLRD2XLBOOK_ALIGN_V[xf.alignment.vert_align]
         return h_align, v_align
 
     # noinspection PyUnusedLocal
@@ -457,27 +465,27 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             xf = self.get_xf(sheet, rowinfo, colinfo)
         border = xf.border
         if border.top_line_style:
-            cell_attr.SetBorder(XLGRID_BORDER_TOP, border.top_line_style,
+            cell_attr.SetBorder(XLBOOK_BORDER_TOP, border.top_line_style,
                                 self.get_colour_from_book(sheet.book, border.top_colour_index))
 
         if border.right_line_style:
-            cell_attr.SetBorder(XLGRID_BORDER_RIGHT, border.right_line_style,
+            cell_attr.SetBorder(XLBOOK_BORDER_RIGHT, border.right_line_style,
                                 self.get_colour_from_book(sheet.book, border.right_colour_index))
 
         if border.bottom_line_style:
-            cell_attr.SetBorder(XLGRID_BORDER_BOTTOM, border.bottom_line_style,
+            cell_attr.SetBorder(XLBOOK_BORDER_BOTTOM, border.bottom_line_style,
                                 self.get_colour_from_book(sheet.book, border.bottom_colour_index))
 
         if border.left_line_style:
-            cell_attr.SetBorder(XLGRID_BORDER_LEFT, border.left_line_style,
+            cell_attr.SetBorder(XLBOOK_BORDER_LEFT, border.left_line_style,
                                 self.get_colour_from_book(sheet.book, border.left_colour_index))
 
         if border.diag_up:
-            cell_attr.SetBorder(XLGRID_BORDER_DIAG_UP, border.diag_line_style,
+            cell_attr.SetBorder(XLBOOK_BORDER_DIAG_UP, border.diag_line_style,
                                 self.get_colour_from_book(sheet.book, border.diag_colour_index))
 
         if border.diag_down:
-            cell_attr.SetBorder(XLGRID_BORDER_DIAG_DOWN, border.diag_line_style,
+            cell_attr.SetBorder(XLBOOK_BORDER_DIAG_DOWN, border.diag_line_style,
                                 self.get_colour_from_book(sheet.book, border.diag_colour_index))
 
     # noinspection PyUnusedLocal
@@ -617,48 +625,48 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         hal, val = attr.get_alignment()
                         halign = 'general'
                         valign = 'bottom'
-                        if hal in [XLGRID_ALIGN_LEFT, XLGRID_ALIGN_INVALID]:
+                        if hal in [XLBOOK_ALIGN_LEFT, XLBOOK_ALIGN_INVALID]:
                             halign = 'left'
-                        elif hal == XLGRID_ALIGN_CENTER:
+                        elif hal == XLBOOK_ALIGN_CENTER:
                             halign = 'center'
-                        elif hal == XLGRID_ALIGN_RIGHT:
+                        elif hal == XLBOOK_ALIGN_RIGHT:
                             halign = 'right'
-                        if val in [XLGRID_ALIGN_TOP, XLGRID_ALIGN_INVALID]:
+                        if val in [XLBOOK_ALIGN_TOP, XLBOOK_ALIGN_INVALID]:
                             valign = 'top'
-                        elif val == XLGRID_ALIGN_CENTER:
+                        elif val == XLBOOK_ALIGN_CENTER:
                             valign = 'center'
                         style += 'alignment: horiz ' + halign + ', vert ' + valign + ';'
 
                     borders = ''
-                    if attr.HasBorder(XLGRID_BORDER_TOP):
-                        line_style, color = attr.GetBorder(XLGRID_BORDER_TOP)
+                    if attr.HasBorder(XLBOOK_BORDER_TOP):
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_TOP)
                         borders += 'top ' + str(line_style) + ', top_colour ' + get_nearest_xl_colour(color)
-                    if attr.HasBorder(XLGRID_BORDER_RIGHT):
+                    if attr.HasBorder(XLBOOK_BORDER_RIGHT):
                         if borders:
                             borders += ', '
-                        line_style, color = attr.GetBorder(XLGRID_BORDER_RIGHT)
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_RIGHT)
                         borders += 'right ' + str(line_style) + ', right_colour ' + get_nearest_xl_colour(color)
-                    if attr.HasBorder(XLGRID_BORDER_BOTTOM):
+                    if attr.HasBorder(XLBOOK_BORDER_BOTTOM):
                         if borders:
                             borders += ', '
-                        line_style, color = attr.GetBorder(XLGRID_BORDER_BOTTOM)
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_BOTTOM)
                         borders += 'bottom ' + str(line_style) + ', bottom_colour ' + get_nearest_xl_colour(color)
-                    if attr.HasBorder(XLGRID_BORDER_LEFT):
+                    if attr.HasBorder(XLBOOK_BORDER_LEFT):
                         if borders:
                             borders += ', '
-                        line_style, color = attr.GetBorder(XLGRID_BORDER_LEFT)
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_LEFT)
                         borders += 'left ' + str(line_style) + ', left_colour ' + get_nearest_xl_colour(color)
-                    if attr.HasBorder(XLGRID_BORDER_DIAG_DOWN):
+                    if attr.HasBorder(XLBOOK_BORDER_DIAG_DOWN):
                         if borders:
                             borders += ', '
                         borders += 'need_diag1 true'
-                        line_style, color = attr.GetBorder(XLGRID_BORDER_DIAG_UP)
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_DIAG_UP)
                         borders += ', diag ' + str(line_style) + ', diag_colour ' + get_nearest_xl_colour(color)
-                    if attr.HasBorder(XLGRID_BORDER_DIAG_UP):
+                    if attr.HasBorder(XLBOOK_BORDER_DIAG_UP):
                         if borders:
                             borders += ', '
                         borders += 'need_diag2 true'
-                        line_style, color = attr.GetBorder(XLGRID_BORDER_DIAG_UP)
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_DIAG_UP)
                         borders += ', diag ' + str(line_style) + ', diag_colour ' + get_nearest_xl_colour(color)
                     if borders:
                         style += ' borders: ' + borders
@@ -667,14 +675,14 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     value = grid_data.GetValue(row, col)
                     cell_type = grid_data.GetType(row, col)
 
-                    if cell_type == XLGRID_CELL_DATE:
+                    if cell_type == XLBOOK_CELL_DATE:
                         value = value.FormatISOCombined(' ')
                         value = datetime.datetime.strptime(value, '%Y-%m-%d %H:%M:%S')
                         format_str = get_xl_format_str_from_dt_format_str(format_str)
                         # format_str = 'DD/MM/YYYY'
-                    elif cell_type == XLGRID_CELL_NUMBER:
+                    elif cell_type == XLBOOK_CELL_NUMBER:
                         value = float(value)
-                    elif cell_type == XLGRID_CELL_BOOLEAN:
+                    elif cell_type == XLBOOK_CELL_BOOLEAN:
                         value = bool(value)
 
                     # print row, col,type(value),format_str
