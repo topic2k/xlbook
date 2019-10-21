@@ -25,6 +25,12 @@ class Device(BaseDevice):
     column_for_event_filter = 3
     wildcard = "NF 30/50 Ereignisspeicher (*.csv, *.txt, *.log)|*.csv;*.CSV;*.txt;*.TXT;*.log;*.LOG|" \
                "Alle Dateien (*.*)|*.*"
+    extra_info_items = dict(
+        # key in event dict = label in UI
+        Typ="Meldertyp",
+        MGText="Meldergruppentext",
+        EMText="Meldertext"
+    )
 
     @staticmethod
     def get_module_name():

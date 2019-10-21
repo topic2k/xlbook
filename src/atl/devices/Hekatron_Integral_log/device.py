@@ -17,6 +17,10 @@ class Device(BaseDevice):
     events = DEVICE_EVENTS
     column_for_event_filter = 3
     wildcard = "Integral Ereignisspeicher (*.b5evtb)|*.b5evtb|Alle Dateien (*.*)|*.*"
+    extra_info_items = dict(
+        # key in event dict = label in UI
+        Elementinfo='Meldertyp',
+    )
 
     @staticmethod
     def get_module_name():

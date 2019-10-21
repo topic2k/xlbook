@@ -16,17 +16,19 @@ class ColourChoice(OwnerDrawnComboBox):
     def __init__(
         self,
         parent,
-        id=wx.ID_ANY,
+        wxid=wx.ID_ANY,
         value=wx.EmptyString,
         pos=wx.DefaultPosition,
         size=wx.DefaultSize,
-        choices=list(),
+        choices=None,
         style=wx.CB_READONLY,
         validator=wx.DefaultValidator,
         name=wx.ComboBoxNameStr
     ):
-        OwnerDrawnComboBox.__init__(
-            self, parent, id, value, pos, size,
+        if choices is None:
+            choices = list()
+        super().__init__(
+            parent, wxid, value, pos, size,
             choices, style, validator, name
         )
         self.ctrl_size = size
@@ -41,7 +43,7 @@ class ColourChoice(OwnerDrawnComboBox):
         r = wx.Rect(*rect)  # make a copy
 
         colour = eval(self.Items[item])
-        dc.SetPen(wx.Pen((0, 0, 0), 1, wx.SOLID))
+        dc.SetPen(wx.Pen((0, 0, 0), 1, wx.PENSTYLE_SOLID))
         brush = wx.Brush(colour, wx.BRUSHSTYLE_SOLID)
         dc.SetBrush(brush)
 
@@ -70,6 +72,6 @@ class ColourChoice(OwnerDrawnComboBox):
             width = 100
         return width
 
-    def GetColour(self):
+    def get_colour(self):
         val = self.GetValue()
         return eval(val) if val else wx.WHITE

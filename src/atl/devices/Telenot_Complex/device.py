@@ -17,6 +17,12 @@ class Device(BaseDevice):
     columns = COLUMNS
     events = DEVICE_EVENTS
     column_for_event_filter = 3
+    extra_info_items = dict(
+        # key in event dict = label in UI
+        Ort="Ort",
+        Bereich="Bereich",
+        Meldebereich="Meldebereich"
+    )
 
     @staticmethod
     def get_module_name():
@@ -51,10 +57,20 @@ class Device(BaseDevice):
     def mg_em_from_entry(entry):
         mg = "{0}{1}{2}".format(
             entry.get('Node', ''),
-            '-' if (entry.get('Node') and entry.get('HWTyp')) else "",
+            '-' if (entry.get('Node') and entry.get('HWTyp')) else '',
             entry.get('HWTyp', '')
         )
         if mg == '':
             mg = None
         em = entry.get('Adr')
         return mg, em
+
+    @staticmethod
+    def is_same_group(prev_row_mg, prev_row_em, this_row_mg, this_row_em, **kwargs) -> bool:
+        if prev_row_mg == this_row_mg:
+            if '/' in prev_row_em and '/' in this_row_em:
+                prev_bus, prev_adr = prev_row_em.split('/')
+                this_bus, this_adr = this_row_em.split('/')
+                if prev_bus == this_bus:
+                    return True
+        return False

@@ -46,7 +46,7 @@ class Device(BaseDevice):
     # Daten die aus dem Ereignisspeicher ausgelesen werden können
     # TODO: default Zuordnungen
     extra_info_items = dict(
-        # Spaltenkey = Bezeichnung
+        # key in event dict = label in UI
         Typ='Meldertyp',
         EMText='Meldertext',
         MGText='Meldergruppentext',

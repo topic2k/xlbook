@@ -10,7 +10,6 @@ import os
 
 import wx
 
-from ..base import DeviceBase
 from ... import ids
 from ...gui.dlg_printout import MGListDialog
 from ...gui.servicefilectrl import XlEmNotFound, XlMgNotFound
@@ -18,7 +17,7 @@ from ... import __app__
 from ...utils import get_data_dir
 
 
-class Device(DeviceBase):
+class Device:
     # TODO: default_service_filter
     # self.default_service_filter = [
     #     'FEUER abgeschalteter Melder',
@@ -28,8 +27,6 @@ class Device(DeviceBase):
     #     'Voralarm abgeschalteter Melder',
     #     'VORALARM',
     # ]
-
-
 
     def on_printout(self, items):
         if not self.config.device_cfg[self.__str__()].get(

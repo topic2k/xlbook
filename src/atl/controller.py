@@ -413,3 +413,6 @@ class MCP(wx.EvtHandler):
             wx.Yield()
 
         self.gui_xlbook.do_fill_servicefile(dat1, dat2, self.devices)
+
+    def do_colourize_rows(self):
+        self.gui_xlbook.on_colourize_rows(self.devices)

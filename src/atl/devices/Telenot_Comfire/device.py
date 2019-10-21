@@ -17,6 +17,7 @@ class Device(BaseDevice):
     columns = COLUMNS
     events = DEVICE_EVENTS
     column_for_event_filter = 2
+    extrainfoItems = dict(Ort="Ort")
 
     @staticmethod
     def get_module_name():

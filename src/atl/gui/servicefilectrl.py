@@ -54,7 +54,7 @@ def create_toolbar_editxl_font(parent: wx.Window, aui_mgr: aui.AuiManager) -> No
 
     bg_colour = ColourChoice(
         parent=tb,
-        id=ids.ID_BG_COLOUR,
+        wxid=ids.ID_BG_COLOUR,
         # choices=palette,
         size=(50, 24),
         name='TB_Background_Colour'
@@ -64,7 +64,7 @@ def create_toolbar_editxl_font(parent: wx.Window, aui_mgr: aui.AuiManager) -> No
 
     font_colour = ColourChoice(
         parent=tb,
-        id=ids.ID_TXT_COLOUR,
+        wxid=ids.ID_TXT_COLOUR,
         # choices=palette,
         size=(50, 24),
         name='TB_Text_Colour'
@@ -237,7 +237,7 @@ class ServiceFileCtrl(wx.Window):
         aui_mgr.Bind(wx.EVT_TOOL, self.on_font, id=ids.ID_FONT)
         aui_mgr.Bind(wx.EVT_COMBOBOX, self.on_text_colour, id=ids.ID_TXT_COLOUR)
         aui_mgr.Bind(wx.EVT_COMBOBOX, self.on_background_colour, id=ids.ID_BG_COLOUR)
-        aui_mgr.Bind(wx.EVT_TOOL, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
+        # aui_mgr.Bind(wx.EVT_TOOL, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
         self._book.Bind(xlbook.EVT_XLBOOK_TAB_RIGHT_UP, self.on_tab_popup_menu)
         self.Bind(xlbook.EVT_XLBOOK_LOADED, self.on_servicefile_loaded)
         self.Bind(xlbook.EVT_XLBOOK_CREATED, self.on_servicefile_loaded)
@@ -278,11 +278,11 @@ class ServiceFileCtrl(wx.Window):
         self._book.set_selection_strikethrough()
 
     def on_background_colour(self, event: wx.Event) -> None:
-        color = event.GetEventObject().GetColour()
+        color = event.GetEventObject().get_colour()
         self._book.set_selection_background_colour(color)
 
     def on_text_colour(self, event: wx.Event) -> None:
-        color = event.GetEventObject().GetColour()
+        color = event.GetEventObject().get_colour()
         self._book.set_selection_text_colour(color)
 
     def on_font(self, _: wx.Event) -> None:
@@ -355,9 +355,21 @@ class ServiceFileCtrl(wx.Window):
         event.Skip()
         self.find_and_set_default_sheet()
         colours = tuple(repr(i) for i in self._book.get_colours())  # or DEFAULT_COLOUR_CHOICES
+
+        old_val = self.gui_mg_colour.GetStringSelection()
         self.gui_mg_colour.SetItems(colours)
+        if old_val in colours:
+            self.gui_mg_colour.SetStringSelection(old_val)
+
+        old_val = self.gui_txt_colour.GetStringSelection()
         self.gui_txt_colour.SetItems(colours)
+        if old_val in colours:
+            self.gui_txt_colour.SetStringSelection(old_val)
+
+        old_val = self.gui_bg_colour.GetStringSelection()
         self.gui_bg_colour.SetItems(colours)
+        if old_val in colours:
+            self.gui_bg_colour.SetStringSelection(old_val)
 
     def is_loaded(self) -> bool:
         return self._book.is_loaded()
@@ -463,58 +475,34 @@ class ServiceFileCtrl(wx.Window):
                 wx.ColourDatabase().Find('forest green')
             )
 
-    def on_colourize_rows(self, _: wx.Event) -> None:
+    def on_colourize_rows(self, device) -> None:
         """ Meldergruppen farblich abwechselnd unterlegen. """
         book = self._book
         if not book.is_loaded() or self.default_sheet is None:
             return
         sheet = self.get_default_page()
-        table = sheet.GetTable()
         colidx = self.col_idx
-        colour = self.gui_mg_colour.GetColour()
+        colour = self.gui_mg_colour.get_colour()
         rows = sheet.GetNumberRows()
-        cols = table.GetNumberCols()
         colorize = False
         try:
-            prev_row = sheet.GetCellValue(1, colidx['MG'][0])
+            prev_row_mg = sheet.GetCellValue(1, colidx['MG'][0])
+            prev_row_em = sheet.GetCellValue(1, colidx['EM'][0])
         except (ValueError, IndexError):
             return
         sheet.Freeze()
-        for col in range(cols):
-            cell_attr = table.GetAttr(1, col, wx.grid.GridCellAttr.Cell)
-            new_attr = xlbook.XLGridCellAttr()
-            new_attr.SetAlignment(*cell_attr.GetAlignment())
-            new_attr.SetEditor(cell_attr.GetEditor(sheet, 1, col))
-            new_attr.SetFont(cell_attr.GetFont())
-            new_attr.SetKind(cell_attr.GetKind())
-            new_attr.SetOverflow(cell_attr.GetOverflow())
-            new_attr.SetReadOnly(cell_attr.IsReadOnly())
-            new_attr.SetRenderer(cell_attr.GetRenderer(sheet, 1, col))
-            new_attr.SetTextColour(cell_attr.GetTextColour())
-            table.SetAttr(new_attr, 1, col)
         for row in range(2, rows):
             try:
-                this_row = sheet.GetCellValue(row, colidx['MG'][0])
+                this_row_mg = sheet.GetCellValue(row, colidx['MG'][0])
+                this_row_em = sheet.GetCellValue(row, colidx['EM'][0])
             except ValueError:
                 continue
-            if this_row != prev_row:
+            if not device.is_same_group(prev_row_mg, prev_row_em, this_row_mg, this_row_em, ):
                 colorize = not colorize
             if colorize:
                 sheet.SetRowBackgroundColour(row, colour)
-            else:
-                for col in range(cols):
-                    cell_attr = table.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
-                    new_attr = xlbook.XLGridCellAttr()
-                    new_attr.SetAlignment(*cell_attr.GetAlignment())
-                    new_attr.SetEditor(cell_attr.GetEditor(sheet, row, col))
-                    new_attr.SetFont(cell_attr.GetFont())
-                    new_attr.SetKind(cell_attr.GetKind())
-                    new_attr.SetOverflow(cell_attr.GetOverflow())
-                    new_attr.SetReadOnly(cell_attr.IsReadOnly())
-                    new_attr.SetRenderer(cell_attr.GetRenderer(sheet, row, col))
-                    new_attr.SetTextColour(cell_attr.GetTextColour())
-                    table.SetAttr(new_attr, row, col)
-            prev_row = this_row
+            prev_row_mg = this_row_mg
+            prev_row_em = this_row_em
         sheet.Thaw()
 
     def column_mapping_dialog(self, sheet_idx: int) -> None:
@@ -612,14 +600,14 @@ class ServiceFileCtrl(wx.Window):
                 mg2 = sheet.GetCellValue(row, colidx["MG"][0])
                 em2 = sheet.GetCellValue(row, colidx["EM"][0])
 
-                if type(fnd_mg) == int:
-                    mg2 = int(mg2)
+                if isinstance(fnd_mg, int):
+                    mg2 = int(float(mg2))
 
                 m = (mg2 == fnd_mg)
 
                 if fnd_em:
-                    if type(fnd_em) == int:
-                        em2 = int(em2)
+                    if isinstance(fnd_em, int):
+                        em2 = int(float(em2))
                     e = (em2 == fnd_em)
                 else:
                     # für MG ohne EM
@@ -655,17 +643,26 @@ class ServiceFileCtrl(wx.Window):
             col = colidx["MG"][0]
             m = get_val(row, col)
             if m:
-                if type(mg) == int:
-                    m = int(m)
+                if isinstance(mg, int):
+                    m = int(float(m))
                 else:
                     mg = mg.strip()
                 if m == mg:
                     # MG gibts schon, jetzt EM vergleichen
                     ok = (row < rows) and (m == mg)
                     while ok:
-                        e = get_val(row, colidx["EM"][0])
+                        e = sheet.GetCellValue(row, colidx["EM"][0])
+                        if isinstance(em, int):
+                            try:
+                                e = int(float(e))
+                            except ValueError:
+                                logger.warning(f'Konnte String nicht in Zahl konvertieren: {e} (MG: {mg}, EM: {em})')
+                                e = -1
+                        else:
+                            e = e.strip()
                         if em == e or em < e or em is None:
                             break
+
                         row += 1
                         if row < rows:
                             m = get_val(row, col)
@@ -677,6 +674,7 @@ class ServiceFileCtrl(wx.Window):
                     # MG gibts noch nicht, also neue Zeile einfügen vor m
                     break
             row += 1
+
         return row
 
     def update_item(

@@ -191,7 +191,7 @@ class UIToolbars:
 
         row_colour = ColourChoice(
             parent=tb,
-            id=ids.ID_MG_COLOUR,
+            wxid=ids.ID_MG_COLOUR,
             # choices=palette,
             size=(50, 24),
             name='ServiceMGColor'

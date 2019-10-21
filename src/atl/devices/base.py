@@ -4,6 +4,7 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
 import locale
 import os
 import re
@@ -11,7 +12,6 @@ import re
 import wx
 
 from .. import logger
-from ..gui.dialogs import LCD_ALLOW_NONE, LinkColumnsDialog
 
 
 # all_chars = (chr(i) for i in range(sys.maxunicode))
@@ -23,12 +23,19 @@ ctrl_chars = ''.join(map(chr, lst))
 control_char_re = re.compile('[%s]' % re.escape(ctrl_chars))
 
 
+def isnumeric(s):
+    """ returns True if string s is numeric """
+    return all(c in "0123456789.+-" for c in s) and any(c in "0123456789" for c in s)
+
+
 class BaseDevice:
     long_name = 'Base Device (unknown device)'
     short_name = 'BaseDevice'
     columns = None
     events = None
-    extra_info_items = dict()
+    extra_info_items = dict(
+        # key in event dict = label in UI
+    )
     codepage = 'cp850'
     openlog_codepage = ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16')
     relativ_to_date = wx.Now()
@@ -145,18 +152,24 @@ class BaseDevice:
         if 'MG' in entry:
             mg = entry.get('MG', None)
             if mg and isinstance(mg, str):
-                if mg.isdigit():
-                    mg = int(mg)
+                if isnumeric(mg):
+                    mg = int(float(mg))
             if 'EM' in entry:
                 em = entry["EM"]
                 if em and isinstance(em, str):
-                    if em.isdigit():
-                        em = int(em)
+                    if isnumeric(em):
+                        em = int(float(em))
             else:
                 em = None  # keine Meldernummer vorhanden
         else:
             mg = em = None
         return mg, em
+
+    def is_same_group(self, prev_row_mg, prev_row_em, this_row_mg, this_row_em) -> bool:
+        prev_mg, _ = self.mg_em_from_entry(dict(MG=prev_row_mg, EM=prev_row_em))
+        this_mg, _ = self.mg_em_from_entry(dict(MG=this_row_mg, EM=this_row_em))
+        result = prev_mg == this_mg
+        return result
 
     @staticmethod
     def timestring_to_wx_date(timestr):
@@ -265,7 +278,7 @@ class ParserBase(CommonBase):
                 self.evententry[k] = ''
 
 
-class DeviceBase(CommonBase):
+class OldDeviceBase(CommonBase):
     def __str__(self):
         return 'Base Device'
 
@@ -273,7 +286,7 @@ class DeviceBase(CommonBase):
         return 'Base Device'
 
     @logger.log_it
-    def __init__(self, parent, event_queue, raw_queue, serial_queue, cmd_pipe):
+    def __init__(self, parent, event_queue, cmd_pipe):
         super().__init__(cmd_pipe, event_queue)
 
         self.parent = parent
