@@ -11,16 +11,18 @@ import queue
 import sys
 
 import wx
+import wx.lib.agw.persist as persist
 import wx.py
 
+from dlg_fillservice import FillServiceDialog
 from . import ids
 from . import logger
+from . import utils
 from .atlevents import ComportStatusEvent, NewEntryEvent
 from .cli import cli_args
 from .comport import SerialProcess
 from .devices import Devices
 from .parser import ParserProcess
-from . import utils
 
 
 class MCP(wx.EvtHandler):
@@ -394,3 +396,20 @@ class MCP(wx.EvtHandler):
                     dlg.Destroy()
                     filename = None
         return filename
+
+    def do_fill_servicefile(self):
+        persist_mgr = persist.PersistenceManager.Get()
+        dlg = FillServiceDialog(self)
+        persist_mgr.RegisterAndRestore(dlg)
+        rc = dlg.ShowModal()
+        persist_mgr.SaveAndUnregister(dlg)
+        dat1, dat2 = dlg.get_dates()
+        dlg.Destroy()
+        if rc != wx.ID_OK:
+            return
+
+        if not self.gui_xlbook.is_loaded():
+            self.new_service_file_from_template()
+            wx.Yield()
+
+        self.gui_xlbook.do_fill_servicefile(dat1, dat2, self.devices)

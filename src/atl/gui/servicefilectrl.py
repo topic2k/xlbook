@@ -10,13 +10,13 @@ from typing import Union, Any
 
 import wx
 import wx.grid
-# noinspection PyUnresolvedReferences
 import xlbook
 from wx.lib.agw import aui
 from xlrd.formatting import excel_default_palette_b8
 
+from .dlg_itemspicker import ItemsPickerDialog
 from .colourchoice import ColourChoice
-from .dialogs import SingleChoiceDialog, LinkColumnsDialog, LCD_LINK_ALL
+from .dialogs import SingleChoiceDialog, LinkColumnsDialog, LCD_LINK_ALL, LCD_ALLOW_NONE
 from .. import ids
 from .. import logger
 from ..images import get_bitmap
@@ -335,6 +335,7 @@ class ServiceFileCtrl(wx.Window):
         dlg = wx.FileDialog(
             parent=None,
             message='Wartungstabelle laden',
+            wildcard="Excel Tabelle (*.xls)|*.xls",
             style=wx.FD_FILE_MUST_EXIST | wx.FD_OPEN
         )
         rc = dlg.ShowModal()
@@ -600,11 +601,10 @@ class ServiceFileCtrl(wx.Window):
         menu.Destroy()
 
     @logger.log_it_with_return
-    def find_cell(self, fnd_mg: int, fnd_em: int) -> Union[int, None]:
+    def find_cell(self, sheet: xlbook.Sheet, fnd_mg: int, fnd_em: int) -> Union[int, None]:
         """ mg-em finden oder Fehler werfen wenn nicht gefunden """
         m = e = False
         colidx = self.col_idx
-        sheet = self.get_default_page()
         row = None
         for row in range(sheet.GetNumberRows()):
             m = e = False
@@ -613,15 +613,13 @@ class ServiceFileCtrl(wx.Window):
                 em2 = sheet.GetCellValue(row, colidx["EM"][0])
 
                 if type(fnd_mg) == int:
-                    # warum?
-                    mg2 = int(float(mg2))
+                    mg2 = int(mg2)
 
                 m = (mg2 == fnd_mg)
 
                 if fnd_em:
                     if type(fnd_em) == int:
-                        # warum?
-                        em2 = int(float(em2))
+                        em2 = int(em2)
                     e = (em2 == fnd_em)
                 else:
                     # für MG ohne EM
@@ -638,44 +636,39 @@ class ServiceFileCtrl(wx.Window):
             raise XlMgNotFound(fnd_mg, fnd_em)
         return row
 
-    @logger.log_it_with_return
-    def find_best_row(self, mg: int, em: int) -> int:
+    def find_best_row(self, sheet: xlbook.Sheet, mg: Union[int, str], em: Union[int, str]) -> int:
         """ Zeilennummer finden wo mg-em ein-/angefügt werden muss """
         row = 1
-        sheet = self.get_default_page()
         rows = sheet.GetNumberRows()
         colidx = self.col_idx
+
+        def get_val(r, c):
+            val = sheet.GetCellValue(r, c)
+            if isinstance(val, str):
+                try:
+                    return int(val.strip())
+                except ValueError:
+                    return None
+            return val
+
         while row < rows:
             col = colidx["MG"][0]
-            m = sheet.GetCellValue(row, col)
+            m = get_val(row, col)
             if m:
                 if type(mg) == int:
-                    # warum?
-                    m = int(float(m))
+                    m = int(m)
                 else:
                     mg = mg.strip()
-                    m = m.strip()
                 if m == mg:
                     # MG gibts schon, jetzt EM vergleichen
                     ok = (row < rows) and (m == mg)
                     while ok:
-                        e = sheet.GetCellValue(row, colidx["EM"][0])
-                        if type(em) == int:
-                            # warum?
-                            e = int(float(e))
-                        else:
-                            # em = em.strip()
-                            e = e.strip()
+                        e = get_val(row, colidx["EM"][0])
                         if em == e or em < e or em is None:
                             break
-
                         row += 1
                         if row < rows:
-                            m = sheet.GetCellValue(row, col)
-                            if type(mg) == int:
-                                m = int(float(m))
-                            else:
-                                m = m.strip()
+                            m = get_val(row, col)
                         else:
                             break
                         ok = (row < rows) and (m == mg)
@@ -686,12 +679,9 @@ class ServiceFileCtrl(wx.Window):
             row += 1
         return row
 
-    def update_item(self, row: int, mg: int, em: int, dat: Any, entry: dict, itemidx: dict) -> None:
+    def update_item(
+            self, sheet: xlbook.Sheet, row: int, mg: int, em: int, dat: Any, entry: dict, itemidx: dict) -> None:
         itemcolidx = {col: key for key, (col, label) in itemidx.items()}
-        # itemcolidx = {}
-        # for key, (col, label) in itemidx.iteritems():
-        #     itemcolidx.update({col: key})
-        sheet = self.get_default_page()
         for col in range(sheet.GetNumberCols()):
             if col in itemcolidx:
                 val = sheet.GetCellValue(row, col)
@@ -703,17 +693,16 @@ class ServiceFileCtrl(wx.Window):
                     sheet.SetCellValueAs(row, col, value)
                 elif not val.strip():
                     sheet.SetCellValueAs(row, col, value)
-        self.check_or_add_column()
+        self.check_or_add_column(sheet)
         colidx = self.col_idx
         sheet.SetCellValueAs(row, colidx["MG"][0], mg)
         sheet.SetCellValueAs(row, colidx["EM"][0], em)
         if dat:
-            self.write_date_to_qcell(row, dat)
+            self.write_date_to_qcell(sheet, row, dat)
 
-    def check_or_add_column(self) -> None:
+    def check_or_add_column(self, sheet: xlbook.Sheet) -> None:
         if self.is_column_index_ok(self.col_idx):
             return
-        sheet = self.get_default_page()
         for key in self.col_idx.keys():
             if self.col_idx[key][0] == -1:
                 newcolnr = sheet.GetNumberCols()
@@ -721,55 +710,56 @@ class ServiceFileCtrl(wx.Window):
                 sheet.SetColLabelValue(newcolnr, key)
                 self.col_idx.update({key: (newcolnr, key)})
 
-    def write_date_to_qcell(self, row: int, date: wx.DateTime) -> None:
+    def write_date_to_qcell(self, sheet: xlbook.Sheet, row: int, date: wx.DateTime) -> None:
         year = date.GetYear()
         colidx = self.col_idx
         if date.IsBetween(
-            wx.DateTimeFromDMY(1, 0, year),
-            wx.DateTimeFromDMY(31, 2, year)
+            wx.DateTime().FromDMY(1, 0, year),
+            wx.DateTime().FromDMY(31, 2, year)
         ):
             column = colidx["Q1"][0]
         elif date.IsBetween(
-            wx.DateTimeFromDMY(1, 3, year),
-            wx.DateTimeFromDMY(30, 5, year)
+            wx.DateTime().FromDMY(1, 3, year),
+            wx.DateTime().FromDMY(30, 5, year)
         ):
             column = colidx["Q2"][0]
         elif date.IsBetween(
-            wx.DateTimeFromDMY(1, 6, year),
-            wx.DateTimeFromDMY(30, 8, year)
+            wx.DateTime().FromDMY(1, 6, year),
+            wx.DateTime().FromDMY(30, 8, year)
         ):
             column = colidx["Q3"][0]
         elif date.IsBetween(
-            wx.DateTimeFromDMY(1, 9, year),
-            wx.DateTimeFromDMY(31, 11, year)
+            wx.DateTime().FromDMY(1, 9, year),
+            wx.DateTime().FromDMY(31, 11, year)
         ):
             column = colidx["Q4"][0]
         else:
             raise ValueError
-        self.get_default_page().SetCellValueAs(row, column, date)
+        sheet.SetCellValueAs(row, column, date)
+        sheet.SetCellDtFormatStr(row, column, '%d.%m.%Y')
 
-    def set_checked(self, gridxl, mg=0, em=0, dat=None) -> None:
+    def set_checked(self, sheet: xlbook.Sheet, mg=0, em=0, dat=None) -> None:
         if mg is None or em == 0:
             return
-        row = FindCell(gridxl, mg, em)
-        WriteDate2QCell(gridxl, row, dat)
+        row = self.find_cell(sheet, mg, em)
+        self.write_date_to_qcell(sheet, row, dat)
 
-    def add_and_set_checked(self, gridxl, mg, em, dat, entry, itemidx):
-        row = FindBestRow(gridxl, mg, em)
-        GetDefaultPage(gridxl).InsertRows(row, 1)
-        Update(gridxl, row, mg, em, dat, entry, itemidx)
+    def add_and_set_checked(self, sheet: xlbook.Sheet, mg, em, dat, entry, itemidx):
+        row = self.find_best_row(sheet, mg, em)
+        sheet.InsertRows(row, 1)
+        self.update_item(sheet, row, mg, em, dat, entry, itemidx)
 
-    def write_row(gridxl, row, values):
-        rows = gridxl.GetNumberRows()
-        cols = gridxl.GetNumberCols()
-        nval = len(values)
-        if nval >= cols:
-            gridxl.AppendCols(nval - cols)
-        if row >= rows:
-            gridxl.AppendRows(1)
-            row = rows
-        for col in range(nval):
-            gridxl.SetCellValueAs(row, col, values[col])
+    # def write_row(gridxl, row, values):
+    #     rows = gridxl.GetNumberRows()
+    #     cols = gridxl.GetNumberCols()
+    #     nval = len(values)
+    #     if nval >= cols:
+    #         gridxl.AppendCols(nval - cols)
+    #     if row >= rows:
+    #         gridxl.AppendRows(1)
+    #         row = rows
+    #     for col in range(nval):
+    #         gridxl.SetCellValueAs(row, col, values[col])
 
     def on_column_mapping(self, gridxl):
         if not gridxl.is_loaded():
@@ -782,3 +772,187 @@ class ServiceFileCtrl(wx.Window):
             self.default_sheet = None
             self.find_and_set_default_sheet()
         self._book.DeletePage(sheet_idx)
+
+    def do_fill_servicefile(self, dat1, dat2, device):
+        """ geprüfte Melder in Wartungs-Tabelle eintragen """
+
+        if self.default_sheet is None:
+            dlg = wx.MessageDialog(
+                parent=None,
+                message="Es wurde kein Blatt als Wartungstabelle festgelegt.",
+                caption="Fehler",
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+            return
+
+        if not self.is_column_index_ok(self.col_idx):
+            dlg = wx.MessageDialog(
+                parent=None,
+                message="Die Tabelle erfüllt nicht die Anforderungen.\n"
+                "Das ausfüllen der Wartungstabelle kann nicht\n"
+                "fortgesetzt werden.",
+                caption="Fehler",
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+            return
+
+        wx.CallAfter(self._fill_servicefile, dat1, dat2, device)
+
+    def _fill_servicefile(self, dat1, dat2, device):
+        # self.parent.gui_StatusBar.start_pulse()
+        # self.parent.NewStatusText(u"Die Wartungs-Tabelle wird ausgefüllt...")
+
+        found = {}
+        dnf_mg = {}
+        dnf_em = {}
+        checked = 0
+        gui_loglist = wx.FindWindowByName('Loglist')
+        config = wx.GetApp().get_config()
+
+        loglist = gui_loglist.GetObjects()
+        sheet = self.get_default_page()
+        self._book.Freeze()
+        # self.parent.gui_StatusBar.set_gauge_range(len(logbook))
+        # gauge_size = 0
+        service_filter = config.service_filter[str(device)]
+        for entry in loglist:
+            # gauge_size += 1
+            # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
+
+            if entry['Event'] in service_filter:
+                mg, em = device.mg_em_from_entry(entry)
+                if mg is not None:
+                    try:
+                        rc = entry['Datum'].IsBetween(dat1, dat2)
+                    except AssertionError:
+                        rc = False
+                    if rc:
+                        checked += 1
+                        try:
+                            self.set_checked(sheet, mg, em, entry['Datum'])
+                        except XlMgNotFound as err:
+                            if type(mg) == int:
+                                ky = f"{err.MG:04}-{err.EM:02}"
+                            else:
+                                ky = f"{err.MG}-{err.EM}"
+                            try:
+                                dnf_mg[ky].append(entry)
+                            except KeyError:
+                                dnf_mg.update({ky: [entry, ]})
+                        except XlEmNotFound as err:
+                            if type(mg) == int:
+                                if err.EM:
+                                    ky = f"{err.MG:04}-{err.EM:02}"
+                                else:
+                                    ky = f"{err.MG:04}"
+                            else:
+                                ky = f"{err.MG}-{err.EM}"
+                            try:
+                                dnf_em[ky].append(entry)
+                            except KeyError:
+                                dnf_em.update({ky: [entry, ]})
+                        else:
+                            if type(mg) == int:
+                                if em:
+                                    ky = f"{mg:04}-{em:02}"
+                                else:
+                                    ky = f"{mg:04}"
+                            else:
+                                ky = f"{mg}-{em}"
+                            found.update({ky: None})
+                            # else:
+                            # print "-----------------------"
+                            # print "nicht im Bereich"
+                            # print 'dat1:',dat1
+                            # print 'dat:', entry["Datum"]
+                            # print 'dat2:',dat2
+                            # else:
+                            # print 'keine MG-EM.'
+
+        self._book.Thaw()
+        # self.parent.gui_StatusBar.stop_pulse()
+        dat = wx.DateTime().Now()
+        daystr = dat.Format()  # '%d.%m.%Y')
+
+        dlg = wx.MessageDialog(
+            parent=None,
+            message=f"Prüfungsergebnis\nStand: {daystr}\n"
+            f"-------------------------------\n"
+            f"Einträge in der Ereignisliste: {len(loglist)}"
+            f"Meldungen bearbeitet: {checked:5}\n"
+            f"Geprüfte Melder     : {len(found) + len(dnf_mg) + len(dnf_em):5}\n"
+            f"eingetragene Melder : {len(found):5}\n"
+            f"nicht gefundene MG  : {len(dnf_mg):5}\n"
+            f"nicht gefundene EM  : {len(dnf_em):5}\n",
+            caption="Wartungs-Tabelle ausfüllen beendet",
+            style=wx.OK
+        )
+        dlg.ShowModal()
+        dlg.Destroy()
+
+        notfound = dnf_mg
+        notfound_keys = notfound.keys()
+        for key in dnf_em:
+            if key in notfound_keys:
+                notfound[key].append(dnf_em[key])
+            else:
+                notfound.update({key: dnf_em[key]})
+
+        if len(notfound) > 0:
+            keylst = list(notfound.keys())
+            dlg = ItemsPickerDialog(
+                parent=None,
+                title="Für die faulen :-)",
+                info="Fehlende Melder in die Liste eintragen?",
+                items=keylst,
+                selected=keylst
+            )
+            if dlg.ShowModal() == wx.ID_OK:
+                selections = dlg.get_selections()
+                # gauge_size = 0
+                # self.parent.gui_StatusBar.set_gauge_range(len(selections))
+                # self.parent.NewStatusText(u"Wartungstabelle ergänzen...")
+
+                self._book.Freeze()
+                extra_items = self.get_extra_items(sheet, device.get_extra_items())
+                for key in selections:
+                    # gauge_size += 1
+                    # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
+                    entry = notfound[key][0]
+                    mg, em = device.mg_em_from_entry(entry)
+                    self.add_and_set_checked(sheet, mg, em, entry['Datum'], entry, extra_items)
+                    for idx in range(1, len(notfound[key])):
+                        entry = notfound[key][idx]
+                        mg, em = device.mg_em_from_entry(entry)
+                        self.set_checked(sheet, mg, em, entry['Datum'])
+                self._book.Thaw()
+                # self.parent.gui_StatusBar.stop_pulse()
+            dlg.Destroy()
+        # self.parent.NewStatusText("Fertig.")
+
+    def get_extra_items(self, sheet, link_items):
+        if not link_items:
+            return {}
+        free_col_idx = {i: (-1, '') for i in link_items.keys()}
+        colidx = self.col_idx
+        headers = self.get_headers(sheet)
+        for key in colidx:
+            headers.pop(colidx[key][0], None)
+        dlg = LinkColumnsDialog(
+            None,
+            # wx.GetApp().AppDisplayName,
+            info='Zuordnung weiterer Tabellenspalten möglich',
+            headers=headers,
+            colidx=free_col_idx,
+            labels=link_items,
+            flags=LCD_ALLOW_NONE
+        )
+        dlg.ShowModal()
+        extra_items = dlg.get_header_values()
+        extra_items.pop(-1, None)
+        dlg.Destroy()
+        return extra_items

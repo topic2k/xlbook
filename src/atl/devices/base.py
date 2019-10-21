@@ -28,6 +28,7 @@ class BaseDevice:
     short_name = 'BaseDevice'
     columns = None
     events = None
+    extra_info_items = dict()
     codepage = 'cp850'
     openlog_codepage = ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16')
     relativ_to_date = wx.Now()
@@ -136,32 +137,11 @@ class BaseDevice:
         self.serial_queue.put_nowait(bffr)
         self.raw_queue.put_nowait(bffr)
 
-    def get_extra_items(self, gridxl):
-        link_items = self.extra_info_items
-        if not link_items:
-            return {}
-        free_col_idx = {i: (-1, '') for i in link_items.keys()}
-        colidx = gridxl.col_idx
-        headers = gridxl.get_headers(gridxl.get_default_page())
-        for key in colidx:
-            headers.pop(colidx[key][0], None)
-        dlg = LinkColumnsDialog(
-            self.parent,
-            # wx.GetApp().AppDisplayName,
-            info='Zuordnung weiterer Tabellenspalten möglich',
-            headers=headers,
-            colidx=free_col_idx,
-            labels=link_items,
-            flags=LCD_ALLOW_NONE
-        )
-        dlg.ShowModal()
-        extra_items = dlg.get_header_values()
-        extra_items.pop(-1, None)
-        dlg.Destroy()
-        return extra_items
+    def get_extra_items(self):
+        return self.extra_info_items
 
-    @logger.log_it_with_return
-    def mg_em_from_entry(self, entry):
+    @staticmethod
+    def mg_em_from_entry(entry):
         if 'MG' in entry:
             mg = entry.get('MG', None)
             if mg and isinstance(mg, str):
@@ -311,25 +291,6 @@ class DeviceBase(CommonBase):
         # Spalten die mit Daten aus dem Ereignisspeicher gefüllt werden können
         self.extra_info_items = {}
 
-    @logger.log_it
-    def disable(self):
-        logger.info('Disable Device')
-        if self.device_menu:
-            mb = self.parent.GetMenuBar()
-            mn = mb.Remove(mb.GetMenuCount()-2)
-            mn.Destroy()
-
-    @logger.log_it
-    def enable(self):
-        logger.info('Enable Device')
-        self.device_menu = self.get_device_menu()
-        if self.device_menu:
-            mb = self.parent.GetMenuBar()
-            mb.Insert(
-                pos=mb.GetMenuCount() - 1,
-                menu=self.get_device_menu(),
-                title='Anla&ge'
-            )
 
     @staticmethod
     def show_error():
@@ -346,169 +307,6 @@ class DeviceBase(CommonBase):
     # def create_service_file(self):
     #     raise NotImplementedError
     #
-    # def FillServiceFile(self, loglist, gridxl, dat1, dat2):
-    #     self.parent.gui_StatusBar.start_pulse()
-    #     self.parent.NewStatusText(u"Die Wartungs-Tabelle wird ausgefüllt...")
-    #     found = {}
-    #     dnf_mg = {}
-    #     dnf_em = {}
-    #     checked = 0
-    #     logbook = loglist.GetObjects()
-    #     gridxl.Freeze()
-    #     self.parent.gui_StatusBar.set_gauge_range(len(logbook))
-    #     gauge_size = 0
-    #     for entry in logbook:
-    #         gauge_size += 1
-    #         self.parent.gui_StatusBar.set_gauge_value(gauge_size)
-    #         if entry["Event"] in self.serviceFilter:
-    #             mg, em = self.mg_em_from_entry(entry)
-    #             if mg != None:
-    #                 try:
-    #                     rc = entry["Datum"].IsBetween(dat1, dat2)
-    #                 except AssertionError:
-    #                     rc = False
-    #                 if rc:
-    #                     checked += 1
-    #                     try:
-    #                         excel.set_checked(gridxl, mg, em, entry["Datum"])
-    #                     except excel.XlMgNotFound as err:
-    #                         if type(mg) == int:
-    #                             ky = "%04d-%02d" % (err.MG, err.EM)
-    #                         else:
-    #                             ky = "%s-%s" % (err.MG, err.EM)
-    #                         try:
-    #                             dnf_mg[ky].append(entry)
-    #                         except KeyError:
-    #                             dnf_mg.update({ky: [entry, ]})
-    #                     except excel.XlEmNotFound as err:
-    #                         if type(mg) == int:
-    #                             if err.EM:
-    #                                 ky = "%s-%s" % (unicode(err.MG), unicode(err.EM))
-    #                             else:
-    #                                 ky = "%04d" % err.MG
-    #                         else:
-    #                             ky = "%s-%s" % (err.MG, err.EM)
-    #                         try:
-    #                             dnf_em[ky].append(entry)
-    #                         except KeyError:
-    #                             dnf_em.update({ky: [entry, ]})
-    #                     else:
-    #                         if type(mg) == int:
-    #                             if em:
-    #                                 ky = "%04d-%02d" % (mg, em)
-    #                             else:
-    #                                 ky = "%04d" % mg
-    #                         else:
-    #                             ky = "%s-%s" % (mg, em)
-    #                         found.update({ky: None})
-    #                         # else:
-    #                         # print "-----------------------"
-    #                         # print "nicht im Bereich"
-    #                         # print 'dat1:',dat1
-    #                         # print 'dat:', entry["Datum"]
-    #                         # print 'dat2:',dat2
-    #                         # else:
-    #                         # print 'keine MG-EM.'
-    #
-    #     gridxl.Thaw()
-    #     self.parent.gui_StatusBar.stop_pulse()
-    #     dat = wx.DateTime()
-    #     dat.SetToCurrent()
-    #     daystr = dat.Format()  # '%d.%m.%Y')
-    #
-    #     dlg = wx.MessageDialog(self.parent, u"Prüfungsergebnis vom %s\n"
-    #                                  u"-------------------------------\n"
-    #                                  u"Meldungen bearbeitet: % 5d\n"
-    #                                  u"Geprüfte Melder     : % 5d\n"
-    #                                  u"eingetragene Melder : % 5d\n"
-    #                                  u"nicht gefundene MG  : % 5d\n"
-    #                                  u"nicht gefundene EM  : % 5d\n" %
-    #                            (daystr, checked, len(found) + len(dnf_mg) + len(dnf_em),
-    #                             len(found), len(dnf_mg), len(dnf_em)),
-    #                            u"Wartungs-Tabelle ausfüllen beendet", wx.OK)
-    #     dlg.ShowModal()
-    #     dlg.Destroy()
-    #
-    #     notfound = dnf_mg
-    #     notfound_keys = notfound.keys()
-    #     for key in dnf_em:
-    #         if key in notfound_keys:
-    #             notfound[key].append(dnf_em[key])
-    #         else:
-    #             notfound.update({key: dnf_em[key]})
-    #
-    #     if len(notfound) > 0:
-    #         keylst = notfound.keys()
-    #         dlg = gui.ItemsPickerDialog(self.parent, u"Für die faulen :-)", u"Fehlende Melder in die Liste eintragen?", keylst,
-    #                                 keylst)
-    #         if dlg.ShowModal() == wx.ID_OK:
-    #             selections = dlg.GetSelections()
-    #             gauge_size = 0
-    #             self.parent.gui_StatusBar.set_gauge_range(len(selections))
-    #             self.parent.NewStatusText(u"Wartungstabelle ergänzen...")
-    #
-    #             gridxl.Freeze()
-    #             extra_items = self.get_extra_items(gridxl)
-    #             for key in selections:
-    #                 gauge_size += 1
-    #                 self.parent.gui_StatusBar.set_gauge_value(gauge_size)
-    #                 entry = notfound[key][0]
-    #                 mg, em = self.mg_em_from_entry(entry)
-    #                 excel.add_and_set_checked(gridxl, mg, em, entry["Datum"],
-    #                                        entry, extra_items)
-    #                 for idx in range(1, len(notfound[key])):
-    #                     entry = notfound[key][idx]
-    #                     mg, em = self.mg_em_from_entry(entry)
-    #                     try:
-    #                         excel.set_checked(gridxl, mg, em, entry["Datum"])
-    #                     except:
-    #                         pass
-    #             gridxl.Thaw()
-    #             self.parent.gui_StatusBar.stop_pulse()
-    #         dlg.Destroy()
-    #     self.parent.NewStatusText("Fertig.")
-    #
-    def get_extra_items(self, gridxl):
-        link_items = self.extra_info_items
-        if not link_items:
-            return {}
-        free_col_idx = {i: (-1, '') for i in link_items.keys()}
-        colidx = gridxl.col_idx
-        headers = gridxl.get_headers(gridxl.get_default_page())
-        for key in colidx:
-            headers.pop(colidx[key][0], None)
-        dlg = LinkColumnsDialog(
-            self.parent,
-            # wx.GetApp().AppDisplayName,
-            info='Zuordnung weiterer Tabellenspalten möglich',
-            headers=headers,
-            colidx=free_col_idx,
-            labels=link_items,
-            flags=LCD_ALLOW_NONE
-        )
-        dlg.ShowModal()
-        extra_items = dlg.get_header_values()
-        extra_items.pop(-1, None)
-        dlg.Destroy()
-        return extra_items
-
-    @logger.log_it_with_return
-    def mg_em_from_entry(self, entry):
-        if 'MG' in entry:
-            mg = entry.get('MG', None)
-            if mg and isinstance(mg, str):
-                if mg.isdigit():
-                    mg = int(mg)
-            if 'EM' in entry:
-                em = entry["EM"]
-                if em and isinstance(em, str):
-                    if em.isdigit():
-                        em = int(em)
-            else:
-                em = None  # keine Meldernummer vorhanden
-        else:
-            mg = em = None
-        return mg, em
     #
     # def ReviewerReport(self, gridxl, dat1, logbook):
     #     self.parent.gui_StatusBar.start_pulse()

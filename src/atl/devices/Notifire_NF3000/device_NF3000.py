@@ -19,26 +19,15 @@ from ...utils import get_data_dir
 
 
 class Device(DeviceBase):
-    def post_init(self, cmd_pipe, event_queue):
-
-        # Daten die aus dem Ereignisspeicher ausgelesen werden können
-        # TODO: default Zuordnungen
-        self.extra_info_items = collections.OrderedDict({
-            # Spaltenkey: Bezeichnung
-            'Typ': 'Meldertyp',
-            'EMText': 'Meldertext',
-            'MGText': 'Meldergruppentext',
-        })
-
-        # TODO: default_service_filter
-        # self.default_service_filter = [
-        #     'FEUER abgeschalteter Melder',
-        #     'FEUER',
-        #     'Test-Feuer',
-        #     'THERMO-ALARM',
-        #     'Voralarm abgeschalteter Melder',
-        #     'VORALARM',
-        # ]
+    # TODO: default_service_filter
+    # self.default_service_filter = [
+    #     'FEUER abgeschalteter Melder',
+    #     'FEUER',
+    #     'Test-Feuer',
+    #     'THERMO-ALARM',
+    #     'Voralarm abgeschalteter Melder',
+    #     'VORALARM',
+    # ]
 
 
 

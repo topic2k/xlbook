@@ -21,6 +21,9 @@ class ATLogger(InspectableApp):
         self.SetVendorName(__vendor__)
         self.SetVendorDisplayName(__vendor_full__)
 
+    def get_config(self):
+        return self.GetTopWindow().get_config()
+
 
 def main():
     # Need to call this to freeze the app (py2exe, PyInstaller)

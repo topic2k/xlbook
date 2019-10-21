@@ -74,16 +74,35 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
-        self.page_loglist = ItemsPage(
+        self.page_loglist_items = ItemsPage(
             parent=book,
             devices=devices,
-            infotext="Nur die ausgewählten Ereignisse werden in der Liste "
-                     "auf der Seite 'Ereignis-Liste' angezeigt.",
-            config=config
+            config=config,
+            selections=config.event_filter,
+            infotext=
+            "Nur die ausgewählten Ereignisse werden in der Liste "
+            "auf der Seite 'Ereignis-Liste' angezeigt.",
         )
         book.AddPage(
-            page=self.page_loglist,
+            page=self.page_loglist_items,
             text='Ereignis-Liste',
+            select=False,
+            imageId=-1
+        )
+
+        self.page_servicefile_items = ItemsPage(
+            parent=book,
+            devices=devices,
+            config=config,
+            selections=config.service_filter,
+            infotext=
+            'Hier wird festgelegt, welche Ereignisse als \'geprüft\'-Kriterium '
+            'verwendet werden. Diese erzeugen dann beim automatischen Ausfüllen '
+            'der Wartungstabelle einen Datumseintrag.',
+        )
+        self.book.AddPage(
+            page=self.page_servicefile_items,
+            text='Wartungstabelle',
             select=False,
             imageId=-1
         )
@@ -117,13 +136,11 @@ class ConfigDialog(wx.Dialog):
         self.SetSize((650, 460))
         self.CenterOnParent()
 
-    # def get_filter_items(self):
-    #     return self.page_loglist.get_selection()
-
     def get_config(self):
         self.page_general.get_config(self.config)
         self.page_comport.get_config(self.config)
-        self.config.event_filter = self.page_loglist.get_config()
+        self.config.event_filter = self.page_loglist_items.get_config()
+        self.config.service_filter = self.page_servicefile_items.get_config()
         self.config.device_cfg = self.device_options.get_config()
 
 
@@ -154,12 +171,12 @@ class BasePage(wx.Panel):
 
 
 class ItemsPage(BasePage):
-    def __init__(self, parent, devices, infotext, config):
+    def __init__(self, parent, devices, config, selections, infotext):
         super().__init__(parent)
 
         self.devices = devices
 
-        self.selections = {str(dev): config.event_filter[str(dev)] for dev in list(devices)}
+        self.selections = {str(dev): selections[str(dev)] for dev in list(devices)}
         self.device = str(devices)
 
         devs = devices.get_names()
@@ -190,7 +207,7 @@ class ItemsPage(BasePage):
         # Liste aus neuem Device anzeigen
         self.device = event.GetString()
         items = list(
-            set(self.devices[self.device].event_list) -
+            set(self.devices[self.device].get_list_of_events()) -
             set(self.selections[self.device])
         )
         self.itemspicker.set_items(items)

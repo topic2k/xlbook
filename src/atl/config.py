@@ -55,6 +55,7 @@ class Config(Section):
     serialcfg['port'] = def_port
     version = __version__
     event_filter = defaultdict(list)
+    service_filter = defaultdict(list)
     user_filter_active = list()
     user_filter_inactive = list()
 

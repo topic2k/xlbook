@@ -62,6 +62,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.persist_mgr.Restore(self)
         self.bindings()
 
+    def get_config(self):
+        return self.config
+
     def create_gui(self):
         self.SetStatusBar(CustomStatusBar(self))
         self.create_toolbars()
@@ -82,8 +85,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     # noinspection DuplicatedCode
     def bindings(self):
-        self.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
-        self.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
         self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.on_idle)
@@ -97,6 +98,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
         self.Bind(wx.EVT_TOOL, self.on_logging_switch, id=ids.ID_LOGGING_ON_OFF)
+        self.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
+        self.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
+        self.Bind(wx.EVT_TOOL, self.on_fill_servicefile, id=ids.ID_FILL_SERVICE)
         self.Bind(
             event=wx.EVT_MENU,
             handler=self.on_toggle_pane,
@@ -281,3 +285,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_close_servicefile(self, event):
         event.Skip()
         self.mcp.do_close_servicefile()
+
+    def on_fill_servicefile(self, event: wx.Event) -> None:
+        self.mcp.do_fill_servicefile()

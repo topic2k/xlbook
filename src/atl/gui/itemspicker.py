@@ -62,7 +62,7 @@ class ItemsPicker(wx.Panel):
         ItemsPicker(parent, choices = [], src_label = '', dst_label = '',
                     ip_style = IP_DEFAULT_STYLE)
         """
-        wx.Panel.__init__(self, parent, wxid, *args, **kwargs)
+        super().__init__(parent=parent, id=wxid, *args, **kwargs)
         self.SetName('ItemsPicker')
         self._ip_style = ip_style
         self._init_selections = selections

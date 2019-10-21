@@ -46,3 +46,15 @@ class Device(BaseDevice):
         except AssertionError:
             pass
         return dt
+
+    @staticmethod
+    def mg_em_from_entry(entry):
+        mg = "{0}{1}{2}".format(
+            entry.get('Node', ''),
+            '-' if (entry.get('Node') and entry.get('HWTyp')) else "",
+            entry.get('HWTyp', '')
+        )
+        if mg == '':
+            mg = None
+        em = entry.get('Adr')
+        return mg, em

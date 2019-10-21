@@ -43,6 +43,15 @@ class Device(BaseDevice):
     events = DEVICE_EVENTS
     column_for_event_filter = 4
 
+    # Daten die aus dem Ereignisspeicher ausgelesen werden können
+    # TODO: default Zuordnungen
+    extra_info_items = dict(
+        # Spaltenkey = Bezeichnung
+        Typ='Meldertyp',
+        EMText='Meldertext',
+        MGText='Meldergruppentext',
+    )
+
     @staticmethod
     def get_module_name():
         return __package__
