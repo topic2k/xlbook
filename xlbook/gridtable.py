@@ -11,7 +11,7 @@ from defaultlist import defaultlist
 from .cell import Cell, XLGridCellAttr
 from .defs import *
 from .gridmisc import XLCellRenderer, XLDateEditor, XLNumberEditor
-from .utils import format_value
+from .utils import format_value, get_xl_format_str_from_dt_format_str, get_dt_format_str_from_xl_format_str
 
 
 logger = logging.getLogger('xlbook.gridtable')
@@ -226,7 +226,7 @@ class XLGridTable(wx.grid.GridTableBase):
             self.SetType(row, col, new_type)
         except IndexError:
             self.AddCell(row, col)
-            self.SetType(row, col, new_type)
+        self.SetType(row, col, new_type)
         self.SetValue(row, col, value)
 
     def SetValue(self, row, col, value):
@@ -234,9 +234,6 @@ class XLGridTable(wx.grid.GridTableBase):
 
         sheet = self.GetView()
         if sheet:
-            # msg = wx.grid.GridTableMessage(self, wx.grid.GRIDTABLE_REQUEST_VIEW_GET_VALUES)
-            # sheet.ProcessTableMessage(msg)
-
             xlgrid = sheet.GetParent()
             evt = GridXlCellChanged(row=row, col=col, value=value, id=0)
             evt.SetEventObject(xlgrid)
@@ -269,6 +266,12 @@ class XLGridTable(wx.grid.GridTableBase):
 
     def SetFormatStr(self, row, col, format_str):
         self.cells[row][col].format_str = format_str
+        val = self.cells[row][col].value
+        if isinstance(val, wx.DateTime):
+            dt = val
+        else:
+            dt = wx.DateTime().Now()
+        self.cells[row][col].dt_format_str = get_dt_format_str_from_xl_format_str(dt, format_str)
 
     def GetFormatStr(self, row, col):
         return self.cells[row][col].format_str
@@ -284,6 +287,7 @@ class XLGridTable(wx.grid.GridTableBase):
 
     def SetDtFormatStr(self, row, col, dt_format_str):
         self.cells[row][col].dt_format_str = dt_format_str
+        self.cells[row][col].format_str = get_xl_format_str_from_dt_format_str(dt_format_str)
 
     def GetType(self, row, col):
         return self.cells[row][col].type

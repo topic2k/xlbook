@@ -315,6 +315,12 @@ class Sheet(wx.grid.Grid):
     def SetCellType(self, row, col, cell_typ):
         logger.debug('Sheet SetCellType')
         self.GetTable().SetType(row, col, cell_typ)
+        
+    def SetCellFormatStr(self, row, col, format_str):
+        self.GetTable().SetFormatStr(row, col, format_str)
+
+    def SetCellDtFormatStr(self, row, col, format_str):
+        self.GetTable().SetDtFormatStr(row, col, format_str)
 
     def SetRowBackgroundColour(self, row, colour):
         logger.debug('Sheet SetRowBackgroundColour')
