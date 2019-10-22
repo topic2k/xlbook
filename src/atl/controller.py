@@ -14,7 +14,7 @@ import wx
 import wx.lib.agw.persist as persist
 import wx.py
 
-from dlg_fillservice import FillServiceDialog
+from .gui.dlg_fillservice import FillServiceDialog
 from . import ids
 from . import logger
 from . import utils
