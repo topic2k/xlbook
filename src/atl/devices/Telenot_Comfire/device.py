@@ -17,7 +17,12 @@ class Device(BaseDevice):
     columns = COLUMNS
     events = DEVICE_EVENTS
     column_for_event_filter = 2
-    extrainfoItems = dict(Ort="Ort")
+    _can_fill_service: bool = True
+    _can_create_element_list: bool = False
+    _can_create_reviewer_report: bool = True
+    _can_create_statistic: bool = False
+    _can_read_serial: bool = False
+    extra_info_items = dict(Ort="Ort")
 
     @staticmethod
     def get_module_name():

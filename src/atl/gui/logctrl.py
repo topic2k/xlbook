@@ -35,11 +35,10 @@ class LogCtrl(wx.TextCtrl):
         self.dirty = False
         self.saved = True
         self.parent = parent
-        self.toplevel = parent.GetTopLevelParent()
-        self.config = self.toplevel.config
+        self.config = wx.GetApp().get_config()
         self.SetDropTarget(DropTarget())
-        self.Bind(wx.EVT_IDLE, self.on_idle)
-        self.tb = self.toplevel.FindWindowById(id=ids.ID_TB_LOGBOOK)
+        # self.Bind(wx.EVT_IDLE, self.on_idle)
+        self.tb = wx.FindWindowById(id=ids.ID_TB_LOGBOOK)
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
@@ -57,9 +56,9 @@ class LogCtrl(wx.TextCtrl):
             self.tb.Refresh()
             wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
-    @logger.log_it
-    def on_clear(self, event):
-        event.Skip()
+    def on_clear(self, event=None):
+        if event:
+            event.Skip()
         self.Clear()
         self.dirty = False
         self.set_tooltip('')
@@ -111,13 +110,15 @@ class LogCtrl(wx.TextCtrl):
         dlg = wx.FileDialog(
             parent=None,
             message='Ereignisspeicher speichern',
+            defaultDir=self.config.last_path,
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
         )
         rc = dlg.ShowModal()
+        pth = dlg.GetPath()
+        self.config.last_path = dlg.GetDirectory()
+        dlg.Destroy()
         if rc != wx.ID_OK:
             return
-        pth = dlg.GetPath()
-        dlg.Destroy()
         wx.CallAfter(self.save, pth)
 
     def set_tooltip(self, fname):

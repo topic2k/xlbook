@@ -17,6 +17,11 @@ class Device(BaseDevice):
     columns = COLUMNS
     events = DEVICE_EVENTS
     column_for_event_filter = 3
+    _can_fill_service: bool = True
+    _can_create_element_list: bool = False
+    _can_create_reviewer_report: bool = True
+    _can_create_statistic: bool = False
+    _can_read_serial: bool = True
     extra_info_items = dict(
         # key in event dict = label in UI
         Ort="Ort",
@@ -54,7 +59,7 @@ class Device(BaseDevice):
         return dt
 
     @staticmethod
-    def mg_em_from_entry(entry):
+    def get_mg_em_from_entry(entry):
         mg = "{0}{1}{2}".format(
             entry.get('Node', ''),
             '-' if (entry.get('Node') and entry.get('HWTyp')) else '',

@@ -1,0 +1,19 @@
+﻿tblPanelHeader -> Description: <Name der Zentrale>
+tblPanelHeader -> UseNetworkZones: True/False (MG/EM oder MG/Adr)
+tblPanelHeader -> Address		Zentralen-Nr im ID²-Netzwerk
+tblPanelHeader -> NetworkType	0 = Einzelzentrale
+								1 = HZ/UZ-Netzwerk
+								2 = Id²-Net (P2P-Netzwerk)
+								
+
+tblZoneReference -> NetworkZoneID: <MG-Nr>
+tblZoneReference -> LocalZoneID: <MG-Nr>
+tblZoneReference -> Description: <Gruppen-Text>
+
+tblDevices -> ZoneRefNum: <EM-Nr>
+tblDevices -> NetworkZoneNum: <MG-Nr>
+tblDevices -> InternalZoneNum: <MG-Nr>
+tblDevices -> CellNumber: <Untergruppe-Nr>
+tblDevices -> DeviceID: <Ring/Adresse> (?) (<100 = Ring 1, 100-199 = Ring 2...)
+tblDevices -> Description: <Melder-Text>
+tblDevices -> PhysicalDevType: <Melder-Typ> (ÜBW, AUX, Steuer, Optisch, THERMO...)

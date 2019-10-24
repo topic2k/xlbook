@@ -6,9 +6,11 @@
 #
 import locale
 import os
+from typing import Callable
 
 import wx
 from wx.lib.agw import aui
+from xlbook import Book
 
 from . import COLUMNS, DEVICE_EVENTS
 from ..base import BaseDevice
@@ -42,6 +44,11 @@ class Device(BaseDevice):
     columns = COLUMNS
     events = DEVICE_EVENTS
     column_for_event_filter = 4
+    _can_fill_service: bool = True
+    _can_create_element_list: bool = True
+    _can_create_reviewer_report: bool = True
+    _can_create_statistic: bool = True
+    _can_read_serial: bool = True
 
     # Daten die aus dem Ereignisspeicher ausgelesen werden können
     # TODO: default Zuordnungen
@@ -171,7 +178,7 @@ class Device(BaseDevice):
 
         xlgrid = self.toplevel.FindWindowById(ids.ID_XLBOOK)
         if not xlgrid.is_loaded():
-            xlgrid.new_service_file(
+            xlgrid.new_servicefile(
                 os.path.join(get_data_dir(), 'Template.xls')
             )
             xlgrid.find_and_set_default_service_sheet()
@@ -186,7 +193,7 @@ class Device(BaseDevice):
         extra_items = self.get_extra_items(xlgrid)
         xlgrid.Freeze()
         for entry in items:
-            mg, em = self.mg_em_from_entry(entry)
+            mg, em = self.get_mg_em_from_entry(entry)
             try:
                 xlgrid.find_cell(mg, em)
             except (XlMgNotFound, XlEmNotFound):
@@ -196,28 +203,30 @@ class Device(BaseDevice):
         xlgrid.Thaw()
         sb.PopStatusText()
 
-    def create_servicefile(self, gui_xlbook):
+    def create_servicefile(self, gui_xlbook: Book):
         return self.do_with_device_config(gui_xlbook, self.do_create_servicefile)
 
-    def create_mg_list(self, gui_xlbook):
+    def create_element_list(self, gui_xlbook: Book):
         return self.do_with_device_config(gui_xlbook, self.do_create_mg_list)
 
-    def create_statistic(self, gui_xlbook):
+    def create_statistic(self, gui_xlbook: Book):
         return self.do_with_device_config(gui_xlbook, self.do_create_statistic)
 
-    @staticmethod
-    def do_with_device_config(gui_xlbook, func):
+    def do_with_device_config(self, gui_xlbook: Book, func: Callable):
         wildcard = "NF300-5000 Konfiguration (*.mdb)|*.mdb"
         dlg = wx.FileDialog(
             parent=None,
             message="NF-Konfigurationsdatei auswählen...",
             wildcard=wildcard,
+            defaultDir=self.config.last_path,
             style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
         )
-        if dlg.ShowModal() != wx.ID_OK:
-            return False
+        rc = dlg.ShowModal()
         database = dlg.GetPath()
+        self.config.last_path = dlg.GetDirectory()
         dlg.Destroy()
+        if rc != wx.ID_OK:
+            return False
 
         sheets = NF3000Config().get_elements(database)
         if not sheets or sheets == wx.ID_CANCEL:
@@ -236,7 +245,7 @@ class Device(BaseDevice):
         return True
 
     @staticmethod
-    def do_create_servicefile(gui_xlbook, sheets):
+    def do_create_servicefile(gui_xlbook: Book, sheets: dict):
         for label in sheets:
             sheet = sheets[label]
             gui_xlbook.add_sheet(label, len(sheet[0]) + 1, 15)
@@ -285,7 +294,7 @@ class Device(BaseDevice):
             gui_xlbook.AutoSizeColumns()
 
     @staticmethod
-    def do_create_mg_list(gui_xlbook, sheets):
+    def do_create_mg_list(gui_xlbook: Book, sheets: dict):
         def count(the_set, the_list):
             cnt = 0
             for x in the_set:
@@ -394,7 +403,7 @@ class Device(BaseDevice):
             wx.CallAfter(gui_xlbook.AutoSizeColumns)
 
     @staticmethod
-    def do_create_statistic(gui_xlbook, sheets):
+    def do_create_statistic(gui_xlbook: Book, sheets: dict):
         statistic = dict()
         statistic['Gesamt'] = dict()
         # statistic[ Zentrale ][ Ring ][ Meldertyp ]

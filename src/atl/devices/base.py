@@ -8,18 +8,27 @@
 import locale
 import os
 import re
+from multiprocessing import Queue
 
 import wx
+from xlbook import Book
 
 from .. import logger
+from ..config import Config
 
+# import sys
+# import unicodedata
+# it's to SLOOOOW
+# all_chars = tuple(chr(i) for i in range(sys.maxunicode))
+# remove_category = ['Cc', 'Cf', 'Cs', 'Co', 'Cn']
+# ctrl_chars = ''.join(c for c in all_chars if unicodedata.category(c) in remove_category)
 
-# all_chars = (chr(i) for i in range(sys.maxunicode))
-# ctrl_chars = ''.join(c for c in all_chars if unicodedata.category(c) == 'Cc')
-lst = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]
+lst = list(range(13))
 lst.extend(range(14, 32))
 lst.extend(range(127, 160))
+lst.extend([96, 65279])
 ctrl_chars = ''.join(map(chr, lst))
+translation_map = str.maketrans('', '', ctrl_chars)
 control_char_re = re.compile('[%s]' % re.escape(ctrl_chars))
 
 
@@ -29,26 +38,31 @@ def isnumeric(s):
 
 
 class BaseDevice:
-    long_name = 'Base Device (unknown device)'
-    short_name = 'BaseDevice'
+    long_name: str = 'Base Device (unknown device)'
+    short_name: str = 'BaseDevice'
     columns = None
     events = None
-    extra_info_items = dict(
+    extra_info_items: dict = dict(
         # key in event dict = label in UI
     )
     codepage = 'cp850'
     openlog_codepage = ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16')
-    relativ_to_date = wx.Now()
+    relativ_to_date = wx.DateTime().Now()
     column_for_event_filter = 0
     wildcard = "Alle Dateien (*.*)|*.*"
+    _can_fill_service: bool = False
+    _can_create_element_list: bool = False
+    _can_create_reviewer_report: bool = False
+    _can_create_statistic: bool = False
+    _can_read_serial: bool = False
 
-    def __init__(self, serial_queue, raw_queue, config):
+    def __init__(self, serial_queue: Queue, raw_queue: Queue, config: Config) -> None:
         super().__init__()
-        self.config = config
-        self.serial_queue = serial_queue
-        self.raw_queue = raw_queue
+        self.config: Config = config
+        self.serial_queue: Queue = serial_queue
+        self.raw_queue: Queue = raw_queue
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.long_name
 
     @property
@@ -79,6 +93,7 @@ class BaseDevice:
         return self.column_for_event_filter
 
     def get_options_panel(self, parent, config):
+        """ Liefert ein wx.Panel() mit zusätzlichen Einstellungen für eine Anlage. """
         pnl = OptionsPanel(parent, config)
         return pnl
 
@@ -148,7 +163,7 @@ class BaseDevice:
         return self.extra_info_items
 
     @staticmethod
-    def mg_em_from_entry(entry):
+    def get_mg_em_from_entry(entry):
         if 'MG' in entry:
             mg = entry.get('MG', None)
             if mg and isinstance(mg, str):
@@ -166,8 +181,8 @@ class BaseDevice:
         return mg, em
 
     def is_same_group(self, prev_row_mg, prev_row_em, this_row_mg, this_row_em) -> bool:
-        prev_mg, _ = self.mg_em_from_entry(dict(MG=prev_row_mg, EM=prev_row_em))
-        this_mg, _ = self.mg_em_from_entry(dict(MG=this_row_mg, EM=this_row_em))
+        prev_mg, _ = self.get_mg_em_from_entry(dict(MG=prev_row_mg, EM=prev_row_em))
+        this_mg, _ = self.get_mg_em_from_entry(dict(MG=this_row_mg, EM=this_row_em))
         result = prev_mg == this_mg
         return result
 
@@ -189,14 +204,29 @@ class BaseDevice:
             pass
         return t
 
-    def create_servicefile(self, gui_xlbook):
+    def create_element_list(self, gui_xlbook: Book):
         return False
 
-    def create_mg_list(self, gui_xlbook):
+    def create_servicefile(self, gui_xlbook: Book):
         return False
 
-    def create_statistic(self, gui_xlbook):
+    def create_statistic(self, gui_xlbook: Book):
         return False
+
+    def can_fill_service(self) -> bool:
+        return self._can_fill_service
+
+    def can_create_element_list(self) -> bool:
+        return self._can_create_element_list
+
+    def can_create_reviewer_report(self) -> bool:
+        return self._can_create_reviewer_report
+
+    def can_create_statistic(self) -> bool:
+        return self._can_create_statistic
+
+    def can_read_serial(self) -> bool:
+        return self._can_read_serial
 
 
 class CommonBase:
@@ -207,14 +237,11 @@ class CommonBase:
         self.codepage = 'cp850'
 
     @staticmethod
-    def remove_control_chars(text):
-        # print(type(text), repr(text))
-        if text.startswith('\ufeff'):
-            text = text[1:]
-        # text = text.replace('\x05', '')
-        # text = text.replace('\x1ba', '')
-        # text = text.replace('\x1b`', '')
-        return control_char_re.sub('', text)
+    def remove_control_chars(text: str):
+        if text.startswith('a`'):
+            text = text.replace('a`', '')
+        return text.translate(translation_map)
+        # return control_char_re.sub('', text)
 
     def decode_text(self, text):
         try:
@@ -253,9 +280,7 @@ class ParserBase(CommonBase):
         self._cache = []
         self.use_cache = True
         for item in eventlist:
-            line = item.strip()
-            if line:
-                self.parse_line(line)
+            self.parse_line(item)
         self.use_cache = False
         self.post_new_entry(self._cache)
         self._cache = []
@@ -305,99 +330,8 @@ class OldDeviceBase(CommonBase):
         self.extra_info_items = {}
 
 
-    @staticmethod
-    def show_error():
-        dlg = wx.MessageDialog(
-            parent=None,
-            message='Fehler beim lesen der Datei.',
-            caption='Fehler',
-            style=wx.OK | wx.ICON_ERROR
-        )
-        rc = dlg.ShowModal()
-        dlg.Destroy()
-        return rc
-
-    # def create_service_file(self):
-    #     raise NotImplementedError
-    #
-    #
-    # def ReviewerReport(self, gridxl, dat1, logbook):
-    #     self.parent.gui_StatusBar.start_pulse()
-    #     self.parent.NewStatusText(u"Der Prüfbericht wird erstellt...")
-    #     gridxl.Freeze()
-    #     self.parent.gui_StatusBar.set_gauge_range(len(logbook))
-    #     gauge_size = 0
-    #     check_list = OrderedDict()
-    #     for entry in logbook:
-    #         gauge_size += 1
-    #         self.parent.gui_StatusBar.set_gauge_value(gauge_size)
-    #         if entry["Event"] in self.serviceFilter:
-    #             dat = entry["Datum"]
-    #             if dat.IsSameDate(dat1):
-    #                 mg, em = self.mg_em_from_entry(entry)
-    #                 mg = str(mg)
-    #                 em = str(em)
-    #                 key = mg + '-' + em
-    #                 if key in check_list:
-    #                     # cnt = check_list[key]['count'] + 1
-    #                     # first = check_list[key]['first']
-    #                     check_list.update({
-    #                         key: {
-    #                             'mg': mg,  # entry['MG'],
-    #                             'em': em,  # entry['EM'],
-    #                             'type': entry["Typ"] if 'Typ' in entry else '',
-    #                             'count': check_list[key]['count'] + 1,  # cnt,
-    #                             'first': check_list[key]['first'],  # first,
-    #                             'last': entry["Uhrzeit"].FormatTime(),
-    #                             'mgtext': entry["MGText"] if 'MGText' in entry else '',
-    #                             'emtext': entry["EMText"] if 'EMText' in entry else '',
-    #                         }
-    #                     })
-    #                 else:
-    #                     check_list.update({
-    #                         key: {
-    #                             'mg': mg,  # entry['MG'],
-    #                             'em': em,  # entry['EM'],
-    #                             'type': entry["Typ"] if 'Typ' in entry else '',
-    #                             'count': 1,
-    #                             'first': entry["Uhrzeit"].FormatTime(),
-    #                             'last': '',
-    #                             'mgtext': entry["MGText"] if 'MGText' in entry else '',
-    #                             'emtext': entry["EMText"] if 'EMText' in entry else '',
-    #                         }
-    #                     })
-    #     gridxl.add_sheet(u'Prüfbericht ' + dat1.Format("%d.%m.%Y"), 0, 8)
-    #     gridxl.SetDefaultCellAlignment(wx.ALIGN_CENTER_HORIZONTAL, wx.ALIGN_CENTER_VERTICAL)
-    #     excel.write_row(gridxl, 0, ['Meldergruppe', 'Melder', 'Typ', u'erste Auslösung',
-    #                                u'letzte Auslösung', u'Anzahl Auslösungen', u'Gruppentext', u'Meldertext'])
-    #     for row, item in enumerate(check_list.itervalues()):
-    #         line = [
-    #             item['mg'],
-    #             item['em'],
-    #             item['type'],
-    #             item['first'],
-    #             item['last'],
-    #             str(item['count']),
-    #             item['mgtext'],
-    #             item['emtext']
-    #         ]
-    #         excel.write_row(gridxl, row + 1, line)
-    #     gridxl.AutoSizeColumns()
-    #
-    #     gridxl.Thaw()
-    #     self.parent.gui_StatusBar.stop_pulse()
-    #     self.parent.NewStatusText("Fertig.")
-    #     dlg = wx.MessageDialog(
-    #         self.parent, u"Prüfliste vom %s wurde erstellt.\n"
-    #               u"Geprüfte Melder     : % 5d\n" %
-    #         (str(dat1)[0:10], len(check_list)),
-    #         u"Fertig",
-    #         wx.OK
-    #     )
-    #     dlg.ShowModal()
-    #     dlg.Destroy()
-
     def get_options_panel(self, parent, config=None):
+        """ Liefert ein wx.Panel() mit zusätzlichen Einstellungen für eine Anlage. """
         return self.options_panel(parent, config)
 
 

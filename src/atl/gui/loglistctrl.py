@@ -8,13 +8,14 @@
 import wx
 from ObjectListView2 import ObjectListView
 from wx.adv import DP_DROPDOWN, DatePickerCtrl, EVT_DATE_CHANGED
+from wx.lib.agw import aui
 from wx.lib.masked import TimeCtrl, EVT_TIMEUPDATE
 import wx.lib.agw.ultimatelistctrl as ulc
 
 from .. import ids
 from .. import logger
 from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
-
+from .statusbar import CustomStatusBar
 
 # TODO: make MAX_COUNT configurable (respecting os max length)
 MAX_COUNT = 10000  # Maximum number printout_items in list before oldest will be removed
@@ -161,12 +162,14 @@ class LoglistPanel(wx.Panel):
         self.loglist = LoglistCtrl(self)
         self.loglist.SetFilter(self.do_filter)
         self.SetDropTarget(DropTarget())
+
         szr = wx.BoxSizer(wx.VERTICAL)
         szr.Add(self.dt_filter, 0, wx.ALL | wx.ALIGN_CENTER_HORIZONTAL, 5)
         szr.Add(self.loglist, 1, wx.EXPAND)
         self.SetSizer(szr)
 
-        self.__dirty = False
+        self.statusbar: CustomStatusBar = wx.GetTopLevelParent(self).GetStatusBar()
+        self._dirty = False
         self._event_filter = []
         self._event_filter_column = 4  # Spalte 'Ereignis'/'Event'
         self._user_filter = []
@@ -178,7 +181,7 @@ class LoglistPanel(wx.Panel):
         self._filter_time = False
         self.__get_dt_filter_values()
 
-        self.user_filter = parent.GetTopLevelParent().FindWindowById(ids.ID_QUICKFILTER_USR)
+        self.user_filter = wx.FindWindowById(id=ids.ID_QUICKFILTER_USR)
         self.user_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_user_filter)
         self.user_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_user_filter)
         self.user_filter.Bind(ulc.EVT_LIST_DELETE_ITEM, self._on_user_filter)
@@ -186,7 +189,7 @@ class LoglistPanel(wx.Panel):
         self.user_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_user_filter)
         self.user_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_user_filter)
 
-        self.event_filter = parent.GetTopLevelParent().FindWindowById(ids.ID_QUICKFILTER_DEV)
+        self.event_filter = wx.FindWindowById(id=ids.ID_QUICKFILTER_DEV)
         self.event_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_event_filter)
         self.event_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_event_filter)
         self.Bind(wx.EVT_CHECKBOX, self.on_date_time_filter_toggle)
@@ -196,11 +199,12 @@ class LoglistPanel(wx.Panel):
 
     def on_idle(self, event):
         event.Skip()
-        if self.__dirty:
-            self.__dirty = False
+        if self._dirty:
+            self._dirty = False
             self.loglist.Freeze()
             self.loglist.RepopulateList()
             self.loglist.Thaw()
+            self.loglist.update_statusbar()
 
     def set_column_for_event_filter(self, column_idx):
         self._event_filter_column = column_idx
@@ -214,14 +218,14 @@ class LoglistPanel(wx.Panel):
             event.Skip()
         items = self.user_filter.GetChecked()
         self._user_filter = [i.lower() for i in items]
-        self.__dirty = True
+        self._dirty = True
 
     def _on_event_filter(self, event=None):
         if event:
             event.Skip()
         items = self.event_filter.GetChecked()
         self._event_filter = [i.lower() for i in items]
-        self.__dirty = True
+        self._dirty = True
 
     def update_filters(self):
         items = self.user_filter.GetChecked()
@@ -345,20 +349,23 @@ class LoglistCtrl(ObjectListView):
             name='Loglist',
             style=wx.LC_REPORT
         )
-        self.parent = parent
-        self.dirty = False
+        self.parent: wx.Window = parent
+        self.dirty: bool = False
         # self.autoscroll = True  # parent.GetTopLevelParent().config.autoscroll
-        self.new_objects = list()
+        self.new_objects: list = list()
+        self.statusbar: CustomStatusBar = wx.GetTopLevelParent(self).GetStatusBar()
 
         # self.Bind(wx.EVT_IDLE, self.on_idle)
         self.Bind(EVT_NEW_ENTRY, self.on_new_entry)
-        self.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+        aui.GetManager(self).Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
 
     @logger.log_it
-    def on_clear(self, event):
-        event.Skip()
+    def on_clear(self, event=None):
+        if event:
+            event.Skip()
         self.DeleteAllItems()
         self.dirty = False
+        self.update_statusbar()
         wx.QueueEvent(self, NBPageUnchanged(page=self.parent, id=0))
 
     def on_new_entry(self, event):
@@ -368,9 +375,11 @@ class LoglistCtrl(ObjectListView):
             self.SetEmptyListMsg(self.stEmptyListMsg.GetName())
         else:
             self.AddObject(event.item)
+        self.update_statusbar()
         if not self.dirty:
             self.dirty = True
             wx.QueueEvent(self, NBPageChanged(page=self.parent, id=0))
+        event.Skip()
 
     # def ensure_visible_last_item(self):
     #     if self.GetItemCount() > 1:
@@ -397,3 +406,6 @@ class LoglistCtrl(ObjectListView):
     #     if self.autoscroll:
     #         # TODO: get current position and try to keep it in view
     #         wx.CallAfter(self.ensure_visible_last_item)
+
+    def update_statusbar(self):
+        self.statusbar.SetStatusText(f'{self.GetItemCount()} / {len(self.modelObjects)}', 1)

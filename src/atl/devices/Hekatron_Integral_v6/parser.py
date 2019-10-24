@@ -42,6 +42,8 @@ class Parser(ParserBase):
 
     def parse_line(self, eventstring):
         """ Parse a received line. """
+        eventstring = self.remove_control_chars(eventstring).strip()
+        eventstring = eventstring.strip()
         if (
             not eventstring
             or eventstring.startswith('<?xml')

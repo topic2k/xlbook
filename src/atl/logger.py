@@ -29,9 +29,9 @@ def get_logger():
     fmt = (
         '%(asctime)s - '
         '%(levelname)s - '
-        f'PID:{os.getpid()} - '
+        # f'PID:{os.getpid()} - '
         # '%(filename)s:%(lineno)d - '
-        '%(processName)s:%(threadName)s - '
+        # '%(processName)s:%(threadName)s - '
         '%(message)s'
     )
     formatter = logging.Formatter(fmt)

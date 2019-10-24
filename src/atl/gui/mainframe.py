@@ -25,7 +25,7 @@ from .. import ids
 from .. import logger
 from ..config import Config
 from ..controller import MCP
-from ..images import get_bitmap, get_logo
+from ..images import get_logo
 from ..utils import get_data_dir
 
 
@@ -91,27 +91,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
-        self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
         self.Bind(wx.EVT_MENU, self.on_device_menu, id=ids.ID_NEW_SHEET_DEVICE, id2=ids.ID_STATISTIC)
+        # self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
+        # self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
         self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
-        self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
-        self.Bind(wx.EVT_TOOL, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
         self.Bind(wx.EVT_TOOL, self.on_logging_switch, id=ids.ID_LOGGING_ON_OFF)
-        self.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
-        self.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
-        self.Bind(wx.EVT_TOOL, self.on_fill_servicefile, id=ids.ID_FILL_SERVICE)
         self.Bind(
             event=wx.EVT_MENU,
             handler=self.on_toggle_pane,
             id=ids.ID_TB_DEVICE,
             id2=ids.ID_TB_TOOLS
-        )
-        self.Bind(
-            event=aui.EVT_AUITOOLBAR_TOOL_DROPDOWN,
-            handler=self.on_new_sheet_dropdown,
-            id=ids.ID_NEW_SHEET
         )
 
     def on_idle(self, event):
@@ -121,12 +112,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         # event.RequestMore()  # TODO: needed for pipe cmds?
 
     def on_logging_switch(self, event):
-        event.Skip()
         self.mcp.do_on_logging_switch(event.IsChecked())
 
     @logger.log_it
     def on_test(self, event):
-        event.Skip()
         dlg = MessageDialog(
             parent=self,
             message="this is a short message for testing",
@@ -139,61 +128,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         event.Skip()
         wx.CallAfter(self.mcp.on_new_sheet_popup, event.GetId())
 
-    def on_new_sheet_dropdown(self, event):
-        wxid = event.GetToolId()
-        tb_service = event.GetEventObject()
-        tb_service.SetToolSticky(wxid, True)
-        art_provider = tb_service.GetArtProvider()
-
-        tb_popup = aui.AuiToolBar(self, wx.ID_ANY, agwStyle=aui.AUI_TB_OVERFLOW)
-        tb_popup.SetName('Popup')
-        tb_popup.Hide()
-
-        bmp = get_bitmap('empty.png')
-        menu_popup = [
-            tb_popup.AddSimpleTool(
-                tool_id=ids.ID_NEW_BOOK_EMPTY,
-                label='Neue leere Tabelle',
-                bitmap=bmp,
-                short_help_string='Neue leere Tabelle',
-                # kind=aui.ITEM_LABEL
-                kind=aui.ITEM_NORMAL
-            ),
-            tb_popup.AddSimpleTool(
-                tool_id=ids.ID_NEW_BOOK_TEMPLATE,
-                label='Neue Tabelle von Vorlage',
-                bitmap=bmp,
-                short_help_string='Neue Tabelle von Vorlage',
-                # kind=aui.ITEM_LABEL
-                kind=aui.ITEM_NORMAL
-            ),
-            *self.mcp.devices.get_new_sheet_popup(tb_popup)
-        ]
-
-        if self.mcp.gui_xlbook.is_loaded():
-            menu_popup.extend([
-                tb_popup.AddSeparator(),
-                tb_popup.AddSimpleTool(
-                    tool_id=ids.ID_NEW_SHEET_EMPTY,
-                    label='Neues leeres Blatt',
-                    bitmap=bmp,
-                    short_help_string='Neues leeres Blatt',
-                    kind=aui.ITEM_NORMAL
-                    # kind=aui.ITEM_LABEL
-                ),
-                tb_popup.AddSimpleTool(
-                    tool_id=ids.ID_NEW_SHEET_TEMPLATE,
-                    label='Neues Blatt von Vorlage',
-                    bitmap=bmp,
-                    short_help_string='Neues Blatt von Vorlage',
-                    kind=aui.ITEM_NORMAL
-                    # kind=aui.ITEM_LABEL
-                )
-            ])
-
-        rc = art_provider.ShowDropDown(tb_service, menu_popup)
-        tb_service.SetToolSticky(wxid, False)
-        wx.CallAfter(self.mcp.on_new_sheet_popup, rc)
 
     def on_close(self, event):
         rc = self.mcp.gui_logbook.on_close()
@@ -201,7 +135,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             event.Veto()
             return
         self.mcp.do_on_close()
-        self.Destroy()
+        event.Skip()
+        wx.CallAfter(self.Destroy)
 
     def register_and_restore(self):
         pass
@@ -220,7 +155,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         #     menubar.Check(ID_TB_DEBUG, True)
 
     def on_config(self, event):
-        event.Skip()
         self.mcp.save_eventfilter()
         config_dlg = ConfigDialog(self, self.config, self.mcp.devices)
         # TODO: serielle Verbindung trennen
@@ -241,13 +175,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         widget = self.FindWindowById(wxid)
         self.aui_mgr.ShowPane(widget, status)
 
-    def on_about(event):
-        event.Skip()
+    def on_about(self, event):
         dlg = AboutDialog(None)
         dlg.ShowModal()
 
     def on_pdf(self, event):
-        event.Skip()
         self.config.create_pdf = event.IsChecked()
         self.mcp.start_stop_pdf()
 
@@ -255,42 +187,25 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         """
         Startet eine Python-Shell (PyCrust)
         """
-        event.Skip()
         pycrust = wx.py.crust.CrustFrame(self)
         pycrust.Show()
 
     def on_open_logfile(self, event):
-        event.Skip()
         dlg = wx.FileDialog(
             parent=None,
             message='Ereignisspeicher laden',
             wildcard=self.mcp.devices.get_wildcard(),
+            defaultDir=self.config.last_path,
             style=wx.FD_FILE_MUST_EXIST | wx.FD_OPEN
         )
         rc = dlg.ShowModal()
+        fname = dlg.GetPath()  # fname with path
+        self.config.last_path = dlg.GetDirectory()
+        dlg.Destroy()
         if rc != wx.ID_OK:
             return
-        # fname = dlg.GetFilename()  # only filename
-        fname = dlg.GetPath()  # fname with path
-        dlg.Destroy()
         wx.CallAfter(self.mcp.do_open_logfile, fname)
 
     def on_drop_files(self, filenames):
         for fname in filenames:
             self.mcp.do_open_logfile(fname)
-
-    def on_open_servicefile(self, event):
-        event.Skip()
-        self.mcp.do_open_servicefile()
-
-    def on_close_servicefile(self, event):
-        event.Skip()
-        self.mcp.do_close_servicefile()
-
-    def on_fill_servicefile(self, event: wx.Event) -> None:
-        event.Skip()
-        self.mcp.do_fill_servicefile()
-
-    def on_colourize_rows(self, event):
-        event.Skip()
-        self.mcp.do_colourize_rows()

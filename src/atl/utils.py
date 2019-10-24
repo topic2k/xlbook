@@ -72,3 +72,27 @@ def get_user_documents_dir(create=False):
         if not os.path.exists(usr_docs_dir):
             os.makedirs(usr_docs_dir)
     return usr_docs_dir
+
+
+def find_path(fname):
+    """ Pfad für Vorlagedatei ermitteln: Programmpfad oder Appdata. """
+    filename = os.path.join(get_user_documents_dir(), fname)
+    if not os.path.isfile(filename):
+        filename = os.path.join(get_user_data_dir(), fname)
+        if not os.path.isfile(filename):
+            filename = os.path.join(get_prog_dir(), fname)
+            if not os.path.isfile(filename):
+                dlg = wx.MessageDialog(
+                    self.toplevel,
+                    message=f'Die Vorlage {fname} wurde nicht gefunden. Diese muss\n'
+                    f'in einem der folgenden Ordner liegen:\n\n'
+                    f'{get_user_documents_dir()}\n'
+                    f'{get_user_data_dir()}\n'
+                    f'{get_prog_dir()}',
+                    caption="Achtung",
+                    style=wx.OK | wx.ICON_ERROR
+                )
+                dlg.ShowModal()
+                dlg.Destroy()
+                filename = None
+    return filename

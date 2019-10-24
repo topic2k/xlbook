@@ -161,7 +161,7 @@ def create_menu_edit():
     mnu.Append(item)
 
     item = wx.MenuItem(
-        id=ids.ID_CHECKLIST,
+        id=ids.ID_REVIEW,
         text='&Prüfbericht erstellen...',
         helpString='Prüfbericht erstellen'
     )

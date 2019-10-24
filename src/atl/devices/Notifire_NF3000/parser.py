@@ -17,7 +17,6 @@ SEPARATOR = (
 
 
 class Parser(ParserBase):
-    @logger.log_it
     def __init__(self, mcp_cmd_pipe, event_queue):
         super().__init__(mcp_cmd_pipe, event_queue)
         self.buffer = ''
@@ -44,15 +43,15 @@ class Parser(ParserBase):
         self.evententry = dict()
         self.parse = self.parsing_stage1
 
+    @logger.log_it
     def parse_line(self, eventstring):
         """
         Parse a received line. Depending of the stage of parsing,
         the corresponding method will be called (stored in self.parse)
         """
-        eventstring = self.remove_control_chars(eventstring)
+        eventstring = self.remove_control_chars(eventstring).strip()
         if not eventstring:
             return
-        logger.debug(f'self.parse = {self.parse.__name__}')
         self.parse(eventstring)
 
     @logger.log_it
@@ -146,7 +145,7 @@ class Parser(ParserBase):
             )
             self.evententry.update(mtch.groupdict())
             event = self.evententry['GrpEvent']
-            if event:
+            if event and not self.evententry['Event']:
                 try:
                     self.evententry['Event'] = DEVICE_EVENTS[event][0]
                 except KeyError:
@@ -174,7 +173,11 @@ class Parser(ParserBase):
                         self.parse = self.next_stage(event)
                     else:
                         self.post_event()
+            elif not event and not self.evententry.get('MG'):
+                # print("A:", self.evententry)
+                self.post_event()
             else:
+                # print('B:', self.evententry)
                 self.parse = self.parsing_stage6
         else:
             self.post_app_msg(
@@ -226,7 +229,7 @@ class Parser(ParserBase):
         mtch = PATTERN[3].match(inputstr)
         if mtch:
             logger.debug(
-                'parsing_stage7: match pattern 3: {repr(mtch.groupdict())}'
+                f'parsing_stage7: match pattern 3: {repr(mtch.groupdict())}'
             )
             self.evententry.update(mtch.groupdict())
             if 'MW2' in self.evententry:
@@ -239,6 +242,23 @@ class Parser(ParserBase):
             )
 
     @logger.log_it
+    def parsing_stage8(self, inputstr):
+        mtch = PATTERN[3].match(inputstr)
+        if mtch:
+            logger.debug(
+                'parsing_stage8: match pattern 3: {repr(mtch.groupdict())}'
+            )
+            self.evententry.update(mtch.groupdict())
+            if 'MW2' in self.evententry:
+                self.evententry['MW'] = self.evententry.pop('MW2')
+            # self.post_event()
+            self.parse = self.stage
+        else:
+            self.post_app_msg(
+                f'parsing_stage7: RegEx pattern 3 passt nicht: '
+                f'{repr(inputstr)}'
+            )
+
     def parsing_printout(self, inputstr):
         if inputstr != SEPARATOR:
             self.parse = self.parsing_printout
@@ -254,7 +274,6 @@ class Parser(ParserBase):
         self.printout_items = []
         self.post_printout_event('** Ausdruck begonnen **')
 
-    @logger.log_it
     def clear_printout_entry(self):
         self.evententry['MG'] = ''
         self.evententry['EM'] = ''
@@ -269,7 +288,6 @@ class Parser(ParserBase):
         self.evententry['MW'] = self.printout_mw
         self.printout_mw = ''
 
-    @logger.log_it
     def parse_printout(self, inputstr):
         if inputstr in (
             '** AUSDRUCK: ABGEBROCHEN **', '** Ausdruck abgebrochen **'
@@ -296,7 +314,6 @@ class Parser(ParserBase):
             else:
                 self.extract_printout_infos(inputstr)
 
-    @logger.log_it
     def extract_printout_infos(self, inputstr):
         if inputstr.strip()[-1] not in ['%', 'A', 'X']:
             logger.debug('AusdruckAuswertung: Zeile nicht vollständig')
@@ -323,7 +340,6 @@ class Parser(ParserBase):
                 self.evententry.update(mtch.groupdict())
                 self.post_printout_event(self.addinfo[inputstr[-1]])
 
-    @logger.log_it
     def post_printout_event(self, info=''):
         if not self.evententry.get('MG', ''):
             return
@@ -338,7 +354,6 @@ class Parser(ParserBase):
         new_entry['Info'] = info
         self.post_new_entry(new_entry)
 
-    @logger.log_it
     def vdu_menu(self, inputstr):
         logger.debug(f'VDU_Menu({repr(inputstr)})')
         # VDU-Menü... <- folgende Zeilen überspringen
@@ -347,19 +362,40 @@ class Parser(ParserBase):
             if inputstr[2:].strip():
                 self.parsing_stage1(inputstr[2:].strip())
 
-    @logger.log_it
     def post_event(self):
         self.prepare_evententry()
         self.post_new_entry(self.evententry)
         self.reset_parser()
 
-    @logger.log_it
     def prepare_evententry(self):
         try:
             self.evententry['MG'] = self.evententry.get('MG').lstrip('0')
         except AttributeError:
             self.evententry['MG'] = ''
 
-    @logger.log_it_with_return
     def next_stage(self, event):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)
+
+
+
+
+"""            {'LogNr': '09530', 'Wochentag': 'Mit', 'Datum': '25-Mrz-09', 'Uhrzeit': '15:32:36', 'Value': None,
+             'Event': 'FEUER', 'Node': 'HAUPTZENTRALE', 'NodeNr': None, 'NodeText': 'Hauptzentrale', 'Loop': '3',
+             'HWTyp': 'Mod.', 'Adr': '1', 'sep': ' - Gruppe', 'MG': '0016', 'EM': '01', 'Typ': 'DKM', 'Grp': None,
+             'MeG': None, 'GrpEvent': None, 'Object': None}
+
+            {'LogNr': '09326', 'Wochentag': 'Mit', 'Datum': '25-Mrz-09', 'Uhrzeit': '13:51:54', 'Value': None,
+             'Event': 'FEUER', 'Node': 'UNTERZENTRALE', 'NodeNr': '1', 'NodeText': 'Tennishalle', 'Loop': '1',
+             'HWTyp': 'Mod.', 'Adr': '3', 'sep': ' - Gruppe', 'MG': '0203', 'EM': '01', 'Typ': 'DKM', 'Grp': None,
+             'MeG': None, 'GrpEvent': None, 'Object': None}
+
+            {'LogNr': '00678', 'Wochentag': 'Mit', 'Datum': '16-Apr-08', 'Uhrzeit': '11:50:10', 'Value': None,
+             'Event': 'FEUER', 'Node': 'ZENTRALE', 'NodeNr': '2', 'NodeText': 'BMZ Schalthaus Ost', 'Loop': '1',
+             'HWTyp': 'Mod.', 'Adr': '38', 'sep': ' - Gruppe', 'MG': '0621', 'EM': '01', 'Typ': 'ÜBW', 'Grp': None,
+             'MeG': None, 'GrpEvent': None, 'Object': None}
+
+            {'LogNr': '65454', 'Wochentag': 'Mit', 'Datum': '24-Jun-09', 'Uhrzeit': '12:02:38', 'Value': None,
+             'Event': 'FEUER', 'Node': 'UNTERZENTRALE', 'NodeNr': '1', 'NodeText': 'Tennishalle', 'Loop': '1',
+             'HWTyp': 'Meld.', 'Adr': '2', 'sep': None, 'MG': None, 'EM': None, 'Typ': 'OPT', 'Grp': None, 'MeG': None,
+             'GrpEvent': None, 'Object': None}
+"""

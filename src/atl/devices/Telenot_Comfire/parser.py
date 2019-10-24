@@ -29,7 +29,7 @@ class Parser(ParserBase):
 
     def parse_line(self, eventstring):
         """ Parse a received line. """
-        eventstring = self.remove_control_chars(eventstring)
+        eventstring = self.remove_control_chars(eventstring).strip()
         if not eventstring:
             return
         self.parse(eventstring)

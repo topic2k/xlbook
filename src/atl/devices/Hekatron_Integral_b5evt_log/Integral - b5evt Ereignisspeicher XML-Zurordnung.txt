@@ -1,0 +1,98 @@
+﻿ElementState
+Command
+
+EntryInformationType        2   ElementState
+                            3   Command
+                        
+ClientIdentifier
+
+Command                     0   Abschalten
+                            1   Einschalten
+                            3   Rücksetzen
+                            4   Selektiv/Anlage rücksetzen
+                            6   Verschmutzung rücksetzen
+                            7   auf Revision schalten
+                            8   Prüfen
+                            
+                            
+NetworkNumberTransmitter
+
+NetworkNumberReceiver
+
+FunctionType                0
+                            3   Bedienung
+                            4   Interne Akustik
+                        
+RangeInfo                   1 = Gruppenbereich (von-bis)
+ElementNumberStart          Gruppenbereich von
+ElementNumberEnd            Gruppenbereich bis
+
+IndicatorGroupNumberStart
+
+IndicatorGroupNumberEnd
+    
+    
+SubType                     0
+                            1
+                            2
+    
+MessageNumber               Laufende Nr (LogNr)
+        
+ElementType                 0   Meldergruppe / SubType:
+                                1   automatischer Melder
+                                2   Handfeuermelder
+                            2   Steuerung
+                                4   Hauptmelder
+                            3   Extern
+                            5   Bedienfeld
+                            10  Verzögerungsebene
+                            11  Feuerwehrbedienfeld
+                            12  Teilzentrale
+                            17  Ring
+                            18  RemoteAccess
+                            26  Alarmierungsbereich
+                            27  Fremdsystem
+                            255 Alle
+                                Batterie
+                                Netz
+                                Indikator
+                                Loeschbereich
+                                
+ElementNumber               Nummer, z.B.
+                                0   = MG 1  (1 = MG 2 ...)
+                                100 = Bedienfeld 101
+                                
+IndicatorGroupNumber        Meldernummer
+                                0   = Melder 1
+                                255 = Gesamte Gruppe
+                                
+Addinfo                     1   = Zustand Ende
+    
+State                       12  Frei (Substate = Ebene (+1))
+                            13  Aktiv
+                            2   Revisionsalarm
+                                2   Rauchalarm
+                            5   Abschaltung
+                            7   Revision
+                            3   Störung / Substate:
+                                6   nicht vorhanden
+                                1   echter Kurzschluß
+                                11  Verbindungsstörung
+                            8   Ansteuerung / Substate:
+                                1   Automatisch
+                            11  Verschmutzung
+  SubState   
+
+Level
+
+TimeAndDate                 JJJJ-MM-DD HH:MM:SS.msk
+
+ReferenceYear               Referenzjahr für Datum (wofür?)
+
+ElementInfo
+
+ElementNumberTransmitter    wie ElementNumber (z.B. Bedienfeld-Nr, TZ-Nr...)
+
+ElementTypeTransmitter      wie ElementType (Bedienfeld, Teilzentrale)...
+
+User

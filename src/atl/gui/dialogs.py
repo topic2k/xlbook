@@ -718,7 +718,7 @@ class LinkColumnsDialog(wx.Dialog):
         )
 
 
-        t1 = wx.StaticText(self, label="Bezeichnung")
+        t1 = wx.StaticText(self, label="Spalte in Ereignisliste")
         t2 = wx.StaticText(self, label="Spalte der Tabelle")
         grid_bag_sizer1.Add(
             window=t1,

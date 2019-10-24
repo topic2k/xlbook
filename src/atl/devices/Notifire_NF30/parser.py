@@ -46,7 +46,7 @@ class Parser(ParserBase):
         self.do_eval = self.line1
 
     def parse_list(self, eventlist: list):
-        eventlist[0] = self.remove_control_chars(eventlist[0])
+        eventlist[0] = self.remove_control_chars(eventlist[0]).strip()
         reader = csv.DictReader(eventlist, dialect='excel')
         if len(reader.fieldnames) == 6 and 'Index' in reader.fieldnames:
             self.parse_csv(reader)
@@ -81,10 +81,13 @@ class Parser(ParserBase):
 
     def parse_line(self, eventstring):
         """ Parse a received line. """
+        eventstring = self.remove_control_chars(eventstring).strip()
+        eventstring = eventstring.strip()
+        if not eventstring:
+            return
         self.do_eval(eventstring)
 
     def line1(self, eventstring):
-        # eventstring = self.remove_control_chars(eventstring)
         mtch = PATTERN[1].match(eventstring)
         if mtch:
             self.evententry.update(mtch.groupdict())

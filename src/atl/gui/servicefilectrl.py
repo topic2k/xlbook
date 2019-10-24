@@ -4,23 +4,43 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import os
 import re
 from typing import Union, Any
 
 import wx
 import wx.grid
 import xlbook
-from wx.lib.agw import aui
+from wx.adv import DatePickerCtrl
+from wx.lib.agw import aui, persist
+from wx.lib.agw.aui import ITEM_SEPARATOR, ITEM_SPACER, ITEM_CONTROL, AUI_TBTOOL_HORIZONTAL, ITEM_RADIO, ITEM_CHECK, \
+    AUI_BUTTON_STATE_CHECKED, ToolbarCommandCapture
+from xlbook import Sheet
 from xlrd.formatting import excel_default_palette_b8
 
+from .statusbar import CustomStatusBar
+from .. import utils
+from ..atlevents import NBPageChanged, NBPageUnchanged
+from .dlg_fillservice import FillServiceDialog
 from .dlg_itemspicker import ItemsPickerDialog
-from .colourchoice import ColourChoice
-from .dialogs import SingleChoiceDialog, LinkColumnsDialog, LCD_LINK_ALL, LCD_ALLOW_NONE
+from .dialogs import SingleChoiceDialog, LinkColumnsDialog, LCD_LINK_ALL, LCD_ALLOW_NONE, MessageDialog
 from .. import ids
 from .. import logger
 from ..images import get_bitmap
+from .loglistctrl import LoglistCtrl
 
+
+WILDCARD_OPEN = "Alle unterstützten Dateitypen|*.xls;*.XLS" \
+                "|Excel 97-2003 (*.xls)|*.xls;*.XLS" \
+                "|Alle Dateien (*.*)|*.*"
+
+WILDCARD_SAVE = dict(
+    xls="Excel 97-2003 (*.xls)|*.xls;*.XLS"
+)
+
+# "ODF-Tabellendokument (*.ods)|*.ods;*.ODS"
+# "Excel 2007 und später (*.xlsx)|*.xlsx;*.XLSX"
+# "CSV, TSV, SSV (*.csv, *.tsv, *.ssv)|*.csv;*.tsv;*.ssv;*.CSV;*.TSV;*.SSV"
 
 DEFAULT_COLOUR_CHOICES = tuple(repr(item) for item in excel_default_palette_b8)
 
@@ -42,143 +62,6 @@ EMPTY_COLUMN_IDX = dict(
     Q3=[-1, -1],
     Q4=[-1, -1],
 )
-
-
-def create_toolbar_editxl_font(parent: wx.Window, aui_mgr: aui.AuiManager) -> None:
-    tb = aui.AuiToolBar(
-        parent=parent,
-        id=ids.ID_TB_EDITXL_FONT,
-        agwStyle=aui.AUI_TB_OVERFLOW
-    )
-    tb.SetName('Toolbar_EditXl_Font')
-
-    bg_colour = ColourChoice(
-        parent=tb,
-        wxid=ids.ID_BG_COLOUR,
-        # choices=palette,
-        size=(50, 24),
-        name='TB_Background_Colour'
-    )
-    bg_colour.SetToolTip(wx.ToolTip('Hintergrundfarbe'))
-    # bg_colour.SetValue(palette[0])
-
-    font_colour = ColourChoice(
-        parent=tb,
-        wxid=ids.ID_TXT_COLOUR,
-        # choices=palette,
-        size=(50, 24),
-        name='TB_Text_Colour'
-    )
-    font_colour.SetToolTip(wx.ToolTip('Schriftfarbe'))
-    # font_colour.SetValue(palette[0])
-
-    tb.AddSimpleTool(
-        tool_id=ids.ID_BOLD,
-        label='Fett',
-        bitmap=get_bitmap('text_bold.png'),
-        short_help_string='Fett'
-    )
-    tb.AddSimpleTool(
-        tool_id=ids.ID_ITALIC,
-        label='Kursiv',
-        bitmap=get_bitmap('text_italic.png'),
-        short_help_string='Kursiv'
-    )
-    tb.AddSimpleTool(
-        tool_id=ids.ID_UNDERLINE,
-        label='Unterstrichen',
-        bitmap=get_bitmap('text_underline.png'),
-        short_help_string='Unterstrichen'
-    )
-    tb.AddSimpleTool(
-        tool_id=ids.ID_STRIKETHROUGH,
-        label='Durchgestrichen',
-        bitmap=get_bitmap('text_strikethrough.png'),
-        short_help_string='Durchgestrichen'
-    )
-    tb.AddSeparator()
-    tb.AddControl(control=bg_colour, label="Farbe für Zellenhintergrund")
-    tb.AddControl(control=font_colour, label="Schriftfarbe")
-    tb.AddSimpleTool(
-        tool_id=ids.ID_FONT,
-        label='Schriftauswahl',
-        bitmap=get_bitmap('font.png'),
-        short_help_string='Schriftauswahl'
-    )
-
-    tb.Realize()
-    aui_mgr.AddPane(
-        tb,
-        aui.AuiPaneInfo()
-        .Name('Pane_EditXl_Font')
-        # .Caption('Font & Colour')
-        .Top()
-        .Row(1)
-        .ToolbarPane()
-        .Gripper(True)
-        .CloseButton(False)
-        .Floatable(True)
-    )
-
-
-def create_toolbar_editxl_align(parent: wx.Window, aui_mgr: aui.AuiManager) -> None:
-    tb = aui.AuiToolBar(
-        parent=parent,
-        id=ids.ID_TB_EDITXL_ALIGN,
-        agwStyle=aui.AUI_TB_OVERFLOW
-    )
-    tb.SetName('Toolbar_EditXl_Align')
-
-    tb.AddSimpleTool(
-        tool_id=ids.ID_ALIGN_LEFT,
-        label='Linksbündig',
-        bitmap=get_bitmap('text_align_left.png'),
-        short_help_string='Linksbündig'
-    )
-    tb.AddSimpleTool(
-        tool_id=ids.ID_ALIGN_HCENTER,
-        label='Horizontal zentrieren',
-        bitmap=get_bitmap('text_align_center.png'),
-        short_help_string='Horizontal zentrieren'
-    )
-    tb.AddSimpleTool(
-        tool_id=ids.ID_ALIGN_RIGHT,
-        label='Rechtsbündig',
-        bitmap=get_bitmap('text_align_right.png'),
-        short_help_string='Rechtsbündig'
-    )
-    tb.AddSeparator()
-    tb.AddSimpleTool(
-        tool_id=ids.ID_ALIGN_TOP,
-        label='Oben',
-        bitmap=get_bitmap('align_above.png'),
-        short_help_string='Oben'
-    )
-    tb.AddSimpleTool(
-        tool_id=ids.ID_ALIGN_VCENTER,
-        label='Vertikal zentrieren',
-        bitmap=get_bitmap('align_middle.png'),
-        short_help_string='Vertikal zentrieren'
-    )
-    tb.AddSimpleTool(
-        tool_id=ids.ID_ALIGN_BOTTOM,
-        label='Unten',
-        bitmap=get_bitmap('align_below.png'),
-        short_help_string='Unten'
-    )
-
-    tb.Realize()
-    aui_mgr.AddPane(
-        tb,
-        aui.AuiPaneInfo()
-        .Name('Pane_EditXl_Align')
-        # .Caption('Text Alignment')
-        .Top().Row(1)
-        .ToolbarPane()
-        .Gripper(True)
-        .CloseButton(False)
-        .Floatable(True)
-    )
 
 
 class XlMgNotFound(Exception):
@@ -208,22 +91,35 @@ class XlEmNotFound(Exception):
 class ServiceFileCtrl(wx.Window):
     def __init__(self, parent: wx.Window) -> None:
         super().__init__(parent=parent, id=ids.ID_XLBOOK, name='xlBook')
-        self.default_sheet = None
+        aui_mgr = aui.GetManager(parent)
+
         self._book = xlbook.Book(self)
+        self.config = wx.GetApp().get_config()
+        self.devices = None  # toplevel.mcp.devices
+        self.default_sheet = None
+        self.col_idx = EMPTY_COLUMN_IDX.copy()
+
         szr = wx.BoxSizer()
         szr.Add(self._book, 1, wx.EXPAND)
         self.SetSizer(szr)
-        self.col_idx = EMPTY_COLUMN_IDX.copy()
-        toplevel = parent.GetTopLevelParent()
-        aui_mgr = aui.GetManager(parent)
 
-        create_toolbar_editxl_font(toplevel, aui_mgr)
-        create_toolbar_editxl_align(toplevel, aui_mgr)
+        # create_toolbar_editxl_font(toplevel, aui_mgr)
+        # create_toolbar_editxl_align(toplevel, aui_mgr)
+        #
+        self.gui_mg_colour = wx.FindWindowByName('ServiceMGColor')
+        self.gui_txt_colour = wx.FindWindowByName('TB_Text_Colour')
+        self.gui_bg_colour = wx.FindWindowByName('TB_Background_Colour')
+        self.gui_tb_service = aui_mgr.GetPaneByName('Pane_Service').window
+        self.statusbar: CustomStatusBar = parent.GetTopLevelParent().GetStatusBar()
 
-        self.gui_mg_colour = toplevel.FindWindowByName('ServiceMGColor')
-        self.gui_txt_colour = toplevel.FindWindowByName('TB_Text_Colour')
-        self.gui_bg_colour = toplevel.FindWindowByName('TB_Background_Colour')
-
+        aui_mgr.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown, ids.ID_NEW_SHEET)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_save_servicefile, id=ids.ID_SAVE_SERVICE)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_save_servicefile_as, id=ids.ID_SAVE_SERVICE_AS)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_fill_servicefile, id=ids.ID_FILL_SERVICE)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_reviewer_report, id=ids.ID_REVIEW)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_align_top, id=ids.ID_ALIGN_TOP)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_align_v_center, id=ids.ID_ALIGN_VCENTER)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_align_bottom, id=ids.ID_ALIGN_BOTTOM)
@@ -237,53 +133,73 @@ class ServiceFileCtrl(wx.Window):
         aui_mgr.Bind(wx.EVT_TOOL, self.on_font, id=ids.ID_FONT)
         aui_mgr.Bind(wx.EVT_COMBOBOX, self.on_text_colour, id=ids.ID_TXT_COLOUR)
         aui_mgr.Bind(wx.EVT_COMBOBOX, self.on_background_colour, id=ids.ID_BG_COLOUR)
-        # aui_mgr.Bind(wx.EVT_TOOL, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
         self._book.Bind(xlbook.EVT_XLBOOK_TAB_RIGHT_UP, self.on_tab_popup_menu)
         self.Bind(xlbook.EVT_XLBOOK_LOADED, self.on_servicefile_loaded)
-        self.Bind(xlbook.EVT_XLBOOK_CREATED, self.on_servicefile_loaded)
         self.Bind(xlbook.EVT_XLBOOK_CELL_SELECTED, self.on_select_cell)
-        self._book.Bind(xlbook.EVT_XLBOOK_COL_DELETED, self.on_column_deleted)
         self.Bind(xlbook.EVT_XLBOOK_COL_DELETED, self.on_column_deleted)
-        toplevel.Bind(xlbook.EVT_XLBOOK_COL_DELETED, self.on_column_deleted)
         self.Bind(xlbook.EVT_XLBOOK_COL_INSERTED, self.on_column_inserted)
+        self.Bind(xlbook.EVT_XLBOOK_CELL_CHANGED, self.on_change)
+        self.Bind(xlbook.EVT_XLBOOK_COL_APPENDED, self.on_change)
+        self.Bind(xlbook.EVT_XLBOOK_COL_INSERTED, self.on_change)
+        self.Bind(xlbook.EVT_XLBOOK_COL_DELETED, self.on_change)
+        self.Bind(xlbook.EVT_XLBOOK_ROW_APPENDED, self.on_change)
+        self.Bind(xlbook.EVT_XLBOOK_ROW_INSERTED, self.on_change)
+        self.Bind(xlbook.EVT_XLBOOK_ROW_DELETED, self.on_change)
+
+    def on_change(self, event: wx.Event) -> None:
+        event.Skip()
+        if self._book.is_changed():
+            wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_align_left(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(wx.ALIGN_INVALID, None)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_align_center(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(wx.ALIGN_CENTER, None)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_align_right(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(wx.ALIGN_RIGHT, None)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_align_top(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(None, wx.ALIGN_INVALID)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_align_v_center(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(None, wx.ALIGN_CENTER)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_align_bottom(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(None, wx.ALIGN_BOTTOM)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_bold(self, _: wx.Event) -> None:
         self._book.set_selection_bold()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_italic(self, _: wx.Event) -> None:
         self._book.set_selection_italic()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_underline(self, _: wx.Event) -> None:
         self._book.set_selection_underline()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_strikethrough(self, _: wx.Event) -> None:
         self._book.set_selection_strikethrough()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_background_colour(self, event: wx.Event) -> None:
         color = event.GetEventObject().get_colour()
         self._book.set_selection_background_colour(color)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_text_colour(self, event: wx.Event) -> None:
         color = event.GetEventObject().get_colour()
         self._book.set_selection_text_colour(color)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_font(self, _: wx.Event) -> None:
         font_data = self._book.get_cell_font_data()
@@ -294,6 +210,7 @@ class ServiceFileCtrl(wx.Window):
         font = font_data.GetChosenFont()
         color = font_data.GetColour()
         self._book.set_selection_font(font, color)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def on_select_cell(self, event):
         event.Skip()
@@ -318,41 +235,136 @@ class ServiceFileCtrl(wx.Window):
             self.gui_bg_colour.SetItems(choices)
         self.gui_bg_colour.SetStringSelection(colour)
 
-    def create(self) -> None:
-        self._book.create()
-
     def load_servicefile(self, filename: str) -> None:
+        if self.if_unsaved_on_close() == wx.ID_CANCEL:
+            return
         self._book.Freeze()
+        self.config.last_servicefile = filename
         self._book.load(filename)
         self._book.Thaw()
 
-    def new_service_file(self, label: str, nrows: int, ncols: int) -> None:
+    def new_servicefile(self, label: str, nrows: int, ncols: int) -> None:
+        if self.if_unsaved_on_close() == wx.ID_CANCEL:
+            return
+        self.config.last_servicefile = ''
+        self._book.Freeze()
         self._book.create()
         self._book.add_sheet(label, nrows, ncols)
-        # TODO: result = self.AskSaveChanges()
+        self._book.Thaw()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
-    def open_servicefile(self) -> None:
+    def new_servicefile_from_template(self):
+        if self.if_unsaved_on_close() == wx.ID_CANCEL:
+            return
+        self._book.Freeze()
+        self._book.create()
+        self.config.last_servicefile = ''
+        self._book.load(utils.find_path('Template.xls'))
+        self._book.Thaw()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+
+    def on_save_servicefile(self, event: Union[wx.Event, None] = None):
+        if self._book.is_loaded() and self._book.is_changed():
+            if not self.config.last_servicefile:
+                self.on_save_servicefile_as()
+            else:
+                self.do_save_servicefile()
+
+    def do_save_servicefile(self):
+        try:
+            self._book.save(self.config.last_servicefile)
+        except IOError as err:
+            dlg = wx.MessageDialog(
+                parent=self,
+                message="Datei konnte nicht gespeichert werden!\n"
+                        f"Meldung: {err.message}",
+                caption="Fehler",
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+        else:
+            wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
+
+    def on_save_servicefile_as(self, event=None):
+        if not self._book.is_loaded():
+            return
         dlg = wx.FileDialog(
-            parent=None,
+            parent=self,
+            message="Wartungstabelle speichern",
+            defaultDir=self.config.last_path,
+            wildcard="|".join(WILDCARD_SAVE.values()),
+            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
+        )
+        rc = dlg.ShowModal()
+        self.config.last_path = dlg.GetDirectory()
+        self.config.last_servicefile = dlg.GetPath()
+        ext = '.' + list(WILDCARD_SAVE.keys())[dlg.GetFilterIndex()]
+        if not self.config.last_servicefile.endswith(ext):
+            self.config.last_servicefile += ext
+        dlg.Destroy()
+        if rc != wx.ID_OK:
+            return
+        self.do_save_servicefile()
+
+    def if_unsaved_on_close(self):
+        if self._book.is_loaded() and self._book.is_changed():
+            dlg = MessageDialog(
+                parent=self,
+                message="Änderungen in der Wartungstabelle speichern?",
+                caption="Achtung",
+                style=wx.YES_NO | wx.CANCEL | wx.ICON_EXCLAMATION,
+                wxid=ids.DLG_ASK_SAVE_SERVICEFILE
+            )
+            rc = dlg.ShowModal()
+            dlg.Destroy()
+            if rc == wx.ID_YES:
+                self.on_save_servicefile()
+            elif rc == wx.ID_NO:
+                self.close_servicefile()
+            return rc
+        return wx.ID_OK
+
+    def on_open_servicefile(self, _) -> None:
+        dlg = wx.FileDialog(
+            parent=self,
             message='Wartungstabelle laden',
-            wildcard="Excel Tabelle (*.xls)|*.xls",
+            wildcard=WILDCARD_OPEN,
+            defaultDir=self.config.last_path,
             style=wx.FD_FILE_MUST_EXIST | wx.FD_OPEN
         )
         rc = dlg.ShowModal()
         fname = dlg.GetPath()
+        self.config.last_path = dlg.GetDirectory()
         dlg.Destroy()
         if rc != wx.ID_OK:
             return
         self.load_servicefile(fname)
 
-    def close_servicefile(self) -> None:
+    def on_close_servicefile(self, event=None) -> None:
+        if self.if_unsaved_on_close() == wx.ID_CANCEL:
+            return
+        self.close_servicefile()
+
+    def close_servicefile(self):
         self._book.close()
+        self.unmark_default_page()
+        self.col_idx = EMPTY_COLUMN_IDX.copy()
+        self.statusbar.SetStatusText('', 2)
+        self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, False)
+        self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, False)
+        self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, False)
+        wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
+        wx.CallAfter(self.gui_tb_service.Refresh)
 
     def add_sheet(self, *args, **kwargs) -> None:
         self._book.add_sheet(*args, **kwargs)
 
-    def on_servicefile_loaded(self, event: wx.Event) -> None:
-        event.Skip()
+    def on_servicefile_loaded(self, event: wx.Event = None) -> None:
+        if event:
+            event.Skip()
+
+        self.statusbar.SetStatusText(os.path.basename(self.config.last_servicefile), 2)
         self.find_and_set_default_sheet()
         colours = tuple(repr(i) for i in self._book.get_colours())  # or DEFAULT_COLOUR_CHOICES
 
@@ -370,15 +382,120 @@ class ServiceFileCtrl(wx.Window):
         self.gui_bg_colour.SetItems(colours)
         if old_val in colours:
             self.gui_bg_colour.SetStringSelection(old_val)
+        self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, True)
+        self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
+        self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        wx.CallAfter(self.gui_tb_service.Refresh)
 
     def is_loaded(self) -> bool:
         return self._book.is_loaded()
+
+    def on_new_sheet_dropdown(self, event):
+        wx.CallAfter(self.gui_tb_service.Refresh)
+        if not event.IsDropDownClicked():
+            self.new_servicefile_from_template()
+            return
+
+        # wxid = event.GetToolId()
+        tb_service = event.GetEventObject()
+        # tb_service.SetToolSticky(wxid, True)
+        art_provider = tb_service.GetArtProvider()
+
+        tb_popup = aui.AuiToolBar(self, wx.ID_ANY, agwStyle=aui.AUI_TB_OVERFLOW)
+        tb_popup.SetName('Popup')
+        tb_popup.Hide()
+
+        bmp = get_bitmap('empty.png')
+        menu_popup = [
+            tb_popup.AddSimpleTool(
+                tool_id=ids.ID_NEW_BOOK_EMPTY,
+                label='Neue leere Tabelle',
+                bitmap=bmp,
+                short_help_string='Neue leere Tabelle',
+                # kind=aui.ITEM_LABEL
+                kind=aui.ITEM_NORMAL
+            ),
+            tb_popup.AddSimpleTool(
+                tool_id=ids.ID_NEW_BOOK_TEMPLATE,
+                label='Neue Tabelle von Vorlage',
+                bitmap=bmp,
+                short_help_string='Neue Tabelle von Vorlage',
+                # kind=aui.ITEM_LABEL
+                kind=aui.ITEM_NORMAL
+            ),
+            *self.devices.get_new_sheet_popup(tb_popup)
+        ]
+
+        if self._book.is_loaded():
+            menu_popup.extend([
+                tb_popup.AddSeparator(),
+                tb_popup.AddSimpleTool(
+                    tool_id=ids.ID_NEW_SHEET_EMPTY,
+                    label='Neues leeres Blatt',
+                    bitmap=bmp,
+                    short_help_string='Neues leeres Blatt',
+                    kind=aui.ITEM_NORMAL
+                    # kind=aui.ITEM_LABEL
+                ),
+                tb_popup.AddSimpleTool(
+                    tool_id=ids.ID_NEW_SHEET_TEMPLATE,
+                    label='Neues Blatt von Vorlage',
+                    bitmap=bmp,
+                    short_help_string='Neues Blatt von Vorlage',
+                    kind=aui.ITEM_NORMAL
+                    # kind=aui.ITEM_LABEL
+                )
+            ])
+
+        # bug on Ubuntu
+        # wx/lib/agw/aui/auibar.py
+        #   AuiDefaultToolBarArt.ShowDropDown
+        #     change wnd.PopupMenu(menuPopup, pt)  to  wnd.PopupMenu(menuPopup)
+        if wx.Platform == '__WXGTK__':
+            art_provider.ShowDropDown = ShowDropDown
+
+        rc = art_provider.ShowDropDown(tb_service, menu_popup)
+        # tb_service.SetToolSticky(wxid, False)
+        wx.CallAfter(self.do_after_new_sheet_popup, rc)
+
+    def do_after_new_sheet_popup(self, popup_rc):
+        if popup_rc == ids.ID_NEW_BOOK_EMPTY:
+            self.new_servicefile('Tabelle 1', 50, 20)  # utils.find_path('Empty.xls'))
+        elif popup_rc == ids.ID_NEW_BOOK_TEMPLATE:
+            self.new_servicefile_from_template()
+        # elif popup_rc == ids.ID_NEW_SHEET_EMPTY:
+        #     self.gui_gridxl.import_sheet(utils.find_path(u'Empty.xls'))
+        # elif popup_rc == ids.ID_NEW_SHEET_TEMPLATE:
+        #     self.ImportTemplate()
+        elif popup_rc == ids.ID_NEW_SHEET_DEVICE:
+            self.sheet_from_device(self.devices.create_servicefile)
+            wx.CallAfter(self.on_servicefile_loaded)
+        elif popup_rc == ids.ID_MG_LIST_FROM_CONFIG:
+            self.sheet_from_device(self.devices.create_element_list)
+        elif popup_rc == ids.ID_STATISTIC:
+            self.sheet_from_device(self.devices.create_statistic)
+
+    def sheet_from_device(self, func):
+        new = not self._book.is_loaded()
+        if new:
+            if self.if_unsaved_on_close() == wx.ID_CANCEL:
+                return
+            self.config.last_servicefile = ''
+            self._book.create()
+        self._book.Freeze()
+        done = func(self._book)
+        self._book.Thaw()
+        if new and not done:
+            self.on_close_servicefile()
+        # self._book.Refresh()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     @staticmethod
     def get_headers(sheet: xlbook.Sheet) -> dict:
         """ return a dict with {columnNr : title} """
         cols = sheet.GetNumberCols()
-        headers = {col: sheet.GetCellValue(0, col) for col in range(cols)}
+        headers = {col: sheet.GetCellValue(0, col) for col in range(cols) if sheet.GetCellValue(0, col)}
         return headers
 
     def find_and_set_default_sheet(self) -> None:
@@ -417,7 +534,10 @@ class ServiceFileCtrl(wx.Window):
             col_idx = EMPTY_COLUMN_IDX.copy()
         else:
             self.default_sheet = sheet_idx
-            sheet = self._book.GetPage(sheet_idx)
+            try:
+                sheet = self._book.GetPage(sheet_idx)
+            except:
+                return
             col_idx = self.get_column_index(sheet)
             self.mark_default_page()
         self.col_idx.update(col_idx)
@@ -467,6 +587,8 @@ class ServiceFileCtrl(wx.Window):
     def unmark_default_page(self) -> None:
         if self.default_sheet is not None:
             self._book.SetPageTextColour(self.default_sheet, wx.BLACK)
+            self.gui_tb_service.EnableTool(ids.ID_COLOURIZE_MG, False)
+            wx.CallAfter(self.gui_tb_service.Refresh)
 
     def mark_default_page(self) -> None:
         if self.default_sheet is not None:
@@ -474,9 +596,13 @@ class ServiceFileCtrl(wx.Window):
                 self.default_sheet,
                 wx.ColourDatabase().Find('forest green')
             )
+            self.gui_tb_service.EnableTool(ids.ID_COLOURIZE_MG, True)
+            wx.CallAfter(self.gui_tb_service.Refresh)
 
-    def on_colourize_rows(self, device) -> None:
+    def on_colourize_rows(self, event) -> None:
         """ Meldergruppen farblich abwechselnd unterlegen. """
+        event.Skip()
+        device = self.devices
         book = self._book
         if not book.is_loaded() or self.default_sheet is None:
             return
@@ -542,6 +668,7 @@ class ServiceFileCtrl(wx.Window):
         pos = event.pos
         num_cols = event.num_cols
         sheet = event.GetEventObject()
+        event.Skip()
         if sheet == self.get_default_page():
             for key in self.col_idx:
                 idx, value = self.col_idx[key]
@@ -553,6 +680,7 @@ class ServiceFileCtrl(wx.Window):
         pos = event.pos
         num_cols = event.num_cols
         sheet = event.GetEventObject()
+        event.Skip()
         if sheet == self.get_default_page():
             for key in self.col_idx:
                 idx, value = self.col_idx[key]
@@ -632,21 +760,25 @@ class ServiceFileCtrl(wx.Window):
 
         def get_val(r, c):
             val = sheet.GetCellValue(r, c)
-            if isinstance(val, str):
+            if val and isinstance(val, str):
                 try:
                     return int(val.strip())
                 except ValueError:
-                    return None
+                    return val
             return val
+        if isinstance(mg, str):
+            mg = mg.strip()
 
         while row < rows:
             col = colidx["MG"][0]
-            m = get_val(row, col)
-            if m:
-                if isinstance(mg, int):
+            m = sheet.GetCellValue(row, col)  # get_val(row, col)
+            if isinstance(mg, int):
+                try:
                     m = int(float(m))
-                else:
-                    mg = mg.strip()
+                except ValueError:
+                    m = mg + 1
+
+            if m is not None:
                 if m == mg:
                     # MG gibts schon, jetzt EM vergleichen
                     ok = (row < rows) and (m == mg)
@@ -665,12 +797,17 @@ class ServiceFileCtrl(wx.Window):
 
                         row += 1
                         if row < rows:
-                            m = get_val(row, col)
+                            m = sheet.GetCellValue(row, col)  # get_val(row, col)
+                            if isinstance(mg, int):
+                                try:
+                                    m = int(float(m))
+                                except ValueError:
+                                    m = mg + 1
                         else:
                             break
                         ok = (row < rows) and (m == mg)
                     break
-                elif m > mg:
+                elif not m or m > mg:
                     # MG gibts noch nicht, also neue Zeile einfügen vor m
                     break
             row += 1
@@ -766,17 +903,33 @@ class ServiceFileCtrl(wx.Window):
         self.column_mapping_dialog(sheet_idx)
 
     def on_delete_sheet(self, sheet_idx):
-        if sheet_idx == self.default_sheet:
-            self.default_sheet = None
-            self.find_and_set_default_sheet()
         self._book.DeletePage(sheet_idx)
+        if sheet_idx == self.default_sheet:
+            self.unmark_default_page()
+            self.find_and_set_default_sheet()
 
-    def do_fill_servicefile(self, dat1, dat2, device):
+    def on_fill_servicefile(self, event: wx.Event):
+        dlg = FillServiceDialog(self)
+        persist_mgr = persist.PersistenceManager.Get()
+        persist_mgr.RegisterAndRestore(dlg)
+        rc = dlg.ShowModal()
+        persist_mgr.SaveAndUnregister(dlg)
+        dat1, dat2 = dlg.get_dates()
+        dlg.Destroy()
+        if rc != wx.ID_OK:
+            return
+
+        if not self._book.is_loaded():
+            self.new_servicefile_from_template()
+            wx.Yield()
+        self.fill_servicefile(dat1, dat2)
+
+    def fill_servicefile(self, dat1, dat2):
         """ geprüfte Melder in Wartungs-Tabelle eintragen """
 
         if self.default_sheet is None:
             dlg = wx.MessageDialog(
-                parent=None,
+                parent=self,
                 message="Es wurde kein Blatt als Wartungstabelle festgelegt.",
                 caption="Fehler",
                 style=wx.OK | wx.ICON_ERROR
@@ -787,7 +940,7 @@ class ServiceFileCtrl(wx.Window):
 
         if not self.is_column_index_ok(self.col_idx):
             dlg = wx.MessageDialog(
-                parent=None,
+                parent=self,
                 message="Die Tabelle erfüllt nicht die Anforderungen.\n"
                 "Das ausfüllen der Wartungstabelle kann nicht\n"
                 "fortgesetzt werden.",
@@ -798,18 +951,19 @@ class ServiceFileCtrl(wx.Window):
             dlg.Destroy()
             return
 
-        wx.CallAfter(self._fill_servicefile, dat1, dat2, device)
+        wx.CallAfter(self._fill_servicefile, dat1, dat2)
 
-    def _fill_servicefile(self, dat1, dat2, device):
+    def _fill_servicefile(self, dat1, dat2):
         # self.parent.gui_StatusBar.start_pulse()
         # self.parent.NewStatusText(u"Die Wartungs-Tabelle wird ausgefüllt...")
 
+        device = self.devices
         found = {}
         dnf_mg = {}
         dnf_em = {}
         checked = 0
         gui_loglist = wx.FindWindowByName('Loglist')
-        config = wx.GetApp().get_config()
+        config = self.config
 
         loglist = gui_loglist.GetObjects()
         sheet = self.get_default_page()
@@ -822,7 +976,7 @@ class ServiceFileCtrl(wx.Window):
             # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
 
             if entry['Event'] in service_filter:
-                mg, em = device.mg_em_from_entry(entry)
+                mg, em = device.get_mg_em_from_entry(entry)
                 if mg is not None:
                     try:
                         rc = entry['Datum'].IsBetween(dat1, dat2)
@@ -877,10 +1031,10 @@ class ServiceFileCtrl(wx.Window):
         daystr = dat.Format()  # '%d.%m.%Y')
 
         dlg = wx.MessageDialog(
-            parent=None,
+            parent=self,
             message=f"Prüfungsergebnis\nStand: {daystr}\n"
             f"-------------------------------\n"
-            f"Einträge in der Ereignisliste: {len(loglist)}"
+            f"Einträge in der Ereignisliste: {len(loglist)}\n"
             f"Meldungen bearbeitet: {checked:5}\n"
             f"Geprüfte Melder     : {len(found) + len(dnf_mg) + len(dnf_em):5}\n"
             f"eingetragene Melder : {len(found):5}\n"
@@ -903,7 +1057,7 @@ class ServiceFileCtrl(wx.Window):
         if len(notfound) > 0:
             keylst = list(notfound.keys())
             dlg = ItemsPickerDialog(
-                parent=None,
+                parent=self,
                 title="Für die faulen :-)",
                 info="Fehlende Melder in die Liste eintragen?",
                 items=keylst,
@@ -921,12 +1075,12 @@ class ServiceFileCtrl(wx.Window):
                     # gauge_size += 1
                     # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
                     entry = notfound[key][0]
-                    mg, em = device.mg_em_from_entry(entry)
+                    mg, em = device.get_mg_em_from_entry(entry)
                     self.add_and_set_checked(sheet, mg, em, entry['Datum'], entry, extra_items)
-                    for idx in range(1, len(notfound[key])):
-                        entry = notfound[key][idx]
-                        mg, em = device.mg_em_from_entry(entry)
-                        self.set_checked(sheet, mg, em, entry['Datum'])
+                    # for idx in range(1, len(notfound[key])):
+                    #     entry = notfound[key][idx]
+                        # mg, em = device.get_mg_em_from_entry(entry)
+                        # self.set_checked(sheet, mg, em, entry['Datum'])
                 self._book.Thaw()
                 # self.parent.gui_StatusBar.stop_pulse()
             dlg.Destroy()
@@ -941,7 +1095,7 @@ class ServiceFileCtrl(wx.Window):
         for key in colidx:
             headers.pop(colidx[key][0], None)
         dlg = LinkColumnsDialog(
-            None,
+            self,
             # wx.GetApp().AppDisplayName,
             info='Zuordnung weiterer Tabellenspalten möglich',
             headers=headers,
@@ -954,3 +1108,168 @@ class ServiceFileCtrl(wx.Window):
         extra_items.pop(-1, None)
         dlg.Destroy()
         return extra_items
+
+    def on_reviewer_report(self, event) -> None:
+        self._book.Freeze()
+        if not self._book.is_loaded():
+            self.config.last_servicefile = ''
+            self._book.create()
+        date_ctrl: DatePickerCtrl = wx.FindWindowById(ids.ID_REVIEW_DATE)
+        gui_loglist: LoglistCtrl = wx.FindWindowByName('Loglist')
+        date: wx.DateTime = date_ctrl.GetValue()
+        items = gui_loglist.GetObjects()
+        sheet = self._book.add_sheet(f"Prüfbericht {date.Format('%d.%m.%Y')}", 0, 15)
+        self.on_servicefile_loaded()
+        event_filter = self.config.service_filter[str(self.devices)]
+        self.create_review_report(sheet, date, items, event_filter)
+        self._book.Thaw()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+
+    def create_review_report(self, sheet: Sheet, review_date: wx.DateTime, loglist: list, event_filter: list):
+        check_list = dict()
+        for entry in loglist:
+            if entry['Event'] in event_filter:
+                entry_date = entry['Datum']
+                if entry_date.IsSameDate(review_date):
+                    mg, em = self.devices.get_mg_em_from_entry(entry)
+                    mg = str(mg)
+                    em = str(em)
+                    key = mg + '-' + em
+                    if key in check_list:
+                        # cnt = check_list[key]['count'] + 1
+                        # first = check_list[key]['first']
+                        check_list.update({
+                            key: {
+                                'mg': mg,  # entry['MG'],
+                                'em': em,  # entry['EM'],
+                                'type': entry["Typ"] if 'Typ' in entry else '',
+                                'count': check_list[key]['count'] + 1,  # cnt,
+                                'first': check_list[key]['first'],  # first,
+                                'last': entry["Uhrzeit"].FormatTime(),
+                                'mgtext': entry["MGText"] if 'MGText' in entry else '',
+                                'emtext': entry["EMText"] if 'EMText' in entry else '',
+                            }
+                        })
+                    else:
+                        check_list.update({
+                            key: {
+                                'mg': mg,  # entry['MG'],
+                                'em': em,  # entry['EM'],
+                                'type': entry["Typ"] if 'Typ' in entry else '',
+                                'count': 1,
+                                'first': entry["Uhrzeit"].FormatTime(),
+                                'last': '',
+                                'mgtext': entry["MGText"] if 'MGText' in entry else '',
+                                'emtext': entry["EMText"] if 'EMText' in entry else '',
+                            }
+                        })
+
+        self.write_row(
+            sheet=sheet,
+            row=0,
+            values=[
+                'Meldergruppe',
+                'Melder',
+                'Typ',
+                'erste Auslösung',
+                'letzte Auslösung',
+                'Anzahl Auslösungen',
+                'Gruppentext',
+                'Meldertext'
+            ]
+        )
+        for row, item in enumerate(check_list.values()):
+            line = [
+                item['mg'],
+                item['em'],
+                item['type'],
+                item['first'],
+                item['last'],
+                str(item['count']),
+                item['mgtext'],
+                item['emtext']
+            ]
+            self.write_row(sheet, row + 1, line)
+        sheet.SetDefaultCellAlignment(wx.ALIGN_CENTER_HORIZONTAL, wx.ALIGN_CENTER_VERTICAL)
+        sheet.AutoSizeColumns()
+
+        dlg = wx.MessageDialog(
+            parent=self,
+            message=
+            f"Prüfliste vom {review_date.Format('%d.%m.%Y')} wurde erstellt.\n"
+            f"Geprüfte Melder     : {len(check_list):5}\n",
+            caption="Fertig",
+            style=wx.OK
+        )
+        dlg.ShowModal()
+        dlg.Destroy()
+
+    @staticmethod
+    def write_row(sheet, row, values):
+        rows = sheet.GetNumberRows()
+        cols = sheet.GetNumberCols()
+        nval = len(values)
+        if nval >= cols:
+            sheet.AppendCols(nval - cols)
+        if row >= rows:
+            sheet.AppendRows(1)
+            row = rows
+        for col in range(nval):
+            sheet.SetCellValueAs(row, col, values[col])
+
+# workaround for bug on Ubuntu
+# wx/lib/agw/aui/auibar.py
+#   AuiDefaultToolBarArt.ShowDropDown
+#     change wnd.PopupMenu(menuPopup, pt)  to  wnd.PopupMenu(menuPopup)
+
+def ShowDropDown(wnd, items):
+    """
+    Shows the drop down window menu for overflow items.
+
+    :param `wnd`: an instance of :class:`wx.Window`;
+    :param list `items`: a list of the overflow toolbar items.
+    """
+
+    menuPopup = wx.Menu()
+    items_added = 0
+
+    for item in items:
+
+        if item.GetKind() not in [ITEM_SEPARATOR, ITEM_SPACER, ITEM_CONTROL]:
+
+            text = item.GetShortHelp()
+            if text == "":
+                text = item.GetLabel()
+            if text == "":
+                text = " "
+
+            kind = item.GetKind()
+            m = wx.MenuItem(menuPopup, item.GetId(), text, item.GetShortHelp(), kind)
+            orientation = item.GetOrientation()
+            item.SetOrientation(AUI_TBTOOL_HORIZONTAL)
+
+            if kind not in [ITEM_CHECK, ITEM_RADIO]:
+                m.SetBitmap(item.GetBitmap())
+
+            item.SetOrientation(orientation)
+
+            menuPopup.Append(m)
+            if kind in [ITEM_CHECK, ITEM_RADIO]:
+                state = (item.state & AUI_BUTTON_STATE_CHECKED and [True] or [False])[0]
+                m.Check(state)
+
+            items_added += 1
+
+        else:
+
+            if items_added > 0 and item.GetKind() == ITEM_SEPARATOR:
+                menuPopup.AppendSeparator()
+
+    cc = ToolbarCommandCapture()
+    wnd.PushEventHandler(cc)
+
+    wnd.PopupMenu(menuPopup)
+    command = cc.GetCommandId()
+    wnd.PopEventHandler(True)
+
+    return command

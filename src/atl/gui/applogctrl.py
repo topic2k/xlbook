@@ -40,8 +40,9 @@ class AppLogCtrl(wx.TextCtrl):
             wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     @logger.log_it
-    def on_clear(self, event):
-        event.Skip()
+    def on_clear(self, event=None):
+        if event:
+            event.Skip()
         self.Clear()
         self.dirty = False
         wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))

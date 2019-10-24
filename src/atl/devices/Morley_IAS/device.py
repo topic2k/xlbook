@@ -23,6 +23,11 @@ class Device(BaseDevice):
     events = DEVICE_EVENTS
     column_for_event_filter = 4
     codepage = "iso-8859-1"
+    _can_fill_service: bool = True
+    _can_create_element_list: bool = True
+    _can_create_reviewer_report: bool = False
+    _can_create_statistic: bool = True
+    _can_read_serial: bool = False
 
     @staticmethod
     def get_module_name():
@@ -93,25 +98,27 @@ class Device(BaseDevice):
     def create_servicefile(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_servicefile)
 
-    def create_mg_list(self, gui_xlbook):
+    def create_element_list(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_mg_list)
 
     def create_statistic(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_statistic)
 
-    @staticmethod
-    def do_with_device_config(gui_xlbook, func):
+    def do_with_device_config(self, gui_xlbook, func):
         wildcard = "Morley Konfiguration (*.cpo)|*.cpo"
         dlg = wx.FileDialog(
             None,
             message="Morley-Konfigurationsdatei auswählen...",
             wildcard=wildcard,
-            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
+            defaultDir=self.config.last_path,
         )
-        if dlg.ShowModal() != wx.ID_OK:
-            return False
+        rc = dlg.ShowModal()
         cpo_file = dlg.GetPath()
+        self.config.last_path = dlg.GetDirectory()
         dlg.Destroy()
+        if rc != wx.ID_OK:
+            return False
 
         device_config = MorleyDXcConfig(cpo_file)
         if not device_config.is_valid():
@@ -140,7 +147,7 @@ class Device(BaseDevice):
         )
         year = wx.DateTime().GetCurrentYear()
         gui_xlbook.SetCellValueAs(0, 0, 'MG')
-        gui_xlbook.SetCellValueAs(0, 1, 'Adresse')
+        gui_xlbook.SetCellValueAs(0, 1, 'EM')
         gui_xlbook.SetCellValueAs(0, 2, 'Typ')
         gui_xlbook.SetCellValueAs(0, 3, 'Meldertext')
         gui_xlbook.SetCellValueAs(0, 4, 'Gruppentext')

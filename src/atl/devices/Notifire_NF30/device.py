@@ -23,6 +23,11 @@ class Device(BaseDevice):
     columns = COLUMNS
     events = DEVICE_EVENTS
     column_for_event_filter = 3
+    _can_fill_service: bool = True
+    _can_create_element_list: bool = True
+    _can_create_reviewer_report: bool = False
+    _can_create_statistic: bool = True
+    _can_read_serial: bool = True
     wildcard = "NF 30/50 Ereignisspeicher (*.csv, *.txt, *.log)|*.csv;*.CSV;*.txt;*.TXT;*.log;*.LOG|" \
                "Alle Dateien (*.*)|*.*"
     extra_info_items = dict(
@@ -101,25 +106,27 @@ class Device(BaseDevice):
     def create_servicefile(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_servicefile)
 
-    def create_mg_list(self, gui_xlbook):
+    def create_element_list(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_mg_list)
 
     def create_statistic(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_statistic)
 
-    @staticmethod
-    def do_with_device_config(gui_xlbook, func):
+    def do_with_device_config(self, gui_xlbook, func):
         wildcard = "NF30/50 Konfiguration (*.UDF)|*.UDF"
         dlg = wx.FileDialog(
             None,
             message=u"NF 30/50-Konfigurationsdatei auswählen...",
             wildcard=wildcard,
+            defaultDir=self.config.last_path,
             style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
         )
-        if dlg.ShowModal() != wx.ID_OK:
-            return False
+        rc = dlg.ShowModal()
         udf_file = dlg.GetPath()
+        self.config.last_path = dlg.GetDirectory()
         dlg.Destroy()
+        if rc != wx.ID_OK:
+            return False
 
         device_config = NF30Config(udf_file)
         if not device_config.is_valid():
@@ -136,7 +143,7 @@ class Device(BaseDevice):
         )
         year = wx.DateTime().GetCurrentYear()
         gui_xlbook.SetCellValueAs(0, 0, 'MG')
-        gui_xlbook.SetCellValueAs(0, 1, 'Adresse')
+        gui_xlbook.SetCellValueAs(0, 1, 'EM (Adresse)')
         gui_xlbook.SetCellValueAs(0, 2, 'Typ')
         gui_xlbook.SetCellValueAs(0, 3, 'Meldertext')
         gui_xlbook.SetCellValueAs(0, 4, 'Gruppentext')

@@ -47,6 +47,9 @@ class Parser(ParserBase):
         Parse a received line. Depending of the stage of parsing,
         the corresponding method will be called (stored in self.parse)
         """
+        eventstring = self.remove_control_chars(eventstring).strip()
+        if not eventstring:
+            return
         if eventstring and not self.more:
             logger.debug('parse_line: try pattern[0] ...')
             mtch = PATTERN[0].match(eventstring)  # Erste Zeile eines Ereignisses?

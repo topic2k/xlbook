@@ -60,7 +60,7 @@ class Device:
 
         xlgrid = self.toplevel.FindWindowById(ids.ID_XLBOOK)
         if not xlgrid.is_loaded():
-            xlgrid.new_service_file(
+            xlgrid.new_servicefile(
                 os.path.join(get_data_dir(), 'Template.xls')
             )
             xlgrid.find_and_set_default_service_sheet()
@@ -75,7 +75,7 @@ class Device:
         extra_items = self.get_extra_items(xlgrid)
         xlgrid.Freeze()
         for entry in items:
-            mg, em = self.mg_em_from_entry(entry)
+            mg, em = self.get_mg_em_from_entry(entry)
             try:
                 xlgrid.find_cell(mg, em)
             except (XlMgNotFound, XlEmNotFound):

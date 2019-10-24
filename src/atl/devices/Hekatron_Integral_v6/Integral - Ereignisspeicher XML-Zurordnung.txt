@@ -1,0 +1,136 @@
+﻿###################   ElementState   ####################
+
+ElementTyp  FunctionType  SubType   Element                 Elementinfo
+    1           0           0       Eingang
+    0           0           1       Meldergruppe            automatischer Melder 
+    0           0           2       Meldergruppe            Handfeuermelder
+    2           0           0       Steuerung  
+    2           0           2       Steuerung               Hauptsirene
+    2           0           3       Steuerung               Nebensirene
+    2           0           4       Steuerung               Hauptmelder
+    2           0           5       Steuerung               Rauchentlüftung
+    2           0           6       Steuerung               Brandfallsteuerung
+    2           6           4       Steuerung               Hauptmelder\Rückmeldung
+    3           0           0       Extern
+    4           0           0       Drucker
+    4           2           0       Drucker                 Meldungsfilterzuordnung
+    5           3           0       Bedienfeld              Bedienung
+    5           4                   Bedienfeld              Interne Akustik
+    6           0           0       Batterie
+    7           0           0       Netz
+    8           0           0       ModulAktiv
+    9           0           0       ModulPassiv
+    10          0           0       Verzögerungsebene
+    11          4                   Feuerwehrbedienfeld     Interne Akustik
+    11          10          0       Feuerwehrbedienfeld     Revisionsbetrieb
+    12          0           0       Teilzentrale
+    13          0           0       Intervention
+    15          0           0       Leitung
+    17          0           0       Ring
+    17          8           0       Ring                    Konfiguration
+    18          0           0       RemoteAccess
+    26          0           1       Alarmierungsbereich     Akustik
+    27          0           0       Fremdsystem
+    255         0                   Alle
+    
+------------------------------------------------------------------------------------------------
+
+Addinfo
+    0
+    1       <Zustand> Ende
+    2       
+    128
+    129     <Zustand> Ende
+    
+------------------------------------------------------------------------------------------------
+    
+  State   Substate      Zustand             Statusinfo
+    1       0           Alarm
+    1       1           Alarm               simulierter Alarm
+    1       2           Alarm               Rauchalarm
+    2       0           Revisionsalarm
+    2       2           Revisionsalarm      Rauchalarm
+    3       0           Störung
+    3       1           Störung             echter Kurzschluß
+    3       2           Störung             echter Drahtbruch
+    3       3           Störung             simulierte Störung
+    3       4           Störung             Extern
+    3       5           Störung             Überlast
+    3       6           Störung             nicht vorhanden
+    3       9           Störung             Ausbaufehler
+    3       10          Störung             Hochlauf
+    3       11          Störung             Verbindungsstörung
+    3       12          Störung             Mapping-Fehler
+    4       0           Revisionsstörung
+    4       6           Revisionsstörung    nicht vorhanden
+    5       0           Abschaltung
+    5       3           Abschaltung         Feuerwehrbedienfeld
+    7       0           Revision
+    8       0           Ansteuerung
+    8       1           Ansteuerung         Automatisch
+    8       2           Ansteuerung         Extern
+    8       4           Ansteuerung         unbestätigt
+    8       5           Ansteuerung         allgemein, bestätigt
+    8       6           Ansteuerung         automatisch, bestätigt
+    9       0           Rücksetzung
+    10      0           Harter Alarm
+    11      0           Verschmutzung
+    12      0           Frei
+    12      1           Frei                Ebene 2
+    12      2           Frei                Ebene 3
+    12      7           Frei                Ebene 8
+    13      0           Aktiv
+    15      0           Warnung
+    16      0           Erkundung
+    17      0           Abgelaufen
+    17      1           Abgelaufen          Extern
+    23      0           Voraktiv
+    
+
+#########################################################
+
+###################   Command   ####################
+
+             TZ/Slot/SubTN     Meldeungstext
+ElementType  ElementNumber  IndicatorGroupNumber    Bemerkung / Befehlsquelle
+    8               0               24              TZ 1, Slot 1: B5-PSU: Sicherungen F1 bis F5 NOK
+    8               0               255             TZ 1, Slot 1
+    9               0               255             TZ 1, Slot 1
+    9               0               0               TZ 1, Slot 1: Ausfall der passiven Systemhälfte
+    8               64              1               TZ 1, Slot 3: Ausfall des Teilnehmers
+    9               64              1               TZ 1, Slot 3: Ausfall des Teilnehmers
+    8               96              1               TZ 1, Slot 4: Ausfall des Teilnehmers
+    8               128             1               TZ 1, Slot 5: Ausfall des Teilnehmers
+    8               160             1               TZ 1, Slot 6: Ausfall des Teilnehmers
+    8               192             4               TZ 1, Slot 7: Der Teilnehmer ist nicht projektiert
+    8               208             1               TZ 1, Slot 8: Ausfall des Teilnehmers
+    8               224             1               TZ 1, Slot 9: Ausfall des Teilnehemers
+    9               225             1               TZ 1, Slot 9, Sub TN 1: Ausfall des Teilnehmers
+    9               225             3               TZ 1, Slot 9, Sub TN 1: Der Teilnehmer ist nicht vorhanden
+    8               225             2               TZ 1, Slot 9, Sub TN 1: Falscher Teilnehmer
+    8               226             3               TZ 1, Slot 9, Sub TN 2
+    8               226             1               TZ 1, Slot 9, Sub TN 2: Ausfall des Teilnehmers
+    8               226             3               TZ 1, Slot 9, Sub TN 2: Der Teilnehmer ist nicht vorhanden
+    9               226             3               TZ 1, Slot 9, Sub TN 2: Der Teilnehmer ist nicht vorhanden
+    8               226             7               TZ 1, Slot 9, Sub TN 2: Kurzschluss der FBP-Schnittstelle
+    8               226             8               TZ 1, Slot 9, Sub TN 2: Spannungsversorgung der Systemhälfte A ausgefallen
+    8               226             9               TZ 1, Slot 9, Sub TN 2: Spannungsversorgung der Systemhälfte B ausgefallen
+    8               227             1               TZ 1, Slot 9, Sub TN 3: Ausfall des Teilnehmers
+    8               227             4               TZ 1, Slot 9, Sub TN 3: Der Teilnehemr ist nicht projektiert
+    8               228             1               TZ 1, Slot 9, Sub TN 4: Ausfall des Teilnehmers
+    8               228             4               TZ 1, Slot 9, Sub TN 4: Der Teilnehmer ist nicht projektiert
+    8               229             1               TZ 1, Slot 9, Sub TN 5: Ausfall des Teilnehmers
+    8               229             4               TZ 1, Slot 9, Sub TN 5: Der Teilnehemr ist nicht projektiert
+    8               230             1               TZ 1, Slot 9, Sub TN 6: Ausfall des Teilnehmers
+    8               230             4               TZ 1, Slot 9, Sub TN 6: Der Teilnehmer ist nicht projektiert
+    8               256             255             TZ 2, Slot 1
+    8               256             24              TZ 2, Slot 1: B5-PSU: Sicherungen F1 bis F5 NOK
+    8               256             16              TZ 2, Slot 1: Elektronischer Servicestift: Steuerungen vollständig gesichert.
+    8               512             255             TZ 3, Slot 1
+    8               512             24              TZ 3, Slot 1: B5-PSU: Sicherungen F1 bis F5 NOK
+    
+    
+    
+####################################################
+    
+    

@@ -30,9 +30,11 @@ class UIToolbars:
         self.create_toolbar_logbook()
         self.create_toolbar_service()
         self.create_toolbar_tools()
+        self.create_toolbar_search()
+        self.create_toolbar_editxl_font()
+        self.create_toolbar_editxl_align()
         if cli_args.debug or cli_args.verbose:
             self.create_toolbar_debug()
-        self.create_toolbar_search()
 
     def create_toolbar_debug(self):
         tb = aui.AuiToolBar(
@@ -248,6 +250,10 @@ class UIToolbars:
         )
 
         tb.Realize()
+        tb.EnableTool(ids.ID_SAVE_SERVICE_AS, False)
+        tb.EnableTool(ids.ID_SAVE_SERVICE, False)
+        tb.EnableTool(ids.ID_CLOSE_SERVICE, False)
+        tb.EnableTool(ids.ID_COLOURIZE_MG, False)
         self.aui_mgr.AddPane(
             tb,
             aui.AuiPaneInfo().
@@ -337,7 +343,7 @@ class UIToolbars:
 
         ctrl = DatePickerCtrl(
             parent=tb,
-            id=ids.ID_SERVICE_DATE,
+            id=ids.ID_REVIEW_DATE,
             style=DP_DROPDOWN,
             name='ServiceCalendar'
         )
@@ -345,10 +351,10 @@ class UIToolbars:
 
         tb.AddControl(control=ctrl, label='Datum der Prüfung')
         tb.AddSimpleTool(
-            tool_id=ids.ID_CHECKLIST,
-            label='Prüfliste erstellen...',
+            tool_id=ids.ID_REVIEW,
+            label='Prüfbericht erstellen...',
             bitmap=get_bitmap('to_do_list_cheked_all.png'),
-            short_help_string='Prüfliste erstellen...'
+            short_help_string='Prüfbericht erstellen...'
         )
         tb.AddSeparator()
         tb.AddSimpleTool(
@@ -376,4 +382,139 @@ class UIToolbars:
             Gripper(True).
             CloseButton(False).
             Floatable(True)
+        )
+
+    def create_toolbar_editxl_font(self) -> None:
+        tb = aui.AuiToolBar(
+            parent=self,
+            id=ids.ID_TB_EDITXL_FONT,
+            agwStyle=aui.AUI_TB_OVERFLOW
+        )
+        tb.SetName('Toolbar_EditXl_Font')
+
+        bg_colour = ColourChoice(
+            parent=tb,
+            wxid=ids.ID_BG_COLOUR,
+            # choices=palette,
+            size=(50, 24),
+            name='TB_Background_Colour'
+        )
+        bg_colour.SetToolTip(wx.ToolTip('Hintergrundfarbe'))
+        # bg_colour.SetValue(palette[0])
+
+        font_colour = ColourChoice(
+            parent=tb,
+            wxid=ids.ID_TXT_COLOUR,
+            # choices=palette,
+            size=(50, 24),
+            name='TB_Text_Colour'
+        )
+        font_colour.SetToolTip(wx.ToolTip('Schriftfarbe'))
+        # font_colour.SetValue(palette[0])
+
+        tb.AddSimpleTool(
+            tool_id=ids.ID_BOLD,
+            label='Fett',
+            bitmap=get_bitmap('text_bold.png'),
+            short_help_string='Fett'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ITALIC,
+            label='Kursiv',
+            bitmap=get_bitmap('text_italic.png'),
+            short_help_string='Kursiv'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_UNDERLINE,
+            label='Unterstrichen',
+            bitmap=get_bitmap('text_underline.png'),
+            short_help_string='Unterstrichen'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_STRIKETHROUGH,
+            label='Durchgestrichen',
+            bitmap=get_bitmap('text_strikethrough.png'),
+            short_help_string='Durchgestrichen'
+        )
+        tb.AddSeparator()
+        tb.AddControl(control=bg_colour, label="Farbe für Zellenhintergrund")
+        tb.AddControl(control=font_colour, label="Schriftfarbe")
+        tb.AddSimpleTool(
+            tool_id=ids.ID_FONT,
+            label='Schriftauswahl',
+            bitmap=get_bitmap('font.png'),
+            short_help_string='Schriftauswahl'
+        )
+
+        tb.Realize()
+        self.aui_mgr.AddPane(
+            tb,
+            aui.AuiPaneInfo()
+            .Name('Pane_EditXl_Font')
+            # .Caption('Font & Colour')
+            .Top()
+            .Row(1)
+            .ToolbarPane()
+            .Gripper(True)
+            .CloseButton(False)
+            .Floatable(True)
+        )
+
+    def create_toolbar_editxl_align(self) -> None:
+        tb = aui.AuiToolBar(
+            parent=self,
+            id=ids.ID_TB_EDITXL_ALIGN,
+            agwStyle=aui.AUI_TB_OVERFLOW
+        )
+        tb.SetName('Toolbar_EditXl_Align')
+
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_LEFT,
+            label='Linksbündig',
+            bitmap=get_bitmap('text_align_left.png'),
+            short_help_string='Linksbündig'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_HCENTER,
+            label='Horizontal zentrieren',
+            bitmap=get_bitmap('text_align_center.png'),
+            short_help_string='Horizontal zentrieren'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_RIGHT,
+            label='Rechtsbündig',
+            bitmap=get_bitmap('text_align_right.png'),
+            short_help_string='Rechtsbündig'
+        )
+        tb.AddSeparator()
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_TOP,
+            label='Oben',
+            bitmap=get_bitmap('align_above.png'),
+            short_help_string='Oben'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_VCENTER,
+            label='Vertikal zentrieren',
+            bitmap=get_bitmap('align_middle.png'),
+            short_help_string='Vertikal zentrieren'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_BOTTOM,
+            label='Unten',
+            bitmap=get_bitmap('align_below.png'),
+            short_help_string='Unten'
+        )
+
+        tb.Realize()
+        self.aui_mgr.AddPane(
+            tb,
+            aui.AuiPaneInfo()
+            .Name('Pane_EditXl_Align')
+            # .Caption('Text Alignment')
+            .Top().Row(1)
+            .ToolbarPane()
+            .Gripper(True)
+            .CloseButton(False)
+            .Floatable(True)
         )

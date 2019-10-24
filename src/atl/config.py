@@ -51,6 +51,7 @@ class Config(Section):
     dialog_show_again = defaultdict(lambda: [True, None])
     last_device = ''
     last_servicefile = ''
+    last_path = ''
     serialcfg = Serial().get_settings()
     serialcfg['port'] = def_port
     version = __version__
@@ -65,7 +66,6 @@ class Config(Section):
         self.pdf_dir = get_data_dir()
         self.temp_dir = get_temp_dir()
         os.makedirs(self.temp_dir, exist_ok=True)
-        # self.load()
 
     def load(self):
         if exists(self.config_file_path):

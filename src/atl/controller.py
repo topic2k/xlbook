@@ -6,29 +6,31 @@
 #
 
 import multiprocessing
-import os
 import queue
 import sys
 
 import wx
-import wx.lib.agw.persist as persist
 import wx.py
+from wx.lib.agw import aui
 
-from .gui.dlg_fillservice import FillServiceDialog
 from . import ids
 from . import logger
-from . import utils
 from .atlevents import ComportStatusEvent, NewEntryEvent
 from .cli import cli_args
 from .comport import SerialProcess
 from .devices import Devices
 from .parser import ParserProcess
+from .gui.loglistctrl import LoglistCtrl, LoglistPanel
+from .gui.logctrl import LogCtrl
+from .gui.applogctrl import AppLogCtrl
+from .gui.servicefilectrl import ServiceFileCtrl
 
 
 class MCP(wx.EvtHandler):
     def __init__(self, mainframe, config):
         super().__init__()
 
+        self.aui_mgr = aui.GetManager(mainframe)
         self.toplevel = mainframe
         self.config = config
 
@@ -36,7 +38,7 @@ class MCP(wx.EvtHandler):
         self.serial_queue = multiprocessing.Queue()
         self.event_queue = multiprocessing.Queue()
 
-        self.devices = Devices(self.serial_queue, self.raw_queue, config)
+        self.devices: Devices = Devices(self.serial_queue, self.raw_queue, config)
         last_device = config.get('last_device', self.devices.get_names()[0])
         try:
             self.devices.set_device(last_device)
@@ -57,17 +59,21 @@ class MCP(wx.EvtHandler):
 
         self.serial_proc_cmd.send(('set_config', config.serialcfg))
 
-        self.gui_logbook = mainframe.FindWindowByName('Logbook')
-        self.gui_loglist = mainframe.FindWindowByName('Loglist')
-        self.gui_filter = mainframe.FindWindowByName('LoglistPanel')
-        self.gui_applog = mainframe.FindWindowByName('AppLog')
-        self.gui_xlbook = mainframe.FindWindowByName('xlBook')
+        self.gui_logbook: LogCtrl = mainframe.FindWindowByName('Logbook')
+        self.gui_loglist: LoglistCtrl = mainframe.FindWindowByName('Loglist')
+        self.gui_filter: LoglistPanel = mainframe.FindWindowByName('LoglistPanel')
+        self.gui_applog: AppLogCtrl = mainframe.FindWindowByName('AppLog')
+        self.gui_xlbook: ServiceFileCtrl = mainframe.FindWindowByName('xlBook')
         self.gui_device_choice_ctrl = mainframe.FindWindowByName('DeviceChoiceCtrl')
         self.gui_toolbar = mainframe.FindWindowByName('Toolbar_Device')
         self.gui_event_filter = mainframe.FindWindowByName('EventFilter')
         self.gui_user_filter = mainframe.FindWindowByName('UserFilter')
+        self.gui_tb_device = self.aui_mgr.GetPaneByName('Pane_Device').window
+        self.gui_tb_service = self.aui_mgr.GetPaneByName('Pane_Service').window
+        self.gui_tb_tools = self.aui_mgr.GetPaneByName('Pane_Tools').window
         self.gui_menubar = mainframe.GetMenuBar()
 
+        self.gui_xlbook.devices = self.devices
         self.gui_user_filter.SetChoices(
             sorted(
                 config.user_filter_active +
@@ -96,7 +102,7 @@ class MCP(wx.EvtHandler):
         if hasattr(self, 'pdfsaver'):
             self.pdfsaver.stop()  # make sure every received logs are saved
 
-        self.toplevel.aui_mgr.UnInit()
+        self.aui_mgr.UnInit()
         self.toplevel.persist_mgr.SaveAndUnregister()
 
         self.serial_proc_cmd.send("stop")
@@ -131,9 +137,9 @@ class MCP(wx.EvtHandler):
         w += 10
         tb_item.SetMinSize((w, h))
         self.gui_toolbar.Realize()
-        self.toplevel.aui_mgr.DoFrameLayout()
-        self.toplevel.aui_mgr.Update()
-        self.toplevel.aui_mgr.Update()  # TODO: check why a second Update() is needed
+        self.aui_mgr.DoFrameLayout()
+        self.aui_mgr.Update()
+        self.aui_mgr.Update()  # TODO: check why a second Update() is needed
 
     def check_for_temp_log(self):
         pass
@@ -256,7 +262,7 @@ class MCP(wx.EvtHandler):
         # if not event:  # and event.GetId() == ids.ID_SAVE_TIMER:
         #     return
         if isinstance(event, wx.TimerEvent):
-            from wx.lib.pubsub import pub
+            from pubsub import pub
             pub.sendMessage('DailyTimer')
         if hasattr(sys, 'frozen'):
             # Täglich um 00:00 Uhr
@@ -285,12 +291,27 @@ class MCP(wx.EvtHandler):
         mnu = self.devices.get_device_menu()
         if mnu:
             self.gui_menubar.Insert(3, mnu, self.devices.short_name)
-        self.gui_loglist.SetObjects([])
+        self.gui_logbook.on_clear()
+        self.gui_loglist.on_clear()
+        self.gui_applog.on_clear()
         self.gui_loglist.SetColumns(self.devices.get_columns(), repopulate=False)
         self.gui_filter.set_column_for_event_filter(self.devices.get_column_for_event_filter())
         self.parser_proc_cmd.send(['set_device', self.devices.get_module_name()])
         self.update_gui_event_filter()
-        # self.serial_proc_cmd.send('get_status')
+
+        self.serial_proc_cmd.send('get_status')
+        if self.devices.can_read_serial():
+            # self.CloseComPort()
+            self.gui_tb_device.EnableTool(ids.ID_LOGGING_ON_OFF, True)
+        else:
+            # self.CloseComPort()
+            self.gui_tb_device.EnableTool(ids.ID_LOGGING_ON_OFF, False)
+
+        self.gui_tb_service.EnableTool(ids.ID_FILL_SERVICE, self.devices.can_fill_service())
+        self.gui_tb_tools.EnableTool(ids.ID_REVIEW, self.devices.can_create_reviewer_report())
+        wx.CallAfter(self.gui_tb_service.Refresh)
+        wx.CallAfter(self.gui_tb_device.Refresh)
+        wx.CallAfter(self.gui_tb_tools.Refresh)
 
     def update_gui_event_filter(self):
         self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
@@ -318,101 +339,5 @@ class MCP(wx.EvtHandler):
         )
         self.tb_tools.Refresh()
 
-    def on_new_sheet_popup(self, popup_rc):
-        if popup_rc == ids.ID_NEW_BOOK_EMPTY:
-            self.new_service_file()  # self.find_path('Empty.xls'))
-        elif popup_rc == ids.ID_NEW_BOOK_TEMPLATE:
-            self.new_service_file_from_template()
-        # elif popup_rc == ids.ID_NEW_SHEET_EMPTY:
-        #     self.gui_gridxl.import_sheet(self.find_path(u'Empty.xls'))
-        # elif popup_rc == ids.ID_NEW_SHEET_TEMPLATE:
-        #     self.ImportTemplate()
-        elif popup_rc == ids.ID_NEW_SHEET_DEVICE:
-            self.sheet_from_device(self.devices.create_servicefile)
-        elif popup_rc == ids.ID_MG_LIST_FROM_CONFIG:
-            self.sheet_from_device(self.devices.create_mg_list)
-        elif popup_rc == ids.ID_STATISTIC:
-            self.sheet_from_device(self.devices.create_statistic)
-
-    def sheet_from_device(self, func):
-        new = not self.gui_xlbook.is_loaded()
-        if new:
-            self.gui_xlbook.create()
-            self.config.last_servicefile = ''
-            self.config.save()
-        self.gui_xlbook.Freeze()
-        done = func(self.gui_xlbook)
-        self.gui_xlbook.Thaw()
-        if new and not done:
-            self.gui_xlbook.close_servicefile()
-        self.gui_xlbook.Refresh()
-
-    def new_service_file(self, filename=None):
-        if not filename:
-            self.gui_xlbook.new_service_file('empty', 50, 20)
-            return
-        # result = self.AskSaveChanges()
-        # if not result:
-        #     return
-        # self.gui_xlbook.Freeze()
-        self.gui_xlbook.load_servicefile(filename)
-        # self.gui_xlbook.Thaw()
-        # self.SetStatusText('* <neue Datei>', 2)
-        self.config.last_servicefile = ''
-        self.config.save()
-
-    def new_service_file_from_template(self, event=None):
-        self.gui_xlbook.create()
-        self.gui_xlbook.load_servicefile(self.find_path(u'Template.xls'))
-
-    def do_open_servicefile(self):
-        self.gui_xlbook.open_servicefile()
-
-    def do_close_servicefile(self):
-        self.gui_xlbook.close_servicefile()
-
     def do_open_logfile(self, filename: str):
         self.devices.open_logfile(filename)
-
-    def find_path(self, fname):
-        """ Pfad für Vorlagedatei ermitteln: Programmpfad oder Appdata. """
-        filename = os.path.join(utils.get_user_documents_dir(), fname)
-        if not os.path.isfile(filename):
-            filename = os.path.join(utils.get_user_data_dir(), fname)
-            if not os.path.isfile(filename):
-                filename = os.path.join(utils.get_prog_dir(), fname)
-                if not os.path.isfile(filename):
-                    dlg = wx.MessageDialog(
-                        self.toplevel,
-                        message=f'Die Vorlage {fname} wurde nicht gefunden. Diese muss\n'
-                        f'in einem der folgenden Ordner liegen:\n\n'
-                        f'{utils.get_user_documents_dir()}\n'
-                        f'{utils.get_user_data_dir()}\n'
-                        f'{utils.get_prog_dir()}',
-                        caption="Achtung",
-                        style=wx.OK | wx.ICON_ERROR
-                    )
-                    dlg.ShowModal()
-                    dlg.Destroy()
-                    filename = None
-        return filename
-
-    def do_fill_servicefile(self):
-        persist_mgr = persist.PersistenceManager.Get()
-        dlg = FillServiceDialog(self)
-        persist_mgr.RegisterAndRestore(dlg)
-        rc = dlg.ShowModal()
-        persist_mgr.SaveAndUnregister(dlg)
-        dat1, dat2 = dlg.get_dates()
-        dlg.Destroy()
-        if rc != wx.ID_OK:
-            return
-
-        if not self.gui_xlbook.is_loaded():
-            self.new_service_file_from_template()
-            wx.Yield()
-
-        self.gui_xlbook.do_fill_servicefile(dat1, dat2, self.devices)
-
-    def do_colourize_rows(self):
-        self.gui_xlbook.on_colourize_rows(self.devices)
