@@ -448,13 +448,6 @@ class ServiceFileCtrl(wx.Window):
                 )
             ])
 
-        # bug on Ubuntu
-        # wx/lib/agw/aui/auibar.py
-        #   AuiDefaultToolBarArt.ShowDropDown
-        #     change wnd.PopupMenu(menuPopup, pt)  to  wnd.PopupMenu(menuPopup)
-        if wx.Platform == '__WXGTK__':
-            art_provider.ShowDropDown = ShowDropDown
-
         rc = art_provider.ShowDropDown(tb_service, menu_popup)
         # tb_service.SetToolSticky(wxid, False)
         wx.CallAfter(self.do_after_new_sheet_popup, rc)
@@ -884,18 +877,6 @@ class ServiceFileCtrl(wx.Window):
         sheet.InsertRows(row, 1)
         self.update_item(sheet, row, mg, em, dat, entry, itemidx)
 
-    # def write_row(gridxl, row, values):
-    #     rows = gridxl.GetNumberRows()
-    #     cols = gridxl.GetNumberCols()
-    #     nval = len(values)
-    #     if nval >= cols:
-    #         gridxl.AppendCols(nval - cols)
-    #     if row >= rows:
-    #         gridxl.AppendRows(1)
-    #         row = rows
-    #     for col in range(nval):
-    #         gridxl.SetCellValueAs(row, col, values[col])
-
     def on_column_mapping(self, gridxl):
         if not gridxl.is_loaded():
             return
@@ -1216,60 +1197,3 @@ class ServiceFileCtrl(wx.Window):
             row = rows
         for col in range(nval):
             sheet.SetCellValueAs(row, col, values[col])
-
-# workaround for bug on Ubuntu
-# wx/lib/agw/aui/auibar.py
-#   AuiDefaultToolBarArt.ShowDropDown
-#     change wnd.PopupMenu(menuPopup, pt)  to  wnd.PopupMenu(menuPopup)
-
-def ShowDropDown(wnd, items):
-    """
-    Shows the drop down window menu for overflow items.
-
-    :param `wnd`: an instance of :class:`wx.Window`;
-    :param list `items`: a list of the overflow toolbar items.
-    """
-
-    menuPopup = wx.Menu()
-    items_added = 0
-
-    for item in items:
-
-        if item.GetKind() not in [ITEM_SEPARATOR, ITEM_SPACER, ITEM_CONTROL]:
-
-            text = item.GetShortHelp()
-            if text == "":
-                text = item.GetLabel()
-            if text == "":
-                text = " "
-
-            kind = item.GetKind()
-            m = wx.MenuItem(menuPopup, item.GetId(), text, item.GetShortHelp(), kind)
-            orientation = item.GetOrientation()
-            item.SetOrientation(AUI_TBTOOL_HORIZONTAL)
-
-            if kind not in [ITEM_CHECK, ITEM_RADIO]:
-                m.SetBitmap(item.GetBitmap())
-
-            item.SetOrientation(orientation)
-
-            menuPopup.Append(m)
-            if kind in [ITEM_CHECK, ITEM_RADIO]:
-                state = (item.state & AUI_BUTTON_STATE_CHECKED and [True] or [False])[0]
-                m.Check(state)
-
-            items_added += 1
-
-        else:
-
-            if items_added > 0 and item.GetKind() == ITEM_SEPARATOR:
-                menuPopup.AppendSeparator()
-
-    cc = ToolbarCommandCapture()
-    wnd.PushEventHandler(cc)
-
-    wnd.PopupMenu(menuPopup)
-    command = cc.GetCommandId()
-    wnd.PopEventHandler(True)
-
-    return command

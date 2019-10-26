@@ -4,6 +4,7 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
 import os
 from collections import OrderedDict
 

@@ -7,20 +7,27 @@
 
 import importlib
 import locale
+import typing
+from multiprocessing import Queue
 
 import setuptools
 import wx
 
+from .base import BaseDevice
 from .. import logger
 from ..ids import ID_NEW_SHEET_DEVICE
 
 
-class Devices(list):
+DeviceList = typing.List[BaseDevice]
+
+
+class Devices(DeviceList):
     def __init__(self, serial_queue, raw_queue, config):
         super().__init__()
-        self.serial_queue = serial_queue
-        self.raw_queue = raw_queue
-        device_packages = setuptools.find_packages(__path__[0])
+        self.serial_queue: Queue = serial_queue
+        self.raw_queue: Queue = raw_queue
+        device_packages: typing.List = setuptools.find_packages(__path__[0])
+
         for device in device_packages:
             if device.startswith('_'):
                 continue

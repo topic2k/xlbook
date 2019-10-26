@@ -114,6 +114,7 @@ class BaseDevice:
 
         :param item: Dictionary of elements of the event
         :type item: dict
+
         :return:  Dictionary of elements of the event with date/time converted
         :rtype: dict
         """

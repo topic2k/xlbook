@@ -324,20 +324,20 @@ class UIToolbars:
         )
         tb.SetName('Toolbar_Tools')
 
-        item = tb.AddCheckTool(
-            tool_id=ids.ID_PDF,
-            label='PDF-Logdatei erstellen',
-            bitmap=get_bitmap('file_extension_pdf.png'),
-            disabled_bitmap=get_bitmap('file_extension_pdf.png'),
-            short_help_string='Tägliche/Monatliche PDF-Datei erstellen.'
-        )
-        item.SetState(aui.AUI_BUTTON_STATE_NORMAL)
-        # item.SetState(
-        #     [
-        #         aui.AUI_BUTTON_STATE_NORMAL,
-        #         aui.AUI_BUTTON_STATE_CHECKED
-        #     ][config.create_pdf or cli_args.create_pdf]
+        # item = tb.AddCheckTool(
+        #     tool_id=ids.ID_PDF,
+        #     label='PDF-Logdatei erstellen',
+        #     bitmap=get_bitmap('file_extension_pdf.png'),
+        #     disabled_bitmap=get_bitmap('file_extension_pdf.png'),
+        #     short_help_string='Tägliche/Monatliche PDF-Datei erstellen.'
         # )
+        # item.SetState(aui.AUI_BUTTON_STATE_NORMAL)
+        # # item.SetState(
+        # #     [
+        # #         aui.AUI_BUTTON_STATE_NORMAL,
+        # #         aui.AUI_BUTTON_STATE_CHECKED
+        # #     ][config.create_pdf or cli_args.create_pdf]
+        # # )
 
         tb.AddSeparator()
 
