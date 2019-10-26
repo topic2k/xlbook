@@ -243,22 +243,35 @@ class ServiceFileCtrl(wx.Window):
         self._book.load(filename)
         self._book.Thaw()
 
-    def new_servicefile(self, label: str, nrows: int, ncols: int) -> None:
+    def new_sheet(self):
+        self._book.Freeze()
+        self._book.add_sheet('Tabelle 1', 50, 20)
+        self._book.Thaw()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+
+    def new_servicefile(self) -> None:
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
         self.config.last_servicefile = ''
         self._book.Freeze()
         self._book.create()
-        self._book.add_sheet(label, nrows, ncols)
+        self._book.add_sheet('Tabelle 1', 50, 20)
+        self._book.Thaw()
+        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+
+    def new_sheet_from_template(self):
+        self._book.Freeze()
+        self._book.create()
+        self._book.load(utils.find_path('Template.xls'))
         self._book.Thaw()
         wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
     def new_servicefile_from_template(self):
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
+        self.config.last_servicefile = ''
         self._book.Freeze()
         self._book.create()
-        self.config.last_servicefile = ''
         self._book.load(utils.find_path('Template.xls'))
         self._book.Thaw()
         wx.QueueEvent(self, NBPageChanged(page=self, id=0))
@@ -454,13 +467,13 @@ class ServiceFileCtrl(wx.Window):
 
     def do_after_new_sheet_popup(self, popup_rc):
         if popup_rc == ids.ID_NEW_BOOK_EMPTY:
-            self.new_servicefile('Tabelle 1', 50, 20)  # utils.find_path('Empty.xls'))
+            self.new_servicefile()
         elif popup_rc == ids.ID_NEW_BOOK_TEMPLATE:
             self.new_servicefile_from_template()
-        # elif popup_rc == ids.ID_NEW_SHEET_EMPTY:
-        #     self.gui_gridxl.import_sheet(utils.find_path(u'Empty.xls'))
-        # elif popup_rc == ids.ID_NEW_SHEET_TEMPLATE:
-        #     self.ImportTemplate()
+        elif popup_rc == ids.ID_NEW_SHEET_EMPTY:
+            self.new_sheet()
+        elif popup_rc == ids.ID_NEW_SHEET_TEMPLATE:
+            self.new_sheet_from_template()
         elif popup_rc == ids.ID_NEW_SHEET_DEVICE:
             self.sheet_from_device(self.devices.create_servicefile)
             wx.CallAfter(self.on_servicefile_loaded)
@@ -576,6 +589,9 @@ class ServiceFileCtrl(wx.Window):
             return self._book.GetPage(self.default_sheet)
         else:
             return None
+
+    def get_current_page(self):
+        return self._book.GetCurrentPage()
 
     def unmark_default_page(self) -> None:
         if self.default_sheet is not None:
@@ -936,7 +952,7 @@ class ServiceFileCtrl(wx.Window):
 
     def _fill_servicefile(self, dat1, dat2):
         # self.parent.gui_StatusBar.start_pulse()
-        # self.parent.NewStatusText(u"Die Wartungs-Tabelle wird ausgefüllt...")
+        # self.parent.set_timed_status_text(u"Die Wartungs-Tabelle wird ausgefüllt...")
 
         device = self.devices
         found = {}
@@ -1048,7 +1064,7 @@ class ServiceFileCtrl(wx.Window):
                 selections = dlg.get_selections()
                 # gauge_size = 0
                 # self.parent.gui_StatusBar.set_gauge_range(len(selections))
-                # self.parent.NewStatusText(u"Wartungstabelle ergänzen...")
+                # self.parent.set_timed_status_text(u"Wartungstabelle ergänzen...")
 
                 self._book.Freeze()
                 extra_items = self.get_extra_items(sheet, device.get_extra_items())
@@ -1065,7 +1081,7 @@ class ServiceFileCtrl(wx.Window):
                 self._book.Thaw()
                 # self.parent.gui_StatusBar.stop_pulse()
             dlg.Destroy()
-        # self.parent.NewStatusText("Fertig.")
+        # self.parent.set_timed_status_text("Fertig.")
 
     def get_extra_items(self, sheet, link_items):
         if not link_items:

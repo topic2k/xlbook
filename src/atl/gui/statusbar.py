@@ -44,12 +44,13 @@ class CustomStatusBar(wx.StatusBar):
             'Dateiname der Wartungstabelle',
             ''
         ]
-        # for idx in range(self.GetFieldsCount()):
-        #     self._fields[idx] = ''
 
         self.dirty = False
+        self.egg_timer = wx.Timer(self)
+        self.egg_timer.old_status_text = ''
         self.Bind(wx.EVT_SIZE, self.on_size)
         self.Bind(wx.EVT_IDLE, self.on_idle)
+        self.Bind(wx.EVT_TIMER, self.status_text_timed_out)
 
         self.gauge = wx.Gauge(self, wx.ID_ANY, name="StatusBarGauge")
         self.reposition()
@@ -122,3 +123,12 @@ class CustomStatusBar(wx.StatusBar):
         evt.Skip()
         if self.dirty:
             self.reposition()
+
+    def set_timed_status_text(self, txt="", eggs=5000):
+        self.egg_timer.old_status_text = self.GetStatusText(0)
+        self.SetStatusText(txt, 0)
+        self.egg_timer.Start(milliseconds=eggs, oneShot=True)
+
+    def status_text_timed_out(self, _):
+        # noinspection PyUnresolvedReferences
+        self.SetStatusText(self.egg_timer.old_status_text, 0)

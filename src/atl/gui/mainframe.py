@@ -13,9 +13,10 @@ import wx.lib.agw.persist as persist
 import wx.py
 from wx.lib.agw import aui
 
+from .servicefilectrl import ServiceFileCtrl
 from .dialogs import AboutDialog, MessageDialog
 from .dlg_config import ConfigDialog
-from .mainbook import UINotebook
+from .mainbook import UINotebook, Mainbook
 from .menu import UIMenubar
 from .quickfilter import UIQuickFilter
 from .statusbar import CustomStatusBar
@@ -27,6 +28,9 @@ from ..config import Config
 from ..controller import MCP
 from ..images import get_logo
 from ..utils import get_data_dir
+from .loglistctrl import LoglistCtrl, LoglistPanel
+from .applogctrl import AppLogCtrl
+from .logctrl import LogCtrl
 
 
 class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
@@ -39,7 +43,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         )
         self.SetIcon(wx.Icon(get_logo()))
         self.gui_akku_dlg = None
+        self.lastsearchfor = ''
+        self.lastsearchfrom = ''
+        self.searchedwholetxt = False
         self.find_data = wx.FindReplaceData()
+        self.find_dlg = wx.FindReplaceDialog(self, self.find_data, "Suchen", wx.FR_NOWHOLEWORD)
+        self.find_dlg.SetName('SearchDialog')
 
         self.config = Config()
         self.config.load()
@@ -59,8 +68,15 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             os.path.join(get_data_dir(), "persistence_data")
         )
         self.persist_mgr.Register(self)
+        self.persist_mgr.RegisterAndRestore(self.find_dlg)
         self.create_gui()
+
         self.mcp = MCP(self, self.config)
+        self.gui_loglist: LoglistCtrl = self.FindWindowByName('Loglist')
+        self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
+        self.gui_mainbook: Mainbook = self.FindWindowByName('Mainbook')
+        self.gui_statusbar: CustomStatusBar = self.GetStatusBar()
+
         self.persist_mgr.Restore(self)
         self.bindings()
 
@@ -87,6 +103,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     # noinspection DuplicatedCode
     def bindings(self):
+        self.Bind(wx.EVT_FIND, self.on_find)
+        self.Bind(wx.EVT_FIND_NEXT, self.on_search_next)
+        self.Bind(wx.EVT_FIND_CLOSE, self.on_find_close)
         self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.on_idle)
@@ -95,6 +114,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
         self.Bind(wx.EVT_MENU, self.on_device_menu, id=ids.ID_NEW_SHEET_DEVICE, id2=ids.ID_STATISTIC)
+        self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_TB_DEVICE, id2=ids.ID_TB_TOOLS)
         # self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
         # self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
         self.Bind(wx.EVT_TEXT_ENTER, self.on_direct_search, id=ids.ID_SEARCH_STRING)
@@ -102,7 +122,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_accu_calc, id=ids.ID_ACCUCALC)
         self.Bind(wx.EVT_TOOL, self.on_logging_switch, id=ids.ID_LOGGING_ON_OFF)
-        self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_TB_DEVICE, id2=ids.ID_TB_TOOLS)
+        self.Bind(wx.EVT_TOOL, self.on_search_dlg, id=ids.ID_SEARCH_DLG)
+        self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
+        self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
+        self.Bind(wx.EVT_TEXT_ENTER, self.on_direct_search, id=ids.ID_SEARCH_STRING)
 
     def on_idle(self, event):
         """ will be called on idle """
@@ -226,45 +249,41 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_direct_search(self, event):
         self.find_data.SetFindString(event.GetString())
-        self.FindTxt()
+        self.find_txt()
 
-    def OnSearchNext(self, event):
+    def on_search_next(self, _):
         flags = self.find_data.GetFlags()
         if not flags & wx.FR_DOWN:
             flags = flags | wx.FR_DOWN
             self.find_data.SetFlags(flags)
-        self.FindTxt()
+        self.find_txt()
 
-    def OnSearchPrev(self, event):
+    def on_search_prev(self, _):
         flags = self.find_data.GetFlags()
         if flags & wx.FR_DOWN:
             flags = flags ^ wx.FR_DOWN
             self.find_data.SetFlags(flags)
-        self.FindTxt()
+        wx.CallAfter(self.find_txt)
 
-    def FindTxt(self):
+    def find_txt(self):
         if not self.find_data.GetFindString():
             return
-        pnl_lbl = self.GetPageLabel(marked=False)
-        if pnl_lbl in [LBL_LOGBOOK, LBL_APPMSG, LBL_DEBUG]:
-            page = self.gui_Notebook.GetCurrentPage()
-            self.FindInTextCtrl(page)
-        elif pnl_lbl == LBL_LOGLIST:
-            wx.CallAfter(self.FindInLogList)
-        elif pnl_lbl == LBL_EXCEL:
-            if self.gui_gridxl.IsLoaded():
-                self.FindInGrid(self.gui_gridxl)
+        page: wx.Window = self.gui_mainbook.GetCurrentPage()
+        if isinstance(page, (LogCtrl, AppLogCtrl)):
+            self.find_in_text_ctrl(page)
+        elif isinstance(page, LoglistPanel):
+            self.find_in_log_list()
+        elif isinstance(page, ServiceFileCtrl):
+            if self.gui_xlbook.is_loaded():
+                self.find_in_grid(self.gui_xlbook.get_current_page())
 
-    def FindInGrid(self, source):
+    def _find_helper(self, rows, cols):
         flags = self.find_data.GetFlags()
         searchfor = self.find_data.GetFindString()
 
         if not flags & wx.FR_MATCHCASE:
             searchfor = searchfor.upper()  # Groß-/Kleinschreibung nicht beachten
             self.lastsearchfor = self.lastsearchfor.upper()
-
-        rows = source.GetNumberRows()
-        cols = source.GetNumberCols()
 
         if self.lastsearchfor == searchfor:
             # die Zeichenfolge soll erneut gesucht werden
@@ -302,18 +321,23 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 rowend -= 1
                 if rowend < -1:
                     rowend = rows - 1
+        return searchfor, flags, rowstart, rowend, colstart, colend, step
 
+    def find_in_grid(self, source):
+        rows = source.GetNumberRows()
+        cols = source.GetNumberCols()
+
+        searchfor, flags, rowstart, rowend, colstart, colend, step = self._find_helper(rows, cols)
+
+        row = col = pos = -1
         found = False
-        for row in xrange(rowstart, rowend, step):
-            for col in xrange(colstart, colend, step):
+        for row in range(rowstart, rowend, step):
+            for col in range(colstart, colend, step):
                 searchtxt = source.GetCellValueAsString(row, col)
-                # print 'row:',row,'col:',col,'   ',
-                # print 'in ', repr(searchtxt),' find ',repr(searchfor)
                 if not searchtxt:
                     continue
                 if not flags & wx.FR_MATCHCASE:
                     searchtxt = searchtxt.upper()
-                    #searchfor = searchfor.upper()
                 pos = searchtxt.find(searchfor)
                 if pos > -1:
                     found = True
@@ -340,68 +364,33 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 self.lastsearchfrom = (rows - 1, cols - 1, 0)  # vom Ende suchen
             if not self.searchedwholetxt:  # wurde schon alles durchsucht ohne Fund?
                 self.searchedwholetxt = True  # noch nicht,
-                ok = self.FindInGrid(source)  # aber...
+                ok = self.find_in_grid(source)  # aber...
                 self.searchedwholetxt = False  # jetzt schon
                 if not ok:  # und es wurde wirklich nix gefunden
-                    self.NewStatusText(u"Der Suchtext wurde nicht gefunden.")
+                    self.gui_statusbar.set_timed_status_text("Der Suchtext wurde nicht gefunden.")
         return found
 
-    def FindInLogList(self):
-        flags = self.find_data.GetFlags()
-        searchfor = self.find_data.GetFindString()
+    def find_in_log_list(self):
+        loglist = self.gui_loglist
+        rows = loglist.GetItemCount()
+        cols = loglist.GetColumnCount()
 
-        if not flags & wx.FR_MATCHCASE:
-            searchfor = searchfor.upper()  # Groß-/Kleinschreibung nicht beachten
-            self.lastsearchfor = self.lastsearchfor.upper()
-
-        rows = self.loglist.GetItemCount()
-        cols = self.loglist.GetColumnCount()
-
-        if self.lastsearchfor == searchfor:
-            # die Zeichenfolge soll erneut gesucht werden
-            lastrow, lastcol, lastpos = self.lastsearchfrom
-        else:
-            if flags & wx.FR_DOWN:
-                # vorwärts suchen
-                lastrow = 0
-                lastcol = 0
-            else:
-                lastrow = rows - 1
-                lastcol = cols - 1
-
-        rowstart = lastrow
-        colstart = lastcol
-        if flags & wx.FR_DOWN:
-            step = 1
-            rowend = rows
-            colend = cols
-            if self.lastsearchfor == searchfor:
-                colstart += 1
-            if colstart >= cols:
-                colstart = 0
-                rowstart += 1
-                if rowstart >= rows:
-                    rowstart = 0
-        else:
-            step = -1
-            rowend = -1
-            colend = -1
-            if self.lastsearchfor == searchfor:
-                colstart -= 1
-            if colend < -1:
-                colend = cols - 1
-                rowend -= 1
-                if rowend < -1:
-                    rowend = rows - 1
+        searchfor, flags, rowstart, rowend, colstart, colend, step = self._find_helper(rows, cols)
 
         found = False
-        for row in xrange(rowstart, rowend, step):
-            for col in xrange(colstart, colend, step):
-                if not self.loglist.IsColumnShown(col):
+        row = col = -1
+        for row in range(rowstart, rowend, step):
+            for col in range(colstart, colend, step):
+                # nur in meiner Version mit UltimateListCtrl
+                # if not loglist.IsColumnShown(col):
+                #     # TODO: optional mit versteckten suchen (eigener SearchDialog?)
+                #     continue
+                item = loglist.GetItem(row, col)
+                searchtxt = item.GetText()
+                if not searchtxt:
                     continue
-                searchtxt = self.loglist.GetItem(row, col).GetText()
-                if not isinstance(searchtxt, basestring) or not searchtxt:
-                    continue
+                if not isinstance(searchtxt, str):
+                    searchtxt = str(searchtxt)
                 if not flags & wx.FR_MATCHCASE:
                     searchtxt = searchtxt.upper()
                 if searchfor in searchtxt:
@@ -419,10 +408,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if found:
             self.lastsearchfrom = (row, col, 0)
             self.lastsearchfor = searchfor
-            self.loglist.DeselectAllItems()
-            self.loglist.EnsureVisible(row)
-            self.loglist.Select(row)
-            self.loglist.SetFocus()
+            loglist.DeselectAll()
+            loglist.EnsureCellVisible(row, col)
+            loglist.Select(row)
         else:
             # nicht gefunden
             if flags & wx.FR_DOWN:  # vorwärts suchen
@@ -431,21 +419,21 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 self.lastsearchfrom = (rows - 1, cols - 1, 0)  # vom Ende suchen
             if not self.searchedwholetxt:  # wurde schon alles durchsucht ohne Fund?
                 self.searchedwholetxt = True  # noch nicht,
-                ok = self.FindInLogList()  # aber...
+                ok = self.find_in_log_list()  # aber...
                 self.searchedwholetxt = False  # jetzt schon
                 if not ok:  # und es wurde wirklich nix gefunden
-                    self.NewStatusText(u"Der Suchtext wurde nicht gefunden.")
+                    self.gui_statusbar.set_timed_status_text("Der Suchtext wurde nicht gefunden.")
+                    wx.Bell()
         return found
 
-    def FindInTextCtrl(self, source):
+    def find_in_text_ctrl(self, source):
         flags = self.find_data.GetFlags()
         searchfor = self.find_data.GetFindString()
 
-        if flags & wx.FR_MATCHCASE:
-            searchtxt = source.Value  # Groß-/Kleinschreibung wird ignoriert
-        else:
-            searchfor = searchfor.upper()  # Groß-/Kleinschreibung beachten
-            searchtxt = source.Value.upper()
+        searchtxt = source.GetValue()  # Groß-/Kleinschreibung beachten
+        if not flags & wx.FR_MATCHCASE:
+            searchfor = searchfor.upper()  # Groß-/Kleinschreibung wird ignoriert
+            searchtxt = searchtxt.upper()
 
         # wenn ein weiteres vorkommen gesucht werden soll
         if self.lastsearchfor == searchfor:
@@ -475,40 +463,34 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             newpos = searchtxt.rfind(searchfor, 0, searchfrom)
 
         if newpos == -1:  # Suchtext wurde nicht gefunden
-            found = False
             if flags & wx.FR_DOWN:  # vorwärts suchen
                 self.lastsearchfrom = 0  # vom Anfang suchen
             else:  # rückwärts suchen
                 self.lastsearchfrom = len(searchtxt) - 1  # vom Ende suchen
             if not self.searchedwholetxt:  # wurde schon alles durchsucht ohne Fund?
                 self.searchedwholetxt = True  # noch nicht,
-                ok = self.FindInTextCtrl(source)  # aber...
+                ok = self.find_in_text_ctrl(source)  # aber...
                 self.searchedwholetxt = False  # jetzt schon
                 if not ok:  # und es wurde wirklich nix gefunden
                     source.SetSelection(source.InsertionPoint, source.InsertionPoint)
-                    self.NewStatusText(u"Der Suchtext wurde nicht gefunden.")
+                    self.gui_statusbar.set_timed_status_text("Der Suchtext wurde nicht gefunden.")
+                    wx.Bell()
         else:
-            found = True
             self.lastsearchfrom = newpos  # der Text wurde gefunden
             self.lastsearchfor = searchfor
             source.SetSelection(newpos, newpos + len(searchfor))  # also markieren/hervorheben
-        return found
+            source.ShowPosition(newpos)  # und in sichtbaren Bereich bringen
+            return True
+        return False
 
-    def OnSearch(self, event):
-        findDlg = wx.FindReplaceDialog(self, self.find_data, "Suchen",
-                                       wx.FR_NOWHOLEWORD)
-        findDlg.SetName('SearchDialog')
-        self._persistMgr.RegisterAndRestore(findDlg)
-        findDlg.Bind(wx.EVT_FIND, self.OnFind)
-        findDlg.Bind(wx.EVT_FIND_NEXT, self.OnSearchNext)
-        findDlg.Bind(wx.EVT_FIND_CLOSE, self.OnFindClose)
-        findDlg.Show(True)
+    def on_search_dlg(self, _):
+        self.find_dlg.Show()
+        wx.CallAfter(self.find_dlg.SetFocus)
 
-    def OnFind(self, event):
-        self.FindTxt()
+    def on_find(self, _):
+        self.find_txt()
 
-    def OnFindClose(self, event):
-        findDlg = event.GetDialog()
-        self._persistMgr.SaveAndUnregister(findDlg)
-        findDlg.Destroy()
-
+    def on_find_close(self, _):
+        self.persist_mgr.Save(self.find_dlg)
+        self.find_dlg.Show(False)
+        wx.CallAfter(self.SetFocus)
