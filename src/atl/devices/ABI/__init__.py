@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 DEVICE_EVENTS = {
@@ -70,12 +70,12 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    ColumnDefn(title=u'Datum', valueGetter='Datum', align='left', width=80, minimumWidth=40, stringConverter='%d.%m.%Y'),
-    ColumnDefn(title=u'Uhrzeit', valueGetter='Zeit', align='left', width=80, minimumWidth=40, stringConverter='%X'),
-    ColumnDefn(title=u'Ereignis', valueGetter='Meldungsart', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Meldungskennung', valueGetter='Meldungskennung', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Meldungsnummer', valueGetter='Meldungsnummer', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Sicherungsbereich', valueGetter='Sicherungsbereich', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'IMT-Nr', valueGetter='IMT-Nr', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Besitzer', valueGetter='Besitzer', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title=u'Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter='%d.%m.%Y'),
+    ColumnDefn(title=u'Uhrzeit', value_getter='Zeit', align='left', width=80, minimum_width=40, string_converter='%X'),
+    ColumnDefn(title=u'Ereignis', value_getter='Meldungsart', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Meldungskennung', value_getter='Meldungskennung', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Meldungsnummer', value_getter='Meldungsnummer', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Sicherungsbereich', value_getter='Sicherungsbereich', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'IMT-Nr', value_getter='IMT-Nr', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Besitzer', value_getter='Besitzer', align='left', width=80, minimum_width=40),
 )

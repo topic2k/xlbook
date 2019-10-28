@@ -28,12 +28,12 @@ def create_menu_file():
         item='von Vorlage\tCtrl-N',
         helpString='Neue Wartungstabelle von Vorlage'
     )
-    submenu.Append(
-        id=ids.ID_NEW_BOOK_DEVICE,
-        item='aus Programmierung (NF300 - NF5000',
-        helpString='Neue Wartungstabelle auf Grundlage '
-                   'einer Anlagenprogrammierung'
-    )
+    # submenu.Append(
+    #     id=ids.ID_NEW_BOOK_DEVICE,
+    #     item='aus Programmierung (NF300 - NF5000',
+    #     helpString='Neue Wartungstabelle auf Grundlage '
+    #                'einer Anlagenprogrammierung'
+    # )
 
     mnu = wx.Menu()
     item = wx.MenuItem(
@@ -93,7 +93,7 @@ def create_menu_file():
     mnu.Append(item)
 
     item = wx.MenuItem(
-        id=ids.ID_SAVE_SERVICE,
+        id=ids.ID_SAVE_SERVICE_AS,
         text='Wartungstabelle speichern &unter...\tCtrl-Shift-S',
         helpString='Wartungstabelle speichern unter...',
     )
@@ -338,17 +338,18 @@ def create_menu_tools():
         helpString='Akkurechner'
     )
 
-    item = wx.MenuItem(
-        id=ids.ID_MN_PDF,
-        text='&PDF erstellen',
-        helpString='Tägliche und monatliche PDF-Logdateien erstellen',
-        kind=wx.ITEM_CHECK
-    )
-    # item.Check(config.create_pdf or cli_args.create_pdf)
-    # item.SetBitmap(get_bitmap(wx.ART_PDF))
+    # item = wx.MenuItem(
+    #     id=ids.ID_MN_PDF,
+    #     text='&PDF erstellen',
+    #     helpString='Tägliche und monatliche PDF-Logdateien erstellen',
+    #     kind=wx.ITEM_CHECK
+    # )
+    # # item.Check(config.create_pdf or cli_args.create_pdf)
+    # # item.SetBitmap(get_bitmap(wx.ART_PDF))
+    # mnu.Append(item)
 
-    mnu.Append(item)
     mnu.AppendSeparator()
+
     mnu.Append(
         id=ids.ID_CONFIG,
         item='Einstellun&gen',

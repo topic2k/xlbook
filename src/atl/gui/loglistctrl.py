@@ -6,12 +6,13 @@
 #
 
 import wx
-from ObjectListView2 import ObjectListView
+from .ObjectListView2 import ObjectListView
 from wx.adv import DP_DROPDOWN, DatePickerCtrl, EVT_DATE_CHANGED
 from wx.lib.agw import aui
 from wx.lib.masked import TimeCtrl, EVT_TIMEUPDATE
 import wx.lib.agw.ultimatelistctrl as ulc
 
+from .dlg_loglist_columns import ColumnsDialog
 from .. import ids
 from .. import logger
 from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
@@ -347,14 +348,17 @@ class LoglistCtrl(ObjectListView):
             parent=parent,
             id=ids.ID_LOGLIST,
             name='Loglist',
-            style=wx.LC_REPORT
+            agwStyle=ulc.ULC_REPORT | ulc.ULC_NO_DRAG
         )
         self.parent: wx.Window = parent
         self.dirty: bool = False
         # self.autoscroll = True  # parent.GetTopLevelParent().config.autoscroll
         self.new_objects: list = list()
         self.statusbar: CustomStatusBar = wx.GetTopLevelParent(self).GetStatusBar()
+        mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
 
+        # mb.Bind(wx.EVT_MENU, self.save_loglist_as, id=ids.ID_SAVE_LOGLIST_AS)
+        mb.Bind(wx.EVT_MENU, self.on_edit_columns, id=ids.ID_LOGLIST_COLUMNS)
         # self.Bind(wx.EVT_IDLE, self.on_idle)
         self.Bind(EVT_NEW_ENTRY, self.on_new_entry)
         aui.GetManager(self).Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
@@ -367,6 +371,14 @@ class LoglistCtrl(ObjectListView):
         self.dirty = False
         self.update_statusbar()
         wx.QueueEvent(self, NBPageUnchanged(page=self.parent, id=0))
+
+    def on_edit_columns(self, event):
+        dlg = ColumnsDialog(self)
+        rc = dlg.ShowModal()
+        if rc != wx.ID_OK:
+            return
+        column_defs = dlg.get_column_defs()
+        self.SetColumns(column_defs)
 
     def on_new_entry(self, event):
         if isinstance(event.item, list):
@@ -408,4 +420,4 @@ class LoglistCtrl(ObjectListView):
     #         wx.CallAfter(self.ensure_visible_last_item)
 
     def update_statusbar(self):
-        self.statusbar.SetStatusText(f'{self.GetItemCount()} / {len(self.modelObjects)}', 1)
+        self.statusbar.SetStatusText(f'{self.GetItemCount()} / {len(self.model_objects)}', 1)

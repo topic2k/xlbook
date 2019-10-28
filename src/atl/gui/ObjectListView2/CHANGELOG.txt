@@ -1,0 +1,55 @@
+2019-11     TP    - replace ListCtrl with UltimateListCtrl (for hiding/showing columns)
+                  - 'style' parameter now needs to be 'agwStyle' (because of above change)
+                  - code reformating
+                  - minimum required Python version is now 3.5
+                  - minimum required wxPython is now 4.0.7 (4.1)
+                  - removed (some) (obsolete) workarounds (for GTK/WIN)
+2009-06-09  JPP   - AutoSizeColumns() now updates space filling columns
+                  - FastObjectListView.RepopulateList() now uses Freeze/Thaw
+                  - Fixed bug with virtual lists being clearws when scrolled vertically
+2008-12-16  JPP   - Removed flicker from RefreshObject() on FastObjectListView and GroupListView
+2008-12-01  JPP   - Handle wierd toggle check box on selection when there is no selection
+                  - Fixed bug in RefreshObjects() when the list is empty
+2008-11-30  JPP   - Fixed missing variable bug in CancelCellEdit()
+v1.2
+2008/09/02  JPP   - Added BatchedUpdate adaptor
+                  - Improved speed of selecting and refreshing by keeping a map
+                    of objects to indicies
+                  - Added GetIndexOf()
+                  - Removed flicker from FastObjectListView.AddObjects() and RefreshObjects()
+2008/08/27  JPP   - Implemented filtering
+                  - Added GetObjects() and GetFilteredObjects()
+                  - Added resort_now parameter to SetSortColumn()
+2008/08/23  JPP   - Added AddObjects()/RemoveObjects() and friends
+                  - Removed duplicate code when building/refreshing/adding objects
+                  - One step closer to secondary sort column support
+2008/08/18  JPP   - Handle model objects that cannot be hashed
+                  - Added CELL_EDIT_STARTED and CELL_EDIT_FINISHED events
+2008/08/16  JPP   - Added ensure_visible parameter to SelectObject()
+2008/08/05  JPP   - GroupListView is now implemented as a virtual list. Much faster!
+v1.1
+2008/07/19  JPP   - Added GroupListView
+                  - Broke common virtual list behaviour into AbstractVirtualListView
+2008/07/13  JPP   - Added CopySelectionToClipboard and CopyObjectsToClipboard
+2008/07/08  JPP   - Fixed several Linux specific bugs/limits
+2008/07/03  JPP   - Allow headers to have images
+v1.0.1
+2008/06/22  JPP   - Allowed for custom sorting, even on virtual lists
+                  - Fixed bug where an image_getter that returned 0 was treated
+                    as if it returned -1 (i.e. no image)
+2008/06/17  JPP   - Use binary searches when searching on sorted columns
+2008/06/16  JPP   - Search by sorted column works, even on virtual lists
+2008/06/12  JPP   - Added sortable parameter
+                  - Renamed sort_column to be sort_column_index to make it clear
+                  - Allow returns in multiline cell editors
+v1.0
+2008/05/29  JPP   Used named images internally
+2008/05/26  JPP   Fixed pyLint annoyances
+2008/05/24  JPP   Images can be referenced by name
+2008/05/17  JPP   Checkboxes supported
+2008/04/18  JPP   Cell editing complete
+2008/03/31  JPP   Added space filling columns
+2008/03/29  JPP   Added minimum, maximum and fixed widths for columns
+2008/03/22  JPP   Added VirtualObjectListView and FastObjectListView
+2008/02/29  JPP   Version converted from wax
+2006/11/03  JPP   First version under wax

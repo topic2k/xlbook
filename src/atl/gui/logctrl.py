@@ -37,8 +37,11 @@ class LogCtrl(wx.TextCtrl):
         self.parent = parent
         self.config = wx.GetApp().get_config()
         self.SetDropTarget(DropTarget())
+        mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
+        mb.Bind(wx.EVT_MENU, self.on_clear, id=ids.ID_CLEAR_LOG)
+        mb.Bind(wx.EVT_MENU, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
         # self.Bind(wx.EVT_IDLE, self.on_idle)
-        self.tb = wx.FindWindowById(id=ids.ID_TB_LOGBOOK)
+        self.tb = self.FindWindowById(id=ids.ID_TB_LOGBOOK)
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)

@@ -7,7 +7,7 @@
 
 import re
 
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 evt_element_state = {
@@ -101,26 +101,26 @@ PATTERN = dict(
 )
 
 COLUMNS = (
-    ColumnDefn(title=u'LogNr', valueGetter='msgnr', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Wochentag', valueGetter='Wochentag', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Datum', valueGetter='Datum', align='left', width=80, minimumWidth=40,
-               stringConverter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', valueGetter='Uhrzeit', align='left', width=80, minimumWidth=40, stringConverter="%X"),
-    ColumnDefn(title=u'Element', valueGetter='Element', align='left', width=160, minimumWidth=40),
-    ColumnDefn(title=u'Ereignis', valueGetter='Event', align='left', width=120, minimumWidth=40),
-    ColumnDefn(title=u'Sub-Ereignis', valueGetter='substate', align='left', width=130, minimumWidth=40),
-    ColumnDefn(title=u'Gruppe', valueGetter='MG', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Melder', valueGetter='EM', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Level', valueGetter='level', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'ClientID', valueGetter='ClientID', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'nnrtransm', valueGetter='transm', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Type', valueGetter='Type', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Datum2', valueGetter='Datum2', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Uhrzeit2', valueGetter='Uhrzeit2', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Rangeinfo', valueGetter='rangeinfo', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Von', valueGetter='start', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Bis', valueGetter='end', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'addinfo', valueGetter='addinfo', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Sub-Typ', valueGetter='subtype', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'Funktion', valueGetter='func', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title=u'LogNr', value_getter='msgnr', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Wochentag', value_getter='Wochentag', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Datum', value_getter='Datum', align='left', width=80, minimum_width=40,
+               string_converter="%d.%m.%Y"),
+    ColumnDefn(title=u'Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
+    ColumnDefn(title=u'Element', value_getter='Element', align='left', width=160, minimum_width=40),
+    ColumnDefn(title=u'Ereignis', value_getter='Event', align='left', width=120, minimum_width=40),
+    ColumnDefn(title=u'Sub-Ereignis', value_getter='substate', align='left', width=130, minimum_width=40),
+    ColumnDefn(title=u'Gruppe', value_getter='MG', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Melder', value_getter='EM', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Level', value_getter='level', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'ClientID', value_getter='ClientID', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'nnrtransm', value_getter='transm', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Type', value_getter='Type', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Datum2', value_getter='Datum2', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Uhrzeit2', value_getter='Uhrzeit2', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Rangeinfo', value_getter='rangeinfo', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Von', value_getter='start', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Bis', value_getter='end', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'addinfo', value_getter='addinfo', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Sub-Typ', value_getter='subtype', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'Funktion', value_getter='func', align='left', width=80, minimum_width=40),
 )

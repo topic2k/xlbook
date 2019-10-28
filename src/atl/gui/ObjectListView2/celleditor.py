@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 #----------------------------------------------------------------------------
-# Name:         CellEditor.py
+# Name:         celleditor.py
 # Author:       Phillip Piper
 # Created:      3 April 2008
 # Copyright:    (c) 2008 by Phillip Piper, 2008
@@ -43,15 +43,17 @@ Editor Registry
     The editor registry remembers a function that will be called to create
     an editor for a given type.
 """
-import sys
 
 __author__ = "Phillip Piper"
 __date__ = "3 May 2008"
 
+
 import datetime
-import wx
+import sys
 
 import six
+import wx
+
 
 if 'phoenix' in wx.PlatformInfo:
     from wx.adv import DatePickerCtrl
@@ -159,8 +161,8 @@ class EditorRegistry:
         dte = DateTimeEditor(olv, subItemIndex)
 
         column = olv.columns[subItemIndex]
-        if isinstance(column.stringConverter, basestring):
-            dte.formatString = column.stringConverter
+        if isinstance(column.string_converter, basestring):
+            dte.formatString = column.string_converter
 
         return dte
 
@@ -177,8 +179,8 @@ class EditorRegistry:
         editor = TimeEditor(olv, subItemIndex)
 
         column = olv.columns[subItemIndex]
-        if isinstance(column.stringConverter, basestring):
-            editor.formatString = column.stringConverter
+        if isinstance(column.string_converter, str):
+            editor.formatString = column.string_converter
 
         return editor
 

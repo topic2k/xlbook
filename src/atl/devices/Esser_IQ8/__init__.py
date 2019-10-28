@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 DEVICE_EVENTS = {
@@ -57,17 +57,17 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    ColumnDefn(title=u'Datum', valueGetter='Datum', align='left', width=80, minimumWidth=40, stringConverter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', valueGetter='Uhrzeit', align='left', width=80, minimumWidth=40, stringConverter="%X"),
-    ColumnDefn(title=u'Ereignis', valueGetter='Ereignis', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Parameter', valueGetter='Parameter', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Gruppe', valueGetter='MG', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Melder', valueGetter='MG', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Relais', valueGetter='Relais', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Leitung', valueGetter='Leitung', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Kanal', valueGetter='Kanal', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Koppler', valueGetter='Koppler', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Netz', valueGetter='Netz', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Sektor', valueGetter='Sektor', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Zentrale', valueGetter='Zentrale', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title=u'Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
+    ColumnDefn(title=u'Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
+    ColumnDefn(title=u'Ereignis', value_getter='Ereignis', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Parameter', value_getter='Parameter', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Gruppe', value_getter='MG', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Melder', value_getter='MG', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Relais', value_getter='Relais', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Leitung', value_getter='Leitung', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Kanal', value_getter='Kanal', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Koppler', value_getter='Koppler', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Netz', value_getter='Netz', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Sektor', value_getter='Sektor', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Zentrale', value_getter='Zentrale', align='left', width=80, minimum_width=40),
 )

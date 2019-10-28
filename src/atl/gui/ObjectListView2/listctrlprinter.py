@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #!/usr/bin/env python
 #----------------------------------------------------------------------------
-# Name:         ListCtrlPrinter.py
+# Name:         listctrlprinter.py
 # Author:       Phillip Piper
 # Created:      17 July 2008
 # Copyright:    (c) 2008 by Phillip Piper, 2008
@@ -102,7 +102,7 @@ import math
 
 import wx
 
-from .WordWrapRenderer import WordWrapRenderer
+from .wordwraprenderer import WordWrapRenderer
 
 #----------------------------------------------------------------------------
 
@@ -2383,7 +2383,7 @@ class GroupListRowsBlock(Block):
             return True
 
         # If GetObjectAt() return an object, then it's a normal row.
-        # Otherwise, if the innerList object isn't None, it must be a ListGroup
+        # Otherwise, if the inner_list object isn't None, it must be a ListGroup
         # We can't use isinstance(x, GroupListView) because ObjectListView may
         # not be installed
         if self.lv.GetObjectAt(self.currentIndex):
@@ -2517,8 +2517,8 @@ class RowBlock(ColumnBasedBlock):
     #    """
     #    Return a list of the texts that should be drawn with the cells
     #    """
-    #    modelObjects = self.lv.GetObjectAt(self.rowIndex)
-    #    return [self.lv.GetStringValueAt(modelObjects, i) for i in range(self.left, self.right+1)]
+    #    model_objects = self.lv.GetObjectAt(self.row_index)
+    #    return [self.lv.GetStringValueAt(model_objects, i) for i in range(self.left, self.right+1)]
     #
     # def GetAlignments(self):
     #    """
@@ -2530,8 +2530,8 @@ class RowBlock(ColumnBasedBlock):
     #    """
     #    Return a list of the images that should be drawn in each cell
     #    """
-    #    modelObjects = self.lv.GetObjectAt(self.rowIndex)
-    # return [self.lv.GetImageAt(modelObjects, i) for i in range(self.left,
+    #    model_objects = self.lv.GetObjectAt(self.row_index)
+    # return [self.lv.GetImageAt(model_objects, i) for i in range(self.left,
     # self.right+1)]
 
 

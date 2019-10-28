@@ -7,7 +7,7 @@
 
 import re
 
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 DEVICE_EVENTS = {
@@ -37,11 +37,11 @@ PATTERN = re.compile(
 )
 
 COLUMNS = (
-    ColumnDefn(title=u'Datum', valueGetter='Datum', align='left', width=80, minimumWidth=40, stringConverter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', valueGetter='Uhrzeit', align='left', width=80, minimumWidth=40, stringConverter="%X"),
-    ColumnDefn(title=u'MG', valueGetter='ElementNumber', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'EM', valueGetter='IndicatorNumber', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Typ', valueGetter='Typ', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Ereignis', valueGetter='Event', align='left', width=80, minimumWidth=40),
-    # ColumnDefn(title=u'TopAdresse', valueGetter='TopAdresse', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title=u'Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
+    ColumnDefn(title=u'Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
+    ColumnDefn(title=u'MG', value_getter='ElementNumber', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'EM', value_getter='IndicatorNumber', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Typ', value_getter='Typ', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Ereignis', value_getter='Event', align='left', width=80, minimum_width=40),
+    # ColumnDefn(title=u'TopAdresse', value_getter='TopAdresse', align='left', width=80, minimum_width=40),
 )

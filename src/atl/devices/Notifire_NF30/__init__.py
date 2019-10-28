@@ -7,7 +7,7 @@
 
 import re
 
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 DEVICE_EVENTS = {
@@ -109,17 +109,17 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ColumnDefn(title=u'Wochentag', valueGetter='Wochentag', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Datum', valueGetter='Datum', align='left', width=80, minimumWidth=40, stringConverter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', valueGetter='Uhrzeit', align='left', width=80, minimumWidth=40, stringConverter="%X"),
-    ColumnDefn(title=u'Ereignis', valueGetter='Event', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Gruppe', valueGetter='MG', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Adr', valueGetter='Adr', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Typ', valueGetter='Typ', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'HWTyp', valueGetter='HWTyp', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Gruppentext', valueGetter='MGText', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Meldertext', valueGetter='EMText', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'Ausgang', valueGetter='Ausgang', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'AusgTyp', valueGetter='AusgTyp', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title=u'B', valueGetter='B', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title=u'Wochentag', value_getter='Wochentag', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
+    ColumnDefn(title=u'Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
+    ColumnDefn(title=u'Ereignis', value_getter='Event', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Gruppe', value_getter='MG', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Adr', value_getter='Adr', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Typ', value_getter='Typ', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'HWTyp', value_getter='HWTyp', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Gruppentext', value_getter='MGText', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Meldertext', value_getter='EMText', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Ausgang', value_getter='Ausgang', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'AusgTyp', value_getter='AusgTyp', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'B', value_getter='B', align='left', width=80, minimum_width=40),
 )

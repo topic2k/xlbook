@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #!/usr/bin/env python
 #----------------------------------------------------------------------------
-# Name:         WordWrapRenderer.py
+# Name:         wordwraprenderer.py
 # Author:       Phillip Piper
 # Created:      25 July 2008
 # Copyright:    (c) 2008 by Phillip Piper, 2008

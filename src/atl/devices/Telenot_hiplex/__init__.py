@@ -8,7 +8,7 @@
 import re
 
 import wx
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 KEYS_VARIANT_01 = ['part1']
@@ -66,115 +66,115 @@ PATTERN = (
 COLUMNS = (
     ColumnDefn(
         title='LogNr',
-        valueGetter='LogNr',
+        value_getter='LogNr',
         width=80,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Datum',
-        valueGetter='Datum',
+        value_getter='Datum',
         width=50,
-        minimumWidth=40,
-        stringConverter=wx.DateTime.FormatDate
+        minimum_width=40,
+        string_converter=wx.DateTime.FormatDate
     ),
     ColumnDefn(
         title='Uhrzeit',
-        valueGetter='Uhrzeit',
+        value_getter='Uhrzeit',
         width=50,
-        minimumWidth=40,
-        stringConverter=wx.DateTime.FormatTime,
+        minimum_width=40,
+        string_converter=wx.DateTime.FormatTime,
         # sortFunc=sortByTime
     ),
     ColumnDefn(
         title='Ereignis',
-        valueGetter='Event',
+        value_getter='Event',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     # ColumnDefn(
     #     title='MG',
-    #     valueGetter='MG',
+    #     value_getter='MG',
     #     width=40,
-    #     minimumWidth=40,
+    #     minimum_width=40,
     #     align='center'
     # ),
     # ColumnDefn(
     #     title='EM',
-    #     valueGetter='EM',
+    #     value_getter='EM',
     #     width=40,
-    #     minimumWidth=40,
+    #     minimum_width=40,
     #     align='center'
     # ),
     ColumnDefn(
         title='Ereignis 2',
-        valueGetter='part1',
+        value_getter='part1',
         width=140,
-        minimumWidth=40,
+        minimum_width=40,
     ),
     ColumnDefn(
         title='Ereignis 3',
-        valueGetter='part2',
+        value_getter='part2',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='SB Text 1',
-        valueGetter='SB_text1',
+        value_getter='SB_text1',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='SB Text 2',
-        valueGetter='SB_text2',
+        value_getter='SB_text2',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='AT Text 1',
-        valueGetter='AT_text1',
+        value_getter='AT_text1',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='AT Text 2',
-        valueGetter='AT_text2',
+        value_getter='AT_text2',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Allg. Text 1',
-        valueGetter='allg_text1',
+        value_getter='allg_text1',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Allg. Text 2',
-        valueGetter='allg_text2',
+        value_getter='allg_text2',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Allg. Text 3',
-        valueGetter='allg_text3',
+        value_getter='allg_text3',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Benutzer Text 1',
-        valueGetter='user_text1',
+        value_getter='user_text1',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Benutzer Text 2',
-        valueGetter='user_text2',
+        value_getter='user_text2',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Code',
-        valueGetter='code',
+        value_getter='code',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
 )

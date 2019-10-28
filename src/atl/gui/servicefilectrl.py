@@ -111,7 +111,17 @@ class ServiceFileCtrl(wx.Window):
         self.gui_bg_colour = wx.FindWindowByName('TB_Background_Colour')
         self.gui_tb_service = aui_mgr.GetPaneByName('Pane_Service').window
         self.statusbar: CustomStatusBar = parent.GetTopLevelParent().GetStatusBar()
+        mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
 
+        mb.Bind(wx.EVT_MENU, self.new_servicefile, id=ids.ID_NEW_BOOK_EMPTY)
+        mb.Bind(wx.EVT_MENU, self.new_servicefile_from_template, id=ids.ID_NEW_BOOK_TEMPLATE)
+        mb.Bind(wx.EVT_MENU, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
+        mb.Bind(wx.EVT_MENU, self.on_save_servicefile, id=ids.ID_SAVE_SERVICE)
+        mb.Bind(wx.EVT_MENU, self.on_save_servicefile_as, id=ids.ID_SAVE_SERVICE_AS)
+        mb.Bind(wx.EVT_MENU, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
+        mb.Bind(wx.EVT_MENU, self.on_fill_servicefile, id=ids.ID_FILL_SERVICE)
+        mb.Bind(wx.EVT_MENU, self.on_reviewer_report, id=ids.ID_REVIEW)
+        mb.Bind(wx.EVT_MENU, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
         aui_mgr.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown, ids.ID_NEW_SHEET)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
@@ -249,7 +259,7 @@ class ServiceFileCtrl(wx.Window):
         self._book.Thaw()
         wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
-    def new_servicefile(self) -> None:
+    def new_servicefile(self, _=None) -> None:
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
         self.config.last_servicefile = ''
@@ -266,7 +276,7 @@ class ServiceFileCtrl(wx.Window):
         self._book.Thaw()
         wx.QueueEvent(self, NBPageChanged(page=self, id=0))
 
-    def new_servicefile_from_template(self):
+    def new_servicefile_from_template(self, _=None):
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
         self.config.last_servicefile = ''

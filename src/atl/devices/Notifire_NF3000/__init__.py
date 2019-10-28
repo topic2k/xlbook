@@ -8,7 +8,7 @@
 import re
 
 import wx
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 """
@@ -508,122 +508,122 @@ PATTERN = (
 COLUMNS = (
     ColumnDefn(
         title='LogNr',
-        valueGetter='LogNr',
+        value_getter='LogNr',
         width=80,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Wochentag',
-        valueGetter='Wochentag',
+        value_getter='Wochentag',
         width=40,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Datum',
-        valueGetter='Datum',
+        value_getter='Datum',
         width=50,
-        minimumWidth=40,
-        stringConverter=wx.DateTime.FormatDate
+        minimum_width=40,
+        string_converter=wx.DateTime.FormatDate
     ),
     ColumnDefn(
         title='Uhrzeit',
-        valueGetter='Uhrzeit',
+        value_getter='Uhrzeit',
         width=50,
-        minimumWidth=40,
-        stringConverter=wx.DateTime.FormatTime,
+        minimum_width=40,
+        string_converter=wx.DateTime.FormatTime,
         # sortFunc=sortByTime
     ),
     ColumnDefn(
         title='Ereignis',
-        valueGetter='Event',
+        value_getter='Event',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='MG',
-        valueGetter='MG',
+        value_getter='MG',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='EM',
-        valueGetter='EM',
+        value_getter='EM',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='Typ',
-        valueGetter='Typ',
+        value_getter='Typ',
         width=50,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='HWTyp',
-        valueGetter='HWTyp',
+        value_getter='HWTyp',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='Ring',
-        valueGetter='Loop',
+        value_getter='Loop',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='Adresse',
-        valueGetter='Adr',
+        value_getter='Adr',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='Gruppentext',
-        valueGetter='MGText',
+        value_getter='MGText',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Meldertext',
-        valueGetter='EMText',
+        value_getter='EMText',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Meßwert',
-        valueGetter='MW',
+        value_getter='MW',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='HZ/UZ',
-        valueGetter='Node',
+        value_getter='Node',
         width=40,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         'HZ/UZ-Nr',
-        valueGetter='NodeNr',
+        value_getter='NodeNr',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='HZ/UZ-Text',
-        valueGetter='NodeText',
+        value_getter='NodeText',
         width=80,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='zusätzliche Infos',
-        valueGetter='Info',
+        value_getter='Info',
         width=100,
-        minimumWidth=40,
+        minimum_width=40,
         # font=wx.SystemSettings_GetFont(wx.SYS_ANSI_FIXED_FONT)
     ),
 )

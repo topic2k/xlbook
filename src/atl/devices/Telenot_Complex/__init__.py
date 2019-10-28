@@ -7,7 +7,7 @@
 
 import re
 
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 DEVICE_EVENTS = {
@@ -65,17 +65,17 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ColumnDefn(title='LogNr', valueGetter='LogNr', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='Datum', valueGetter='Datum', align='center', width=80, minimumWidth=40, stringConverter='%x'),  # "%d.%m.%Y"),
-    ColumnDefn(title='Uhrzeit', valueGetter='Uhrzeit', align='center', width=80, minimumWidth=40, stringConverter='%X'),
-    ColumnDefn(title='Ereignis', valueGetter='Event', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='AlarmTypNr', valueGetter='AlarmTypNr', align='center', width=80, minimumWidth=40),
-    ColumnDefn(title='AlarmTyp', valueGetter='AlarmTyp', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='Node', valueGetter='Node', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='HWTyp', valueGetter='HWTyp', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='Adr', valueGetter='Adr', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='Ort', valueGetter='Ort', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='Key', valueGetter='Key', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='Bereich', valueGetter='Bereich', align='left', width=80, minimumWidth=40),
-    ColumnDefn(title='Meldebereich', valueGetter='Meldebereich', align='left', width=80, minimumWidth=40),
+    ColumnDefn(title='LogNr', value_getter='LogNr', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Datum', value_getter='Datum', align='center', width=80, minimum_width=40, string_converter='%x'),  # "%d.%m.%Y"),
+    ColumnDefn(title='Uhrzeit', value_getter='Uhrzeit', align='center', width=80, minimum_width=40, string_converter='%X'),
+    ColumnDefn(title='Ereignis', value_getter='Event', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='AlarmTypNr', value_getter='AlarmTypNr', align='center', width=80, minimum_width=40),
+    ColumnDefn(title='AlarmTyp', value_getter='AlarmTyp', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Node', value_getter='Node', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='HWTyp', value_getter='HWTyp', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Adr', value_getter='Adr', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Ort', value_getter='Ort', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Key', value_getter='Key', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Bereich', value_getter='Bereich', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Meldebereich', value_getter='Meldebereich', align='left', width=80, minimum_width=40),
 )

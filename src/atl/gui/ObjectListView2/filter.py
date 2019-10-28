@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 #----------------------------------------------------------------------------
-# Name:         Filter.py
+# Name:         filter.py
 # Author:       Phillip Piper
 # Created:      26 August 2008
 # Copyright:    (c) 2008 Phillip Piper
@@ -17,7 +17,7 @@ Filters provide a structured mechanism to display only some of the model objects
 given to an ObjectListView. Only those model objects which are 'chosen' by
 an installed filter will be presented to the user.
 
-Filters are simple callable objects which accept a single parameter, which
+Filters are simple object_getter objects which accept a single parameter, which
 is the list of model objects to be filtered, and returns a collection of
 those objects which will be presented to the user.
 
@@ -74,7 +74,7 @@ class TextSearch(object):
 
     def __init__(self, objectListView, columns=(), text=""):
         """
-        Create a filter that includes on modelObject that have 'self.text' somewhere in the given columns.
+        Create a filter that includes on model_object that have 'self.text' somewhere in the given columns.
         """
         self.objectListView = objectListView
         self.columns = columns

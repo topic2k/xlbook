@@ -6,7 +6,8 @@
 #
 
 import wx
-import wx.lib.agw.aui as aui
+from wx.lib.agw import aui
+
 import wx.lib.agw.ultimatelistctrl as ulc
 
 from .. import ids
@@ -17,7 +18,7 @@ from ..gui.ultimatechecklist import UltimateChecklist, ULC_COUNTER_IN_HEADER
 class UIQuickFilter:
 
     def create_pane_quickfilter(self):
-        aui_mgr = wx.GetApp().GetTopWindow().aui_mgr
+        aui_mgr = aui.GetManager(self)
         persist_mgr = wx.GetApp().GetTopWindow().persist_mgr
 
         qfpnl = QuickFilterPanel(self, ids.ID_QUICKFILTER)

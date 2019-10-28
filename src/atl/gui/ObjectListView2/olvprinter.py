@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #!/usr/bin/env python
 #----------------------------------------------------------------------------
-# Name:         OLVPrinter.py
+# Name:         olvprinter.py
 # Author:       Phillip Piper
 # Created:      17 July 2008
 # Copyright:    (c) 2008 by Phillip Piper, 2008
@@ -1403,7 +1403,7 @@ class GroupListRowsBlock(Block):
             return True
 
         # If GetObjectAt() return an object, then it's a normal row.
-        # Otherwise, if the innerList object isn't None, it must be a ListGroup
+        # Otherwise, if the inner_list object isn't None, it must be a ListGroup
         # We can't use isinstance(x, GroupListView) because ObjectListView may
         # not be installed
         if self.olv.GetObjectAt(self.currentIndex):
@@ -1839,10 +1839,10 @@ if __name__ == '__main__':
             self.olv.SetColumns([
                 ColumnDefn(
                     "Title", "left", 120, "title",
-                    imageGetter=musicImage),
+                    image_getter=musicImage),
                 ColumnDefn(
                     "Artist", "left", 120, "artist",
-                    imageGetter=groupImage),
+                    image_getter=groupImage),
                 ColumnDefn(
                     "Last Played", "left", 100, "lastPlayed"),
                 ColumnDefn(

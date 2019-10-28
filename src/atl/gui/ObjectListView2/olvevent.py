@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 #----------------------------------------------------------------------------
-# Name:         OLVEvent.py
+# Name:         olvevent.py
 # Author:       Phillip Piper
 # Created:      3 April 2008
 # Copyright:    (c) 2008 by Phillip Piper, 2008
@@ -44,6 +44,8 @@ def _EventMaker():
 (olv_EVT_COLLAPSING, EVT_COLLAPSING) = _EventMaker()
 (olv_EVT_COLLAPSED, EVT_COLLAPSED) = _EventMaker()
 (olv_EVT_ITEM_CHECKED, EVT_ITEM_CHECKED) = _EventMaker()
+(olv_EVT_BEGIN_FILTERING, EVT_BEGIN_FILTERING) = _EventMaker()
+(olv_EVT_LIST_FILTERED, EVT_LIST_FILTERED) = _EventMaker()
 
 #======================================================================
 # Event parameter blocks
@@ -70,6 +72,37 @@ class VetoableEvent(wx.PyCommandEvent):
         Has this event been vetod?
         """
         return self.veto
+
+#----------------------------------------------------------------------------
+
+
+class BeginFilteringEvent(VetoableEvent):
+
+    """
+    Sent an event before filtering the list, so the filtering
+    can be vetoed.
+    """
+
+    def __init__(self):
+        VetoableEvent.__init__(self, olv_EVT_BEGIN_FILTERING)
+
+#----------------------------------------------------------------------------
+
+
+class ListFilteredEvent(wx.PyCommandEvent):
+    """
+    Inform the user that the list was filtered.
+    """
+    def __init__(self, filteredCount, filteredObjects):
+        wx.PyCommandEvent.__init__(self, olv_EVT_LIST_FILTERED, -1)
+        self.filteredCount = filteredCount
+        self.filteredObjects = filteredObjects
+
+    def GetFilteredCount(self):
+        return self.filteredCount
+
+    def GetFilteredObjects(self):
+        return self.filteredObjects
 
 #----------------------------------------------------------------------------
 
@@ -255,14 +288,14 @@ class SortEvent(VetoableEvent):
     The user wants to sort the ObjectListView.
 
     When sortModelObjects is True, the event handler should sort the model objects used by
-    the given ObjectListView. If the "modelObjects" instance variable is not None, that
-    collection of objects should be sorted, otherwise the "modelObjects" collection of the
-    ObjectListView should be sorted. For a VirtualObjectListView, "modelObjects" will
+    the given ObjectListView. If the "model_objects" instance variable is not None, that
+    collection of objects should be sorted, otherwise the "model_objects" collection of the
+    ObjectListView should be sorted. For a VirtualObjectListView, "model_objects" will
     always be None and the programmer must sort the object in whatever backing store is
     being used.
 
     When sortModelObjects is False, the event handler must sort the actual ListItems in
-    the OLV. It does this by calling SortListItemsBy(), passing a callable that accepts
+    the OLV. It does this by calling SortListItemsBy(), passing a object_getter that accepts
     two model objects as parameters. sortModelObjects must be True for a
     VirtualObjectListView (or a FastObjectListView) since virtual lists cannot sort items.
 

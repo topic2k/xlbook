@@ -8,7 +8,7 @@
 import re
 
 import wx
-from ObjectListView2 import ColumnDefn
+from ...gui.ObjectListView2 import ColumnDefn
 
 
 DEVICE_EVENTS = {
@@ -29,68 +29,68 @@ PATTERN = (
 COLUMNS = (
     ColumnDefn(
         title='LogNr',
-        valueGetter='LogNr',
+        value_getter='LogNr',
         width=80,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Wochentag',
-        valueGetter='Wochentag',
+        value_getter='Wochentag',
         width=40,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Datum',
-        valueGetter='Datum',
+        value_getter='Datum',
         width=50,
-        minimumWidth=40,
-        stringConverter=wx.DateTime.FormatDate
+        minimum_width=40,
+        string_converter=wx.DateTime.FormatDate
     ),
     ColumnDefn(
         title='Uhrzeit',
-        valueGetter='Uhrzeit',
+        value_getter='Uhrzeit',
         width=50,
-        minimumWidth=40,
-        stringConverter=wx.DateTime.FormatTime,
+        minimum_width=40,
+        string_converter=wx.DateTime.FormatTime,
         # sortFunc=sortByTime
     ),
     ColumnDefn(
         title='Ereignis',
-        valueGetter='Event',
+        value_getter='Event',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='MG',
-        valueGetter='MG',
+        value_getter='MG',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='EM',
-        valueGetter='EM',
+        value_getter='EM',
         width=40,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='Typ',
-        valueGetter='Typ',
+        value_getter='Typ',
         width=50,
-        minimumWidth=40,
+        minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='Gruppentext',
-        valueGetter='MGText',
+        value_getter='MGText',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
     ColumnDefn(
         title='Meldertext',
-        valueGetter='EMText',
+        value_getter='EMText',
         width=140,
-        minimumWidth=40
+        minimum_width=40
     ),
 )

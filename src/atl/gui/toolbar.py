@@ -22,7 +22,7 @@ from ..images import get_bitmap
 
 class UIToolbars:
     def __init__(self):
-        super(UIToolbars, self).__init__()
+        super().__init__()
         self.aui_mgr = wx.GetApp().GetTopWindow().aui_mgr
 
     def create_toolbars(self):
