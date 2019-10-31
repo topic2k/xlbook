@@ -8,6 +8,7 @@ import wx.lib.masked
 import wx.lib.newevent
 
 from .defs import *
+from .cell import XLGridCellAttr
 
 
 # noinspection PyPep8Naming
@@ -47,12 +48,12 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
             colour = attr.GetBackgroundColour()
         except AssertionError:
             print(row, col)
-        dc.SetBrush(wx.Brush(colour, wx.SOLID))
+        dc.SetBrush(wx.Brush(colour, wx.BRUSHSTYLE_SOLID))
         # dc.SetPen(wx.TRANSPARENT_PEN)
         dc.DrawRectangle(x, y, w - 1, h - 1)
         if isSelected:
             dc.SetPen(wx.Pen(self._selectcolor))
-            dc.SetBrush(wx.Brush(self._selectcolor, wx.SOLID))
+            dc.SetBrush(wx.Brush(self._selectcolor, wx.BRUSHSTYLE_SOLID))
             dc.DrawRectangle(x - 1, y - 1, w + 1, h + 1)
 
         # draw grid lines
@@ -126,14 +127,14 @@ class XLBoolRenderer(XLBaseRenderer):
 
 class XLCellRenderer(XLBaseRenderer):
 
-    def Draw(self, grid, attr, dc, rect, row, col, is_selected):
+    def Draw(self, grid: wx.grid.Grid, attr, dc, rect, row, col, is_selected):
         x = rect.GetX()
         y = rect.GetY()
         w = rect.GetWidth()
         h = rect.GetHeight()
 
         _gridData = grid.GetTable()
-        attr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
+        attr: XLGridCellAttr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
         self.DrawBG(grid, attr, dc, rect, row, col, is_selected)
 
         dc.SetFont(attr.GetFont())
@@ -142,7 +143,10 @@ class XLCellRenderer(XLBaseRenderer):
             text = str(text)
 
         tw, th = dc.GetTextExtent(text)
-        h_align, v_align = attr.GetAlignment()
+        if attr.HasAlignment():
+            h_align, v_align = attr.GetAlignment()
+        else:
+            h_align, v_align = grid.GetDefaultCellAlignment()
 
         if h_align == XLBOOK_ALIGN_RIGHT:
             x += w - tw - 1
@@ -150,12 +154,14 @@ class XLCellRenderer(XLBaseRenderer):
             x += w / 2 - tw / 2
         else:
             x += 1
+
         if v_align == XLBOOK_ALIGN_CENTER:
             y += h / 2 - th / 2
         elif v_align == XLBOOK_ALIGN_BOTTOM:
             y += h - th
         else:
             y += 1
+
         dc.SetTextForeground(attr.GetTextColour())
         dc.SetClippingRegion(rect)
         dc.DrawText(text, x, y)

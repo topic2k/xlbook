@@ -58,82 +58,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.width_factor = None
         self.height_factor = None
 
+        self._bind_change()
+
         if filename:
             self.load(filename)
 
     def __getattr__(self, item) -> None:
         return getattr(self.GetCurrentPage(), item)
-
-    # def GoToCell(self, *args, **kwargs):
-    #     return self.GetCurrentPage().GoToCell(*args, **kwargs)
-    #
-    # def GetColLabelValue(self, col):
-    #     return self.GetCurrentPage().GetColLabelValue(col)
-    #
-    # def GetGridCursorRow(self):
-    #     return self.GetCurrentPage().GetGridCursorRow()
-    #
-    # def GetGridCursorCol(self):
-    #     return self.GetCurrentPage().GetGridCursorCol()
-    #
-    # def GetCellFontColour(self, row, col):
-    #     return self.GetCurrentPage().GetCellTextColour(row, col)
-    #
-    # def GetCellBackgroundColour(self, row, col):
-    #     return self.GetCurrentPage().GetCellBackgroundColour(row, col)
-    #
-    # def GetNumberCols(self):
-    #     return self.GetCurrentPage().GetNumberCols()
-    #
-    # def GetNumberRows(self):
-    #     return self.GetCurrentPage().GetNumberRows()
-    #
-    # def SetDefaultCellAlignment(self, horiz, vert):
-    #     return self.GetCurrentPage().SetDefaultCellAlignment(horiz, vert)
-    #
-    # def AppendCols(self, num_cols=1, update_labels=True):
-    #     return self.GetCurrentPage().AppendCols(num_cols, update_labels)
-    #
-    # def AppendRows(self, num_rows=1, update_labels=True):
-    #     return self.GetCurrentPage().AppendRows(num_rows, update_labels)
-    #
-    # def SetCellValue(self, row, col, value):
-    #     return self.GetCurrentPage().SetCellValue(row, col, value)
-    #
-    # def SetCellValueAs(self, row, col, value):
-    #     return self.GetCurrentPage().SetCellValueAs(row, col, value)
-    #
-    # def AutoSizeColumns(self, set_as_min=True):
-    #     return self.GetCurrentPage().AutoSizeColumns(set_as_min)
-    #
-    # def SetRowAlignment(self, row, horiz, vert):
-    #     return self.GetCurrentPage().SetRowAlignment(row, horiz, vert)
-    #
-    # def SetColAlignment(self, col, horiz, vert):
-    #     return self.GetCurrentPage().SetColAlignment(col, horiz, vert)
-    #
-    # def SetCellAlignment(self, row, col, horiz, vert):
-    #     return self.GetCurrentPage().SetCellAlignment(row, col, horiz, vert)
-    #
-    # def SetCellFont(self, row, col, font):
-    #     return self.GetCurrentPage().SetCellFont(row, col, font)
-    #
-    # def SetCellTextColour(self, row, col, colour):
-    #     return self.GetCurrentPage().SetCellTextColour(row, col, colour)
-    #
-    # def SetCellBackgroundColour(self, row, col, colour):
-    #     return self.GetCurrentPage().SetCellBackgroundColour(row, col, colour)
-    #
-    # def GetCellValueAsString(self, row, col):
-    #     return self.GetCurrentPage().GetCellValueAsString(row, col)
-    #
-    # def ClearSelection(self):
-    #     return self.GetCurrentPage().ClearSelection()
-    #
-    # def SelectBlock(self, top_row, left_col, bottom_row, right_col, add_to_selected=False):
-    #     return self.GetCurrentPage().SelectBlock(
-    #         top_row, left_col, bottom_row, right_col, add_to_selected=add_to_selected
-    #     )
 
     def _bind_change(self):
         self.Bind(EVT_XLBOOK_CELL_CHANGED, self.on_changed)
@@ -160,13 +91,14 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             self.load(fname)
 
     def close(self):
-        self._unbind_change()
+        # self._unbind_change()
         logger.info("XLBook close")
         for cnt in range(self.GetPageCount()):
             sheet = self.GetPage(0)
             sheet.delete()
             self.DeletePage(0)
         self.set_loaded(False)
+        self.set_changed(False)
 
         evt = BookClosed(id=0)
         evt.SetEventObject(self)
@@ -202,6 +134,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.append_sheet(page=grid_sheet, caption=label, select=True)
         self.set_changed(True)
         wx.YieldIfNeeded()
+        return grid_sheet
 
     def append_sheet(self, page, caption, select=False, bitmap=wx.NullBitmap,
                      disabled_bitmap=wx.NullBitmap, control=None, tooltip=''):
@@ -264,7 +197,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         if self.read_book(filename):
             self._book_loaded(filename)
-            wx.CallAfter(self._bind_change)
+            # wx.CallAfter(self._bind_change)
             return
 
         dlg = wx.MessageDialog(
@@ -297,6 +230,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             # self.GetDefaultAttributes().font
         )
         self.set_loaded(True)
+        self.set_changed(True)
         # send an event because we changed something ?
         evt = BookCreated(id=0)
         evt.SetEventObject(self)
@@ -622,7 +556,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         style += xlfont
 
                     if attr.HasAlignment():
-                        hal, val = attr.get_alignment()
+                        hal, val = attr.GetAlignment()
                         halign = 'general'
                         valign = 'bottom'
                         if hal in [XLBOOK_ALIGN_LEFT, XLBOOK_ALIGN_INVALID]:

@@ -196,19 +196,6 @@ class Sheet(wx.grid.Grid):
         # else:   # links von der ersten Spalte (im Zeilenheader)
         #    pass
 
-        if rc_col > -1 or rc_row > -1:
-            menu.AppendSeparator()
-        if rc_col == -1:
-            mn = menu.Append(wx.ID_ANY, "Optimale Spaltenbreite (alle)")
-        else:
-            mn = menu.Append(wx.ID_ANY, f"Optimale Spaltenbreite (Spalte {col_label})")
-        self.Bind(wx.EVT_MENU, lambda func: self.OnColAutosize(rc_col), mn)
-        if rc_row == -1:
-            mn = menu.Append(wx.ID_ANY, "Optimale Zeilenhöhe (alle)")
-        else:
-            mn = menu.Append(wx.ID_ANY, f"Optimale Zeilenhöhe (Zeile {row_label})")
-        self.Bind(wx.EVT_MENU, lambda func: self.OnRowAutosize(rc_row), mn)
-
         text = ''
         if wx.TheClipboard.Open():
             data = wx.TextDataObject()
@@ -221,8 +208,21 @@ class Sheet(wx.grid.Grid):
         menu.AppendSeparator()
         mn = menu.Append(wx.ID_ANY, "Kopieren")
         self.Bind(wx.EVT_MENU, self.OnCopy, mn)
-        mn = menu.Append(wx.ID_ANY, f"Einfügen (in Zelle {col_label}:{row_label}")
+        mn = menu.Append(wx.ID_ANY, f"Einfügen (in Zelle {col_label}:{row_label})")
         self.Bind(wx.EVT_MENU, lambda func: self.OnPaste(rc_row, rc_col, text), mn)
+
+        if rc_col > -1 or rc_row > -1:
+            menu.AppendSeparator()
+        if rc_col == -1:
+            mn = menu.Append(wx.ID_ANY, "Optimale Spaltenbreite (alle)")
+        else:
+            mn = menu.Append(wx.ID_ANY, f"Optimale Spaltenbreite (Spalte {col_label})")
+        self.Bind(wx.EVT_MENU, lambda func: self.OnColAutosize(rc_col), mn)
+        if rc_row == -1:
+            mn = menu.Append(wx.ID_ANY, "Optimale Zeilenhöhe (alle)")
+        else:
+            mn = menu.Append(wx.ID_ANY, f"Optimale Zeilenhöhe (Zeile {row_label})")
+        self.Bind(wx.EVT_MENU, lambda func: self.OnRowAutosize(rc_row), mn)
 
         self.PopupMenu(menu)
         menu.Destroy()

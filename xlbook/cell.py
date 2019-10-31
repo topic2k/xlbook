@@ -47,26 +47,6 @@ class XLGridCellAttr(wx.grid.GridCellAttr):
         self.border_diag_down = False
         self.SetKind(wx.grid.GridCellAttr.Cell)
 
-    # def __get__(self, instance, owner):
-    #     print('instance:', instance)
-    #     print('owner:', owner)
-    #     return super().__get__(instance, owner)
-
-    # def __getattr__(self, item):
-    #     print('item:', item)
-    #     return self.__dict__[item]
-    #
-
-    # def __getattribute__(self, item):
-    #     print('item:', item)
-    #     return super().__getattribute__(item)
-
-    # def GetKind(self):
-    #     return super().GetKind()
-    #
-    # def SetKind(self, kind):
-    #     return super().SetKind(kind)
-
     def SetDefaultFormatting(self):
         # Alignment
         self.align_h = XLBOOK_ALIGN_INVALID
