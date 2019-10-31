@@ -196,6 +196,12 @@ class Sheet(wx.grid.Grid):
         # else:   # links von der ersten Spalte (im Zeilenheader)
         #    pass
 
+        menu.AppendSeparator()
+        mn = menu.Append(wx.ID_ANY, "Kopieren")
+        self.Bind(wx.EVT_MENU, self.OnCopy, mn)
+        mn = menu.Append(wx.ID_ANY, f"Einfügen (in Zelle {col_label}:{row_label})")
+        self.Bind(wx.EVT_MENU, lambda func: self.OnPaste(rc_row, rc_col, text), mn)
+
         text = ''
         if wx.TheClipboard.Open():
             data = wx.TextDataObject()
@@ -204,12 +210,6 @@ class Sheet(wx.grid.Grid):
             if clipboard_has_data:
                 text = data.GetText()
             wx.TheClipboard.Close()
-
-        menu.AppendSeparator()
-        mn = menu.Append(wx.ID_ANY, "Kopieren")
-        self.Bind(wx.EVT_MENU, self.OnCopy, mn)
-        mn = menu.Append(wx.ID_ANY, f"Einfügen (in Zelle {col_label}:{row_label})")
-        self.Bind(wx.EVT_MENU, lambda func: self.OnPaste(rc_row, rc_col, text), mn)
 
         if rc_col > -1 or rc_row > -1:
             menu.AppendSeparator()
