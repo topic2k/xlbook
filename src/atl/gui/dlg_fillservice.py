@@ -189,5 +189,5 @@ class FillServiceDialog(wx.Dialog):
         btn.choice_idx = nr
         self.choices.append(btn)
         self.sizers.append(sizer)
-        # return the idx of the choice
+        # return the idx of the align choice
         return len(self.choices) - 1

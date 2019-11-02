@@ -9,6 +9,7 @@ import wx
 from wx.lib.agw import aui
 
 import wx.lib.agw.ultimatelistctrl as ulc
+from wx.lib.agw import persist
 
 from .. import ids
 from .. import logger
@@ -19,7 +20,7 @@ class UIQuickFilter:
 
     def create_pane_quickfilter(self):
         aui_mgr = aui.GetManager(self)
-        persist_mgr = wx.GetApp().GetTopWindow().persist_mgr
+        persist_mgr = persist.PersistenceManager.Get()
 
         qfpnl = QuickFilterPanel(self, ids.ID_QUICKFILTER)
         persist_mgr.RegisterAndRestore(qfpnl)

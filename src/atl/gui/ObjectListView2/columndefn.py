@@ -274,6 +274,7 @@ class ColumnDefn(object):
             If this is True, the column will use an autocomplete ComboBox when
             values of this column are edited. This overrules the cell_editor_creator parameter.
         """
+        self.list_column_index = -1
         self.title = title
         self.align = align
         self.value_getter = value_getter

@@ -473,15 +473,24 @@ PATTERN = (
     ),
     # pattern 1: 2.Zeile: MG/EM
     re.compile(
-        r'\s*((?P<Node>\D*?)\s((?P<NodeNr>\d*)\s)?(?P<NodeText>.*?):\s*)'
-        r'?('
-        r'('
-        r'R(?P<Loop>\d*)\s*(?P<HWTyp>(Meld\.)|(Mod\.))\s*(?P<Adr>\d*)'
-        r'((?P<sep> - Gruppe)\s*(?P<MG>\d*).(?P<EM>\d*)(.-.)?)?\s*(?P<Typ>.*))'
-        r'|((?P<Grp>Gruppe )?(?(Grp)'
-        r'(?P<MeG>\d*)|'
-        r')\s*(?P<GrpEvent>.*?)(\s(?P<Object>\d+))?$))',
-        re.IGNORECASE
+        r"""
+        \s*(
+        (?P<Node>\D*?)\s
+        ((?P<NodeNr>\d*)\s)?
+        (?P<NodeText>.*?):\s*)?((R
+        (?P<Loop>\d*)\s*
+        (?P<HWTyp>(Meld\.)|(Mod\.))\s*
+        (?P<Adr>\d*)(
+        (?P<sep>\s-\sGruppe)\s*
+        (?P<MG>\d*).
+        (?P<EM>\d*)?(\s*-\s)?)?\s*
+        (?P<Typ>.*))|(
+        (?P<Grp>Gruppe\s)?(?(Grp)
+        (?P<MeG>\d*)|)\s*
+        (?P<GrpEvent>.*?)(\s
+        (?P<Object>\d+))?$))
+        """,
+        re.IGNORECASE | re.UNICODE | re.VERBOSE
     ),
     # pattern 2: 3.Zeile: Gruppentext
     re.compile(r'Grup.:(?P<MGText>.*)\s*'),
@@ -507,6 +516,7 @@ PATTERN = (
 
 COLUMNS = (
     ColumnDefn(
+        name='LogNr',
         title='LogNr',
         value_getter='LogNr',
         width=80,
@@ -523,14 +533,14 @@ COLUMNS = (
         value_getter='Datum',
         width=50,
         minimum_width=40,
-        string_converter=wx.DateTime.FormatDate
+        string_converter='%d.%m.%Y',
     ),
     ColumnDefn(
         title='Uhrzeit',
         value_getter='Uhrzeit',
         width=50,
         minimum_width=40,
-        string_converter=wx.DateTime.FormatTime,
+        string_converter='%X',
         # sortFunc=sortByTime
     ),
     ColumnDefn(

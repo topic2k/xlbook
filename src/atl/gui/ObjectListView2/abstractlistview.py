@@ -16,7 +16,7 @@ __date__ = "18 June 2008"
 
 
 import wx
-import wx.lib.agw.ultimatelistctrl as ulc
+from wx.lib.agw.ultimatelistctrl import ULC_VIRTUAL, ULC_REPORT, UltimateListItemAttr, UltimateListCtrl
 
 from .objectlistview import ObjectListView
 
@@ -55,7 +55,7 @@ class AbstractVirtualObjectListView(ObjectListView):
             wx.CallAfter(self.SetItemCount, kwargs.pop("count"))
 
         # Virtual lists have to be in report format
-        kwargs["style"] = kwargs.get("style", 0) | ulc.ULC_REPORT | ulc.ULC_VIRTUAL
+        kwargs["style"] = kwargs.get("style", 0) | ULC_REPORT | ULC_VIRTUAL
 
         super().__init__(*args, **kwargs)
 
@@ -76,7 +76,7 @@ class AbstractVirtualObjectListView(ObjectListView):
         """
         Remove all items
         """
-        super().DeleteAllItems()
+        UltimateListCtrl.DeleteAllItems(self)
         self.lastGetObjectIndex = -1
         # Should this call SetItemCount()?
 
@@ -114,7 +114,7 @@ class AbstractVirtualObjectListView(ObjectListView):
         """
         Change the number of items visible in the list
         """
-        super().SetItemCount(count)
+        UltimateListCtrl.SetItemCount(self, count)
         self.stEmptyListMsg.Show(count == 0)
         self.lastGetObjectIndex = -1
 
@@ -167,11 +167,12 @@ class AbstractVirtualObjectListView(ObjectListView):
         # We have to keep a reference to the ListItemAttr or the garbage collector
         # will clear it up immeditately, before the ListCtrl has time to
         # process it.
-        self.listItemAttr = ulc.UltimateListItemAttr()
+        self.listItemAttr = UltimateListItemAttr()
         self._format_one_item(
             self.listItemAttr,
             item_idx,
-            self.GetObjectAt(item_idx))
+            self.GetObjectAt(item_idx)
+        )
 
         return self.listItemAttr
 
@@ -189,8 +190,8 @@ class AbstractVirtualObjectListView(ObjectListView):
 
         # For reasons of performance, it may even be worthwhile removing this test and
         # ensure/assume that objectGetter is never None
-        if self.objectGetter is None:
-            return None
+        # if self.objectGetter is None:
+        #     return None
 
         # if index == self.lastGetObjectIndex:
         #    self.cacheHit += 1
@@ -349,7 +350,7 @@ class FastObjectListView(AbstractVirtualObjectListView):
         try:
             self._sort_objects()
             self._build_inner_list()
-            super().DeleteAllItems()
+            UltimateListCtrl.DeleteAllItems(self)
             self.SetItemCount(len(self.inner_list))
             self.RefreshObjects()
 

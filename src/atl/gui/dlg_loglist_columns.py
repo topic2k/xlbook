@@ -5,8 +5,17 @@
 # All Rights Reserved.
 #
 
+from typing import List
+
 import wx
 from wx.lib.agw import ultimatelistctrl as ulc
+
+from .ObjectListView2 import ColumnDefn
+
+
+ALIGN_ULC = [ulc.ULC_FORMAT_LEFT, ulc.ULC_FORMAT_CENTER, ulc.ULC_FORMAT_RIGHT]
+ALIGN_TXT = ['linksbündig', 'zentriert', 'rechtsbündig']
+ALIGN_OLV = ['left', 'center', 'right']
 
 
 class ColumnsDialog(wx.Dialog):
@@ -16,26 +25,24 @@ class ColumnsDialog(wx.Dialog):
 
         self.parent = parent
         self.drag_idx = None
-        self.alignLst = [ulc.ULC_FORMAT_LEFT, ulc.ULC_FORMAT_CENTER, ulc.ULC_FORMAT_RIGHT]
-        self.alignTxt = ['linksbündig', 'zentriert', 'rechtsbündig']
-        self.alignOlv = ['left', 'center', 'right']
 
         # Layout
         self.cList = ulc.UltimateListCtrl(
             self,
-            agwStyle=ulc.ULC_REPORT | ulc.ULC_NO_HIGHLIGHT
+            agwStyle=ulc.ULC_REPORT
             | ulc.ULC_HAS_VARIABLE_ROW_HEIGHT
-            | ulc.ULC_EDIT_LABELS
             | ulc.ULC_AUTO_CHECK_CHILD
             | ulc.ULC_AUTO_CHECK_PARENT
             | ulc.ULC_AUTO_TOGGLE_CHILD
         )
 
         col_info = ulc.UltimateListItem()
-        col_info.SetMask(ulc.ULC_MASK_KIND)
+        col_info.SetMask(ulc.ULC_MASK_KIND | ulc.ULC_MASK_ALIGN | ulc.ULC_MASK_TOOLTIP)
         col_info.SetKind(1)
+        col_info.SetAlign(ulc.ULC_FORMAT_CENTER)
+        col_info.SetToolTip("Die Reihenfolge kann per Dran'n'Drop geändert werden.")
         self.cList.InsertColumnInfo(-1, col_info)
-        col_info.SetMask(ulc.ULC_MASK_TEXT | ulc.ULC_MASK_KIND)
+        col_info.SetMask(ulc.ULC_MASK_TEXT | ulc.ULC_MASK_KIND | ulc.ULC_MASK_TOOLTIP)
         col_info.SetKind(0)
         col_info.SetText('Spalte')
         self.cList.InsertColumnInfo(-1, col_info)
@@ -44,16 +51,12 @@ class ColumnsDialog(wx.Dialog):
         col_info.SetText('Ausrichtung')
         self.cList.InsertColumnInfo(-1, col_info)
 
-        for colIdx in range(parent.GetColumnCount()):
-            column = parent.GetColumn(colIdx)
-            idx = self.cList.GetItemCount()
-            self.insert_item(
-                idx,
-                column.IsShown(),
-                (column.GetWidth(), parent.columns[idx]),
-                column.GetText(),
-                self.alignLst.index(column.GetAlign())
-            )
+        for idx in range(len(parent.columns)):
+            c_defn: ColumnDefn = parent.columns[idx]
+            column: ulc.UltimateListItem = parent.GetColumn(c_defn.list_column_index)
+            c_defn.width = column.GetWidth()
+            c_defn.hidden = column.IsShown()
+            self.insert_item(idx=idx, column_defn=c_defn)
 
         self.cList.SetColumnWidth(0, ulc.ULC_AUTOSIZE)
         self.cList.SetColumnWidth(1, ulc.ULC_AUTOSIZE)
@@ -71,7 +74,7 @@ class ColumnsDialog(wx.Dialog):
         )
 
         szr_main = wx.BoxSizer(wx.HORIZONTAL)
-        szr_main.Add(self.cList, 1, wx.EXPAND | wx.ALL, 0)
+        szr_main.Add(self.cList, 1, wx.EXPAND | wx.ALL, 15)
 
         szr_stdbtn = wx.BoxSizer(wx.HORIZONTAL)
         szr_stdbtn.AddStretchSpacer()
@@ -88,44 +91,37 @@ class ColumnsDialog(wx.Dialog):
         self.SetSize((400, 500))
         self.CenterOnParent()
 
-        self.persist_mgr = wx.GetApp().GetTopWindow().persist_mgr
-        self.persist_mgr.RegisterAndRestore(self)
-
         # Bindings
-        btn_ok.Bind(wx.EVT_BUTTON, self.on_close_dlg)
-        btn_cancel.Bind(wx.EVT_BUTTON, self.on_close_dlg)
-        self.Bind(wx.EVT_CLOSE, self.on_close_dlg)
         self.cList.Bind(ulc.EVT_LIST_BEGIN_DRAG, self.on_begin_drag)
         self.cList.Bind(ulc.EVT_LIST_END_DRAG, self.on_drag_end)
 
-    def insert_item(self, idx, checked, py_data, text, choice):
+    def insert_item(self, idx: int, column_defn: ColumnDefn):
         item = ulc.UltimateListItem()
-        item.SetMask(ulc.ULC_MASK_KIND | ulc.ULC_MASK_CHECK | ulc.ULC_MASK_PYDATA)
+        item.SetMask(ulc.ULC_MASK_KIND | ulc.ULC_MASK_CHECK | ulc.ULC_MASK_DATA | ulc.ULC_MASK_TOOLTIP)
+        item.SetToolTip("Die Reihenfolge kann per Dran'n'Drop geändert werden.")
         item.SetId(idx)
         item.SetColumn(0)
         item.SetKind(1)
-        item.SetPyData(py_data)
-        item.Check(checked)
+        item.SetData(column_defn)
+        item.Check(column_defn.hidden)
         self.cList.InsertItem(item)
 
         item.SetMask(ulc.ULC_MASK_TEXT | ulc.ULC_MASK_KIND)
-        item.SetColumn(1)
         item.SetKind(0)
-        item.SetText(py_data[1].name)
+        item.SetColumn(1)
+        item.SetText(column_defn.name)
         self.cList.SetItem(item)
 
-        item.SetMask(ulc.ULC_MASK_KIND | ulc.ULC_MASK_WINDOW)
+        item.SetMask(ulc.ULC_MASK_WINDOW)
         item.SetColumn(2)
-        item.SetKind(0)
-        text_ctrl = wx.TextCtrl(self.cList, value=text)
+        text_ctrl = wx.TextCtrl(self.cList, value=column_defn.title)
         item.SetWindow(text_ctrl, True)
         self.cList.SetItem(item)
 
-        item.SetMask(ulc.ULC_MASK_KIND | ulc.ULC_MASK_WINDOW)
+        item.SetMask(ulc.ULC_MASK_WINDOW)
         item.SetColumn(3)
-        item.SetKind(0)
-        choice_ctrl = wx.Choice(self.cList, wx.ID_ANY, choices=self.alignTxt)
-        choice_ctrl.SetSelection(choice)
+        choice_ctrl = wx.Choice(self.cList, wx.ID_ANY, choices=ALIGN_TXT)
+        choice_ctrl.SetSelection(ALIGN_OLV.index(column_defn.align))
         item.SetWindow(choice_ctrl, False)
         self.cList.SetItem(item)
 
@@ -141,35 +137,34 @@ class ColumnsDialog(wx.Dialog):
             new_idx -= 1
 
         item = self.cList.GetItem(self.drag_idx, 0)
-        checked = item.IsChecked()
-        py_data = item.GetPyData()
-        item = self.cList.GetItem(self.drag_idx, 2)
-        ctrl = item.GetWindow()
-        txt = ctrl.GetValue()
-        item = self.cList.GetItem(self.drag_idx, 3)
-        ctrl = item.GetWindow()
-        choice = ctrl.GetSelection()
+        data = item.GetData()
+        # checked = item.IsChecked()
+        # item = self.cList.GetItem(self.drag_idx, 2)
+        # ctrl = item.GetWindow()
+        # txt = ctrl.GetValue()
+        # item = self.cList.GetItem(self.drag_idx, 3)
+        # ctrl = item.GetWindow()
+        # choice = ctrl.GetSelection()
 
         self.cList.Freeze()
         self.cList.DeleteItem(self.drag_idx)
-        self.insert_item(new_idx, checked, py_data, txt, choice)
+        self.insert_item(new_idx, data)
         self.cList.Update()
         self.cList.Thaw()
 
-    def on_close_dlg(self, event):
-        self.persist_mgr.SaveAndUnregister(self)
-        event.Skip()
-
     def get_column_defs(self):
-        olv_columns = []
-        for colIdx in range(self.cList.GetItemCount()):
-            item = self.cList.GetItem(colIdx, 0)
-            width, column_def = item.GetPyData()
-            column_def.width = width
+        olv_columns: List[ColumnDefn] = []
+        for list_col_idx in range(self.cList.GetItemCount()):
+            item = self.cList.GetItem(list_col_idx, 0)
+            column_def: ColumnDefn = item.GetData()
+            column_def.list_column_index = list_col_idx
             column_def.hidden = not item.IsChecked()
-            item = self.cList.GetItem(colIdx, 2)
+
+            item = self.cList.GetItem(list_col_idx, 2)
             column_def.title = item.GetWindow().GetValue()
-            item = self.cList.GetItem(colIdx, 3)
-            column_def.align = self.alignOlv[item.GetWindow().GetSelection()]
+
+            item = self.cList.GetItem(list_col_idx, 3)
+            column_def.align = ALIGN_OLV[item.GetWindow().GetSelection()]
+
             olv_columns.append(column_def)
         return olv_columns

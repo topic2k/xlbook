@@ -20,7 +20,7 @@ class Device(BaseDevice):
     _can_create_element_list: bool = False
     _can_create_reviewer_report: bool = False
     _can_create_statistic: bool = False
-    _can_read_serial: bool = False
+    _can_read_serial: bool = True
     extra_info_items = dict(
         # key in event dict = label in UI
     )

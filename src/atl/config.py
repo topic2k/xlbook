@@ -21,6 +21,7 @@ from .utils import get_data_dir, get_temp_dir
 
 port_list = list_ports()
 def_port = None if not port_list else port_list[0].device
+DEFAULT_TIMEOUT = 0.2
 
 
 class Section:
@@ -54,6 +55,7 @@ class Config(Section):
     last_path = ''
     serialcfg = Serial().get_settings()
     serialcfg['port'] = def_port
+    serialcfg['timeout'] = DEFAULT_TIMEOUT
     version = __version__
     event_filter = defaultdict(list)
     service_filter = defaultdict(list)

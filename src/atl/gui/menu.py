@@ -9,6 +9,7 @@ import logging
 import sys
 
 import wx
+from wx.lib.agw import aui
 
 from .. import ids
 from .. import logger
@@ -72,8 +73,8 @@ def create_menu_file():
 
     mnu.AppendSubMenu(
         submenu=submenu,
-        text='&Neue Wartungstabelle...',
-        help='Neue Wartungstabelle...'
+        text='&Neue Wartungstabelle',
+        help='Neue Wartungstabelle'
     )
 
     item = wx.MenuItem(
@@ -112,7 +113,7 @@ def create_menu_file():
 
     item = wx.MenuItem(
         id=wx.ID_PRINT,
-        text='&Drucken\tCtrl-P',
+        text='&Drucken...\tCtrl-P',
         helpString='Ereignis-Liste ausdrucken',
     )
     item.SetBitmap(get_bitmap(wx.ART_PRINT))
@@ -120,17 +121,12 @@ def create_menu_file():
 
     item = wx.MenuItem(
         id=wx.ID_PREVIEW_PRINT,
-        text='Druck&vorscha',
+        text='Druck&vorschau',
         helpString='Druckvorschau',
     )
     item.SetBitmap(get_bitmap(wx.ART_REPORT_VIEW))
     mnu.Append(item)
 
-    mnu.Append(
-        id=wx.ID_PRINT_SETUP,
-        item='Druckeinstellungen',
-        helpString='Druckeinstellungen'
-    )
     mnu.Append(
         id=wx.ID_PAGE_SETUP,
         item='Seite einrichten',
@@ -214,88 +210,37 @@ def create_menu_edit():
 
 
 def create_menu_view():
-    submenu = wx.Menu()
-
-    item = wx.MenuItem(
-        id=ids.ID_TB_DEVICE,
-        text='Anlage',
-        helpString='Anlagentyp und Verbindung zur Anlage',
-        kind=wx.ITEM_CHECK
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    submenu.Append(item)
-
-    item = wx.MenuItem(
-        id=ids.ID_TB_LOGBOOK,
-        text='Ereignisspeicher',
-        helpString='Geräteauswahl und Ereignispeicher laden/speichern',
-        kind=wx.ITEM_CHECK
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    submenu.Append(item)
-
-    item = wx.MenuItem(
-        id=ids.ID_TB_SERVICE,
-        text='Wartungstabelle',
-        helpString='Wartungstabelle laden/speichern/erstellen',
-        kind=wx.ITEM_CHECK
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    submenu.Append(item)
-
-    item = wx.MenuItem(
-        id=ids.ID_TB_SEARCH,
-        text='Suchleiste',
-        helpString='Suchleiste',
-        kind=wx.ITEM_CHECK
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    submenu.Append(item)
-
-    item = wx.MenuItem(
-        id=ids.ID_TB_EDITXL_ALIGN,
-        text='Ausrichtung',
-        helpString='Wartungstabelle: Zellen ausrichten',
-        kind=wx.ITEM_CHECK
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    submenu.Append(item)
-
-    item = wx.MenuItem(
-        id=ids.ID_TB_EDITXL_FONT,
-        text='Schrift',
-        helpString='Schriftart, Farbe und Hindergrundfarbe',
-        kind=wx.ITEM_CHECK
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    submenu.Append(item)
-
-    item = wx.MenuItem(
-        id=ids.ID_TB_TOOLS,
-        text='Tools',
-        helpString='Kleine Helferlein',
-        kind=wx.ITEM_CHECK
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    submenu.Append(item)
-
-    if cli_args.debug or cli_args.verbose:
-        item = wx.MenuItem(
-            id=ids.ID_TB_DEBUG,
-            text='Entwicklertools',
-            helpString='Entwicklertools',
-            kind=wx.ITEM_CHECK
-        )
-        # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-        submenu.Append(item)
-
     mnu = wx.Menu()
 
-    mnu.AppendSubMenu(
-        submenu=submenu,
-        text='Symbolleisten',
-        help='Symbolleisten ein-/ausschalten'
+    lblitem = wx.MenuItem(
+        id=wx.ID_ANY,
+        text='Symbolleisten:',
+        helpString='Symbolleisten anzeigen/ausblenden',
     )
+    wx.CallAfter(lblitem.Enable, False)
+    mnu.Append(lblitem)
+
+    toolbars = [
+        [ids.ID_TB_DEVICE, 'Anlage', 'Anlagentyp und Verbindung zur Anlage'],
+        [ids.ID_TB_LOGBOOK, 'Ereignisspeicher', 'Geräteauswahl und Ereignispeicher laden/speichern'],
+        [ids.ID_TB_SERVICE, 'Wartungstabelle', 'Wartungstabelle laden/speichern/erstellen'],
+        [ids.ID_TB_SEARCH, 'Suchleiste', 'Suchleiste'],
+        [ids.ID_TB_EDITXL_ALIGN, 'Ausrichtung', 'Wartungstabelle: Zellen ausrichten'],
+        [ids.ID_TB_EDITXL_FONT, 'Schrift', 'Schriftart, Farbe und Hindergrundfarbe'],
+        [ids.ID_TB_TOOLS, 'Tools', 'Optionen und Werkzeuge'],
+    ]
+    if cli_args.debug or cli_args.verbose:
+        toolbars.append(
+            ['Pane_Debug', ids.ID_TB_DEBUG, 'Entwicklertools', 'Entwicklertools']
+        )
+    for item in toolbars:
+        mn_item = wx.MenuItem(
+            id=item[0],
+            text=item[1],
+            helpString=item[2],
+            kind=wx.ITEM_CHECK
+        )
+        mnu.Append(mn_item)
 
     mnu.AppendSeparator()
 
@@ -305,27 +250,7 @@ def create_menu_view():
         helpString='Schnellfilter-Panel anzeigen/ausblenden',
         kind=wx.ITEM_CHECK
     )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
     mnu.Append(item)
-
-    item = wx.MenuItem(
-        id=ids.ID_LOGLIST_COLUMNS,
-        text='Spalten der Ereignis-Liste...',
-        helpString='Auswahl und Reihenfolge der Spalten in der Ansicht Ereignis-Liste',
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    mnu.Append(item)
-
-    mnu.AppendSeparator()
-
-    item = wx.MenuItem(
-        id=ids.ID_SERVICE_COLUMNS,
-        text='Spalten der Wartungs-Tabelle...',
-        helpString='Spalten zum Ausfüllen der Tabelle zuordnen',
-    )
-    # item.SetBitmap(get_bitmap(wx.ART_QUIT))
-    mnu.Append(item)
-    mnu.Enable(ids.ID_SERVICE_COLUMNS, False)
 
     return mnu
 
@@ -355,6 +280,22 @@ def create_menu_tools():
         item='Einstellun&gen',
         helpString='Einstellungen-Dialog öffnen'
     )
+
+    item = wx.MenuItem(
+        id=ids.ID_LOGLIST_COLUMNS,
+        text='Spalten der Ereignis-Liste...',
+        helpString='Auswahl und Reihenfolge der Spalten in der Ansicht Ereignis-Liste',
+    )
+    mnu.Append(item)
+
+    item = wx.MenuItem(
+        id=ids.ID_SERVICE_COLUMNS,
+        text='Spalten der Wartungs-Tabelle...',
+        helpString='Spalten zum Ausfüllen der Tabelle zuordnen',
+    )
+    mnu.Append(item)
+    mnu.Enable(ids.ID_SERVICE_COLUMNS, False)
+
     if logger.LOGLEVEL in (logging.DEBUG, logging.INFO):
         mnu.AppendSeparator()
         mnu.Append(ids.ID_PYCRUST, 'Py&Crust', 'Python Shell')
@@ -395,30 +336,12 @@ def create_menu_help():
 
 class UIMenubar:
 
-    def create_menubar(self):
+    @staticmethod
+    def create_menubar():
         menubar = wx.MenuBar()
         menubar.Append(create_menu_file(), '&Datei')
         menubar.Append(create_menu_edit(), '&Bearbeiten')
         menubar.Append(create_menu_view(), '&Ansicht')
         menubar.Append(create_menu_tools(), '&Tools')
         menubar.Append(create_menu_help(), '&Hilfe')
-
-        for wxid in (
-            ids.ID_TB_DEVICE,
-            ids.ID_TB_LOGBOOK,
-            ids.ID_TB_SERVICE,
-            ids.ID_TB_SEARCH,
-            ids.ID_TB_TOOLS,
-            ids.ID_TB_EDITXL_ALIGN,
-            ids.ID_TB_EDITXL_FONT,
-        ):
-            tb = wx.FindWindowById(wxid)
-            pane = self.aui_mgr.GetPaneByWidget(tb)
-            menubar.Check(wxid, pane.IsShown())
-
-        if cli_args.debug or cli_args.verbose:
-            tb = wx.FindWindowById(ids.ID_TB_DEBUG)
-            pane = self.aui_mgr.GetPaneByWidget(tb)
-            menubar.Check(ids.ID_TB_DEBUG, pane.IsShown())
-
         return menubar

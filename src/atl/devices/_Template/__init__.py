@@ -44,14 +44,14 @@ COLUMNS = (
         value_getter='Datum',
         width=50,
         minimum_width=40,
-        string_converter=wx.DateTime.FormatDate
+        string_converter='%d.%m.%Y'
     ),
     ColumnDefn(
         title='Uhrzeit',
         value_getter='Uhrzeit',
         width=50,
         minimum_width=40,
-        string_converter=wx.DateTime.FormatTime,
+        string_converter='%X',
         # sortFunc=sortByTime
     ),
     ColumnDefn(

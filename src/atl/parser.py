@@ -7,6 +7,7 @@
 
 import importlib
 import multiprocessing
+import os
 import queue
 import time
 
@@ -47,6 +48,8 @@ class ParserProcess(multiprocessing.Process):
                 try:
                     cmd = self.mcp_cmd_pipe.recv()
                 except EOFError:
+                    return
+                if not cmd:
                     return
                 if isinstance(cmd, (list, tuple)):
                     func, args = cmd[0], cmd[1:]

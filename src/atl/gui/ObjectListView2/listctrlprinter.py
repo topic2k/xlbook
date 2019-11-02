@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-#!/usr/bin/env python
-#----------------------------------------------------------------------------
+# !/usr/bin/env python
+# ----------------------------------------------------------------------------
 # Name:         listctrlprinter.py
 # Author:       Phillip Piper
 # Created:      17 July 2008
 # Copyright:    (c) 2008 by Phillip Piper, 2008
 # License:      wxWindows license
-#----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
 # Change log:
 # 2008/07/17  JPP   Inspired beginning
-#----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
 # To do:
 # - persistence of ReportFormat
 # - allow cell contents to be vertically aligned
@@ -99,10 +99,19 @@ and the second look a different way.
 
 import datetime
 import math
+from typing import List
+from typing import Tuple
+from typing import TypeVar
+from typing import Union
 
 import wx
 
+from .objectlistview import ObjectListView
 from .wordwraprenderer import WordWrapRenderer
+
+A = Tuple[int, int, int, int]
+B = TypeVar('B', int, int, int, int)
+Space = Union[int, A, B]
 
 #----------------------------------------------------------------------------
 
@@ -177,7 +186,7 @@ class ListCtrlPrinter(object):
         """
         self.engine.reportFormat = fmt
 
-    def GetWatermark(self, txt):
+    def GetWatermark(self):
         """
         Get the text that will be printed as a watermark on the report
         """
@@ -497,12 +506,12 @@ class ListCtrlPrintout(wx.Printout):
     and ListCtrlPrinter.
     """
 
-    def __init__(self, olvPrinter, margins=None):
+    def __init__(self, olvPrinter, margins: Union[None, Tuple[wx.Point], List[wx.Point]] = None):
         """
         """
         wx.Printout.__init__(self)
         self.olvPrinter = olvPrinter
-        self.margins = margins or (wx.Point(15, 15), wx.Point(15, 15))
+        self.margins: Union[Tuple[wx.Point], List[wx.Point]] = margins or (wx.Point(15, 15), wx.Point(15, 15))
         self.totalPages = -1
 
         self.printData = wx.PrintData()
@@ -585,7 +594,8 @@ class ListCtrlPrintout(wx.Printout):
 
             if printer.Print(parent, self, True):
                 self.printData = wx.PrintData(
-                    printer.GetPrintDialogData().GetPrintData())
+                    printer.GetPrintDialogData().GetPrintData()
+                )
             else:
                 error = printer.GetLastError()
                 if error == wx.PRINTER_ERROR:
@@ -596,7 +606,7 @@ class ListCtrlPrintout(wx.Printout):
                 elif error == wx.PRINTER_CANCELLED:
                     pass
         finally:
-            pdd.Destroy()
+            pass
 
     #-------------------------------------------------------------------------
     # Event handlers
@@ -760,48 +770,54 @@ class ReportFormat(object):
         fmt = ReportFormat()
         fmt.IsShrinkToFit = False
 
-        fmt.PageHeader.Font = wx.FFont(
-            12,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=headerFontName)
+        fmt.PageHeader.Font = wx.Font.New(
+            pointSize=12,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=headerFontName,
+        )
         fmt.PageHeader.Line(wx.BOTTOM, wx.BLACK, 1, space=5)
         fmt.PageHeader.Padding = (0, 0, 0, 12)
 
-        fmt.ListHeader.Font = wx.FFont(
-            18,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=headerFontName)
+        fmt.ListHeader.Font = wx.Font.New(
+            pointSize=18,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=headerFontName,
+        )
         fmt.ListHeader.Padding = (0, 12, 0, 12)
         fmt.ListHeader.Line(wx.BOTTOM, wx.BLACK, 1, space=5)
 
-        fmt.GroupTitle.Font = wx.FFont(
-            12,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=headerFontName)
+        fmt.GroupTitle.Font = wx.Font.New(
+            pointSize=12,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=headerFontName,
+        )
         fmt.GroupTitle.Padding = (0, 12, 0, 12)
         fmt.GroupTitle.Line(wx.BOTTOM, wx.BLACK, 1, space=5)
 
-        fmt.PageFooter.Font = wx.FFont(
-            10,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=headerFontName)
+        fmt.PageFooter.Font = wx.Font.New(
+            pointSize=10,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=headerFontName,
+        )
         fmt.PageFooter.Line(wx.TOP, wx.BLACK, 1, space=3)
         fmt.PageFooter.Padding = (0, 16, 0, 0)
 
-        fmt.ColumnHeader.Font = wx.FFont(
-            14,
-            wx.FONTFAMILY_DEFAULT,
-            wx.FONTFLAG_BOLD,
-            faceName=headerFontName)
+        fmt.ColumnHeader.Font = wx.Font.New(
+            pointSize=14,
+            family=wx.FONTFAMILY_DEFAULT,
+            flags=wx.FONTFLAG_BOLD,
+            faceName=headerFontName,
+        )
         fmt.ColumnHeader.Padding = (0, 12, 0, 12)
         fmt.ColumnHeader.CellPadding = 5
         fmt.ColumnHeader.Line(wx.BOTTOM, wx.Colour(192, 192, 192), 1, space=3)
         fmt.ColumnHeader.AlwaysCenter = True
 
-        fmt.Row.Font = wx.FFont(
-            10,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=rowFontName)
+        fmt.Row.Font = wx.Font.New(
+            pointSize=10,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=rowFontName,
+        )
         fmt.Row.CellPadding = 5
         fmt.Row.Line(wx.BOTTOM, wx.Colour(192, 192, 192), 1, space=3)
         fmt.Row.CanWrap = True
@@ -817,51 +833,57 @@ class ReportFormat(object):
         fmt = ReportFormat()
         fmt.IsShrinkToFit = True
 
-        fmt.PageHeader.Font = wx.FFont(
-            12,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=headerFontName)
+        fmt.PageHeader.Font = wx.Font.New(
+            pointSize=12,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=headerFontName,
+        )
         fmt.PageHeader.Line(wx.BOTTOM, wx.BLUE, 2, space=5)
         fmt.PageHeader.Padding = (0, 0, 0, 12)
 
-        fmt.ListHeader.Font = wx.FFont(
-            26,
-            wx.FONTFAMILY_SWISS,
-            wx.FONTFLAG_BOLD,
-            faceName=headerFontName)
+        fmt.ListHeader.Font = wx.Font.New(
+            pointSize=26,
+            family=wx.FONTFAMILY_SWISS,
+            flags=wx.FONTFLAG_BOLD,
+            faceName=headerFontName
+        )
         fmt.ListHeader.TextColor = wx.WHITE
         fmt.ListHeader.Padding = (0, 12, 0, 12)
         fmt.ListHeader.TextAlignment = wx.ALIGN_LEFT
         fmt.ListHeader.Background(wx.BLUE, wx.WHITE, space=(16, 4, 0, 4))
 
-        fmt.GroupTitle.Font = wx.FFont(
-            14,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=headerFontName)
+        fmt.GroupTitle.Font = wx.Font.New(
+            pointSize=14,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=headerFontName
+        )
         fmt.GroupTitle.Line(wx.BOTTOM, wx.BLUE, 4, toColor=wx.WHITE, space=5)
         fmt.GroupTitle.Padding = (0, 12, 0, 12)
 
-        fmt.PageFooter.Font = wx.FFont(
-            10,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=headerFontName)
+        fmt.PageFooter.Font = wx.Font.New(
+            pointSize=10,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=headerFontName
+        )
         fmt.PageFooter.Background(wx.WHITE, wx.BLUE, space=(0, 4, 0, 4))
 
-        fmt.ColumnHeader.Font = wx.FFont(
-            14,
-            wx.FONTFAMILY_DEFAULT,
-            wx.FONTFLAG_BOLD,
-            faceName=headerFontName)
+        fmt.ColumnHeader.Font = wx.Font.New(
+            pointSize=14,
+            family=wx.FONTFAMILY_DEFAULT,
+            flags=wx.FONTFLAG_BOLD,
+            faceName=headerFontName
+        )
         fmt.ColumnHeader.CellPadding = 2
         fmt.ColumnHeader.Background(wx.Colour(192, 192, 192))
         fmt.ColumnHeader.GridPen = wx.Pen(wx.WHITE, 1)
         fmt.ColumnHeader.Padding = (0, 0, 0, 12)
         fmt.ColumnHeader.AlwaysCenter = True
 
-        fmt.Row.Font = wx.FFont(
-            12,
-            wx.FONTFAMILY_DEFAULT,
-            faceName=rowFontName)
+        fmt.Row.Font = wx.Font.New(
+            pointSize=12,
+            family=wx.FONTFAMILY_DEFAULT,
+            faceName=rowFontName
+        )
         fmt.Row.Line(wx.BOTTOM, pen=wx.Pen(wx.BLUE, 1, wx.DOT), space=3)
         fmt.Row.CellPadding = 2
         fmt.Row.CanWrap = True
@@ -877,50 +899,59 @@ class ReportFormat(object):
         fmt = ReportFormat()
         fmt.IsShrinkToFit = False
 
-        fmt.PageHeader.Font = wx.FFont(
-            12,
-            wx.FONTFAMILY_DECORATIVE,
-            wx.FONTFLAG_BOLD,
-            faceName=headerFontName)
+        fmt.PageHeader.Font = wx.Font.New(
+            pointSize=12,
+            family=wx.FONTFAMILY_DECORATIVE,
+            flags=wx.FONTFLAG_BOLD,
+            faceName=headerFontName,
+        )
         fmt.PageHeader.TextColor = wx.WHITE
         fmt.PageHeader.Background(wx.GREEN, wx.RED, space=(16, 4, 0, 4))
         fmt.PageHeader.Padding = (0, 0, 0, 12)
 
-        fmt.ListHeader.Font = wx.FFont(
-            24,
-            wx.FONTFAMILY_DECORATIVE,
-            faceName=headerFontName)
+        fmt.ListHeader.Font = wx.Font.New(
+            pointSize=24,
+            family=wx.FONTFAMILY_DECORATIVE,
+            faceName=headerFontName,
+        )
         fmt.ListHeader.TextColor = wx.WHITE
         fmt.ListHeader.Padding = (0, 12, 0, 12)
         fmt.ListHeader.TextAlignment = wx.ALIGN_CENTER
         fmt.ListHeader.Background(wx.RED, wx.GREEN, space=(16, 4, 0, 4))
 
-        fmt.GroupTitle.Font = wx.FFont(
-            14,
-            wx.FONTFAMILY_DECORATIVE,
-            wx.FONTFLAG_BOLD,
-            faceName=headerFontName)
+        fmt.GroupTitle.Font = wx.Font.New(
+            pointSize=14,
+            family=wx.FONTFAMILY_DECORATIVE,
+            flags=wx.FONTFLAG_BOLD,
+            faceName=headerFontName,
+        )
         fmt.GroupTitle.TextColor = wx.BLUE
         fmt.GroupTitle.Padding = (0, 12, 0, 12)
         fmt.GroupTitle.Line(wx.BOTTOM, wx.GREEN, 4, toColor=wx.WHITE, space=5)
 
-        fmt.PageFooter.Font = wx.FFont(
-            10,
-            wx.FONTFAMILY_DECORATIVE,
-            faceName=headerFontName)
+        fmt.PageFooter.Font = wx.Font.New(
+            pointSize=10,
+            family=wx.FONTFAMILY_DECORATIVE,
+            faceName=headerFontName,
+        )
         fmt.PageFooter.Line(wx.TOP, wx.GREEN, 2, toColor=wx.RED, space=3)
         fmt.PageFooter.Padding = (0, 16, 0, 0)
 
-        fmt.ColumnHeader.Font = wx.FFont(
-            14,
-            wx.FONTFAMILY_SWISS,
-            wx.FONTFLAG_BOLD,
-            faceName=headerFontName)
+        fmt.ColumnHeader.Font = wx.Font.New(
+            pointSize=14,
+            family=wx.FONTFAMILY_SWISS,
+            flags=wx.FONTFLAG_BOLD,
+            faceName=headerFontName,
+        )
         fmt.ColumnHeader.Background(wx.Colour(255, 215, 0))
         fmt.ColumnHeader.CellPadding = 5
         fmt.ColumnHeader.GridPen = wx.Pen(wx.Colour(192, 192, 192), 1)
 
-        fmt.Row.Font = wx.FFont(12, wx.FONTFAMILY_SWISS, faceName=rowFontName)
+        fmt.Row.Font = wx.Font.New(
+            pointSize=12,
+            family=wx.FONTFAMILY_SWISS,
+            faceName=rowFontName,
+        )
         fmt.Row.CellPadding = 5
         fmt.Row.GridPen = wx.Pen(wx.BLUE, 1, wx.DOT)
         fmt.Row.CanWrap = True
@@ -993,7 +1024,11 @@ class BlockFormat(object):
         """
         self.padding = None
         self.decorations = list()
-        self.font = wx.FFont(11, wx.FONTFAMILY_SWISS, faceName="Gill Sans")
+        self.font = wx.Font.New(
+            pointSize=11,
+            family=wx.FONTFAMILY_SWISS,
+            faceName="Gill Sans",
+        )
         self.textColor = None
         self.textAlignment = wx.ALIGN_LEFT
         self.alwaysCenter = False
@@ -1189,7 +1224,7 @@ class BlockFormat(object):
                     width,
                     space))
 
-    def Background(self, color=wx.BLUE, toColor=None, space=0):
+    def Background(self, color=wx.BLUE, toColor=None, space: Space = 0):
         """
         Add a coloured background to the block
         """
@@ -1485,7 +1520,7 @@ class Block(object):
                 bounds,
                 image.GetWidth() +
                 GAP_BETWEEN_IMAGE_AND_TEXT)
-        elif listCtrl and imageIndex >= 0:
+        elif listCtrl and imageIndex and imageIndex >= 0:
             imageList = listCtrl.GetImageList(wx.IMAGE_LIST_SMALL)
             y = _CalcBitmapPosition(bounds, imageList.GetSize(0)[1])
             imageList.Draw(
@@ -1512,7 +1547,7 @@ class Block(object):
                 alignment,
                 valignment)
 
-    def PerformSubstitutions(self, strings):
+    def PerformSubstitutions(self, strings: Union[str, List[str]]):
         """
         Substituted % markers in the given collection of strings.
         """
@@ -1587,9 +1622,10 @@ class CellBlock(Block):
     A CellBlock is a Block whose data is presented in a cell format.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self):
         self.scale = 1
-        self.oldScale = 1
+        self.oldScale = (1.0, 1.0)
 
     #-------------------------------------------------------------------------
     # Accessing - Subclasses should override
@@ -1626,21 +1662,27 @@ class CellBlock(Block):
         Return a collection of Buckets that hold all the values of the
         subclass-overridable collections above
         """
+
         buckets = [
             Bucket(cellWidth=x, text="", align=None, image=None)
-            for x in self.GetCellWidths()]
+            for x in self.GetCellWidths()
+        ]
         for (i, x) in enumerate(self.GetSubstitutedTexts()):
+            # noinspection PyUnresolvedReferences
             buckets[i].text = x
         for (i, x) in enumerate(self.GetAlignments()):
+            # noinspection PyUnresolvedReferences
             buckets[i].align = x
 
         if self.IncludeImages():
             for (i, x) in enumerate(self.GetImages()):
+                # noinspection PyUnresolvedReferences
                 buckets[i].image = x
 
         # Calculate where the cell contents should be drawn
         cellPadding = self.GetFormat().CalculateCellPadding()
         for x in buckets:
+            # noinspection PyUnresolvedReferences
             x.innerCellWidth = max(
                 0, x.cellWidth - (cellPadding[0] + cellPadding[2]))
 
@@ -1676,13 +1718,16 @@ class CellBlock(Block):
             font = self.GetFont()
             height = 0
             for x in self.GetCombinedLists():
+                # noinspection PyUnresolvedReferences
                 textWidth = x.innerCellWidth
+                # noinspection PyUnresolvedReferences
                 if self.GetListCtrl() and x.image != -1:
                     imageList = self.GetListCtrl().GetImageList(
                         wx.IMAGE_LIST_SMALL)
                     textWidth -= imageList.GetSize(
                         0)[0] + GAP_BETWEEN_IMAGE_AND_TEXT
                 bounds = [0, 0, textWidth, 99999]
+                # noinspection PyUnresolvedReferences
                 height = max(
                     height,
                     self.CalculateTextHeight(
@@ -1703,8 +1748,10 @@ class CellBlock(Block):
         """
         Calculate the total width of this block (cells plus padding)
         """
+        # noinspection PyUnresolvedReferences
         return sum(
-            x.cellWidth for x in self.GetCombinedLists()) + self.CalculateExtrasWidth(dc)
+            x.cellWidth for x in self.GetCombinedLists()
+        ) + self.CalculateExtrasWidth(dc)
 
     #-------------------------------------------------------------------------
     # Commands
@@ -1760,6 +1807,7 @@ class CellBlock(Block):
         RectUtils.SetWidth(cell, 0)
         for x in combined:
             RectUtils.SetLeft(cell, RectUtils.Right(cell))
+            # noinspection PyUnresolvedReferences
             RectUtils.SetWidth(cell, x.cellWidth)
             x.cell = list(cell)
 
@@ -1767,6 +1815,7 @@ class CellBlock(Block):
         font = self.GetFont()
         for x in combined:
             cellBounds = RectUtils.InsetRect(x.cell, cellPadding)
+            # noinspection PyUnresolvedReferences
             self.DrawText(
                 dc,
                 x.text,
@@ -1790,6 +1839,7 @@ class CellBlock(Block):
                 dc.DrawLine(right, top, right, bottom)
 
             # Draw the surrounding frame
+            # noinspection PyUnresolvedReferences
             left = RectUtils.Left(combined[0].cell)
             right = RectUtils.Right(combined[-1].cell)
             dc.DrawRectangle(left, top, right - left, bottom - top)
@@ -1940,6 +1990,7 @@ class RunningBlockPusher(Block):
     A RunningBlockPusher pushes (or pops) a running block onto the stack when it is executed.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, block, push=True):
         """
         """
@@ -1968,6 +2019,7 @@ class ListBlock(Block):
     A ListBlock handles the printing of an entire ListCtrl.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, title):
         self.lv = lv
         self.title = title
@@ -2011,9 +2063,9 @@ class ListBlock(Block):
         cellPadding = columnHeaderFmt.CalculateCellPadding()
         padding = cellPadding[0] + cellPadding[2]
         return [
-            self.lv.GetColumnWidth(i) +
-            padding for i in range(
-                self.lv.GetColumnCount())]
+            self.lv.GetColumnWidth(i) + padding
+            for i in range(self.lv.GetColumnCount()) if self.lv.IsColumnShown(i)
+        ]
 
     def CalculateSlices(self, maxWidth, columnWidths):
         """
@@ -2063,6 +2115,7 @@ class ListHeaderBlock(TextBlock):
     A ListHeaderBlock is the title that comes before an ListCtrl.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, title):
         self.lv = lv
         self.title = title
@@ -2082,6 +2135,7 @@ class ListFooterBlock(TextBlock):
     A ListFooterBlock is the text that comes after an ListCtrl.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, text):
         self.lv = lv
         self.text = text
@@ -2101,6 +2155,7 @@ class GroupTitleBlock(TextBlock):
     A GroupTitleBlock is the title that comes before a list group.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, group):
         self.lv = lv
         self.group = group
@@ -2120,6 +2175,7 @@ class ListSliceBlock(Block):
     A ListSliceBlock prints a vertical slice of an ListCtrl.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, left, right, allCellWidths):
         self.lv = lv
         self.left = left
@@ -2207,6 +2263,7 @@ class ColumnBasedBlock(CellBlock):
     This is an abstract class
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, left, right, scale, allCellWidths):
         self.lv = lv
         self.left = left
@@ -2239,10 +2296,9 @@ class ColumnBasedBlock(CellBlock):
         Return the alignments of the given slice of columns
         """
         listAlignments = [
-            lv.GetColumn(i).GetAlign() for i in range(
-                left,
-                right +
-                1)]
+            lv.GetColumn(i).GetAlign()
+            for i in range(left, right + 1)
+        ]
         mapping = {
             wx.LIST_FORMAT_LEFT: wx.ALIGN_LEFT,
             wx.LIST_FORMAT_RIGHT: wx.ALIGN_RIGHT,
@@ -2266,8 +2322,10 @@ class ColumnHeaderBlock(ColumnBasedBlock):
         """
         Return a list of the texts that should be drawn with the cells
         """
-        return [self.lv.GetColumn(i).GetText()
-                for i in range(self.left, self.right + 1)]
+        return [
+            self.lv.GetColumn(i).GetText()
+            for i in range(self.left, self.right + 1) if self.lv.IsColumnShown(i)
+        ]
 
     def GetAlignments(self):
         """
@@ -2309,6 +2367,7 @@ class ListRowsBlock(Block):
     A ListRowsBlock prints rows of an ListCtrl.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, left, right, scale, allCellWidths):
         """
         """
@@ -2355,6 +2414,7 @@ class GroupListRowsBlock(Block):
     A GroupListRowsBlock prints rows of an GroupListView.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, left, right, scale, allCellWidths):
         """
         """
@@ -2417,8 +2477,9 @@ class RowBlock(ColumnBasedBlock):
     A RowBlock prints a vertical slice of a single row of an ListCtrl.
     """
 
+    # noinspection PyMissingConstructor
     def __init__(self, lv, rowIndex, left, right, scale, allCellWidths):
-        self.lv = lv
+        self.lv: ObjectListView = lv
         self.rowIndex = rowIndex
         self.left = left
         self.right = right
@@ -2488,12 +2549,9 @@ class RowBlock(ColumnBasedBlock):
         Return a list of the texts that should be drawn with the cells
         """
         return [
-            self.lv.GetItem(
-                self.rowIndex,
-                i).GetText() for i in range(
-                self.left,
-                self.right +
-                1)]
+            self.lv.GetItem(self.rowIndex, i).GetText()
+            for i in range(self.left, self.right + 1) if self.lv.IsColumnShown(i)
+        ]
 
     def GetAlignments(self):
         """
@@ -2506,12 +2564,9 @@ class RowBlock(ColumnBasedBlock):
         Return a list of the images that should be drawn in each cell
         """
         return [
-            self.lv.GetItem(
-                self.rowIndex,
-                i).GetImage() for i in range(
-                self.left,
-                self.right +
-                1)]
+            self.lv.GetItem(self.rowIndex, i).GetImage()
+            for i in range(self.left, self.right + 1) if self.lv.IsColumnShown(i)
+        ]
 
     # def GetTexts(self):
     #    """
@@ -2598,7 +2653,7 @@ class RectangleDecoration(Decoration):
             color=None,
             toColor=None,
             width=0,
-            space=0):
+            space: Space = 0):
         """
         If color is None, the rectangle will be hollow.
         If toColor is None, the rectangle will be filled with "color" otherwise it will be
@@ -2623,10 +2678,9 @@ class RectangleDecoration(Decoration):
         """
         if self.side is None:
             return RectUtils.InsetBy(
-                RectUtils.InsetBy(
-                    bounds,
-                    self.space),
-                self.width)
+                RectUtils.InsetBy(bounds, self.space),
+                self.width
+            )
 
         inset = self.space + self.width
         if self.side == wx.LEFT:
@@ -2883,6 +2937,8 @@ class Bucket(object):
 
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
+        self.__all__ = list(kwargs.keys())
+
 
     def __repr__(self):
         strs = ["%s=%r" % kv for kv in self.__dict__.items()]
@@ -3007,6 +3063,7 @@ class RectUtils:
         if delta is None:
             return r
         try:
+            print(type(delta), delta)
             delta[0]  # is it indexable?
             return RectUtils.InsetRect(r, delta)
         except:

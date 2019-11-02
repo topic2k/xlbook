@@ -4,23 +4,41 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+from typing import Dict
+from typing import List
 
 import wx
-from .ObjectListView2 import ObjectListView
-from wx.adv import DP_DROPDOWN, DatePickerCtrl, EVT_DATE_CHANGED
-from wx.lib.agw import aui
-from wx.lib.masked import TimeCtrl, EVT_TIMEUPDATE
 import wx.lib.agw.ultimatelistctrl as ulc
+from wx.adv import DatePickerCtrl
+from wx.adv import DP_DROPDOWN
+from wx.adv import EVT_DATE_CHANGED
+from wx.lib.agw import aui
+from wx.lib.agw import persist
+from wx.lib.agw.persist import AbstractHandler
+from wx.lib.masked import EVT_TIMEUPDATE
+from wx.lib.masked import TimeCtrl
 
 from .dlg_loglist_columns import ColumnsDialog
+from .ObjectListView2 import ObjectListView, FastObjectListView
+from .statusbar import CustomStatusBar
 from .. import ids
 from .. import logger
-from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
-from .statusbar import CustomStatusBar
+from ..atlevents import EVT_NEW_ENTRY
+from ..atlevents import NBPageChanged
+from ..atlevents import NBPageUnchanged
+
 
 # TODO: make MAX_COUNT configurable (respecting os max length)
 MAX_COUNT = 10000  # Maximum number printout_items in list before oldest will be removed
 SECONDS_BETWEEN_UPDATES = 1
+
+ID_HIDE_COL = wx.NewIdRef()
+ID_EDIT_COL = wx.NewIdRef()
+ID_COPY_TABLE = wx.NewIdRef()
+ID_COPY_ROW = wx.NewIdRef()
+ID_COPY_COL = wx.NewIdRef()
+ID_COPY_MARKED = wx.NewIdRef()
+ID_COPY_CELL = wx.NewIdRef()
 
 
 class DropTarget(wx.FileDropTarget):
@@ -348,20 +366,172 @@ class LoglistCtrl(ObjectListView):
             parent=parent,
             id=ids.ID_LOGLIST,
             name='Loglist',
-            agwStyle=ulc.ULC_REPORT | ulc.ULC_NO_DRAG
+            agwStyle=ulc.ULC_REPORT | ulc.ULC_NO_DRAG  # | ulc.ULC_VIRTUAL,
+            # getter=self.get_object
         )
+        # self.all_events = list()
+        # self.autoscroll = True  # parent.GetTopLevelParent().config.autoscroll
         self.parent: wx.Window = parent
         self.dirty: bool = False
-        # self.autoscroll = True  # parent.GetTopLevelParent().config.autoscroll
         self.new_objects: list = list()
         self.statusbar: CustomStatusBar = wx.GetTopLevelParent(self).GetStatusBar()
         mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
 
+        # self.Bind(wx.EVT_IDLE, self.on_idle)
         # mb.Bind(wx.EVT_MENU, self.save_loglist_as, id=ids.ID_SAVE_LOGLIST_AS)
         mb.Bind(wx.EVT_MENU, self.on_edit_columns, id=ids.ID_LOGLIST_COLUMNS)
-        # self.Bind(wx.EVT_IDLE, self.on_idle)
+        self.Bind(wx.EVT_MENU, self.on_edit_columns, id=ID_EDIT_COL)
+        self.Bind(wx.EVT_MENU, self.on_copy_table, id=ID_COPY_TABLE)
+        self.Bind(wx.EVT_MENU, self.on_copy_marked, id=ID_COPY_MARKED)
         self.Bind(EVT_NEW_ENTRY, self.on_new_entry)
+        self.Bind(ulc.EVT_LIST_COL_RIGHT_CLICK, self.on_right_click)
+        self.Bind(ulc.EVT_LIST_ITEM_RIGHT_CLICK, self.on_right_click)
         aui.GetManager(self).Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+
+    # def get_object(self, idx):
+    #     return self.all_events[idx]
+
+    def on_right_click(self, event):
+        selected_count = self.GetSelectedItemCount()
+        index = event.GetIndex()
+        column = event.GetColumn()
+        item_count = self.GetItemCount()
+        e_typ = event.GetEventType()
+
+        mn = wx.Menu()
+        mn.Append(ID_EDIT_COL, 'Spalten bearbeiten...')
+        hide: wx.MenuItem = mn.Append(ID_HIDE_COL, 'Spalte ausblenden')
+        mn.AppendSeparator()
+        cp_cell: wx.MenuItem = mn.Append(ID_COPY_CELL, 'Kopieren')
+        cp_tbl: wx.MenuItem = mn.Append(ID_COPY_TABLE, 'Tabelle kopieren')
+        cp_mkd: wx.MenuItem = mn.Append(ID_COPY_MARKED, 'Markierte kopieren')
+        cp_row: wx.MenuItem = mn.Append(ID_COPY_ROW, 'Zeile kopieren')
+        cp_col: wx.MenuItem = mn.Append(ID_COPY_COL, 'Spalte kopieren')
+        if e_typ == ulc.wxEVT_COMMAND_LIST_COL_RIGHT_CLICK:
+            cp_cell.Enable(False)
+            cp_row.Enable(False)
+        if item_count < 1:
+            cp_tbl.Enable(False)
+            cp_row.Enable(False)
+            cp_col.Enable(False)
+            cp_mkd.Enable(False)
+            cp_cell.Enable(False)
+        if selected_count < 1:
+            cp_mkd.Enable(False)
+        if index < 0:
+            hide.Enable(False)
+            cp_col.Enable(False)
+            cp_cell.Enable(False)
+            cp_row.Enable(False)
+        if column < 0:
+            cp_col.Enable(False)
+            cp_cell.Enable(False)
+            hide.Enable(False)
+        self.Bind(wx.EVT_MENU, lambda evt: self.on_copy_cell(event.GetText()), source=cp_cell, id=ID_COPY_CELL)
+        self.Bind(wx.EVT_MENU, lambda evt: self.on_copy_row(index), source=cp_row, id=ID_COPY_ROW)
+        self.Bind(wx.EVT_MENU, lambda evt: self.on_copy_column(column), source=cp_col, id=ID_COPY_COL)
+        self.Bind(wx.EVT_MENU, lambda evt: self.on_hide_column(column), source=hide, id=ID_HIDE_COL)
+        self.PopupMenu(mn)
+        self.Unbind(wx.EVT_MENU, source=hide, id=ID_HIDE_COL)
+        self.Unbind(wx.EVT_MENU, source=cp_col, id=ID_COPY_COL)
+        self.Unbind(wx.EVT_MENU, source=cp_row, id=ID_COPY_ROW)
+        self.Unbind(wx.EVT_MENU, source=cp_cell, id=ID_COPY_CELL)
+
+    def get_header_strings(self, column_count):
+        header = ''
+        for colm in range(column_count):
+            if self.IsColumnShown(colm):
+                column = self.GetColumn(colm)
+                header += f'{column.GetText()}\t'
+        return header
+
+    def get_html_table_header(self, column_count):
+        header = '<tr>\n'
+        for colm in range(column_count):
+            if self.IsColumnShown(colm):
+                column = self.GetColumn(colm)
+                algn = self.columns[colm]
+                header += f'<th style="text-align: {algn}">{column.GetText()}</th>'
+        header += '</tr>\n'
+        return header
+
+    def on_copy_cell(self, text):
+        self.copy_to_clipboard(text)
+
+    def on_copy_table(self, _):
+        copy_text = ''
+        t_body = ''
+        column_count = self.GetColumnCount()
+
+        for row in range(self.GetItemCount()):
+            row_text = ''
+            row_html = ''
+            for col in range(column_count):
+                if self.IsColumnShown(col):
+                    item = self.GetItem(row, col)
+                    align = self.columns[col]
+                    row_text += f'{item.GetText()}\t'
+                    row_html += f'<td style="text-align: {align}">{item.GetText()}</td>\n'
+            copy_text += f'{row_text}\n'
+            t_body += f'<tr>{row_html}</tr>\n'
+
+        copy_text = f'{self.get_header_strings(column_count)}\n{copy_text}'
+        copy_html = f'<table>\n{self.get_html_table_header(column_count)}\n{t_body}\n</table>\n'
+        self.copy_to_clipboard(copy_text, copy_html)
+
+    def on_copy_column(self, col):
+        copy_text = ''
+        for row in range(self.GetItemCount()):
+            item = self.GetItem(row, col)
+            copy_text += f'{item.GetText()}\n'
+        column = self.GetColumn(col)
+        copy_text = f'{column.GetText()}\n{copy_text}'
+        self.copy_to_clipboard(copy_text)
+
+    def on_copy_row(self, row):
+        copy_text = ''
+        for col in range(self.GetColumnCount()):
+            if self.IsColumnShown(col):
+                item = self.GetItem(row, col)
+                copy_text += f'{item.GetText()}\t'
+        if copy_text:
+            self.copy_to_clipboard(copy_text)
+
+    def on_copy_marked(self, _):
+        if not self.GetSelectedItemCount():
+            return
+        copy_text = ''
+        t_body = ''
+        column_count = self.GetColumnCount()
+        row = self.GetFirstSelected()
+        while row != wx.NOT_FOUND:
+            row_text = u''
+            row_html = u''
+            for col in range(column_count):
+                if self.IsColumnShown(col):
+                    item = self.GetItem(row, col)
+                    align = self.columns[col]
+                    row_text += f'{item.GetText()}\t'
+                    row_html += f'<td style="text-align: {align}">{item.GetText()}</td>\n'
+            copy_text += f'{row_text}\n'
+            t_body += f'<tr>{row_html}</tr>\n'
+            row = self.GetNextSelected(row)
+
+        copy_text = f'{self.get_header_strings(column_count)}\n{copy_text}'
+        copy_html = f'<table>\n{self.get_html_table_header(column_count)}\n{t_body}\n</table>\n'
+        self.copy_to_clipboard(copy_text, copy_html)
+
+    @staticmethod
+    def copy_to_clipboard(copy_text, copy_html=None):
+        data = wx.DataObjectComposite()
+        if copy_html:
+            data.Add(wx.HTMLDataObject(copy_html), True)
+        data.Add(wx.TextDataObject(copy_text))
+
+        if wx.TheClipboard.Open():
+            wx.TheClipboard.SetData(data)
+            wx.TheClipboard.Close()
+        return
 
     @logger.log_it
     def on_clear(self, event=None):
@@ -372,26 +542,41 @@ class LoglistCtrl(ObjectListView):
         self.update_statusbar()
         wx.QueueEvent(self, NBPageUnchanged(page=self.parent, id=0))
 
-    def on_edit_columns(self, event):
+    def on_hide_column(self, column):
+        self.HideColumn(column)
+
+    def on_edit_columns(self, _):
+        wx.CallAfter(self.do_edit_columns)
+
+    def do_edit_columns(self):
         dlg = ColumnsDialog(self)
+        persist_mgr = persist.PersistenceManager.Get()
+        persist_mgr.RegisterAndRestore(dlg)
         rc = dlg.ShowModal()
+        persist_mgr.SaveAndUnregister(dlg)
         if rc != wx.ID_OK:
             return
         column_defs = dlg.get_column_defs()
-        self.SetColumns(column_defs)
+        self.SetColumns(column_defs, repopulate=True)
 
     def on_new_entry(self, event):
         if isinstance(event.item, list):
             self.AddObjects(event.item)
+            # self.all_events.extend(event.item)
             self.stEmptyListMsg.Hide()
             self.SetEmptyListMsg(self.stEmptyListMsg.GetName())
         else:
             self.AddObject(event.item)
+            # self.all_events.append(event.item)
         self.update_statusbar()
+        # self.FindWindowByName('MainFrame').activity.Stop()
         if not self.dirty:
             self.dirty = True
             wx.QueueEvent(self, NBPageChanged(page=self.parent, id=0))
         event.Skip()
+
+    def update_statusbar(self):
+        self.statusbar.SetStatusText(f'{self.GetItemCount()} / {len(self.model_objects)}', 1)
 
     # def ensure_visible_last_item(self):
     #     if self.GetItemCount() > 1:
@@ -419,5 +604,96 @@ class LoglistCtrl(ObjectListView):
     #         # TODO: get current position and try to keep it in view
     #         wx.CallAfter(self.ensure_visible_last_item)
 
-    def update_statusbar(self):
-        self.statusbar.SetStatusText(f'{self.GetItemCount()} / {len(self.model_objects)}', 1)
+
+class ObjectListViewHandler(AbstractHandler):
+    """ Persistance Handler for an ObjectListView. """
+
+    def __init__(self, persistent_object):
+        super().__init__(persistent_object)
+
+    def Save(self):
+        list_ctrl: LoglistCtrl = self._window
+
+        columns = list_ctrl.GetColumnsDefn()
+        if not columns:
+            return True
+
+        column_defn_info: List[Dict] = []
+        for c_defn in columns:
+            column: ulc.UltimateListItem = list_ctrl.GetColumn(c_defn.list_column_index)
+            column_defn_info.append({
+                'name': c_defn.name,
+                'title': column.GetText(),
+                'align': c_defn.align,
+                'width': column.GetWidth(),
+                'hidden': not column.IsShown(),
+                'value_getter': c_defn.value_getter,
+                'string_converter': c_defn.string_converter,
+                'minimum_width': c_defn.minimum_width,
+                'maximum_width': c_defn.maximum_width,
+                'is_space_filling': c_defn.is_space_filling,
+                # "image_getter": c_defn.image_getter,
+                # "value_setter": c_defn.value_setter,
+                # "is_editable": c_defn.is_editable,
+                # "fixed_width": c_defn.fixed_width,
+                # "cell_editor_creator": c_defn.cell_editor_creator,
+                # "auto_complete_cell_editor": c_defn.auto_complete_cell_editor,
+                # "auto_complete_combo_box_cell_editor": c_defn.auto_complete_combo_box_cell_editor,
+                # "check_state_getter": c_defn.check_state_getter,
+                # "check_state_setter": c_defn.check_state_setter,
+                # "is_searchable": c_defn.is_searchable,
+                # "use_binary_search": c_defn.use_binary_search,
+                # "header_image": c_defn.header_image,
+                # "group_key_getter": c_defn.group_key_getter,
+                # "group_key_converter": c_defn.group_key_converter,
+                # "use_initial_letter_for_group_key": c_defn.use_initial_letter_for_group_key,
+                # "group_title_single_item": c_defn.group_title_single_item,
+                # "group_title_plural_items": c_defn.group_title_plural_items,
+            })
+
+        self._pObject.SaveValue('column_defn_infos', column_defn_info)
+        return True
+
+    def Restore(self):
+        list_ctrl: LoglistCtrl = self._window
+
+        column_defn_infos: List[Dict] = self._pObject.RestoreValue('column_defn_infos')
+        if not column_defn_infos:
+            return False
+
+        columns = list_ctrl.GetColumnsDefn()
+        for c_info in column_defn_infos:
+            for c_defn in columns:
+                if c_info['name'] == c_defn.name:
+                    c_defn.title = c_info['title']
+                    c_defn.align = c_info['align']
+                    c_defn.width = c_info['width']
+                    c_defn.value_getter = c_info['value_getter']
+                    c_defn.string_converter = c_info['string_converter']
+                    c_defn.minimum_width = c_info['minimum_width']
+                    c_defn.maximum_width = c_info['maximum_width']
+                    c_defn.is_space_filling = c_info['is_space_filling']
+                    c_defn.hidden = c_info['hidden']
+                    # c_defn.image_getter=c_info['image_getter']
+                    # c_defn.value_setter=c_info['value_setter']
+                    # c_defn.is_editable=c_info['is_editable']
+                    # c_defn.fixed_width=c_info['fixed_width']
+                    # c_defn.cell_editor_creator=c_info['cell_editor_creator']
+                    # c_defn.auto_complete_cell_editor=c_info['auto_complete_cell_editor']
+                    # c_defn.auto_complete_combo_box_cell_editor=c_info['auto_complete_combo_box_cell_editor']
+                    # c_defn.check_state_getter=c_info['check_state_getter']
+                    # c_defn.check_state_setter=c_info['check_state_setter']
+                    # c_defn.is_searchable=c_info['is_searchable']
+                    # c_defn.use_binary_search=c_info['use_binary_search']
+                    # c_defn.header_image=c_info['header_image']
+                    # c_defn.group_key_getter=c_info['group_key_getter']
+                    # c_defn.group_key_converter=c_info['group_key_converter']
+                    # c_defn.use_initial_letter_for_group_key=c_info['use_initial_letter_for_group_key']
+                    # c_defn.group_title_single_item=c_info['group_title_single_item']
+                    # c_defn.group_title_plural_items=c_info['group_title_plural_items']
+
+        list_ctrl.SetColumns(columns, repopulate=True)
+        return True
+
+    def GetKind(self):
+        return 'LoglistCtrl'

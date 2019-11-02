@@ -4,6 +4,7 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+import os
 
 from . import DEVICE_EVENTS, PATTERN
 from ..base import ParserBase
@@ -52,6 +53,7 @@ class Parser(ParserBase):
         eventstring = self.remove_control_chars(eventstring).strip()
         if not eventstring:
             return
+        print("parse_line pid:", os.getpid(), "\t parent pid:",os.getppid())
         self.parse(eventstring)
 
     @logger.log_it
@@ -241,24 +243,6 @@ class Parser(ParserBase):
                 f'{repr(inputstr)}'
             )
 
-    @logger.log_it
-    def parsing_stage8(self, inputstr):
-        mtch = PATTERN[3].match(inputstr)
-        if mtch:
-            logger.debug(
-                'parsing_stage8: match pattern 3: {repr(mtch.groupdict())}'
-            )
-            self.evententry.update(mtch.groupdict())
-            if 'MW2' in self.evententry:
-                self.evententry['MW'] = self.evententry.pop('MW2')
-            # self.post_event()
-            self.parse = self.stage
-        else:
-            self.post_app_msg(
-                f'parsing_stage7: RegEx pattern 3 passt nicht: '
-                f'{repr(inputstr)}'
-            )
-
     def parsing_printout(self, inputstr):
         if inputstr != SEPARATOR:
             self.parse = self.parsing_printout
@@ -375,27 +359,3 @@ class Parser(ParserBase):
 
     def next_stage(self, event):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)
-
-
-
-
-"""            {'LogNr': '09530', 'Wochentag': 'Mit', 'Datum': '25-Mrz-09', 'Uhrzeit': '15:32:36', 'Value': None,
-             'Event': 'FEUER', 'Node': 'HAUPTZENTRALE', 'NodeNr': None, 'NodeText': 'Hauptzentrale', 'Loop': '3',
-             'HWTyp': 'Mod.', 'Adr': '1', 'sep': ' - Gruppe', 'MG': '0016', 'EM': '01', 'Typ': 'DKM', 'Grp': None,
-             'MeG': None, 'GrpEvent': None, 'Object': None}
-
-            {'LogNr': '09326', 'Wochentag': 'Mit', 'Datum': '25-Mrz-09', 'Uhrzeit': '13:51:54', 'Value': None,
-             'Event': 'FEUER', 'Node': 'UNTERZENTRALE', 'NodeNr': '1', 'NodeText': 'Tennishalle', 'Loop': '1',
-             'HWTyp': 'Mod.', 'Adr': '3', 'sep': ' - Gruppe', 'MG': '0203', 'EM': '01', 'Typ': 'DKM', 'Grp': None,
-             'MeG': None, 'GrpEvent': None, 'Object': None}
-
-            {'LogNr': '00678', 'Wochentag': 'Mit', 'Datum': '16-Apr-08', 'Uhrzeit': '11:50:10', 'Value': None,
-             'Event': 'FEUER', 'Node': 'ZENTRALE', 'NodeNr': '2', 'NodeText': 'BMZ Schalthaus Ost', 'Loop': '1',
-             'HWTyp': 'Mod.', 'Adr': '38', 'sep': ' - Gruppe', 'MG': '0621', 'EM': '01', 'Typ': 'ÜBW', 'Grp': None,
-             'MeG': None, 'GrpEvent': None, 'Object': None}
-
-            {'LogNr': '65454', 'Wochentag': 'Mit', 'Datum': '24-Jun-09', 'Uhrzeit': '12:02:38', 'Value': None,
-             'Event': 'FEUER', 'Node': 'UNTERZENTRALE', 'NodeNr': '1', 'NodeText': 'Tennishalle', 'Loop': '1',
-             'HWTyp': 'Meld.', 'Adr': '2', 'sep': None, 'MG': None, 'EM': None, 'Typ': 'OPT', 'Grp': None, 'MeG': None,
-             'GrpEvent': None, 'Object': None}
-"""

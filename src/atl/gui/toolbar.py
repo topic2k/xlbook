@@ -16,10 +16,6 @@ from ..cli import cli_args
 from ..images import get_bitmap
 
 
-# from xlrd.formatting import excel_default_palette_b8
-# palette = [repr(item) for item in excel_default_palette_b8]
-
-
 class UIToolbars:
     def __init__(self):
         super().__init__()
@@ -113,11 +109,12 @@ class UIToolbars:
 
         def on_comport_status(event):
             event.Skip()
+            tb.ToggleTool(ids.ID_LOGGING_ON_OFF, event.status)
             tb.SetToolBitmap(
                 ids.ID_LOGGING_ON_OFF,
                 get_bitmap(
                     icon_name=('control_power.png', 'control_power_green.png')[event.status],
-                    size=32
+                    size=24
                 )
             )
             tb.Refresh()

@@ -101,6 +101,8 @@ class Parser(ParserBase):
 
         elif entry['Event'] == "Klarmeldung" and self.next_key == 'AT_text2' and inputstr in ["hiplex-Platine", "Bedienteil"]:
             self.get_next_key()
+        elif self.next_key == 'allg_text1' and inputstr in ["hiplex-Platine", "Leser", "Bedienteil"]:
+            self.get_next_key()
 
     EVENTGROUP_01 = ["Rücksetzen", "App-Freigabe", "Servicefreigabe", "Intern scharf", "Intern unscharf",
                  "Extern scharf", "Extern unscharf", "Sabotagealarm", "Überfallalarm"]

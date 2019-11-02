@@ -16,6 +16,8 @@ import wx.py
 import wx.py
 from wx.lib.agw import aui
 
+from .ObjectListView2 import ListCtrlPrinter
+from .loglistctrl import ObjectListViewHandler
 from ..cli import cli_args
 from .applogctrl import AppLogCtrl
 from .dialogs import AboutDialog, MessageDialog
@@ -40,6 +42,12 @@ from ..parser import ParserProcess
 from ..utils import get_data_dir
 
 
+class SearchData(wx.FindReplaceData):
+    last_searched_for = ''
+    last_searched_from = ''
+    searched_whole_ctrl = False
+
+
 class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def __init__(self):
         super().__init__(
@@ -50,12 +58,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         )
         self.SetIcon(wx.Icon(get_logo()))
         self.gui_akku_dlg = None
-        self.lastsearchfor = ''
-        self.lastsearchfrom = ''
-        self.searchedwholetxt = False
-        self.find_data = wx.FindReplaceData()
-        # self.find_dlg = wx.FindReplaceDialog(self, self.find_data, "Suchen", wx.FR_NOWHOLEWORD)
-        # self.find_dlg.SetName('SearchDialog')
+        self._loglist_printer = None
+        self.search_data = SearchData()
 
         self.config = config = Config()
         self.config.load()
@@ -75,6 +79,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             os.path.join(get_data_dir(), "persistence_data")
         )
         self.create_gui()
+        # self.activity = ActivityIndicator(self)
 
         self.raw_queue = raw_queue = multiprocessing.Queue()
         self.serial_queue = multiprocessing.Queue()
@@ -99,8 +104,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.serial_proc = SerialProcess(raw_queue, self.serial_queue, serial_cmd)
         self.serial_proc.start()
 
-        self.serial_proc_cmd.send(('set_config', config.serialcfg))
-
         self.gui_logbook: LogCtrl = self.FindWindowByName('Logbook')
         self.gui_loglist: LoglistCtrl = self.FindWindowByName('Loglist')
         self.gui_filter: LoglistPanel = self.FindWindowByName('LoglistPanel')
@@ -120,7 +123,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_quickfilter: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Quickfilter').window
         if cli_args.debug or cli_args.verbose:
             self.gui_tb_debug: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Debug').window
-        self.gui_menubar = self.GetMenuBar()
+        self.gui_menubar: wx.MenuBar = self.GetMenuBar()
         self.gui_loglist: LoglistCtrl = self.FindWindowByName('Loglist')
         self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
         self.gui_mainbook: Mainbook = self.FindWindowByName('Mainbook')
@@ -132,14 +135,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 config.user_filter_inactive
             )
         )
+        self.register_and_restore()
         self.update_gui_event_filter()
         self.set_device(last_device)
         self.gui_user_filter.SetChecked(config.user_filter_active)
         self.gui_device_choice_ctrl.SetItems(self.devices.get_names())
         self.gui_device_choice_ctrl.SetStringSelection(last_device)
 
-        persist_mgr.Register(self)
-        self.register_and_restore()
         self.update_device_choice_ctrl()
         self.aui_mgr.Update()
 
@@ -149,7 +151,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         wx.CallAfter(self.check_for_temp_log)
         wx.CallAfter(self.update_view_menu)
-        persist_mgr.Restore(self)
+        wx.CallAfter(self.update_serial_port)
         self.bindings()
 
     def update_view_menu(self):
@@ -193,24 +195,23 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     # noinspection DuplicatedCode
     def bindings(self):
+        # self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
+        # self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
         self.Bind(wx.EVT_FIND, self.on_search)
         self.Bind(wx.EVT_FIND_NEXT, self.on_search_next)
         self.Bind(wx.EVT_FIND_CLOSE, self.on_search_dlg__close)
         self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.on_idle)
+        self.Bind(wx.EVT_MENU, self.on_print, id=wx.ID_PRINT)
+        self.Bind(wx.EVT_MENU, self.on_print_preview, id=wx.ID_PREVIEW_PRINT)
+        self.Bind(wx.EVT_MENU, self.on_page_setup, id=wx.ID_PAGE_SETUP)
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
         self.Bind(wx.EVT_MENU, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_TB_DEVICE, id2=ids.ID_TB_TOOLS)
-        # self.Bind(wx.EVT_MENU, self.on_print, id=wx.ID_PRINT)
-        # self.Bind(wx.EVT_MENU, self.on_preview_print, id=wx.ID_PREVIEW_PRINT)
-        # self.Bind(wx.EVT_MENU, self.on_print_setup, id=wx.ID_PRINT_SETUP)
-        # self.Bind(wx.EVT_MENU, self.on_page_setup, id=wx.ID_PAGE_SETUP)
-        # self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
-        # self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
         self.Bind(wx.EVT_TEXT_ENTER, self.on_direct_search, id=ids.ID_SEARCH_STRING)
         self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
@@ -219,8 +220,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_search_dlg, id=ids.ID_SEARCH_DLG)
         self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
-
         self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
+        self.Bind(aui.EVT_AUI_PANE_CLOSED, self.on_toggle_pane)   # , id=ids.ID_QUICKFILTER)
         self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_EDITXL_ALIGN)
         self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_DEBUG)
         self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_DEVICE)
@@ -232,15 +233,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_idle(self, event):
         """ will be called on idle """
-        event.Skip()
         self.check_cmd_pipe(self.serial_proc_cmd)
         self.check_cmd_pipe(self.parser_proc_cmd)
         self.check_event_queue()
         self.check_raw_queue()
+        event.Skip()
         # event.RequestMore()  # TODO: needed for pipe cmds?
-
-    def on_logging_switch(self, event):
-        self.serial_proc_cmd.send(('set_status', self.gui_serial_on_off.is_checked()))
 
     @logger.log_it
     def on_test(self, event):
@@ -257,20 +255,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     #     wx.CallAfter(self.on_new_sheet_popup, event.GetId())
 
     def save_eventfilter(self):
-        self.config.event_filter[str(self.devices)] = self.gui_event_filter.GetChecked()
+        if self.devices.current:
+            self.config.event_filter[self.devices.get_name()] = self.gui_event_filter.GetChecked()
 
     def on_close(self, event):
         if self.gui_logbook.on_close() == wx.ID_CANCEL:
             return
-
-        self.Unbind(wx.EVT_IDLE)
-        self.DeletePendingEvents()
-
-        if hasattr(self, 'pdfsaver'):
-            self.pdfsaver.stop()  # make sure every received logs are saved
-
-        self.save_and_unregister()
-        self.aui_mgr.UnInit()
 
         self.serial_proc_cmd.send("stop")
         if self.serial_proc:
@@ -289,35 +279,33 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.serial_queue.close()
         self.serial_queue.join_thread()
 
+        # if hasattr(self, 'pdfsaver'):
+        #     self.pdfsaver.stop()  # make sure every received logs are saved
+
+        self.Unbind(wx.EVT_IDLE)
+        self.DeletePendingEvents()
+
+        self.save_and_unregister()
+        self.aui_mgr.UnInit()
+
         self.save_eventfilter()
         self.config.user_filter_active = self.gui_user_filter.GetChecked()
         self.config.user_filter_inactive = list(
-            set(self.gui_user_filter.GetChoices()).difference(
-                self.config.user_filter_active
-            )
+            set(self.gui_user_filter.GetChoices()).difference(self.config.user_filter_active)
         )
         self.config.save()
         event.Skip()
         wx.CallAfter(self.Destroy)
 
     def save_and_unregister(self):
+        self.persist_mgr.SaveAndUnregister(self.gui_loglist)
+        self.persist_mgr.SaveAndUnregister(self.gui_mainbook)
         self.persist_mgr.SaveAndUnregister(self)
 
     def register_and_restore(self):
-        pass
-        # menubar = self.GetMenuBar()
-        # view_menu = menubar.GetMenu(2)
-        # view_items = view_menu.GetMenuItems()
-        # tb_items = view_items[0].GetSubMenu().GetMenuItems()
-        # for item in tb_items:
-        #     widget = self.FindWindowById(item.GetId())
-        #     pane = self.aui_mgr.GetPaneByWidget(widget)
-        #     item.Check(pane.IsShown())
-        #
-        # menubar.Check(ID_QUICKFILTER, self.aui_mgr.GetPane(self.quickfilter).IsShown())
-        # if DEBUG:
-        #     self.aui_mgr.ShowPane(self.tb_debug, True)
-        #     menubar.Check(ID_TB_DEBUG, True)
+        self.persist_mgr.RegisterAndRestore(self)
+        self.persist_mgr.RegisterAndRestore(self.gui_mainbook)
+        self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
 
     def on_config(self, event):
         self.save_eventfilter()
@@ -335,13 +323,16 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.set_device(event.GetString())
 
     def on_toggle_pane(self, event):
-        wxid = event.GetId()
-        status = event.IsChecked()
-        widget = self.FindWindowById(wxid)
-        self.aui_mgr.ShowPane(widget, status)
+        if event.GetId() == aui.wxEVT_AUI_PANE_CLOSED:
+            pane: aui.AuiPaneInfo = event.GetPane()
+            self.gui_menubar.Check(pane.window.GetId(), pane.IsShown())
+        else:
+            status = event.IsChecked()
+            widget = self.FindWindowById(event.GetId())
+            self.aui_mgr.ShowPane(widget, status)
 
     @staticmethod
-    def on_about(event):
+    def on_about(_):
         dlg = AboutDialog(None)
         dlg.ShowModal()
 
@@ -349,14 +340,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     #     self.config.create_pdf = event.IsChecked()
     #     self.start_stop_pdf()
     #
-    def on_pycrust(self, event):
+    def on_pycrust(self, _):
         """
         Startet eine Python-Shell (PyCrust)
         """
         pycrust = wx.py.crust.CrustFrame(self)
         pycrust.Show()
 
-    def on_open_logfile(self, event):
+    def on_open_logfile(self, _):
         dlg = wx.FileDialog(
             parent=None,
             message='Ereignisspeicher laden',
@@ -393,31 +384,31 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_akku_dlg.Show()
 
     def on_direct_search(self, event):
-        self.find_data.SetFindString(event.GetString())
+        self.search_data.SetFindString(event.GetString())
         self.find_txt()
 
     def on_search_next(self, _):
-        if not self.find_data.GetFindString():
+        if not self.search_data.GetFindString():
             self.on_search_dlg()
             return
-        flags = self.find_data.GetFlags()
+        flags = self.search_data.GetFlags()
         if not flags & wx.FR_DOWN:
             flags = flags | wx.FR_DOWN
-            self.find_data.SetFlags(flags)
+            self.search_data.SetFlags(flags)
         self.find_txt()
 
     def on_search_prev(self, _):
-        if not self.find_data.GetFindString():
+        if not self.search_data.GetFindString():
             self.on_search_dlg()
             return
-        flags = self.find_data.GetFlags()
+        flags = self.search_data.GetFlags()
         if flags & wx.FR_DOWN:
             flags = flags ^ wx.FR_DOWN
-            self.find_data.SetFlags(flags)
+            self.search_data.SetFlags(flags)
         wx.CallAfter(self.find_txt)
 
     def find_txt(self):
-        if not self.find_data.GetFindString():
+        if not self.search_data.GetFindString():
             return
         page: wx.Window = self.gui_mainbook.GetCurrentPage()
         if isinstance(page, (LogCtrl, AppLogCtrl)):
@@ -429,16 +420,16 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 self.find_in_grid(self.gui_xlbook.get_current_page())
 
     def _find_helper(self, rows, cols):
-        flags = self.find_data.GetFlags()
-        searchfor = self.find_data.GetFindString()
+        flags = self.search_data.GetFlags()
+        searchfor = self.search_data.GetFindString()
 
         if not flags & wx.FR_MATCHCASE:
             searchfor = searchfor.upper()  # Groß-/Kleinschreibung nicht beachten
-            self.lastsearchfor = self.lastsearchfor.upper()
+            self.search_data.last_searched_for = self.search_data.last_searched_for.upper()
 
-        if self.lastsearchfor == searchfor:
+        if self.search_data.last_searched_for == searchfor:
             # die Zeichenfolge soll erneut gesucht werden
-            lastrow, lastcol, lastpos = self.lastsearchfrom
+            lastrow, lastcol, lastpos = self.search_data.last_searched_from
         else:
             if flags & wx.FR_DOWN:
                 # vorwärts suchen
@@ -454,7 +445,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             step = 1
             rowend = rows
             colend = cols
-            if self.lastsearchfor == searchfor:
+            if self.search_data.last_searched_for == searchfor:
                 colstart += 1
             if colstart >= cols:
                 colstart = 0
@@ -465,7 +456,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             step = -1
             rowend = -1
             colend = -1
-            if self.lastsearchfor == searchfor:
+            if self.search_data.last_searched_for == searchfor:
                 colstart -= 1
             if colend < -1:
                 colend = cols - 1
@@ -502,21 +493,21 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 else:
                     colstart = cols - 1
         if found:
-            self.lastsearchfrom = (row, col, pos)
-            self.lastsearchfor = searchfor
+            self.search_data.last_searched_from = (row, col, pos)
+            self.search_data.last_searched_for = searchfor
             source.ClearSelection()
             source.GoToCell(row, col)
             source.SelectBlock(row, col, row, col)
         else:
             # nicht gefunden
             if flags & wx.FR_DOWN:  # vorwärts suchen
-                self.lastsearchfrom = (0, 0, 0)  # vom Anfang suchen
+                self.search_data.last_searched_from = (0, 0, 0)  # vom Anfang suchen
             else:  # rückwärts suchen
-                self.lastsearchfrom = (rows - 1, cols - 1, 0)  # vom Ende suchen
-            if not self.searchedwholetxt:  # wurde schon alles durchsucht ohne Fund?
-                self.searchedwholetxt = True  # noch nicht,
+                self.search_data.last_searched_from = (rows - 1, cols - 1, 0)  # vom Ende suchen
+            if not self.search_data.searched_whole_ctrl:  # wurde schon alles durchsucht ohne Fund?
+                self.search_data.searched_whole_ctrl = True  # noch nicht,
                 ok = self.find_in_grid(source)  # aber...
-                self.searchedwholetxt = False  # jetzt schon
+                self.search_data.searched_whole_ctrl = False  # jetzt schon
                 if not ok:  # und es wurde wirklich nix gefunden
                     self.gui_statusbar.set_timed_status_text("Der Suchtext wurde nicht gefunden.")
         return found
@@ -557,29 +548,29 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                     colstart = cols - 1
 
         if found:
-            self.lastsearchfrom = (row, col, 0)
-            self.lastsearchfor = searchfor
+            self.search_data.last_searched_from = (row, col, 0)
+            self.search_data.last_searched_for = searchfor
             loglist.DeselectAll()
             loglist.EnsureCellVisible(row, col)
             loglist.Select(row)
         else:
             # nicht gefunden
             if flags & wx.FR_DOWN:  # vorwärts suchen
-                self.lastsearchfrom = (0, 0, 0)  # vom Anfang suchen
+                self.search_data.last_searched_from = (0, 0, 0)  # vom Anfang suchen
             else:  # rückwärts suchen
-                self.lastsearchfrom = (rows - 1, cols - 1, 0)  # vom Ende suchen
-            if not self.searchedwholetxt:  # wurde schon alles durchsucht ohne Fund?
-                self.searchedwholetxt = True  # noch nicht,
+                self.search_data.last_searched_from = (rows - 1, cols - 1, 0)  # vom Ende suchen
+            if not self.search_data.searched_whole_ctrl:  # wurde schon alles durchsucht ohne Fund?
+                self.search_data.searched_whole_ctrl = True  # noch nicht,
                 ok = self.find_in_log_list()  # aber...
-                self.searchedwholetxt = False  # jetzt schon
+                self.search_data.searched_whole_ctrl = False  # jetzt schon
                 if not ok:  # und es wurde wirklich nix gefunden
                     self.gui_statusbar.set_timed_status_text("Der Suchtext wurde nicht gefunden.")
                     wx.Bell()
         return found
 
     def find_in_text_ctrl(self, source):
-        flags = self.find_data.GetFlags()
-        searchfor = self.find_data.GetFindString()
+        flags = self.search_data.GetFlags()
+        searchfor = self.search_data.GetFindString()
 
         searchtxt = source.GetValue()  # Groß-/Kleinschreibung beachten
         if not flags & wx.FR_MATCHCASE:
@@ -587,16 +578,16 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             searchtxt = searchtxt.upper()
 
         # wenn ein weiteres vorkommen gesucht werden soll
-        if self.lastsearchfor == searchfor:
+        if self.search_data.last_searched_for == searchfor:
             if flags & wx.FR_DOWN:  # vorwärts suchen
                 # Startposition der Suche nach dem letzten Fund setzen
-                searchfrom = self.lastsearchfrom + len(searchfor)
+                searchfrom = self.search_data.last_searched_from[3] + len(searchfor)
                 if searchfrom >= len(searchtxt) - len(searchfor) + 1:
                     # Wenn am Ende des Logs, wieder von vorne beginnen
                     searchfrom = 0
             else:  # rückwärts suchen
                 # Startposition der Suche ein Zeichen vor dem letzten Fund setzen
-                searchfrom = self.lastsearchfrom - len(searchfor)
+                searchfrom = self.search_data.last_searched_from[3] - len(searchfor)
 
                 # Wenn die Anzahl Zeichen vor der Position weniger sind als die Länge
                 # des zu suchenden Strings, am Ende des Logs beginnen
@@ -615,20 +606,20 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         if newpos == -1:  # Suchtext wurde nicht gefunden
             if flags & wx.FR_DOWN:  # vorwärts suchen
-                self.lastsearchfrom = 0  # vom Anfang suchen
+                self.search_data.last_searched_from = (0, 0, 0)  # vom Anfang suchen
             else:  # rückwärts suchen
-                self.lastsearchfrom = len(searchtxt) - 1  # vom Ende suchen
-            if not self.searchedwholetxt:  # wurde schon alles durchsucht ohne Fund?
-                self.searchedwholetxt = True  # noch nicht,
+                self.search_data.last_searched_from = (0, 0, len(searchtxt) - 1)  # vom Ende suchen
+            if not self.search_data.searched_whole_ctrl:  # wurde schon alles durchsucht ohne Fund?
+                self.search_data.searched_whole_ctrl = True  # noch nicht,
                 ok = self.find_in_text_ctrl(source)  # aber...
-                self.searchedwholetxt = False  # jetzt schon
+                self.search_data.searched_whole_ctrl = False  # jetzt schon
                 if not ok:  # und es wurde wirklich nix gefunden
                     source.SetSelection(source.InsertionPoint, source.InsertionPoint)
                     self.gui_statusbar.set_timed_status_text("Der Suchtext wurde nicht gefunden.")
                     wx.Bell()
         else:
-            self.lastsearchfrom = newpos  # der Text wurde gefunden
-            self.lastsearchfor = searchfor
+            self.search_data.last_searched_from = (0, 0, newpos)  # der Text wurde gefunden
+            self.search_data.last_searched_for = searchfor
             source.SetSelection(newpos, newpos + len(searchfor))  # also markieren/hervorheben
             source.ShowPosition(newpos)  # und in sichtbaren Bereich bringen
             return True
@@ -637,7 +628,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_search_dlg(self, _=None):
         dlg = self.FindWindowByName('SearchDialog')
         if not dlg:
-            dlg = wx.FindReplaceDialog(self, self.find_data, "Suchen", wx.FR_NOWHOLEWORD)
+            dlg = wx.FindReplaceDialog(self, self.search_data, "Suchen", wx.FR_NOWHOLEWORD)
             dlg.SetName('SearchDialog')
             self.persist_mgr.Register(dlg)
         self.persist_mgr.Restore(dlg)
@@ -680,23 +671,29 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if not obj:
             return
         if isinstance(obj, list):
-            new_events = []
-            self.gui_loglist.stEmptyListMsg.SetName(
-                self.gui_loglist.stEmptyListMsg.GetLabel()
-            )
-            self.gui_loglist.SetEmptyListMsg('lade Ereignisse...')
-            self.gui_loglist.stEmptyListMsg.Show()
-
-            for item in obj:
-                new_events.append(self.devices.prepare_for_loglist(item))
-            evt = NewEntryEvent(item=new_events, id=0)
-            evt.SetEventObject(self)
-            wx.QueueEvent(self.gui_loglist, evt)
+            wx.CallAfter(self.process_new_items, obj)
         else:
-            item = self.devices.prepare_for_loglist(obj)
-            evt = NewEntryEvent(item=item, id=0)
-            evt.SetEventObject(self)
-            wx.QueueEvent(self.gui_loglist, evt)
+            wx.CallAfter(self.process_single_new_item, obj)
+
+    def process_single_new_item(self, item):
+        item = self.devices.prepare_for_loglist(item)
+        evt = NewEntryEvent(item=item, id=0)
+        evt.SetEventObject(self)
+        wx.QueueEvent(self.gui_loglist, evt)
+
+    def process_new_items(self, item_list):
+        new_events = []
+        self.gui_loglist.stEmptyListMsg.SetName(
+            self.gui_loglist.stEmptyListMsg.GetLabel()
+        )
+        self.gui_loglist.SetEmptyListMsg('lade Ereignisse...')
+        self.gui_loglist.stEmptyListMsg.Show()
+
+        for item in item_list:
+            new_events.append(self.devices.prepare_for_loglist(item))
+        evt = NewEntryEvent(item=new_events, id=0)
+        evt.SetEventObject(self)
+        wx.QueueEvent(self.gui_loglist, evt)
 
     def check_raw_queue(self):
         try:
@@ -712,7 +709,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             # # if self.config.create_pdf or cli_args.create_pdf:
             # #     self.pdfsaver.append_text(decoded)
             # self.gui_logbook.append_text(decoded)
-            self.gui_logbook.append_text(item)
+            wx.CallAfter(self.gui_logbook.append_text, item)
 
     @staticmethod
     def error():
@@ -744,8 +741,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_app_message(self, msg):
         self.gui_applog.append_text(msg + '\n')
 
+    def on_logging_switch(self, event):
+        wx.CallAfter(
+            self.serial_proc_cmd.send, ('set_status', event.IsChecked())
+        )
+
     def on_comport_status(self, status):
-        wx.QueueEvent(self, ComportStatusEvent(status=status, id=0))
+        wx.QueueEvent(self.gui_tb_device, ComportStatusEvent(status=status, id=0))
 
     def on_comport_error(self, ):
         wx.Bell()
@@ -791,6 +793,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     #     self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
     def set_device(self, device):
+        self.serial_proc_cmd.send(('set_status', False))
+        self.persist_mgr.SaveAndUnregister(self.gui_loglist)
         if self.devices.current:
             self.save_eventfilter()
             idx = self.gui_menubar.FindMenu(self.devices.short_name)
@@ -805,7 +809,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_logbook.on_clear()
         self.gui_loglist.on_clear()
         self.gui_applog.on_clear()
+
+        self.gui_loglist.SetName(f'Loglist_{self.devices.get_name()}')
+        self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
         self.gui_loglist.SetColumns(self.devices.get_columns(), repopulate=False)
+        self.persist_mgr.Restore(self.gui_loglist)
+
         self.gui_filter.set_column_for_event_filter(self.devices.get_column_for_event_filter())
         self.parser_proc_cmd.send(['set_device', self.devices.get_module_name()])
         self.update_gui_event_filter()
@@ -826,11 +835,78 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def update_gui_event_filter(self):
         self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
-        self.gui_event_filter.SetChecked(self.config.event_filter[str(self.devices)])
+        self.gui_event_filter.SetChecked(self.config.event_filter[self.devices.get_name()])
         self.gui_filter.update_filters()
 
     def update_serial_port(self):
         self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
+
+    def on_print(self, _):
+        printer = self.get_loglist_printer()
+        rc = printer.Print()
+        print("RC", rc)
+
+    def on_print_preview(self, _):
+        printer = self.get_loglist_printer()
+        printer.PrintPreview()
+
+    def on_page_setup(self, _):
+        printer = self.get_loglist_printer()
+        printer.PageSetup()
+
+    def set_print_page_header(self):
+        if not self.gui_loglist.model_objects:
+            start_date = '<erstes Datum>'
+            end_date = '<letztes Datum>'
+        else:
+            start_date = self.gui_loglist.model_objects[0]['Datum']
+            end_date = self.gui_loglist.model_objects[0]['Datum']
+
+            for item in iter(self.gui_loglist.model_objects[1:]):
+                if item['Datum'] < start_date:
+                    start_date = item['Datum']
+                elif item['Datum'] > end_date:
+                    end_date = item['Datum']
+            start_date = start_date.FormatDate()
+            end_date = end_date.FormatDate()
+
+        self._loglist_printer.SetPageHeader(
+            leftText=f"Liste der Ereignisse vom {start_date} bis {end_date}",
+            rightText=f"Ausdruck vom {wx.DateTime().Today().FormatDate()}",
+        )
+
+    def get_loglist_printer(self):
+        if not self._loglist_printer:
+            self._loglist_printer = ListCtrlPrinter()
+            self.set_print_page_header()
+            self._loglist_printer.printout.printData.SetOrientation(wx.LANDSCAPE)
+
+            report_format = self._loglist_printer.GetReportFormat()
+            report_format.IsShrinkToFit = False
+            report_format.IncludeImages = False
+            report_format.UseListCtrlTextFormat = False
+            report_format.IsColumnHeadingsOnEachPage = True
+            report_format.PageHeader.canWrap = True
+            report_format.PageHeader.Padding = 0
+            report_format.ListHeader = None
+            report_format.ColumnHeader.font.PointSize = 8
+            report_format.ColumnHeader.canWrap = True
+            report_format.ColumnHeader.Padding = 0
+            report_format.ColumnHeader.CellPadding = 0
+            report_format.Row.font.PointSize = 8
+            report_format.Row.SetGridPen(wx.GREY_PEN)
+            report_format.Row.Padding = 0
+            report_format.Row.CellPadding = 0
+            report_format.Row.canWrap = False
+            report_format.ListFooter = None
+            report_format.PageFooter = None
+            self._loglist_printer.SetReportFormat(report_format)
+
+        self._loglist_printer.Clear()
+        self._loglist_printer.AddListCtrl(self.gui_loglist)
+
+        return self._loglist_printer
+
 
     # def start_stop_pdf(self):
     #     self.pdfsaver.start_stop(self.config.create_pdf or cli_args.create_pdf)
@@ -849,3 +925,21 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     #         else aui.AUI_BUTTON_STATE_NORMAL
     #     )
     #     self.tb_tools.Refresh()
+
+
+# class ActivityIndicator(wx.ActivityIndicator):
+#
+#     def __init__(self, parent):
+#         super().__init__(parent)
+#         self.parent = parent
+#         self.SetPosition(self.get_position())
+#
+#     def Start(self):
+#         self.SetPosition(self.get_position())
+#         super().Start()
+#
+#     def get_position(self):
+#         me_x, me_y = self.GetSize()
+#         dad_x, dad_y = self.parent.GetSize()
+#         return int((dad_x - me_x) / 2), int((dad_y - me_y) / 2)
+

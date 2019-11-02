@@ -19,7 +19,6 @@ from ..atlevents import EVT_NB_PAGE_CHANGED, EVT_NB_PAGE_UNCHANGED
 class UINotebook:
     def create_notebook(self):
         aui_mgr = wx.GetApp().GetTopWindow().aui_mgr
-        persist_mgr = wx.GetApp().GetTopWindow().persist_mgr
 
         pane_info = (
             aui.AuiPaneInfo()
@@ -35,7 +34,6 @@ class UINotebook:
             window=mainbook,
             arg1=pane_info,
         )
-        persist_mgr.RegisterAndRestore(mainbook)
 
 
 class Mainbook(aui.AuiNotebook):

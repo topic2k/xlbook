@@ -111,8 +111,10 @@ class ServiceFileCtrl(wx.Window):
         self.gui_bg_colour = wx.FindWindowByName('TB_Background_Colour')
         self.gui_tb_service = aui_mgr.GetPaneByName('Pane_Service').window
         self.statusbar: CustomStatusBar = parent.GetTopLevelParent().GetStatusBar()
+        self.menubar: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
         mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
 
+        mb.Bind(wx.EVT_MENU, self.on_column_mapping, id=ids.ID_SERVICE_COLUMNS)
         mb.Bind(wx.EVT_MENU, self.new_servicefile, id=ids.ID_NEW_BOOK_EMPTY)
         mb.Bind(wx.EVT_MENU, self.new_servicefile_from_template, id=ids.ID_NEW_BOOK_TEMPLATE)
         mb.Bind(wx.EVT_MENU, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
@@ -145,6 +147,7 @@ class ServiceFileCtrl(wx.Window):
         aui_mgr.Bind(wx.EVT_COMBOBOX, self.on_background_colour, id=ids.ID_BG_COLOUR)
         self._book.Bind(xlbook.EVT_XLBOOK_TAB_RIGHT_UP, self.on_tab_popup_menu)
         self.Bind(xlbook.EVT_XLBOOK_LOADED, self.on_servicefile_loaded)
+        self.Bind(xlbook.EVT_XLBOOK_CLOSED, self.on_servicefile_closed)
         self.Bind(xlbook.EVT_XLBOOK_CELL_SELECTED, self.on_select_cell)
         self.Bind(xlbook.EVT_XLBOOK_COL_DELETED, self.on_column_deleted)
         self.Bind(xlbook.EVT_XLBOOK_COL_INSERTED, self.on_column_inserted)
@@ -383,10 +386,15 @@ class ServiceFileCtrl(wx.Window):
     def add_sheet(self, *args, **kwargs) -> None:
         self._book.add_sheet(*args, **kwargs)
 
+    def on_servicefile_closed(self, event):
+        event.Skip()
+        self.menubar.Enable(ids.ID_SERVICE_COLUMNS, False)
+
     def on_servicefile_loaded(self, event: wx.Event = None) -> None:
         if event:
             event.Skip()
 
+        self.menubar.Enable(ids.ID_SERVICE_COLUMNS, True)
         self.statusbar.SetStatusText(os.path.basename(self.config.last_servicefile), 2)
         self.find_and_set_default_sheet()
         colours = tuple(repr(i) for i in self._book.get_colours())  # or DEFAULT_COLOUR_CHOICES
@@ -650,6 +658,12 @@ class ServiceFileCtrl(wx.Window):
             prev_row_em = this_row_em
         sheet.Thaw()
 
+    def on_column_mapping(self, _):
+        wx.CallAfter(
+            self.column_mapping_dialog,
+            self._book.GetPageIndex(self._book.GetCurrentPage())
+        )
+
     def column_mapping_dialog(self, sheet_idx: int) -> None:
         labels = dict()
         labels.update({'MG': "Meldergruppe (MG)"})
@@ -679,9 +693,13 @@ class ServiceFileCtrl(wx.Window):
             labels=labels,
             flags=LCD_LINK_ALL
         )
+        persist_mgr = persist.PersistenceManager.Get()
+        persist_mgr.RegisterAndRestore(dlg)
         if dlg.ShowModal() == wx.ID_OK:
             self.col_idx.update(dlg.get_header_values())
             self.set_default_service_page(sheet_idx)
+        persist_mgr.SaveAndUnregister(dlg)
+        dlg.Destroy()
 
     def on_column_inserted(self, event: wx.Event) -> None:
         pos = event.pos
@@ -902,12 +920,6 @@ class ServiceFileCtrl(wx.Window):
         row = self.find_best_row(sheet, mg, em)
         sheet.InsertRows(row, 1)
         self.update_item(sheet, row, mg, em, dat, entry, itemidx)
-
-    def on_column_mapping(self, gridxl):
-        if not gridxl.is_loaded():
-            return
-        sheet_idx = gridxl.get_selection()
-        self.column_mapping_dialog(sheet_idx)
 
     def on_delete_sheet(self, sheet_idx):
         self._book.DeletePage(sheet_idx)

@@ -49,9 +49,27 @@ import locale
 import operator
 import time
 import unicodedata
+from typing import List
 
 import wx
-import wx.lib.agw.ultimatelistctrl as ulc
+from wx.lib.agw.ultimatelistctrl import ULC_AUTOSIZE
+from wx.lib.agw.ultimatelistctrl import ULC_HITTEST_ONITEM
+from wx.lib.agw.ultimatelistctrl import ULC_HITTEST_ONITEMICON
+from wx.lib.agw.ultimatelistctrl import ULC_HITTEST_ONITEMLABEL
+from wx.lib.agw.ultimatelistctrl import ULC_MASK_ALIGN
+from wx.lib.agw.ultimatelistctrl import ULC_MASK_FORMAT
+from wx.lib.agw.ultimatelistctrl import ULC_MASK_IMAGE
+from wx.lib.agw.ultimatelistctrl import ULC_MASK_SHOWN
+from wx.lib.agw.ultimatelistctrl import ULC_MASK_TEXT
+from wx.lib.agw.ultimatelistctrl import ULC_MASK_WIDTH
+from wx.lib.agw.ultimatelistctrl import ULC_NEXT_ALL
+from wx.lib.agw.ultimatelistctrl import ULC_RECT_BOUNDS
+from wx.lib.agw.ultimatelistctrl import ULC_RECT_LABEL
+from wx.lib.agw.ultimatelistctrl import ULC_REPORT
+from wx.lib.agw.ultimatelistctrl import ULC_STATE_FOCUSED
+from wx.lib.agw.ultimatelistctrl import ULC_STATE_SELECTED
+from wx.lib.agw.ultimatelistctrl import UltimateListCtrl
+from wx.lib.agw.ultimatelistctrl import UltimateListItem
 
 from .celleditor import CellEditorRegistry
 from .columndefn import ColumnDefn
@@ -78,7 +96,7 @@ def cmp(a, b):
 
 
 # noinspection PyPep8Naming
-class ObjectListView(ulc.UltimateListCtrl):
+class ObjectListView(UltimateListCtrl):
 
     """
     An object list displays various aspects of a list of objects in a multi-column list control.
@@ -245,7 +263,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         self.even_rows_back_color = wx.Colour(240, 248, 255)  # ALICE BLUE
         self.odd_rows_back_color = wx.Colour(255, 250, 205)  # LEMON CHIFFON
 
-        super().__init__(*args, **kwargs)
+        UltimateListCtrl.__init__(self, *args, **kwargs)
 
         if self.sortable:
             self.EnableSorting()
@@ -293,7 +311,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         """
 
         sort_col = self.GetSortColumn()
-        super().ClearAll()
+        UltimateListCtrl.ClearAll(self)
         self.check_state_column = None
         self.columns = []
         for x in columns:
@@ -317,9 +335,17 @@ class ObjectListView(ulc.UltimateListCtrl):
         self.columns.append(defn)
         self._do_insert_column(defn)
 
-    def _do_insert_column(self, defn):
-        info = ulc.UltimateListItem()
-        mask = ulc.ULC_MASK_TEXT | ulc.ULC_MASK_FORMAT | ulc.ULC_MASK_WIDTH | ulc.ULC_MASK_ALIGN | ulc.ULC_MASK_SHOWN
+    def _do_insert_column(self, defn: ColumnDefn):
+        col_idx = len(self.columns) - 1
+        defn.list_column_index = col_idx
+        info = UltimateListItem()
+        mask = (
+            ULC_MASK_TEXT
+            | ULC_MASK_FORMAT
+            | ULC_MASK_WIDTH
+            | ULC_MASK_ALIGN
+            | ULC_MASK_SHOWN
+        )
         info.SetAlign(defn.GetAlignment())
         info.SetText(defn.title)
         info.SetWidth(defn.width)
@@ -329,9 +355,9 @@ class ObjectListView(ulc.UltimateListCtrl):
             idx = self.small_image_list.GetImageIndex(defn.header_image)
             if idx != -1:
                 info.SetImage(idx)
-                info.SetMask(mask | ulc.ULC_MASK_IMAGE)
+                info.SetMask(mask | ULC_MASK_IMAGE)
 
-        self.InsertColumnInfo(len(self.columns) - 1, info)
+        self.InsertColumnInfo(col_idx, info)
 
         # The first checkbox column becomes the check state column for the
         # control
@@ -504,9 +530,9 @@ class ObjectListView(ulc.UltimateListCtrl):
             original_size = len(self.inner_list)
             self.model_objects.extend(model_objects)
             self._build_inner_list()
-            item = ulc.UltimateListItem()
+            item = UltimateListItem()
             item.SetColumn(0)
-            for (i, x) in enumerate(self.inner_list[original_size:]):
+            for i, x in enumerate(self.inner_list[original_size:]):
                 item.Clear()
                 self._insert_update_item(item, original_size + i, x, True)
             self._sort_items_now()
@@ -543,8 +569,8 @@ class ObjectListView(ulc.UltimateListCtrl):
         Resize our auto sizing columns to match the data
         """
         for (iCol, col) in enumerate(self.columns):
-            if col.width == ulc.ULC_AUTOSIZE:
-                self.SetColumnWidth(iCol, ulc.ULC_AUTOSIZE)
+            if col.width == ULC_AUTOSIZE:
+                self.SetColumnWidth(iCol, ULC_AUTOSIZE)
 
                 # The new width must be within our minimum and maximum
                 col_width = self.GetColumnWidth(iCol)
@@ -564,7 +590,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         """
         Remove all items and columns
         """
-        super().ClearAll()
+        UltimateListCtrl.ClearAll(self)
         self.SetObjects(list())
 
     def CopyObjectsToClipboard(self, objects):
@@ -629,7 +655,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         """
         Remove all items
         """
-        super().DeleteAllItems()
+        UltimateListCtrl.DeleteAllItems(self)
         self.SetObjects(list())
 
     def EnsureCellVisible(self, row_index, sub_item_index):
@@ -642,7 +668,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         If the cell is bigger than the ListView, the top left of the cell will be visible.
         """
         self.EnsureVisible(row_index)
-        bounds = self.GetSubItemRect(row_index, sub_item_index, ulc.ULC_RECT_BOUNDS)
+        bounds = self.GetSubItemRect(row_index, sub_item_index, ULC_RECT_BOUNDS)
         bounds_right = bounds[0] + bounds[2]
         if bounds[0] < 0 or bounds_right > self.GetSize()[0]:
             if bounds[0] < 0:
@@ -651,7 +677,7 @@ class ObjectListView(ulc.UltimateListCtrl):
                 horiz_delta = bounds_right - self.GetSize()[0] + (self.GetSize()[0] / 4)
             self.ScrollList(horiz_delta, 0)
 
-        return self.GetSubItemRect(row_index, sub_item_index, ulc.ULC_RECT_LABEL)
+        return self.GetSubItemRect(row_index, sub_item_index, ULC_RECT_LABEL)
 
     def _format_all_rows(self):
         """
@@ -683,7 +709,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         self._build_inner_list()
         self.Freeze()
         try:
-            super().DeleteAllItems()
+            UltimateListCtrl.DeleteAllItems(self)
             if len(self.inner_list) == 0 or len(self.columns) == 0:
                 self.Refresh()
                 self.stEmptyListMsg.Show()
@@ -692,9 +718,9 @@ class ObjectListView(ulc.UltimateListCtrl):
             self.stEmptyListMsg.Hide()
 
             # Insert all the rows
-            item = ulc.UltimateListItem()
+            item = UltimateListItem()
             item.SetColumn(0)
-            for (index, model) in enumerate(self.inner_list):
+            for index, model in enumerate(self.inner_list):
                 item.Clear()
                 self._insert_update_item(item, index, model, True)
 
@@ -728,7 +754,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         for col in self.columns:
             i_col = self.columns.index(col)
 
-            item = ulc.UltimateListItem()
+            item = UltimateListItem()
             item.SetId(index)
             item.SetColumn(i_col)
             item.SetText(self.GetStringValueAt(model_object, i_col))
@@ -934,9 +960,9 @@ class ObjectListView(ulc.UltimateListCtrl):
         """
         self.SetCheckState(model_object, False)
 
-    def HideColumn(self, col_idx, shown=False):
-        self.columns[col_idx].hidden = not shown
-        self.SetColumnShown(col_idx, shown)
+    def HideColumn(self, col_idx, hide=True):
+        self.columns[col_idx].hidden = hide
+        self.SetColumnShown(col_idx, not hide)
 
     def ShowColumn(self, col_idx, shown=True):
         self.columns[col_idx].hidden = not shown
@@ -967,6 +993,21 @@ class ObjectListView(ulc.UltimateListCtrl):
         else:
             return self.check_state_column.GetCheckState(model_object)
 
+    def GetColumnDefn(self, col_idx):
+        """
+        Return the ColumnDefn of the given column.
+
+        Returns a ColumnDefn or raises an IndexError.
+        """
+        return self.columns[col_idx]
+
+    def GetColumnsDefn(self) -> List[ColumnDefn]:
+        """
+        Return the list of all ColumnDefn.
+        """
+        # TODO: return a copy of the ColumnDefn?
+        return self.columns
+
     def GetFilter(self):
         """
         Return the filter that is currently operating on this control.
@@ -985,7 +1026,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         """
         Return the index of the row that has the focus. -1 means no focus
         """
-        return self.GetNextItem(-1, ulc.ULC_NEXT_ALL, ulc.ULC_STATE_FOCUSED)
+        return self.GetNextItem(-1, ULC_NEXT_ALL, ULC_STATE_FOCUSED)
 
     def GetIndexOf(self, model_object):
         """
@@ -1133,7 +1174,7 @@ class ObjectListView(ulc.UltimateListCtrl):
         :return: Returns True if the control is currently using LC_REPORT style.
         :rtype: bool
         """
-        return bool(self.GetAGWWindowStyleFlag() & ulc.ULC_REPORT)
+        return bool(self.GetAGWWindowStyleFlag() & ULC_REPORT)
 
     def IsCellEditing(self):
         """
@@ -1193,10 +1234,10 @@ class ObjectListView(ulc.UltimateListCtrl):
         """
         Progressively yield the selected model_objects
         """
-        i = self.GetNextItem(-1, ulc.ULC_NEXT_ALL, ulc.ULC_STATE_SELECTED)
+        i = self.GetNextItem(-1, ULC_NEXT_ALL, ULC_STATE_SELECTED)
         while i != -1:
             yield self.GetObjectAt(i)
-            i = self.GetNextItem(i, ulc.ULC_NEXT_ALL, ulc.ULC_STATE_SELECTED)
+            i = self.GetNextItem(i, ULC_NEXT_ALL, ULC_STATE_SELECTED)
 
     # </editor-fold>
 
@@ -1229,19 +1270,20 @@ class ObjectListView(ulc.UltimateListCtrl):
          =============================== ========= ================================
 
         """
+
         (rowIndex, flags) = self.HitTest(pt)
 
         if rowIndex == wx.NOT_FOUND:
             return rowIndex, 0, -1
 
         # Did the point hit any item?
-        if (flags & ulc.ULC_HITTEST_ONITEM) == 0:
+        if (flags & ULC_HITTEST_ONITEM) == 0:
             return -1, 0, -1
 
         # If it did hit an item and we are not in report mode, it must be the
         # primary cell
         if not self.InReportView():
-            return rowIndex, ulc.ULC_HITTEST_ONITEM, 0
+            return rowIndex, ULC_HITTEST_ONITEM, 0
 
         # Find which subitem is hit
         right = 0
@@ -1253,9 +1295,9 @@ class ObjectListView(ulc.UltimateListCtrl):
             right += self.GetColumnWidth(i)
             if scrolled_x < right:
                 if (scrolled_x - left) < self.small_image_list.GetSize(0)[0]:
-                    flag = ulc.ULC_HITTEST_ONITEMICON
+                    flag = ULC_HITTEST_ONITEMICON
                 else:
-                    flag = ulc.ULC_HITTEST_ONITEMLABEL
+                    flag = ULC_HITTEST_ONITEMLABEL
                 return rowIndex, flag, i
 
         return rowIndex, 0, -1
@@ -1582,7 +1624,7 @@ class ObjectListView(ulc.UltimateListCtrl):
             (row, flags) = self.HitTest(evt.GetPosition())
             subitem = 0
 
-        if flags == ulc.ULC_HITTEST_ONITEMICON:
+        if flags == ULC_HITTEST_ONITEMICON:
             self._handle_left_down_on_image(row, subitem)
 
     def _handle_left_down_on_image(self, row_index, sub_item_index):
@@ -1623,9 +1665,8 @@ class ObjectListView(ulc.UltimateListCtrl):
             return
 
         # Which item did the user click?
-        (rowIndex, flags, subItemIndex) = self.HitTestSubItem(
-            evt.GetPosition())
-        if (flags & ulc.ULC_HITTEST_ONITEM) == 0 or subItemIndex == -1:
+        (rowIndex, flags, subItemIndex) = self.HitTestSubItem(evt.GetPosition())
+        if (flags & ULC_HITTEST_ONITEM) == 0 or subItemIndex == -1:
             return
 
         # A single click on column 0 doesn't start an edit
@@ -1680,7 +1721,7 @@ class ObjectListView(ulc.UltimateListCtrl):
 
         # If we are in report view, move to the next (or previous) editable subitem,
         # wrapping at the edges
-        if self.HasFlag(ulc.ULC_REPORT):
+        if self.HasFlag(ULC_REPORT):
             column_count = self.GetColumnCount()
             for ignored in range(column_count - 1):
                 if is_shift_down:
@@ -1876,14 +1917,14 @@ class ObjectListView(ulc.UltimateListCtrl):
         Selected all rows in the control
         """
         # -1 indicates 'all items'
-        self.SetItemState(-1, ulc.ULC_STATE_SELECTED, ulc.ULC_STATE_SELECTED)
+        self.SetItemState(-1, ULC_STATE_SELECTED, ULC_STATE_SELECTED)
 
     def DeselectAll(self):
         """
         De-selected all rows in the control
         """
         # -1 indicates 'all items'
-        self.SetItemState(-1, 0, ulc.ULC_STATE_SELECTED)
+        self.SetItemState(-1, 0, ULC_STATE_SELECTED)
 
     def SelectObject(self, model_object, deselect_others=True, ensure_visible=False):
         """
@@ -1897,7 +1938,7 @@ class ObjectListView(ulc.UltimateListCtrl):
             self.DeselectAll()
 
         real_index = self._map_model_index_to_list_index(i)
-        self.SetItemState(real_index, ulc.ULC_STATE_SELECTED, ulc.ULC_STATE_SELECTED)
+        self.SetItemState(real_index, ULC_STATE_SELECTED, ULC_STATE_SELECTED)
 
         if ensure_visible:
             self.EnsureVisible(real_index)

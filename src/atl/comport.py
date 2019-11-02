@@ -11,6 +11,7 @@ import time
 import serial
 
 from . import logger
+from .config import DEFAULT_TIMEOUT
 
 
 class SerialProcess(multiprocessing.Process):
@@ -54,6 +55,8 @@ class SerialProcess(multiprocessing.Process):
                     cmd = cmd_queue.recv()
                 except EOFError:
                     return
+                if not cmd:
+                    return
                 if isinstance(cmd, (list, tuple)):
                     cmd, args = cmd[0], cmd[1:]
                 if callable(cmd):
@@ -80,9 +83,6 @@ class SerialProcess(multiprocessing.Process):
         com = self.com
         try:
             text = com.readline()
-            # if not com.inWaiting():
-            #     return
-            # text = com.read(1)
         except (AttributeError, TypeError, serial.SerialException):
             # TODO: check for com error and give a message (dialog)
             return
@@ -90,8 +90,9 @@ class SerialProcess(multiprocessing.Process):
         if text:
             if com.inWaiting():
                 text += com.read(com.inWaiting())
-            self.serial_queue.put_nowait(text)
-            self.raw_queue.put_nowait(text)
+            decoded = text.decode()
+            self.serial_queue.put_nowait(decoded)
+            self.raw_queue.put_nowait(decoded)
 
     # ----- commands (executed through command pipe) -----
 
@@ -122,7 +123,6 @@ class SerialProcess(multiprocessing.Process):
             try:
                 com.open()
             except serial.SerialException:
-                # TODO: beep, info statusbar
                 import sys
                 self.log.info(f'problem opening comport: {sys.exc_info()}')
                 self.cmd_queue.send('on_comport_error')
@@ -132,15 +132,8 @@ class SerialProcess(multiprocessing.Process):
         try:
             self.log.info("######## new Serial instance")
             self.com = com = serial.Serial(
-                port='COM4',
-                baudrate=9600,
-                bytesize=serial.EIGHTBITS,
-                parity=serial.PARITY_NONE,
-                stopbits=serial.STOPBITS_ONE,
-                timeout=0.5,
-                rtscts=False,
+                timeout=DEFAULT_TIMEOUT,
                 write_timeout=None,
-                dsrdtr=False,
                 inter_byte_timeout=None,
             )
         except serial.SerialException:

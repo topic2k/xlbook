@@ -124,27 +124,26 @@ class Device(BaseDevice):
                 item[k] = ''
 
         if 'Datum' in item:
-            item['Datum'] = self.datestring_to_wx_date(item['Datum'])
-        if 'Uhrzeit' in item:
-            item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+            item['Datum'] = item['Uhrzeit'] = self.make_wx_date(item['Datum'], item['Uhrzeit'])
         return item
 
     @staticmethod
-    def datestring_to_wx_date(datestr):
-        try:
-            d, m, y = datestr.split('-')
-        except (KeyError, ValueError):
-            return wx.DateTime()
+    def make_wx_date(datestr, timestr):
+        dt = wx.DateTime().Now()
+        dt.ParseTime(timestr)
+
+        d, m, y = datestr.split('-')
+        y = int(y)
+        cy = dt.GetCurrentYear()
+        cy2 = int(str(cy)[2:4])
+        if y > cy2:
+            y += 1900
         else:
-            y = int(y)
-            cy = wx.DateTime().GetCurrentYear()
-            cy2 = int(str(cy)[2:4])
-            if y > cy2:
-                y += 1900
-            else:
-                y += 2000
-            import calendar
-            return wx.DateTime().FromDMY(day=int(d), month=MONTH_ABBR.index(m), year=y)
+            y += 2000
+        dt.SetDay(int(d))
+        dt.SetMonth(MONTH_ABBR.index(m))
+        dt.SetYear(y)
+        return dt
 
     def on_printout(self, items):
         if not self.config.device_cfg[self.long_name].get(

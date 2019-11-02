@@ -52,7 +52,6 @@ class LogCtrl(wx.TextCtrl):
         self.AppendText(txt)
         # with open(self.config.temp_logfile, 'ta') as fh:
         #     fh.write(txt)
-        self.saved = False
         if not self.dirty:
             self.dirty = True
             self.tb.EnableTool(ids.ID_SAVE_LOG_AS, True)

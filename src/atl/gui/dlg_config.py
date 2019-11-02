@@ -12,7 +12,7 @@ from serial.tools.list_ports import comports as list_ports
 from wx.lib.agw import labelbook
 from wx.lib.agw.ultimatelistctrl import ULC_AUTOSIZE_FILL
 
-
+from ..config import DEFAULT_TIMEOUT
 from .itemspicker import (
     IP_REMOVE_FROM_CHOICES,
     IP_SORT_CHOICES,
@@ -421,6 +421,7 @@ class SerialConfig(wx.Panel):
         config.serialcfg['parity'] = chr(self.pg_parity.GetValue())
         config.serialcfg['rtscts'] = self.pg_rts.GetValue()
         config.serialcfg['xonxoff'] = self.pg_xon.GetValue()
+        config.serialcfg['timeout'] = DEFAULT_TIMEOUT
 
 
 class DeviceSpecialSettingsPage(BasePage):

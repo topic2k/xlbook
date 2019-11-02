@@ -33,7 +33,7 @@ class Devices(DeviceList):
                 continue
             device_module = importlib.import_module(f'.{device}.device', 'atl.devices')
             self.append(device_module.Device(serial_queue, raw_queue, config))
-        self.current = None
+        self.current: typing.Union[BaseDevice, None] = None
 
     def __getitem__(self, item):
         if isinstance(item, str):
@@ -56,6 +56,12 @@ class Devices(DeviceList):
     def do_new_sheet_popup(self, rc):
         if rc == ID_NEW_SHEET_DEVICE:
             wx.CallAfter(self.do_new_sheet)
+
+    def get_name(self) -> typing.Union[str, None]:
+        """ Return the long name of the current device or None if no current device. """
+        if self.current:
+            return self.current.long_name
+        return None
 
     def get_names(self) -> list:
         """ Return a list with long descriptional names for the devices. """
