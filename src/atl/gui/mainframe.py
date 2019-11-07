@@ -47,57 +47,6 @@ from ..serial_process import SerialProcess
 from ..utils import get_data_dir
 
 
-APP_MAIL_BODY = (
-    "<html><body>Mit dieser eMail unterstützen Sie die Weiterentwicklung des Programmes.<br/>"
-    "<br/>"
-    "Während der Nutzung hat das Programm möglicherweise Meldungen im Ereignisspeicher "
-    "gefunden, die nicht ausgewertet werden konnten. Durch Zusendung dieser "
-    "eMail können diese in einem Programm-Update ergänzt werden.<br/>"
-    "<br/>"
-    "Im Anhang befinden sich folgende Dateien:"
-    ""
-    "<table>"
-    "    <tr>"
-    "        <td>"
-    "            Hinweise.txt"
-    "        </td>"
-    "        <td>"
-    "            Der Inhalt der Seite 'Programm-Meldungen'"
-    "        </td>"
-    "    </tr>"
-    "    <tr>"
-    "        <td>"
-    "            Ereignisspeicher.txt"
-    "        </td>"
-    "        <td>"
-    "            Der Inhalt der Seite 'Ereignisspeicher'"
-    "        </td>"
-    "    </tr>"
-    "    <tr>"
-    "        <td>"
-    "            ATLogger.cfg"
-    "        </td>"
-    "        <td>"
-    "            Die Programm-Einstellungen"
-    "        </td>"
-    "    </tr>"
-    "</table>"
-    "<br/>"
-    "Diese Daten werden nur zur Untersuchung verwendet, um das Programm für die "
-    "Erkennung der Meldungen zu ergänzen und Fehler zu beheben.<br/>"
-    "<br/>"
-    "Sollten Sie mit der Übermittlung nicht einverstanden sein, so entfernen sie "
-    "bitte die jeweilige Datei aus dem Anhang oder verwerfen diesen Mailentwurf."
-    "<br/>"
-    "<br/>"
-    "Mit freundlichen Grüßen,<br/>"
-    "die Entwickler von ATLogger<br/>"
-    "<br/>"
-    "</body>"
-    "</html>"
-)
-
-
 class SearchData(wx.FindReplaceData):
     last_searched_for = ''
     last_searched_from = (0, 0, 0)
@@ -1051,24 +1000,39 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             from ..send_mail import send_mail
 
         msg = (
-            f"{__app__} {__version__}\n"
-            f"{wx.GetOsDescription()}\n\n\n"
-            "Mit dieser eMail unterstützen Sie die Weiterentwicklung "
-            "des Programmes. Während der Nutzung hat das Programm "
-            "möglicherweise Meldungen"
-            " im Ereignisspeicher gefunden, die nicht ausgewertet werden "
-            "konnten. Durch Zusendung der Mail können diese für ein "
-            "Programm-Update ergänzt werden.\n\nIm Anhang dieser Mail "
-            "befinden sich folgende Dateien:\n"
-            "   Hinweise.txt\t\tDer Inhalt der Seite 'Programm-Meldungen'\n"
-            "   Ereignisspeicher.txt\t\tDer Inhalt der Seite 'Ereignisspeicher'\n"
-            "   ATLogger.cfg\t\tDie Programm-Einstellungen\n\n"
-            "Diese Daten werden nur zur Untersuchung verwendet, um das "
-            "Programm für die Erkennung der Meldungen zu ergänzen und Fehler zu beheben.\n\n"
-            "Sollten Sie mit der Übermittlung nicht einverstanden sein, "
-            "so entfernen sie bitte die jeweilige Datei aus dem Anhang oder "
-            "verwerfen diesen Mailentwurf."
-            "\n\nMit freundlichen Grüßen"
+            "<html><body>"
+            "Mit dieser eMail unterstützen Sie die Weiterentwicklung des Programmes.<br/>"
+            "<br/>"
+            "Während der Nutzung hat das Programm möglicherweise Meldungen im Ereignisspeicher "
+            "gefunden, die nicht ausgewertet werden konnten. Durch Zusendung dieser "
+            "eMail können diese in einem Programm-Update ergänzt werden.<br/>"
+            "<br/>"
+            "Im Anhang befinden sich folgende Dateien:"
+            ""
+            "<table>"
+            "<tr><td>Hinweise.txt</td><td>Der Inhalt der Seite 'Programm-Meldungen'</td></tr>"
+            "<tr><td>Ereignisspeicher.txt</td><td>Der Inhalt der Seite 'Ereignisspeicher'</td></tr>"
+            "<tr><td>ATLogger.cfg</td><td>Die Programm-Einstellungen</td></tr>"
+            "</table>"
+            "<br/>"
+            "Weitere Infos:"
+            "<pre>"
+            f"\tATLogger Version: {__version__}\n"
+            f"\tBetriebsystem: {wx.GetOsDescription()}"
+            "</pre>"
+            "<br/>"
+            "Die Anhänge und Daten werden nur zur Untersuchung verwendet, um das Programm für die "
+            "Erkennung der Meldungen zu ergänzen und Fehler zu beheben.<br/>"
+            "<br/>"
+            "Sollten Sie mit der Übermittlung nicht einverstanden sein, so entfernen sie "
+            "bitte die jeweilige Datei aus dem Anhang oder verwerfen diesen Mailentwurf."
+            "<br/>"
+            "<br/>"
+            "Mit freundlichen Grüßen,<br/>"
+            "die Entwickler von ATLogger<br/>"
+            "<br/>"
+            "</body>"
+            "</html>"
         )
         recp = "ErrorReporter@ATLogger.de"
         subj = "[ATLogger] Hinweismeldungen"
@@ -1085,7 +1049,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         send_mail(
             to=recp,
             subject=subj,
-            body=APP_MAIL_BODY,
+            body=msg,
             attach=[flog, finfo, self.config.config_file_path]
         )
 
