@@ -16,35 +16,91 @@ import wx.py
 import wx.py
 from wx.lib.agw import aui
 
-from .ObjectListView2 import ListCtrlPrinter
-from .loglistctrl import ObjectListViewHandler
-from ..cli import cli_args
 from .applogctrl import AppLogCtrl
-from .dialogs import AboutDialog, MessageDialog
+from .dialogs import AboutDialog
+from .dialogs import MessageDialog
 from .dlg_config import ConfigDialog
 from .logctrl import LogCtrl
-from .loglistctrl import LoglistCtrl, LoglistPanel
-from .mainbook import UINotebook, Mainbook
+from .loglistctrl import LoglistCtrl
+from .loglistctrl import LoglistPanel
+from .loglistctrl import ObjectListViewHandler
+from .mainbook import Mainbook
+from .mainbook import UINotebook
 from .menu import UIMenubar
+from .ObjectListView2 import ListCtrlPrinter
 from .quickfilter import UIQuickFilter
 from .servicefilectrl import ServiceFileCtrl
 from .statusbar import CustomStatusBar
 from .toolbar import UIToolbars
-from .. import __app__, __copyright__, __version__
+from .. import __app__
+from .. import __copyright__
+from .. import __version__
 from .. import ids
-from .. import logger
-from ..atlevents import ComportStatusEvent, NewEntryEvent
-from ..comport import SerialProcess
+from ..atlevents import ComportStatusEvent
+from ..atlevents import NewEntryEvent
+from ..cli import cli_args
 from ..config import Config
 from ..devices import Devices
 from ..images import get_logo
-from ..parser import ParserProcess
+from ..parser_process import ParserProcess
+from ..serial_process import SerialProcess
 from ..utils import get_data_dir
+
+
+APP_MAIL_BODY = (
+    "<html><body>Mit dieser eMail unterstützen Sie die Weiterentwicklung des Programmes.<br/>"
+    "<br/>"
+    "Während der Nutzung hat das Programm möglicherweise Meldungen im Ereignisspeicher "
+    "gefunden, die nicht ausgewertet werden konnten. Durch Zusendung dieser "
+    "eMail können diese in einem Programm-Update ergänzt werden.<br/>"
+    "<br/>"
+    "Im Anhang befinden sich folgende Dateien:"
+    ""
+    "<table>"
+    "    <tr>"
+    "        <td>"
+    "            Hinweise.txt"
+    "        </td>"
+    "        <td>"
+    "            Der Inhalt der Seite 'Programm-Meldungen'"
+    "        </td>"
+    "    </tr>"
+    "    <tr>"
+    "        <td>"
+    "            Ereignisspeicher.txt"
+    "        </td>"
+    "        <td>"
+    "            Der Inhalt der Seite 'Ereignisspeicher'"
+    "        </td>"
+    "    </tr>"
+    "    <tr>"
+    "        <td>"
+    "            ATLogger.cfg"
+    "        </td>"
+    "        <td>"
+    "            Die Programm-Einstellungen"
+    "        </td>"
+    "    </tr>"
+    "</table>"
+    "<br/>"
+    "Diese Daten werden nur zur Untersuchung verwendet, um das Programm für die "
+    "Erkennung der Meldungen zu ergänzen und Fehler zu beheben.<br/>"
+    "<br/>"
+    "Sollten Sie mit der Übermittlung nicht einverstanden sein, so entfernen sie "
+    "bitte die jeweilige Datei aus dem Anhang oder verwerfen diesen Mailentwurf."
+    "<br/>"
+    "<br/>"
+    "Mit freundlichen Grüßen,<br/>"
+    "die Entwickler von ATLogger<br/>"
+    "<br/>"
+    "</body>"
+    "</html>"
+)
 
 
 class SearchData(wx.FindReplaceData):
     last_searched_for = ''
-    last_searched_from = ''
+    last_searched_from = (0, 0, 0)
     searched_whole_ctrl = False
 
 
@@ -154,25 +210,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(self.update_serial_port)
         self.bindings()
 
-    def update_view_menu(self):
-        tb_ids = [
-            (ids.ID_TB_EDITXL_ALIGN, self.gui_tb_editxl_align),
-            (ids.ID_TB_DEVICE, self.gui_tb_device),
-            (ids.ID_TB_EDITXL_FONT, self.gui_tb_editxl_font),
-            (ids.ID_TB_LOGBOOK, self.gui_tb_logbook),
-            (ids.ID_TB_SEARCH, self.gui_tb_search),
-            (ids.ID_TB_SERVICE, self.gui_tb_service),
-            (ids.ID_TB_TOOLS, self.gui_tb_tools),
-            (ids.ID_QUICKFILTER, self.gui_quickfilter),
-        ]
-        if cli_args.debug or cli_args.verbose:
-            tb_ids.append([ids.ID_TB_DEBUG, self.gui_tb_debug])
-
-        mb = self.gui_menubar
-        for wxid, toolbar in tb_ids:
-            mi: wx.MenuItem = mb.FindItemById(wxid)
-            mi.Check(toolbar.IsShown())
-
     def get_config(self):
         return self.config
 
@@ -192,14 +229,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             wx.AcceleratorEntry(wx.ACCEL_SHIFT, wx.WXK_F3, ids.ID_SEARCH_PREV),
         ]
         self.SetAcceleratorTable(wx.AcceleratorTable(hotkeys))
-
     # noinspection DuplicatedCode
+
     def bindings(self):
         # self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
         # self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
         self.Bind(wx.EVT_FIND, self.on_search)
         self.Bind(wx.EVT_FIND_NEXT, self.on_search_next)
-        self.Bind(wx.EVT_FIND_CLOSE, self.on_search_dlg__close)
+        self.Bind(wx.EVT_FIND_CLOSE, self.on_search_dlg_close)
         self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.on_idle)
@@ -212,51 +249,58 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
         self.Bind(wx.EVT_MENU, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_TB_DEVICE, id2=ids.ID_TB_TOOLS)
-        self.Bind(wx.EVT_TEXT_ENTER, self.on_direct_search, id=ids.ID_SEARCH_STRING)
-        self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
+        self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
+        self.Bind(wx.EVT_MENU, self.on_changelog, id=ids.ID_HISTORY)
+        self.Bind(wx.EVT_MENU, self.on_email_app_msg, id=ids.ID_EMAIL_APP_MSG)
+        self.Bind(wx.EVT_TEXT_ENTER, self.on_search_from_txtctrl, id=ids.ID_SEARCH_STRING)
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_accu_calc, id=ids.ID_ACCUCALC)
         self.Bind(wx.EVT_TOOL, self.on_logging_switch, id=ids.ID_LOGGING_ON_OFF)
         self.Bind(wx.EVT_TOOL, self.on_search_dlg, id=ids.ID_SEARCH_DLG)
         self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
         self.Bind(aui.EVT_AUI_PANE_CLOSED, self.on_toggle_pane)   # , id=ids.ID_QUICKFILTER)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_EDITXL_ALIGN)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_DEBUG)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_DEVICE)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_EDITXL_FONT)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_LOGBOOK)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_SEARCH)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_SERVICE)
-        self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_TOOLS)
+        # wx.wxEVT_MENU is the same as wx.wxEVT_TOOL
+        # self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_EDITXL_ALIGN)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_DEBUG)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_DEVICE)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_EDITXL_FONT)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_LOGBOOK)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_SEARCH)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_SERVICE)
+        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_TOOLS)
 
-    def on_idle(self, event):
-        """ will be called on idle """
-        self.check_cmd_pipe(self.serial_proc_cmd)
-        self.check_cmd_pipe(self.parser_proc_cmd)
-        self.check_event_queue()
-        self.check_raw_queue()
-        event.Skip()
-        # event.RequestMore()  # TODO: needed for pipe cmds?
+    # ---------------------------------------------------------------------------------------------------------------
+    # <editor-fold desc="event handlers" >
 
-    @logger.log_it
-    def on_test(self, event):
-        dlg = MessageDialog(
-            parent=self,
-            message="this is a short message for testing",
-            caption="the caption",
-            wxid=ids.DLG_TEST
-        )
+    @staticmethod
+    def on_about(_):
+        dlg = AboutDialog(None)
         dlg.ShowModal()
 
-    # def on_device_menu(self, event):
-    #     event.Skip()
-    #     wx.CallAfter(self.on_new_sheet_popup, event.GetId())
+    def on_accu_calc(self, _):
+        from .dlg_accu_calc import AkkuRechner
+        if self.gui_akku_dlg:
+            self.gui_akku_dlg.Show()
+            wx.CallAfter(self.gui_akku_dlg.SetFocus)
+            return
 
-    def save_eventfilter(self):
-        if self.devices.current:
-            self.config.event_filter[self.devices.get_name()] = self.gui_event_filter.GetChecked()
+        def on_close(_):
+            self.gui_akku_dlg.Unbind(wx.EVT_CLOSE)
+            self.gui_akku_dlg.Destroy()
+            self.gui_akku_dlg = None
+
+        self.gui_akku_dlg = AkkuRechner(None)
+        self.gui_akku_dlg.Bind(wx.EVT_CLOSE, on_close)
+        self.gui_akku_dlg.Show()
+
+    def on_app_message(self, msg):
+        self.gui_applog.append_text(msg + '\n')
+
+    def on_changelog(self, event):
+        event.Skip()
 
     def on_close(self, event):
         if self.gui_logbook.on_close() == wx.ID_CANCEL:
@@ -297,16 +341,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         event.Skip()
         wx.CallAfter(self.Destroy)
 
-    def save_and_unregister(self):
-        self.persist_mgr.SaveAndUnregister(self.gui_loglist)
-        self.persist_mgr.SaveAndUnregister(self.gui_mainbook)
-        self.persist_mgr.SaveAndUnregister(self)
-
-    def register_and_restore(self):
-        self.persist_mgr.RegisterAndRestore(self)
-        self.persist_mgr.RegisterAndRestore(self.gui_mainbook)
-        self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
-
     def on_config(self, event):
         self.save_eventfilter()
         config_dlg = ConfigDialog(self, self.config, self.devices)
@@ -319,27 +353,56 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             wx.CallAfter(self.update_gui_event_filter)
         config_dlg.Destroy()
 
+    # def on_device_menu(self, event):
+    #     event.Skip()
+    #     wx.CallAfter(self.on_new_sheet_popup, event.GetId())
+
     def on_device_selected(self, event):
-        self.set_device(event.GetString())
+        wx.CallAfter(self.set_device, event.GetString())
+        event.Skip()
 
-    def on_toggle_pane(self, event):
-        if event.GetId() == aui.wxEVT_AUI_PANE_CLOSED:
-            pane: aui.AuiPaneInfo = event.GetPane()
-            self.gui_menubar.Check(pane.window.GetId(), pane.IsShown())
-        else:
-            status = event.IsChecked()
-            widget = self.FindWindowById(event.GetId())
-            self.aui_mgr.ShowPane(widget, status)
+    def on_drop_files(self, filenames):
+        for fname in filenames:
+            wx.CallAfter(self.devices.open_logfile, fname)
 
-    @staticmethod
-    def on_about(_):
-        dlg = AboutDialog(None)
-        dlg.ShowModal()
+    def on_email_app_msg(self, event):
+        event.Skip()
+        wx.CallAfter(self.send_support_email)
+
+    def on_idle(self, event):
+        """ will be called on idle """
+        self.check_cmd_pipe(self.serial_proc_cmd)
+        self.check_cmd_pipe(self.parser_proc_cmd)
+        self.check_event_queue()
+        self.check_raw_queue()
+        event.Skip()
+        # event.RequestMore()  # TODO: needed for pipe cmds?
+
+    def on_logging_switch(self, event):
+        wx.CallAfter(
+            self.serial_proc_cmd.send, ('set_status', event.IsChecked())
+        )
+
+    def on_open_logfile(self, event):
+        event.Skip()
+        wx.CallAfter(self.open_logfile)
 
     # def on_pdf(self, event):
     #     self.config.create_pdf = event.IsChecked()
     #     self.start_stop_pdf()
-    #
+
+    def on_page_setup(self, _):
+        printer = self.get_loglist_printer()
+        printer.PageSetup()
+
+    def on_print(self, _):
+        printer = self.get_loglist_printer()
+        printer.Print()
+
+    def on_print_preview(self, _):
+        printer = self.get_loglist_printer()
+        printer.PrintPreview()
+
     def on_pycrust(self, _):
         """
         Startet eine Python-Shell (PyCrust)
@@ -347,55 +410,35 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         pycrust = wx.py.crust.CrustFrame(self)
         pycrust.Show()
 
-    def on_open_logfile(self, _):
-        dlg = wx.FileDialog(
-            parent=None,
-            message='Ereignisspeicher laden',
-            wildcard=self.devices.get_wildcard(),
-            defaultDir=self.config.last_path,
-            style=wx.FD_FILE_MUST_EXIST | wx.FD_OPEN
-        )
-        rc = dlg.ShowModal()
-        fname = dlg.GetPath()  # fname with path
-        self.config.last_path = dlg.GetDirectory()
-        dlg.Destroy()
-        if rc != wx.ID_OK:
-            return
-        wx.CallAfter(self.devices.open_logfile, fname)
+    def on_search(self, event):
+        event.Skip()
+        wx.CallAfter(self.find_txt)
 
-    def on_drop_files(self, filenames):
-        for fname in filenames:
-            wx.CallAfter(self.devices.open_logfile, fname)
+    def on_search_dlg(self, _=None):
+        dlg = self.FindWindowByName('SearchDialog')
+        if not dlg:
+            dlg = wx.FindReplaceDialog(self, self.search_data, "Suchen", wx.FR_NOWHOLEWORD)
+            dlg.SetName('SearchDialog')
+            self.persist_mgr.Register(dlg)
+        self.persist_mgr.Restore(dlg)
+        dlg.Show()
+        wx.CallAfter(dlg.SetFocus)
 
-    def on_accu_calc(self, _):
-        from .dlg_accu_calc import AkkuRechner
-        if self.gui_akku_dlg:
-            self.gui_akku_dlg.Show()
-            wx.CallAfter(self.gui_akku_dlg.SetFocus)
-            return
+    def on_search_dlg_close(self, event):
+        dlg = event.GetEventObject()
+        self.persist_mgr.Save(dlg)
+        dlg.Show(False)
+        event.Skip()
+        wx.CallAfter(self.SetFocus)
 
-        def on_close(_):
-            self.gui_akku_dlg.Unbind(wx.EVT_CLOSE)
-            self.gui_akku_dlg.Destroy()
-            self.gui_akku_dlg = None
-
-        self.gui_akku_dlg = AkkuRechner(None)
-        self.gui_akku_dlg.Bind(wx.EVT_CLOSE, on_close)
-        self.gui_akku_dlg.Show()
-
-    def on_direct_search(self, event):
+    def on_search_from_txtctrl(self, event):
         self.search_data.SetFindString(event.GetString())
-        self.find_txt()
+        event.Skip()
+        wx.CallAfter(self.find_txt)
 
-    def on_search_next(self, _):
-        if not self.search_data.GetFindString():
-            self.on_search_dlg()
-            return
-        flags = self.search_data.GetFlags()
-        if not flags & wx.FR_DOWN:
-            flags = flags | wx.FR_DOWN
-            self.search_data.SetFlags(flags)
-        self.find_txt()
+    def on_search_next(self, event):
+        event.Skip()
+        wx.CallAfter(self.do_search_next)
 
     def on_search_prev(self, _):
         if not self.search_data.GetFindString():
@@ -406,6 +449,97 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             flags = flags ^ wx.FR_DOWN
             self.search_data.SetFlags(flags)
         wx.CallAfter(self.find_txt)
+
+    def on_test(self, event):
+        dlg = MessageDialog(
+            parent=self,
+            message="this is a short message for testing",
+            caption="the caption",
+            wxid=ids.DLG_TEST
+        )
+        dlg.ShowModal()
+
+    def on_toggle_pane(self, event):
+        if event.GetId() == aui.wxEVT_AUI_PANE_CLOSED:
+            pane: aui.AuiPaneInfo = event.GetPane()
+            self.gui_menubar.Check(pane.window.GetId(), pane.IsShown())
+        else:
+            status = event.IsChecked()
+            widget = self.FindWindowById(event.GetId())
+            self.aui_mgr.ShowPane(widget, status)
+
+    # </editor-fold>
+    # ---------------------------------------------------------------------------------------------------------------
+
+    # ---------------------------------------------------------------------------------------------------------------
+    # <editor-fold desc="UI related methods" >
+
+    def update_view_menu(self):
+        tb_ids = [
+            (ids.ID_TB_EDITXL_ALIGN, self.gui_tb_editxl_align),
+            (ids.ID_TB_DEVICE, self.gui_tb_device),
+            (ids.ID_TB_EDITXL_FONT, self.gui_tb_editxl_font),
+            (ids.ID_TB_LOGBOOK, self.gui_tb_logbook),
+            (ids.ID_TB_SEARCH, self.gui_tb_search),
+            (ids.ID_TB_SERVICE, self.gui_tb_service),
+            (ids.ID_TB_TOOLS, self.gui_tb_tools),
+            (ids.ID_QUICKFILTER, self.gui_quickfilter),
+        ]
+        if cli_args.debug or cli_args.verbose:
+            tb_ids.append([ids.ID_TB_DEBUG, self.gui_tb_debug])
+
+        mb = self.gui_menubar
+        for wxid, toolbar in tb_ids:
+            mi: wx.MenuItem = mb.FindItemById(wxid)
+            mi.Check(toolbar.IsShown())
+
+    def update_device_choice_ctrl(self):
+        tb_item = self.gui_toolbar.FindToolByIndex(0)
+        w, h = self.gui_device_choice_ctrl.GetBestSize()
+        w += 10
+        tb_item.SetMinSize((w, h))
+        self.gui_toolbar.Realize()
+        self.aui_mgr.DoFrameLayout()
+        self.aui_mgr.Update()
+        self.aui_mgr.Update()  # TODO: check why a second Update() is needed
+
+    def update_gui_event_filter(self):
+        self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
+        self.gui_event_filter.SetChecked(self.config.event_filter[self.devices.get_name()])
+        self.gui_filter.update_filters()
+
+    def update_serial_port(self):
+        self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
+
+    def save_eventfilter(self):
+        if self.devices.current:
+            self.config.event_filter[self.devices.get_name()] = self.gui_event_filter.GetChecked()
+
+    def register_and_restore(self):
+        self.persist_mgr.RegisterAndRestore(self)
+        self.persist_mgr.RegisterAndRestore(self.gui_mainbook)
+        self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
+
+    def save_and_unregister(self):
+        self.persist_mgr.SaveAndUnregister(self.gui_loglist)
+        self.persist_mgr.SaveAndUnregister(self.gui_mainbook)
+        self.persist_mgr.SaveAndUnregister(self)
+
+    # </editor-fold>
+    # ---------------------------------------------------------------------------------------------------------------
+
+    # ---------------------------------------------------------------------------------------------------------------
+    # <editor-fold desc="search related methods" >
+
+    def do_search_next(self):
+        if not self.search_data.GetFindString():
+            self.on_search_dlg()
+            return
+        flags = self.search_data.GetFlags()
+        if not flags & wx.FR_DOWN:
+            flags = flags | wx.FR_DOWN
+            self.search_data.SetFlags(flags)
+        self.find_txt()
 
     def find_txt(self):
         if not self.search_data.GetFindString():
@@ -552,7 +686,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             self.search_data.last_searched_for = searchfor
             loglist.DeselectAll()
             loglist.EnsureCellVisible(row, col)
-            loglist.Select(row)
+
+            def select(l, r):
+                l.Select(r)
+                l.Refresh()
+            wx.CallAfter(select, loglist, row)
         else:
             # nicht gefunden
             if flags & wx.FR_DOWN:  # vorwärts suchen
@@ -625,35 +763,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             return True
         return False
 
-    def on_search_dlg(self, _=None):
-        dlg = self.FindWindowByName('SearchDialog')
-        if not dlg:
-            dlg = wx.FindReplaceDialog(self, self.search_data, "Suchen", wx.FR_NOWHOLEWORD)
-            dlg.SetName('SearchDialog')
-            self.persist_mgr.Register(dlg)
-        self.persist_mgr.Restore(dlg)
-        dlg.Show()
-        wx.CallAfter(dlg.SetFocus)
+    # </editor-fold>
+    # ---------------------------------------------------------------------------------------------------------------
 
-    def on_search(self, _=None):
-        self.find_txt()
-
-    def on_search_dlg__close(self, event):
-        dlg = event.GetEventObject()
-        self.persist_mgr.Save(dlg)
-        dlg.Show(False)
-        event.Skip()
-        wx.CallAfter(self.SetFocus)
-
-    def update_device_choice_ctrl(self):
-        tb_item = self.gui_toolbar.FindToolByIndex(0)
-        w, h = self.gui_device_choice_ctrl.GetBestSize()
-        w += 10
-        tb_item.SetMinSize((w, h))
-        self.gui_toolbar.Realize()
-        self.aui_mgr.DoFrameLayout()
-        self.aui_mgr.Update()
-        self.aui_mgr.Update()  # TODO: check why a second Update() is needed
+    # ---------------------------------------------------------------------------------------------------------------
+    # <editor-fold desc="device and parsing related methods" >
 
     def check_for_temp_log(self):
         pass
@@ -662,6 +776,25 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         #   if yes:
         #       change device type
         #       self.device.open_log(self.config.temp_logfile)
+
+    def check_cmd_pipe(self, cmd_pipe):
+        if cmd_pipe.poll():
+            func = None
+            args = []
+            cmd = cmd_pipe.recv()
+            if isinstance(cmd, (list, tuple)):
+                cmd, args = cmd[0], cmd[1:]
+            if callable(cmd):
+                if type(cmd) == type:
+                    # cmd is a class
+                    pass
+                else:
+                    # cmd is a function
+                    func = cmd
+            else:
+                func = getattr(self, cmd)
+            if func:
+                wx.CallAfter(func, *args)
 
     def check_event_queue(self):
         try:
@@ -674,6 +807,22 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             wx.CallAfter(self.process_new_items, obj)
         else:
             wx.CallAfter(self.process_single_new_item, obj)
+
+    def check_raw_queue(self):
+        try:
+            rcv = self.raw_queue.get_nowait()
+        except queue.Empty:
+            return
+        if not rcv:
+            return
+        if type(rcv) is not list:
+            rcv = [rcv]
+        for item in rcv:
+            # decoded = self.devices.decode_text(item)
+            # # if self.config.create_pdf or cli_args.create_pdf:
+            # #     self.pdfsaver.append_text(decoded)
+            # self.gui_logbook.append_text(decoded)
+            wx.CallAfter(self.gui_logbook.append_text, item)
 
     def process_single_new_item(self, item):
         item = self.devices.prepare_for_loglist(item)
@@ -695,102 +844,25 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         evt.SetEventObject(self)
         wx.QueueEvent(self.gui_loglist, evt)
 
-    def check_raw_queue(self):
-        try:
-            rcv = self.raw_queue.get_nowait()
-        except queue.Empty:
+    def open_logfile(self):
+        dlg = wx.FileDialog(
+            parent=None,
+            message='Ereignisspeicher laden',
+            wildcard=self.devices.get_wildcard(),
+            defaultDir=self.config.last_path,
+            style=wx.FD_FILE_MUST_EXIST | wx.FD_OPEN
+        )
+        rc = dlg.ShowModal()
+        fname = dlg.GetPath()  # fname with path
+        self.config.last_path = dlg.GetDirectory()
+        dlg.Destroy()
+        if rc != wx.ID_OK:
             return
-        if not rcv:
-            return
-        if type(rcv) is not list:
-            rcv = [rcv]
-        for item in rcv:
-            # decoded = self.devices.decode_text(item)
-            # # if self.config.create_pdf or cli_args.create_pdf:
-            # #     self.pdfsaver.append_text(decoded)
-            # self.gui_logbook.append_text(decoded)
-            wx.CallAfter(self.gui_logbook.append_text, item)
-
-    @staticmethod
-    def error():
-        logger.warning("Something is wrong")
-
-    def check_cmd_pipe(self, cmd_pipe):
-        if cmd_pipe.poll():
-            func = None
-            args = []
-            cmd = cmd_pipe.recv()
-            if isinstance(cmd, (list, tuple)):
-                cmd, args = cmd[0], cmd[1:]
-            if callable(cmd):
-                if type(cmd) == type:
-                    # cmd is a class
-                    pass
-                else:
-                    # cmd is a function
-                    func = cmd
-            else:
-                func = getattr(self, cmd)
-            if func:
-                wx.CallAfter(func, *args)
+        wx.CallAfter(self.devices.open_logfile, fname)
 
     def do_device_cmd(self, cmd, *args):
         print("DEVICE COMMAND:", cmd, args)
-        self.devices.do_cmd(cmd, *args)
-
-    def on_app_message(self, msg):
-        self.gui_applog.append_text(msg + '\n')
-
-    def on_logging_switch(self, event):
-        wx.CallAfter(
-            self.serial_proc_cmd.send, ('set_status', event.IsChecked())
-        )
-
-    def on_comport_status(self, status):
-        wx.QueueEvent(self.gui_tb_device, ComportStatusEvent(status=status, id=0))
-
-    def on_comport_error(self, ):
-        wx.Bell()
-        dlg = wx.MessageDialog(
-            parent=self,
-            message=
-            f'Schnittstellenfehler ({self.config.serialcfg["port"]})!\n'
-            f'Bitte Einstellungen überprüfen.',
-            caption='Fehler',
-            style=wx.OK | wx.ICON_EXCLAMATION
-        )
-        dlg.ShowModal()
-
-    # def init_timer(self):
-    #     """ Start timer for PDF save. """
-    #     # call the timer method on each timer event...
-    #     self.Bind(wx.EVT_TIMER, self.on_timer, id=ids.ID_SAVE_TIMER)
-    #     # and on start of the app.
-    #     if self.config.create_pdf or cli_args.create_pdf:
-    #         self.on_timer(self.dailyTimer)
-
-    # def on_timer(self, event=None):
-    #     """
-    #     Will be called from timer event and on first start.
-    #     On each call, calculate the time till 00:00 and start
-    #     a timer with that value as intervall.
-    #     """
-    #     # if not event:  # and event.GetId() == ids.ID_SAVE_TIMER:
-    #     #     return
-    #     if isinstance(event, wx.TimerEvent):
-    #         from pubsub import pub
-    #         pub.sendMessage('DailyTimer')
-    #     if hasattr(sys, 'frozen'):
-    #         # Täglich um 00:00 Uhr
-    #         span = (
-    #             wx.DateTime().Today()
-    #             + wx.DateSpan(days=1)
-    #             - wx.DateTime().Now()
-    #         )
-    #     else:
-    #         # zum Testen. Z.B. alle 10 Sekunden
-    #         span = wx.TimeSpan().Minutes(60)
-    #     self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
+        wx.CallAfter(self.devices.do_cmd, cmd, *args)
 
     def set_device(self, device):
         self.serial_proc_cmd.send(('set_status', False))
@@ -833,26 +905,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(self.gui_tb_device.Refresh)
         wx.CallAfter(self.gui_tb_tools.Refresh)
 
-    def update_gui_event_filter(self):
-        self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
-        self.gui_event_filter.SetChecked(self.config.event_filter[self.devices.get_name()])
-        self.gui_filter.update_filters()
+    # </editor-fold>
+    # ---------------------------------------------------------------------------------------------------------------
 
-    def update_serial_port(self):
-        self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
-
-    def on_print(self, _):
-        printer = self.get_loglist_printer()
-        rc = printer.Print()
-        print("RC", rc)
-
-    def on_print_preview(self, _):
-        printer = self.get_loglist_printer()
-        printer.PrintPreview()
-
-    def on_page_setup(self, _):
-        printer = self.get_loglist_printer()
-        printer.PageSetup()
+    # ---------------------------------------------------------------------------------------------------------------
+    # <editor-fold desc="printing related methods" >
 
     def set_print_page_header(self):
         if not self.gui_loglist.model_objects:
@@ -907,6 +964,63 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         return self._loglist_printer
 
+    # </editor-fold>
+    # ---------------------------------------------------------------------------------------------------------------
+
+    # ---------------------------------------------------------------------------------------------------------------
+    # <editor-fold desc="Commands called from SerialProcess" >
+
+    def on_comport_error(self, ):
+        wx.Bell()
+        dlg = wx.MessageDialog(
+            parent=self,
+            message=
+            f'Schnittstellenfehler ({self.config.serialcfg["port"]})!\n'
+            f'Bitte Einstellungen überprüfen.',
+            caption='Fehler',
+            style=wx.OK | wx.ICON_EXCLAMATION
+        )
+        dlg.ShowModal()
+
+    def on_comport_status(self, status):
+        wx.QueueEvent(self.gui_tb_device, ComportStatusEvent(status=status, id=0))
+
+    # </editor-fold>
+    # ---------------------------------------------------------------------------------------------------------------
+
+    # ---------------------------------------------------------------------------------------------------------------
+    # <editor-fold desc="PDF related methods" >
+
+    # def init_timer(self):
+    #     """ Start timer for PDF save. """
+    #     # call the timer method on each timer event...
+    #     self.Bind(wx.EVT_TIMER, self.on_timer, id=ids.ID_SAVE_TIMER)
+    #     # and on start of the app.
+    #     if self.config.create_pdf or cli_args.create_pdf:
+    #         self.on_timer(self.dailyTimer)
+
+    # def on_timer(self, event=None):
+    #     """
+    #     Will be called from timer event and on first start.
+    #     On each call, calculate the time till 00:00 and start
+    #     a timer with that value as intervall.
+    #     """
+    #     # if not event:  # and event.GetId() == ids.ID_SAVE_TIMER:
+    #     #     return
+    #     if isinstance(event, wx.TimerEvent):
+    #         from pubsub import pub
+    #         pub.sendMessage('DailyTimer')
+    #     if hasattr(sys, 'frozen'):
+    #         # Täglich um 00:00 Uhr
+    #         span = (
+    #             wx.DateTime().Today()
+    #             + wx.DateSpan(days=1)
+    #             - wx.DateTime().Now()
+    #         )
+    #     else:
+    #         # zum Testen. Z.B. alle 10 Sekunden
+    #         span = wx.TimeSpan().Minutes(60)
+    #     self.dailyTimer.Start(span.GetMilliseconds(), wx.TIMER_ONE_SHOT)
 
     # def start_stop_pdf(self):
     #     self.pdfsaver.start_stop(self.config.create_pdf or cli_args.create_pdf)
@@ -926,20 +1040,55 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     #     )
     #     self.tb_tools.Refresh()
 
+    # </editor-fold>
+    # ---------------------------------------------------------------------------------------------------------------
 
-# class ActivityIndicator(wx.ActivityIndicator):
-#
-#     def __init__(self, parent):
-#         super().__init__(parent)
-#         self.parent = parent
-#         self.SetPosition(self.get_position())
-#
-#     def Start(self):
-#         self.SetPosition(self.get_position())
-#         super().Start()
-#
-#     def get_position(self):
-#         me_x, me_y = self.GetSize()
-#         dad_x, dad_y = self.parent.GetSize()
-#         return int((dad_x - me_x) / 2), int((dad_y - me_y) / 2)
+    def send_support_email(self):
+        import sys
+        if sys.platform[:3] == 'win':
+            from ..simplemapi import send_mail
+        else:
+            from ..send_mail import send_mail
 
+        msg = (
+            f"{__app__} {__version__}\n"
+            f"{wx.GetOsDescription()}\n\n\n"
+            "Mit dieser eMail unterstützen Sie die Weiterentwicklung "
+            "des Programmes. Während der Nutzung hat das Programm "
+            "möglicherweise Meldungen"
+            " im Ereignisspeicher gefunden, die nicht ausgewertet werden "
+            "konnten. Durch Zusendung der Mail können diese für ein "
+            "Programm-Update ergänzt werden.\n\nIm Anhang dieser Mail "
+            "befinden sich folgende Dateien:\n"
+            "   Hinweise.txt\t\tDer Inhalt der Seite 'Programm-Meldungen'\n"
+            "   Ereignisspeicher.txt\t\tDer Inhalt der Seite 'Ereignisspeicher'\n"
+            "   ATLogger.cfg\t\tDie Programm-Einstellungen\n\n"
+            "Diese Daten werden nur zur Untersuchung verwendet, um das "
+            "Programm für die Erkennung der Meldungen zu ergänzen und Fehler zu beheben.\n\n"
+            "Sollten Sie mit der Übermittlung nicht einverstanden sein, "
+            "so entfernen sie bitte die jeweilige Datei aus dem Anhang oder "
+            "verwerfen diesen Mailentwurf."
+            "\n\nMit freundlichen Grüßen"
+        )
+        recp = "ErrorReporter@ATLogger.de"
+        subj = "[ATLogger] Hinweismeldungen"
+
+        tmp = wx.StandardPaths.Get().GetTempDir()
+        finfo = os.path.join(tmp, 'Programm-Meldungen.txt')
+        flog = os.path.join(tmp, 'Ereignisspeicher.txt')
+        applog = self.gui_applog.GetValue()
+        log = self.gui_logbook.GetValue()
+        with open(finfo, 'wb') as fh:
+            fh.write(bytes(applog, 'utf8'))
+        with open(flog, 'wb') as fh:
+            fh.write(bytes(log, 'utf8'))
+        send_mail(
+            to=recp,
+            subject=subj,
+            body=APP_MAIL_BODY,
+            attach=[flog, finfo, self.config.config_file_path]
+        )
+
+    # @staticmethod
+    # def error():
+    #     logger.warning("Something is wrong")

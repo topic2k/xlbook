@@ -311,13 +311,13 @@ def create_menu_help():
         helpString='Anleitung für das Programm.'
     )
     mnu.Append(
-        id=ids.ID_EMAIL,
-        item='Inhalt von Hinweise an Entwickler senden',
-        helpString='Inhalt von Hinweise an Entwickler senden'
+        id=ids.ID_EMAIL_APP_MSG,
+        item='Programm-Meldungen an Entwickler senden...',
+        helpString='Den Inhalt der Seite Programm-Meldungen an den Entwickler senden.'
     )
     mnu.Append(
         id=ids.ID_HISTORY,
-        item='&Änderungsgeschichte',
+        item='&Änderungen...',
         helpString='Die Geschichte des Programmes.'
     )
     if hasattr(sys, 'frozen'):

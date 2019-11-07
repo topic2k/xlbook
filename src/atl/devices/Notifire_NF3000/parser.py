@@ -53,7 +53,6 @@ class Parser(ParserBase):
         eventstring = self.remove_control_chars(eventstring).strip()
         if not eventstring:
             return
-        print("parse_line pid:", os.getpid(), "\t parent pid:",os.getppid())
         self.parse(eventstring)
 
     @logger.log_it

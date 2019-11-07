@@ -362,7 +362,7 @@ class UIToolbars:
         )
         tb.AddSeparator()
         tb.AddSimpleTool(
-            tool_id=ids.ID_EMAIL,
+            tool_id=ids.ID_EMAIL_APP_MSG,
             label='Hinweise versenden',
             bitmap=get_bitmap('email_attach.png'),
             short_help_string='Inhalt der Hinweise-Seite an Entwickler senden'

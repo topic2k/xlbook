@@ -140,9 +140,11 @@ class Device(BaseDevice):
             y += 1900
         else:
             y += 2000
-        dt.SetDay(int(d))
-        dt.SetMonth(MONTH_ABBR.index(m))
+
         dt.SetYear(y)
+        dt.SetMonth(MONTH_ABBR.index(m))
+        dt.SetDay(int(d))
+
         return dt
 
     def on_printout(self, items):

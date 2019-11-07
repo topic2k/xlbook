@@ -115,15 +115,8 @@ class ServiceFileCtrl(wx.Window):
         mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
 
         mb.Bind(wx.EVT_MENU, self.on_column_mapping, id=ids.ID_SERVICE_COLUMNS)
-        mb.Bind(wx.EVT_MENU, self.new_servicefile, id=ids.ID_NEW_BOOK_EMPTY)
-        mb.Bind(wx.EVT_MENU, self.new_servicefile_from_template, id=ids.ID_NEW_BOOK_TEMPLATE)
-        mb.Bind(wx.EVT_MENU, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
-        mb.Bind(wx.EVT_MENU, self.on_save_servicefile, id=ids.ID_SAVE_SERVICE)
-        mb.Bind(wx.EVT_MENU, self.on_save_servicefile_as, id=ids.ID_SAVE_SERVICE_AS)
-        mb.Bind(wx.EVT_MENU, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
-        mb.Bind(wx.EVT_MENU, self.on_fill_servicefile, id=ids.ID_FILL_SERVICE)
-        mb.Bind(wx.EVT_MENU, self.on_reviewer_report, id=ids.ID_REVIEW)
-        mb.Bind(wx.EVT_MENU, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
+        mb.Bind(wx.EVT_MENU, self.on_new_servicefile, id=ids.ID_NEW_BOOK_EMPTY)
+        mb.Bind(wx.EVT_MENU, self.on_new_servicefile_from_template, id=ids.ID_NEW_BOOK_TEMPLATE)
         aui_mgr.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown, ids.ID_NEW_SHEET)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
@@ -162,57 +155,57 @@ class ServiceFileCtrl(wx.Window):
     def on_change(self, event: wx.Event) -> None:
         event.Skip()
         if self._book.is_changed():
-            wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+            self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_align_left(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(wx.ALIGN_INVALID, None)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_align_center(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(wx.ALIGN_CENTER, None)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_align_right(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(wx.ALIGN_RIGHT, None)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_align_top(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(None, wx.ALIGN_INVALID)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_align_v_center(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(None, wx.ALIGN_CENTER)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_align_bottom(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(None, wx.ALIGN_BOTTOM)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_bold(self, _: wx.Event) -> None:
         self._book.set_selection_bold()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_italic(self, _: wx.Event) -> None:
         self._book.set_selection_italic()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_underline(self, _: wx.Event) -> None:
         self._book.set_selection_underline()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_strikethrough(self, _: wx.Event) -> None:
         self._book.set_selection_strikethrough()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_background_colour(self, event: wx.Event) -> None:
         color = event.GetEventObject().get_colour()
         self._book.set_selection_background_colour(color)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_text_colour(self, event: wx.Event) -> None:
         color = event.GetEventObject().get_colour()
         self._book.set_selection_text_colour(color)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_font(self, _: wx.Event) -> None:
         font_data = self._book.get_cell_font_data()
@@ -223,7 +216,7 @@ class ServiceFileCtrl(wx.Window):
         font = font_data.GetChosenFont()
         color = font_data.GetColour()
         self._book.set_selection_font(font, color)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_select_cell(self, event):
         event.Skip()
@@ -260,9 +253,13 @@ class ServiceFileCtrl(wx.Window):
         self._book.Freeze()
         self._book.add_sheet('Tabelle 1', 50, 20)
         self._book.Thaw()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
-    def new_servicefile(self, _=None) -> None:
+    def on_new_servicefile(self, event):
+        event.Skip()
+        wx.CallAfter(self.new_servicefile)
+
+    def new_servicefile(self) -> None:
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
         self.config.last_servicefile = ''
@@ -270,16 +267,20 @@ class ServiceFileCtrl(wx.Window):
         self._book.create()
         self._book.add_sheet('Tabelle 1', 50, 20)
         self._book.Thaw()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def new_sheet_from_template(self):
         self._book.Freeze()
         self._book.create()
         self._book.load(utils.find_path('Template.xls'))
         self._book.Thaw()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
-    def new_servicefile_from_template(self, _=None):
+    def on_new_servicefile_from_template(self, event):
+        event.Skip()
+        wx.CallAfter(self.new_servicefile_from_template)
+
+    def new_servicefile_from_template(self):
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
         self.config.last_servicefile = ''
@@ -287,12 +288,16 @@ class ServiceFileCtrl(wx.Window):
         self._book.create()
         self._book.load(utils.find_path('Template.xls'))
         self._book.Thaw()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
-    def on_save_servicefile(self, event: Union[wx.Event, None] = None):
+    def on_save_servicefile(self, event):
+        event.Skip()
+        wx.CallAfter(self.save_servicefile)
+
+    def save_servicefile(self):
         if self._book.is_loaded() and self._book.is_changed():
             if not self.config.last_servicefile:
-                self.on_save_servicefile_as()
+                self.save_servicefile_as()
             else:
                 self.do_save_servicefile()
 
@@ -310,9 +315,13 @@ class ServiceFileCtrl(wx.Window):
             dlg.ShowModal()
             dlg.Destroy()
         else:
-            wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
+            self.QueueEvent(NBPageUnchanged(page=self, id=0))
 
-    def on_save_servicefile_as(self, event=None):
+    def on_save_servicefile_as(self, event):
+        event.Skip()
+        wx.CallAfter(self.save_servicefile)
+
+    def save_servicefile_as(self):
         if not self._book.is_loaded():
             return
         dlg = wx.FileDialog(
@@ -345,13 +354,17 @@ class ServiceFileCtrl(wx.Window):
             rc = dlg.ShowModal()
             dlg.Destroy()
             if rc == wx.ID_YES:
-                self.on_save_servicefile()
-            elif rc == wx.ID_NO:
+                self.save_servicefile()
+            if rc in [wx.ID_NO, wx.ID_YES]:
                 self.close_servicefile()
             return rc
         return wx.ID_OK
 
-    def on_open_servicefile(self, _) -> None:
+    def on_open_servicefile(self, event) -> None:
+        event.Skip()
+        wx.CallAfter(self.open_servicefile)
+
+    def open_servicefile(self) -> None:
         dlg = wx.FileDialog(
             parent=self,
             message='Wartungstabelle laden',
@@ -365,9 +378,13 @@ class ServiceFileCtrl(wx.Window):
         dlg.Destroy()
         if rc != wx.ID_OK:
             return
-        self.load_servicefile(fname)
+        wx.CallAfter(self.load_servicefile, fname)
 
-    def on_close_servicefile(self, event=None) -> None:
+    def on_close_servicefile(self, event) -> None:
+        event.Skip()
+        wx.CallAfter(self.do_close_servicefile)
+
+    def do_close_servicefile(self):
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
         self.close_servicefile()
@@ -380,7 +397,7 @@ class ServiceFileCtrl(wx.Window):
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, False)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, False)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, False)
-        wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
+        self.QueueEvent(NBPageUnchanged(page=self, id=0))
         wx.CallAfter(self.gui_tb_service.Refresh)
 
     def add_sheet(self, *args, **kwargs) -> None:
@@ -416,20 +433,22 @@ class ServiceFileCtrl(wx.Window):
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, True)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
         wx.CallAfter(self.gui_tb_service.Refresh)
 
     def is_loaded(self) -> bool:
         return self._book.is_loaded()
 
     def on_new_sheet_dropdown(self, event):
-        wx.CallAfter(self.gui_tb_service.Refresh)
-        if not event.IsDropDownClicked():
-            self.new_servicefile_from_template()
-            return
-
+        # wx.CallAfter(self.gui_tb_service.Refresh)
         # wxid = event.GetToolId()
-        tb_service = event.GetEventObject()
+        if event.IsDropDownClicked():
+            self.new_sheet_dropdown(event.GetEventObject())
+        else:
+            wx.CallAfter(self.new_servicefile_from_template)
+        event.Skip()
+
+    def new_sheet_dropdown(self, tb_service):
         # tb_service.SetToolSticky(wxid, True)
         art_provider = tb_service.GetArtProvider()
 
@@ -444,7 +463,6 @@ class ServiceFileCtrl(wx.Window):
                 label='Neue leere Tabelle',
                 bitmap=bmp,
                 short_help_string='Neue leere Tabelle',
-                # kind=aui.ITEM_LABEL
                 kind=aui.ITEM_NORMAL
             ),
             tb_popup.AddSimpleTool(
@@ -452,7 +470,6 @@ class ServiceFileCtrl(wx.Window):
                 label='Neue Tabelle von Vorlage',
                 bitmap=bmp,
                 short_help_string='Neue Tabelle von Vorlage',
-                # kind=aui.ITEM_LABEL
                 kind=aui.ITEM_NORMAL
             ),
             *self.devices.get_new_sheet_popup(tb_popup)
@@ -467,7 +484,6 @@ class ServiceFileCtrl(wx.Window):
                     bitmap=bmp,
                     short_help_string='Neues leeres Blatt',
                     kind=aui.ITEM_NORMAL
-                    # kind=aui.ITEM_LABEL
                 ),
                 tb_popup.AddSimpleTool(
                     tool_id=ids.ID_NEW_SHEET_TEMPLATE,
@@ -475,7 +491,6 @@ class ServiceFileCtrl(wx.Window):
                     bitmap=bmp,
                     short_help_string='Neues Blatt von Vorlage',
                     kind=aui.ITEM_NORMAL
-                    # kind=aui.ITEM_LABEL
                 )
             ])
 
@@ -511,9 +526,9 @@ class ServiceFileCtrl(wx.Window):
         done = func(self._book)
         self._book.Thaw()
         if new and not done:
-            self.on_close_servicefile()
+            self.close_servicefile()
         # self._book.Refresh()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     @staticmethod
     def get_headers(sheet: xlbook.Sheet) -> dict:
@@ -627,8 +642,11 @@ class ServiceFileCtrl(wx.Window):
             wx.CallAfter(self.gui_tb_service.Refresh)
 
     def on_colourize_rows(self, event) -> None:
-        """ Meldergruppen farblich abwechselnd unterlegen. """
         event.Skip()
+        wx.CallAfter(self.colourize_rows)
+
+    def colourize_rows(self):
+        """ Meldergruppen abwechselnd farblich unterlegen. """
         device = self.devices
         book = self._book
         if not book.is_loaded() or self.default_sheet is None:
@@ -732,7 +750,10 @@ class ServiceFileCtrl(wx.Window):
                     self.col_idx.update({key: [idx, value]})
 
     def on_tab_popup_menu(self, event: wx.Event) -> None:
-        tabctrl = event.GetEventObject()
+        wx.CallAfter(self.tab_popup_menu, event.GetEventObject())
+        event.Skip()
+
+    def tab_popup_menu(self, tabctrl):
         tab_under_mouse = tabctrl.GetPointedToTab()
         sheet_idx = self._book.GetPageIndex(tab_under_mouse)
         lbl = self._book.GetPageText(sheet_idx)
@@ -927,7 +948,13 @@ class ServiceFileCtrl(wx.Window):
             self.unmark_default_page()
             self.find_and_set_default_sheet()
 
-    def on_fill_servicefile(self, event: wx.Event):
+    def on_fill_servicefile(self, event):
+        event.Skip()
+        wx.CallAfter(self.fill_servicefile)
+
+    def fill_servicefile(self):
+        """ geprüfte Melder in Wartungs-Tabelle eintragen """
+
         dlg = FillServiceDialog(self)
         persist_mgr = persist.PersistenceManager.Get()
         persist_mgr.RegisterAndRestore(dlg)
@@ -941,10 +968,6 @@ class ServiceFileCtrl(wx.Window):
         if not self._book.is_loaded():
             self.new_servicefile_from_template()
             wx.Yield()
-        self.fill_servicefile(dat1, dat2)
-
-    def fill_servicefile(self, dat1, dat2):
-        """ geprüfte Melder in Wartungs-Tabelle eintragen """
 
         if self.default_sheet is None:
             dlg = wx.MessageDialog(
@@ -970,9 +993,9 @@ class ServiceFileCtrl(wx.Window):
             dlg.Destroy()
             return
 
-        wx.CallAfter(self._fill_servicefile, dat1, dat2)
+        wx.CallAfter(self._do_fill_servicefile, dat1, dat2)
 
-    def _fill_servicefile(self, dat1, dat2):
+    def _do_fill_servicefile(self, dat1, dat2):
         # self.parent.gui_StatusBar.start_pulse()
         # self.parent.set_timed_status_text(u"Die Wartungs-Tabelle wird ausgefüllt...")
 
@@ -1129,6 +1152,10 @@ class ServiceFileCtrl(wx.Window):
         return extra_items
 
     def on_reviewer_report(self, event) -> None:
+        event.Skip()
+        wx.CallAfter(self.reviewer_report)
+
+    def reviewer_report(self) -> None:
         self._book.Freeze()
         if not self._book.is_loaded():
             self.config.last_servicefile = ''
@@ -1142,7 +1169,7 @@ class ServiceFileCtrl(wx.Window):
         event_filter = self.config.service_filter[str(self.devices)]
         self.create_review_report(sheet, date, items, event_filter)
         self._book.Thaw()
-        wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+        self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def create_review_report(self, sheet: Sheet, review_date: wx.DateTime, loglist: list, event_filter: list):
         check_list = dict()

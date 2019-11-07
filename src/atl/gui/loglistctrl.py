@@ -540,7 +540,7 @@ class LoglistCtrl(ObjectListView):
         self.DeleteAllItems()
         self.dirty = False
         self.update_statusbar()
-        wx.QueueEvent(self, NBPageUnchanged(page=self.parent, id=0))
+        self.QueueEvent(NBPageUnchanged(page=self.parent, id=0))
 
     def on_hide_column(self, column):
         self.HideColumn(column)
@@ -572,7 +572,7 @@ class LoglistCtrl(ObjectListView):
         # self.FindWindowByName('MainFrame').activity.Stop()
         if not self.dirty:
             self.dirty = True
-            wx.QueueEvent(self, NBPageChanged(page=self.parent, id=0))
+            self.QueueEvent(NBPageChanged(page=self.parent, id=0))
         event.Skip()
 
     def update_statusbar(self):

@@ -37,7 +37,7 @@ class AppLogCtrl(wx.TextCtrl):
         self.AppendText(txt)
         if not self.dirty:
             self.dirty = True
-            wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+            self.QueueEvent(NBPageChanged(page=self, id=0))
 
     @logger.log_it
     def on_clear(self, event=None):
@@ -45,4 +45,4 @@ class AppLogCtrl(wx.TextCtrl):
             event.Skip()
         self.Clear()
         self.dirty = False
-        wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
+        self.QueueEvent(NBPageUnchanged(page=self, id=0))

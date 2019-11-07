@@ -43,7 +43,7 @@ __all__ = [
     'ID_COLOURIZE_MG',
     'ID_CONFIG',
     'ID_DEVICE',
-    'ID_EMAIL',
+    'ID_EMAIL_APP_MSG',
     'ID_FILL_SERVICE',
     'ID_FILTER_DATE',
     'ID_FILTER_DATE_FROM',

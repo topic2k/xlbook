@@ -27,6 +27,7 @@ class AkkuRechner(wx.Dialog):
         txt_info1 = wx.StaticText(self, label="(Reihen-/Parallelschaltung beachten. Alle Angabe ohne Gewähr.)", style=wx.ALIGN_LEFT)
         txt_accu_capa = wx.StaticText(self, label="Akku-Kapazität", style=wx.ALIGN_RIGHT)
         self.capazity_ctrl = wx.ComboBox(self, value="7 Ah", choices=STD_VALUES, style=wx.TE_PROCESS_ENTER)
+        self.capazity_ctrl.SetStringSelection("7 Ah")
         txt_power = wx.StaticText(self, label="Strom", style=wx.ALIGN_RIGHT)
         self.power_ctrl = wx.TextCtrl(self, style=wx.TE_CENTRE | wx.TE_PROCESS_ENTER | wx.EXPAND, validator=CalcValidator())
         txt_mampere = wx.StaticText(self, label="mA", style=wx.ALIGN_LEFT)
@@ -86,7 +87,7 @@ class AkkuRechner(wx.Dialog):
         ampere = self.power_ctrl.GetValue()
         if not ampere:
             return
-        power = self.capazity_ctrl.GetStringSelection()
+        power = self.capazity_ctrl.GetValue()
         if not power:
             return
         capa = float(power.strip(' AaHh').replace(',', '.'))

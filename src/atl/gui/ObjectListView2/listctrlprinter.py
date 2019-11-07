@@ -105,6 +105,7 @@ from typing import TypeVar
 from typing import Union
 
 import wx
+from wx.lib.agw import persist
 
 from .objectlistview import ObjectListView
 from .wordwraprenderer import WordWrapRenderer
@@ -575,11 +576,20 @@ class ListCtrlPrintout(wx.Printout):
         if not self.preview.IsOk():
             return False
 
-        pfrm = wx.PreviewFrame(self.preview, parent, title)
+        pfrm = wx.PreviewFrame(self.preview, parent, title, name='ObjectListViewPrintPreview')
 
         pfrm.Initialize()
         pfrm.SetPosition(bounds[0:2])
         pfrm.SetSize(bounds[2:4])
+
+        persist_mgr = persist.PersistenceManager.Get()
+        persist_mgr.RegisterAndRestore(pfrm)
+
+        def on_close(evt):
+            persist_mgr.SaveAndUnregister(pfrm)
+            evt.Skip()
+
+        pfrm.Bind(wx.EVT_CLOSE, on_close, id=pfrm.GetId())
         pfrm.Show(True)
 
         return True
@@ -3063,7 +3073,6 @@ class RectUtils:
         if delta is None:
             return r
         try:
-            print(type(delta), delta)
             delta[0]  # is it indexable?
             return RectUtils.InsetRect(r, delta)
         except:

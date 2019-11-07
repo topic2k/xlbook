@@ -37,9 +37,10 @@ class LogCtrl(wx.TextCtrl):
         self.parent = parent
         self.config = wx.GetApp().get_config()
         self.SetDropTarget(DropTarget())
-        mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
-        mb.Bind(wx.EVT_MENU, self.on_clear, id=ids.ID_CLEAR_LOG)
-        mb.Bind(wx.EVT_MENU, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
+        # mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
+        # mb.Bind(wx.EVT_MENU, self.on_clear, id=ids.ID_CLEAR_LOG)
+        # mb.Bind(wx.EVT_MENU, self.on_save_log, id=ids.ID_SAVE_LOG)
+        # mb.Bind(wx.EVT_MENU, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
         # self.Bind(wx.EVT_IDLE, self.on_idle)
         self.tb = self.FindWindowById(id=ids.ID_TB_LOGBOOK)
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
@@ -54,9 +55,10 @@ class LogCtrl(wx.TextCtrl):
         #     fh.write(txt)
         if not self.dirty:
             self.dirty = True
+            self.tb.EnableTool(ids.ID_SAVE_LOG, True)
             self.tb.EnableTool(ids.ID_SAVE_LOG_AS, True)
             self.tb.Refresh()
-            wx.QueueEvent(self, NBPageChanged(page=self, id=0))
+            self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_clear(self, event=None):
         if event:
@@ -68,7 +70,7 @@ class LogCtrl(wx.TextCtrl):
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Refresh()
-        wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
+        self.QueueEvent(NBPageUnchanged(page=self, id=0))
         # os.remove(self.config.temp_logfile)
 
     def on_idle(self, event):
@@ -93,9 +95,9 @@ class LogCtrl(wx.TextCtrl):
         self.saved = True
         self.set_tooltip(fname)
         self.config.last_logfile = fname
-        self.tb.EnableTool(ids.ID_SAVE_LOG, True)
+        # self.tb.EnableTool(ids.ID_SAVE_LOG, True)
         self.tb.Refresh()
-        wx.QueueEvent(self, NBPageUnchanged(page=self, id=0))
+        self.QueueEvent(NBPageUnchanged(page=self, id=0))
         # os.remove(self.config.temp_logfile)
 
     @logger.log_it
@@ -104,11 +106,15 @@ class LogCtrl(wx.TextCtrl):
         pth = self.config.last_logfile
         if pth:
             wx.CallAfter(self.save, pth)
+        else:
+            wx.CallAfter(self.save_as)
 
     @logger.log_it
-    def on_save_log_as(self, event=None):
-        if event:
-            event.Skip()
+    def on_save_log_as(self, event):
+        event.Skip()
+        wx.CallAfter(self.save_as)
+
+    def save_as(self):
         dlg = wx.FileDialog(
             parent=None,
             message='Ereignisspeicher speichern',
@@ -143,7 +149,7 @@ class LogCtrl(wx.TextCtrl):
         )
         rc = dlg.ShowModal()
         if rc == wx.ID_YES:
-            self.on_save_log_as()
+            self.save_as()
         # if os.path.exists(self.config.temp_logfile):
         #     os.remove(self.config.temp_logfile)
         return rc
