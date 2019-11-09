@@ -157,6 +157,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(self.check_for_temp_log)
         wx.CallAfter(self.update_view_menu)
         wx.CallAfter(self.update_serial_port)
+        wx.CallAfter(self.check_for_update)
         self.bindings()
 
     def get_config(self):
@@ -201,6 +202,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
         self.Bind(wx.EVT_MENU, self.on_changelog, id=ids.ID_HISTORY)
         self.Bind(wx.EVT_MENU, self.on_email_app_msg, id=ids.ID_EMAIL_APP_MSG)
+        self.Bind(wx.EVT_MENU, self.on_update_check, id=ids.ID_APPUPDATE)
         self.Bind(wx.EVT_TEXT_ENTER, self.on_search_from_txtctrl, id=ids.ID_SEARCH_STRING)
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_accu_calc, id=ids.ID_ACCUCALC)
@@ -399,7 +401,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             self.search_data.SetFlags(flags)
         wx.CallAfter(self.find_txt)
 
-    def on_test(self, event):
+    def on_test(self, _):
         dlg = MessageDialog(
             parent=self,
             message="this is a short message for testing",
@@ -416,6 +418,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             status = event.IsChecked()
             widget = self.FindWindowById(event.GetId())
             self.aui_mgr.ShowPane(widget, status)
+
+    def on_update_check(self, _):
+        wx.CallAfter(self.check_for_update, True)
 
     # </editor-fold>
     # ---------------------------------------------------------------------------------------------------------------
@@ -995,9 +1000,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def send_support_email(self):
         import sys
         if sys.platform[:3] == 'win':
-            from ..simplemapi import send_mail
+            from ..simplemapi import send_mail, MAPIError
         else:
-            from ..send_mail import send_mail
+            from ..send_mail import send_mail, MAPIError
 
         msg = (
             "<html><body>"
@@ -1046,12 +1051,65 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             fh.write(bytes(applog, 'utf8'))
         with open(flog, 'wb') as fh:
             fh.write(bytes(log, 'utf8'))
-        send_mail(
-            to=recp,
-            subject=subj,
-            body=msg,
-            attach=[flog, finfo, self.config.config_file_path]
+        try:
+            send_mail(
+                to=recp,
+                subject=subj,
+                body=msg,
+                attach=[flog, finfo, self.config.config_file_path]
+            )
+        except MAPIError:
+            pass  # TODO: show dialog with error
+
+    def check_for_update(self, doit=False):
+        if not self.config.update_check and not doit:
+            return
+
+        from pyupdater.client import Client
+        from client_config import ClientConfig
+
+        # init PyUpdater-Client
+        client = Client(ClientConfig())
+        client.refresh()
+
+        # update check
+        app_update = client.update_check(
+            __app__, __version__, channel=self.config.update_channel.lower()
         )
+        if app_update is None:
+            print("no app_update")
+            return
+
+        # found new version
+        rc = wx.MessageBox(
+            message="Eine neue Programm-Version ist verfügbar.\nMöchten Sie jetzt aktualisieren?",
+            style=wx.YES_DEFAULT | wx.NO
+        )
+        if rc != wx.YES:
+            return
+
+        if app_update.is_downloaded():
+            # app_update.extract_overwrite()
+            # app_update.extract_restart()
+            print("New version were already downloaded")
+            return
+
+        self.dl_dlg = wx.ProgressDialog(
+            title="Programm-Update",
+            message="Nachricht",
+            style=wx.PD_AUTO_HIDE | wx.PD_ELAPSED_TIME | wx.PD_ESTIMATED_TIME | wx.PD_REMAINING_TIME | wx.PD_SMOOTH
+        )
+
+        client.add_progress_hook(self.print_status_info)
+        app_update.download(background=True)
+
+    def print_status_info(self, info):
+        total = info.get('total')
+        downloaded = info.get('downloaded')
+        status = info.get('status')
+        print(downloaded, total, status)
+        self.dl_dlg.Update(total, newmsg=status)
+
 
     # @staticmethod
     # def error():

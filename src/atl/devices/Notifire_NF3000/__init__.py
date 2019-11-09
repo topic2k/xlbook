@@ -7,7 +7,6 @@
 
 import re
 
-import wx
 from ...gui.ObjectListView2 import ColumnDefn
 
 

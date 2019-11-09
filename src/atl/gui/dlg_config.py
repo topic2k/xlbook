@@ -240,50 +240,47 @@ class ComPortPage(BasePage):
 
 class GeneralPage(BasePage):
     dialoge = dict(
-        DLG_ASK_SAVE_LOGBOOK='Ereignisspeicher sichern',
+        DLG_ASK_SAVE_LOGBOOK="Ereignisspeicher sichern",
     )
 
     def __init__(self, parent, config):
         BasePage.__init__(self, parent)
         self.config = config
-        # updateCheck = _config.ReadBool('CheckForUpdate', True)
-        # updateIntervall = _config.ReadInt('UpdateChekIntervall', 14)
 
-        self.infotext.SetValue('Ein paar allgemeine Einstellungen.')
+        self.infotext.SetValue("Ein paar allgemeine Einstellungen.")
 
-        box = wx.StaticBox(self, wx.ID_ANY, label='Ordner für PDF-Dateien')
-        box_pdf = wx.StaticBoxSizer(box, wx.VERTICAL)
+        box_pdf = wx.StaticBox(self, label="Ordner für PDF-Dateien")
         self.create_pdf = wx.CheckBox(
-            parent=box,
-            label='Ereignisspeicher automatisch als PDF sichern '
-                  '(tägliche und monatliche Sicherung)'
+            parent=box_pdf,
+            label="Ereignisspeicher automatisch als PDF sichern "
+                  "(tägliche und monatliche Sicherung)"
         )
         self.create_pdf.SetValue(config.create_pdf or cli_args.create_pdf)
-        self.pdf_dir = wx.DirPickerCtrl(parent=box, path=config.pdf_dir)
+        self.pdf_dir = wx.DirPickerCtrl(parent=box_pdf, path=config.pdf_dir)
 
-        box_pdf.Add(self.create_pdf, 0, wx.ALL, 5)
-        box_pdf.Add(self.pdf_dir, 1, wx.EXPAND)
+        box_upd = wx.StaticBox(self, label="Programm-Updates")
+        self.check_update = wx.CheckBox(
+            parent=box_upd,
+            label="Bei Programmstart auf neue Version prüfen.",
+            style=wx.CHK_2STATE,
+            name='CheckForUpdate'
+        )
+        self.check_update.SetValue(config.update_check)
+        txt = wx.StaticText(box_upd, label="Abstand der Prüfung in Tagen:")
+        self.upd_intervall = wx.SpinCtrl(
+            parent=box_upd,
+            min=1,
+            max=999,
+            initial=config.update_intervall,
+            name='UpdateIntervall',
+            style=wx.SP_ARROW_KEYS | wx.SP_WRAP
+        )
+        self.upd_channel = wx.Choice(parent=box_upd, choices=['Stable', 'Beta', 'Alpha'])
+        self.upd_channel.SetStringSelection(config.update_channel)
 
-        # box = wx.StaticBox(self, wx.ID_ANY, label='Updates')
-        # update_box = wx.StaticBoxSizer(box, wx.VERTICAL)
-        # self.check_update = wx.CheckBox(
-        #     self, wx.ID_ANY,
-        #     u'Bei Programmstart auf neue Version prüfen.',
-        #     style=wx.CHK_2STATE,
-        #     name='CheckForUpdate')
-        # self.check_update.SetValue(updateCheck)
-        # txt = wx.StaticText(self, wx.ID_ANY, u'Abstand der Prüfung in Tagen:')
-        # self.intervall = wx.SpinCtrl(
-        #     self, wx.ID_ANY, min=1, max=999,
-        #     initial=updateIntervall,
-        #     name='UpdateIntervall',
-        #     style=wx.SP_ARROW_KEYS | wx.SP_WRAP)
-        # update_box.add(self.check_update, 0, wx.ALL, 5)
-        # update_box.add(txt, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
-        # update_box.add(self.intervall, 0, wx.ALL, 5)
-        #
+        box_dlg = wx.StaticBox(self, wx.ID_ANY, label='Dialoge an-/abschalten')
         self.checklist = UltimateChecklist(
-            parent=self,
+            parent=box_dlg,
             wxid=wx.ID_ANY,
             columns=['Dialog Titel', 'anzeigen/verbergen']
         )
@@ -295,18 +292,30 @@ class GeneralPage(BasePage):
                 item_data=dlg,
             )
 
-        box = wx.StaticBox(self, wx.ID_ANY, label='Dialoge an-/abschalten')
-        dialogs_box = wx.StaticBoxSizer(box, wx.VERTICAL)
-        dialogs_box.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
+        box_pdf_szr = wx.StaticBoxSizer(box_pdf, wx.VERTICAL)
+        box_pdf_szr.Add(self.create_pdf, 0, wx.ALL, 5)
+        box_pdf_szr.Add(self.pdf_dir, 1, wx.EXPAND)
 
-        self.prefsarea.Add(box_pdf, 0, wx.ALL | wx.EXPAND, 5)
-        # self.prefsarea.Add(update_box, 0, wx.ALL, 5)
-        self.prefsarea.Add(dialogs_box, 1, wx.ALL | wx.EXPAND, 5)
+        box_upd_szr = wx.StaticBoxSizer(box_upd, wx.VERTICAL)
+        box_upd_szr.Add(self.check_update, 0, wx.ALL, 5)
+        box_upd_szr.Add(txt, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
+        box_upd_szr.Add(self.upd_intervall, 0, wx.ALL, 5)
+        box_upd_szr.Add(self.upd_channel, 0, wx.ALL, 5)
+
+        box_dlg_szr = wx.StaticBoxSizer(box_dlg, wx.VERTICAL)
+        box_dlg_szr.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
+
+        self.prefsarea.Add(box_pdf_szr, 0, wx.ALL | wx.EXPAND, 5)
+        self.prefsarea.Add(box_upd_szr, 0, wx.ALL, 5)
+        self.prefsarea.Add(box_dlg_szr, 1, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.AddStretchSpacer()
 
     def get_config(self, config):
         config.create_pdf = self.create_pdf.IsChecked()
         config.pdf_dir = self.pdf_dir.GetPath()
+        config.update_intervall = self.upd_intervall.GetValue()
+        config.update_check = self.check_update.IsChecked()
+        config.update_channel = self.upd_channel.GetStringSelection()
 
         # _config = wx.GetApp()._config
         # for idx in range(self.checklist.GetItemCount()):
@@ -315,12 +324,6 @@ class GeneralPage(BasePage):
         #     _config.SetPath(
         #         '/Dialoge/%s' % ids.dialogConfigs[dlg]['ConfigPath'])
         #     _config.WriteBool("ShowAgain", showAgain)
-
-        # _config.SetPath('/Update')
-        # _config.WriteInt("Intervall", self.intervall.GetValue())
-        # _config.WriteBool("CheckForUpdate", self.check_update.IsChecked())
-        # _config.SetPath('/')
-        # _config.Flush()
 
 
 class SerialConfig(wx.Panel):

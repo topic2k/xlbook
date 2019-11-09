@@ -11,7 +11,7 @@ and for sending e-mail using the user's preferred composer.
 #       - adopted for Python 3
 
 __version__ = '2.0'
-__all__ = ['open_cmd', 'send_mail']
+__all__ = ['open_cmd', 'send_mail', 'MAPIError']
 
 import os
 import shutil
@@ -23,6 +23,16 @@ from email.utils import encode_rfc2231
 
 _controllers = {}
 _open = None
+
+
+class MAPIError(SystemError):
+
+    def __init__(self, code):
+        super().__init__()
+        self.code = code
+
+    def __str__(self):
+        return 'Mail error %d' % (self.code,)
 
 
 class BaseController(object):

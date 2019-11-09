@@ -59,6 +59,9 @@ class Config(Section):
     version = __version__
     event_filter = defaultdict(list)
     service_filter = defaultdict(list)
+    update_check = True
+    update_intervall = 14
+    update_channel = 'Stable'
     user_filter_active = list()
     user_filter_inactive = list()
 
