@@ -37,19 +37,19 @@ class Device(BaseDevice):
     def get_device_menu():
         mnu = wx.Menu()
         mnu.Append(
-            id=ids.ID_NEW_SHEET_DEVICE,
+            id=int(ids.ID_NEW_SHEET_DEVICE),
             helpString='Wartungstabelle aus Anlagenprogrammierung erstellen',
             item='Wartungstabelle aus Anlagenprogrammierung erstellen',
             kind=wx.ITEM_NORMAL
         )
         mnu.Append(
-            id=ids.ID_MG_LIST_FROM_CONFIG,
+            id=int(ids.ID_MG_LIST_FROM_CONFIG),
             helpString='Gruppenübersicht aus Anlagenprogrammierung erstellen',
             item='Gruppenübersicht aus Anlagenprogrammierung erstellen',
             kind=wx.ITEM_NORMAL
         )
         mnu.Append(
-            id=ids.ID_STATISTIC,
+            id=int(ids.ID_STATISTIC),
             helpString='Statistik aus Anlagenprogrammierung erstellen',
             item='Statistik aus Anlagenprogrammierung erstellen',
             kind=wx.ITEM_NORMAL

@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
+import os
 from pyupdater.cli import main
 
+os.environ['PYTHONHASHSEED'] = '8'
 
 meta = dict()
 with open(r'./src/atl/__init__.py', 'rt') as fh:
@@ -9,7 +11,7 @@ with open(r'./src/atl/__init__.py', 'rt') as fh:
 
 main([
     'build',
-    # '--pyinstaller-log-info',
+    '--pyinstaller-log-info',
     '--app-version', meta['__version__'],
     'nix64.spec',
 ])
@@ -22,6 +24,6 @@ main([
 
 main([
     'upload',
-    '--keep',
+    # '--keep',
     '--service', 'SCP',
 ])

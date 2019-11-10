@@ -12,12 +12,11 @@ with open(r'./src/atl/__init__.py', 'rt') as fh:
 
 make_spec_args = [
     'make-spec',
-    # '--pyinstaller-log-info',
+    '--debug', 'noarchive',
+    '--pyinstaller-log-info',
     '--onedir',
-    '--windowed',
+    # '--windowed',
     '--name', meta['__app__'],
-    '--distpath=./.dist',
-    '--workpath=./.build',
     '--add-data=./src/atl/images/:atl/images',
 ]
 device_packages: typing.List = setuptools.find_packages('./src/atl/devices/')

@@ -9,8 +9,8 @@
 import multiprocessing
 multiprocessing.freeze_support()
 
-import sys
-sys.frozen = True
+# import sys
+# sys.frozen = True
 
 # noinspection PyUnresolvedReferences,PyPackageRequirements
 import wx.adv  # this is just to avoid a debug message (Adding duplicate image handler...)

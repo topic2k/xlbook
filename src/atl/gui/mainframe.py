@@ -1082,34 +1082,53 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         # found new version
         rc = wx.MessageBox(
-            message="Eine neue Programm-Version ist verfügbar.\nMöchten Sie jetzt aktualisieren?",
+            message=f"{__app__} Version {app_update.version} ist verfügbar.\n"
+                    f"Möchten Sie jetzt aktualisieren?",
             style=wx.YES_DEFAULT | wx.NO
         )
         if rc != wx.YES:
             return
 
-        if app_update.is_downloaded():
+        def update():
+            # TODO: check for unsaved log / servicefile
+            print("UPDATE")
             # app_update.extract_overwrite()
-            # app_update.extract_restart()
+            app_update.extract_restart()
+
+        if app_update.is_downloaded():
             print("New version were already downloaded")
+            wx.CallAfter(update)
             return
 
-        self.dl_dlg = wx.ProgressDialog(
+        dl_dlg = wx.ProgressDialog(
             title="Programm-Update",
-            message="Nachricht",
-            style=wx.PD_AUTO_HIDE | wx.PD_ELAPSED_TIME | wx.PD_ESTIMATED_TIME | wx.PD_REMAINING_TIME | wx.PD_SMOOTH
+            message="downloading...",
+            maximum=100,
+            style=wx.PD_AUTO_HIDE | wx.PD_ELAPSED_TIME | wx.PD_ESTIMATED_TIME | wx.PD_SMOOTH
         )
 
-        client.add_progress_hook(self.print_status_info)
+        def finished_dl():
+            dl_dlg.Destroy()
+            wx.CallAfter(update)
+
+        def downloading(total, downloaded):
+            dl_dlg.SetRange(total)
+            dl_dlg.Update(downloaded)
+
+        def progress(info):
+            if info['status'] == 'downloading':
+                wx.CallAfter(
+                    downloading,
+                    info.get('total', 100),
+                    info.get('downloaded', 0)
+                )
+            elif info['status'] == 'finished':
+                wx.CallAfter(finished_dl)
+            else:
+                print("dl error?")
+
+        client.add_progress_hook(progress)
         app_update.download(background=True)
-
-    def print_status_info(self, info):
-        total = info.get('total')
-        downloaded = info.get('downloaded')
-        status = info.get('status')
-        print(downloaded, total, status)
-        self.dl_dlg.Update(total, newmsg=status)
-
 
     # @staticmethod
     # def error():

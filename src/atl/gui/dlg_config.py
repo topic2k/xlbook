@@ -32,6 +32,7 @@ class ConfigDialog(wx.Dialog):
             title='Einstellungen',
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
             name='ConfigDialog',
+            size=(800, 600),
         )
         self.config = config
         self.device = devices
@@ -252,7 +253,7 @@ class GeneralPage(BasePage):
         box_pdf = wx.StaticBox(self, label="Ordner für PDF-Dateien")
         self.create_pdf = wx.CheckBox(
             parent=box_pdf,
-            label="Ereignisspeicher automatisch als PDF sichern "
+            label="Ereignisspeicher automatisch als PDF sichern \n"
                   "(tägliche und monatliche Sicherung)"
         )
         self.create_pdf.SetValue(config.create_pdf or cli_args.create_pdf)
@@ -266,7 +267,7 @@ class GeneralPage(BasePage):
             name='CheckForUpdate'
         )
         self.check_update.SetValue(config.update_check)
-        txt = wx.StaticText(box_upd, label="Abstand der Prüfung in Tagen:")
+        txt_freq = wx.StaticText(box_upd, label="Abstand der Prüfung in Tagen:")
         self.upd_intervall = wx.SpinCtrl(
             parent=box_upd,
             min=1,
@@ -275,6 +276,7 @@ class GeneralPage(BasePage):
             name='UpdateIntervall',
             style=wx.SP_ARROW_KEYS | wx.SP_WRAP
         )
+        txt_chnnl = wx.StaticText(box_upd, label="Update-Kanal:")
         self.upd_channel = wx.Choice(parent=box_upd, choices=['Stable', 'Beta', 'Alpha'])
         self.upd_channel.SetStringSelection(config.update_channel)
 
@@ -293,13 +295,16 @@ class GeneralPage(BasePage):
             )
 
         box_pdf_szr = wx.StaticBoxSizer(box_pdf, wx.VERTICAL)
+        box_pdf_szr.Add(self.pdf_dir, 1, wx.EXPAND | wx.ALL, 5)
         box_pdf_szr.Add(self.create_pdf, 0, wx.ALL, 5)
-        box_pdf_szr.Add(self.pdf_dir, 1, wx.EXPAND)
 
         box_upd_szr = wx.StaticBoxSizer(box_upd, wx.VERTICAL)
         box_upd_szr.Add(self.check_update, 0, wx.ALL, 5)
-        box_upd_szr.Add(txt, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
+        box_upd_szr.AddSpacer(5)
+        box_upd_szr.Add(txt_freq, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
         box_upd_szr.Add(self.upd_intervall, 0, wx.ALL, 5)
+        box_upd_szr.AddSpacer(5)
+        box_upd_szr.Add(txt_chnnl, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
         box_upd_szr.Add(self.upd_channel, 0, wx.ALL, 5)
 
         box_dlg_szr = wx.StaticBoxSizer(box_dlg, wx.VERTICAL)
@@ -309,6 +314,7 @@ class GeneralPage(BasePage):
         self.prefsarea.Add(box_upd_szr, 0, wx.ALL, 5)
         self.prefsarea.Add(box_dlg_szr, 1, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.AddStretchSpacer()
+        self.Fit()
 
     def get_config(self, config):
         config.create_pdf = self.create_pdf.IsChecked()
