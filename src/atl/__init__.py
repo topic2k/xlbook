@@ -9,6 +9,6 @@ __app__ = 'ATLogger'
 __author__ = 'Torsten Pieper'
 __vendor__ = 'ALARM-TEC GmbH'
 __vendor_full__ = 'ALARM-TEC Gesellschaft für Sicherheitstechnik mbH'
-__version__ = "4.0.0-beta5"
+__version__ = "4.0.0-beta7"
 __copyright_year__ = '(c) 2009-2019'
 __copyright__ = f'{__copyright_year__} {__author__} und {__vendor_full__}'

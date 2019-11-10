@@ -1066,7 +1066,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             return
 
         from pyupdater.client import Client
-        from client_config import ClientConfig
+        from ..client_config import ClientConfig
 
         # init PyUpdater-Client
         client = Client(ClientConfig())
