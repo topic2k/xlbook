@@ -1,5 +1,6 @@
 pyupdater
 PyInstaller
+PyInstaller-SCP
 # pypubsub==4.0.3
 # pywin32==224
 # sentry_sdk==0.8.0
