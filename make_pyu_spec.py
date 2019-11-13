@@ -9,17 +9,19 @@ from pyupdater.cli import main
 
 meta = dict()
 with open(r'src/atl/__init__.py', 'rt') as fh:
-    x = exec(fh.read(), meta)
+    exec(fh.read(), meta)
+
 
 make_spec_args = [
     'make-spec',
-    '--debug', 'noarchive',
-    '--pyinstaller-log-info',
+    # '--debug', 'noarchive',
+    # '--pyinstaller-log-info',
     '--onedir',
-    # '--windowed',
+    '--windowed',
     '--name', meta['__app__'],
     '--add-data', f'src/atl/images/{os.pathsep}atl/images',
 ]
+
 device_packages: typing.List = setuptools.find_packages('src/atl/devices')
 for device in device_packages:
     if device.startswith('_'):
@@ -35,4 +37,5 @@ make_spec_args.extend([
     '--icon=src/atl/images/Newsfire.ico',
     'src/ATLogger.py',
 ])
+
 main(make_spec_args)

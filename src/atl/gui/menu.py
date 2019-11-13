@@ -231,7 +231,7 @@ def create_menu_view():
     ]
     if cli_args.debug or cli_args.verbose:
         toolbars.append(
-            ['Pane_Debug', ids.ID_TB_DEBUG, 'Entwicklertools', 'Entwicklertools']
+            [ids.ID_TB_DEBUG, 'Entwicklertools', 'Entwicklertools']
         )
     for item in toolbars:
         mn_item = wx.MenuItem(

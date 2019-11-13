@@ -200,7 +200,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_TB_DEVICE, id2=ids.ID_TB_TOOLS)
         self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
-        self.Bind(wx.EVT_MENU, self.on_changelog, id=ids.ID_HISTORY)
+        self.Bind(wx.EVT_MENU, self.on_app_changelog, id=ids.ID_HISTORY)
         self.Bind(wx.EVT_MENU, self.on_email_app_msg, id=ids.ID_EMAIL_APP_MSG)
         self.Bind(wx.EVT_MENU, self.on_update_check, id=ids.ID_APPUPDATE)
         self.Bind(wx.EVT_TEXT_ENTER, self.on_search_from_txtctrl, id=ids.ID_SEARCH_STRING)
@@ -250,45 +250,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_app_message(self, msg):
         self.gui_applog.append_text(msg + '\n')
 
-    def on_changelog(self, event):
-        event.Skip()
+    def on_app_changelog(self, _):
+        wx.CallAfter(self.show_app_changelog)
 
     def on_close(self, event):
-        if self.gui_logbook.on_close() == wx.ID_CANCEL:
+        if not self.before_closing():
             return
-
-        self.serial_proc_cmd.send("stop")
-        if self.serial_proc:
-            self.serial_proc.join()
-
-        self.parser_proc_cmd.send("stop")
-        if self.parser_proc:
-            self.parser_proc.join()
-
-        self.event_queue.close()
-        self.event_queue.join_thread()
-
-        self.raw_queue.close()
-        self.raw_queue.join_thread()
-
-        self.serial_queue.close()
-        self.serial_queue.join_thread()
-
-        # if hasattr(self, 'pdfsaver'):
-        #     self.pdfsaver.stop()  # make sure every received logs are saved
-
-        self.Unbind(wx.EVT_IDLE)
-        self.DeletePendingEvents()
-
-        self.save_and_unregister()
-        self.aui_mgr.UnInit()
-
-        self.save_eventfilter()
-        self.config.user_filter_active = self.gui_user_filter.GetChecked()
-        self.config.user_filter_inactive = list(
-            set(self.gui_user_filter.GetChoices()).difference(self.config.user_filter_active)
-        )
-        self.config.save()
         event.Skip()
         wx.CallAfter(self.Destroy)
 
@@ -997,6 +964,44 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     # </editor-fold>
     # ---------------------------------------------------------------------------------------------------------------
 
+    def before_closing(self):
+        if self.gui_logbook.on_close() == wx.ID_CANCEL:
+            return False
+
+        self.serial_proc_cmd.send("stop")
+        if self.serial_proc:
+            self.serial_proc.join()
+
+        self.parser_proc_cmd.send("stop")
+        if self.parser_proc:
+            self.parser_proc.join()
+
+        self.event_queue.close()
+        self.event_queue.join_thread()
+
+        self.raw_queue.close()
+        self.raw_queue.join_thread()
+
+        self.serial_queue.close()
+        self.serial_queue.join_thread()
+
+        # if hasattr(self, 'pdfsaver'):
+        #     self.pdfsaver.stop()  # make sure every received logs are saved
+
+        self.Unbind(wx.EVT_IDLE)
+        self.DeletePendingEvents()
+
+        self.save_and_unregister()
+        self.aui_mgr.UnInit()
+
+        self.save_eventfilter()
+        self.config.user_filter_active = self.gui_user_filter.GetChecked()
+        self.config.user_filter_inactive = list(
+            set(self.gui_user_filter.GetChoices()).difference(self.config.user_filter_active)
+        )
+        self.config.save()
+        return True
+
     def send_support_email(self):
         import sys
         if sys.platform[:3] == 'win':
@@ -1077,7 +1082,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             __app__, __version__, channel=self.config.update_channel.lower()
         )
         if app_update is None:
-            print("no app_update")
+            if doit:
+                wx.MessageBox(message="Keine neue Version verfügbar.")
             return
 
         # found new version
@@ -1088,15 +1094,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         )
         if rc != wx.YES:
             return
+        if not self.before_closing():
+            return
 
         def update():
-            # TODO: check for unsaved log / servicefile
-            print("UPDATE")
-            # app_update.extract_overwrite()
+            wx.MessageBox(
+                message="Die Aktualisierung wird nach Klick auf 'OK' gestartet.\n"
+                        "Bitte einen Augenblick Geduld haben."
+            )
             app_update.extract_restart()
+            wx.CallAfter(self.Destroy)
 
         if app_update.is_downloaded():
-            print("New version were already downloaded")
             wx.CallAfter(update)
             return
 
@@ -1104,7 +1113,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             title="Programm-Update",
             message="downloading...",
             maximum=100,
-            style=wx.PD_AUTO_HIDE | wx.PD_ELAPSED_TIME | wx.PD_ESTIMATED_TIME | wx.PD_SMOOTH
+            style=wx.PD_ELAPSED_TIME | wx.PD_ESTIMATED_TIME | wx.PD_SMOOTH
         )
 
         def finished_dl():
@@ -1115,17 +1124,22 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             dl_dlg.SetRange(total)
             dl_dlg.Update(downloaded)
 
+        update_now = False
+
         def progress(info):
+            nonlocal update_now
             if info['status'] == 'downloading':
                 wx.CallAfter(
                     downloading,
                     info.get('total', 100),
                     info.get('downloaded', 0)
                 )
-            elif info['status'] == 'finished':
+            elif info['status'] == 'finished' and not update_now:
+                update_now = True
                 wx.CallAfter(finished_dl)
             else:
-                print("dl error?")
+                pass
+                # print("dl error?")
 
         client.add_progress_hook(progress)
         app_update.download(background=True)
@@ -1133,3 +1147,28 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     # @staticmethod
     # def error():
     #     logger.warning("Something is wrong")
+
+    def show_app_changelog(self):
+        import urllib3
+        import wx.lib.dialogs
+        from .. import __changelog_url__
+        try:
+            http = urllib3.PoolManager()
+            req = http.urlopen(url=__changelog_url__, method='GET', timeout=4)
+            changelog_text = req.data.decode('utf8')
+            rc = req.status
+            req.close()
+        except urllib3.exceptions.HTTPError:
+            pass
+        else:
+            if rc == 200:
+                wx.lib.dialogs.MultiMessageBox(
+                    'Was sich so über die Zeit verändert hat:', 'Programmchronik',
+                    msg2=changelog_text,
+                    parent=self,
+                    # icon=self.appicon
+                )
+                return
+        wx.MessageBox(
+            message="Die Programmchronik konnte nicht (online) abgerufen werden."
+        )

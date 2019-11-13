@@ -114,6 +114,74 @@
             "patch_name": "ATLogger-nix64-beta-7",
             "patch_hash": "ebab57a99574326ad7341a42271b9c5d6e641c3847576074fb4571a96fc80b55",
             "patch_size": 165823220
+          },
+          "win": {
+            "file_hash": "1322c70835e1b915b8c2c09f3e5127b769ff58b9226f656375ac36e8c3004e59",
+            "file_size": 30440470,
+            "filename": "ATLogger-win-4.0.0-beta7.zip",
+            "patch_name": "ATLogger-win-beta-8",
+            "patch_hash": "308b361917abe6f08fdbd5a4e27b6052dc85a775712be726a815fa68d2873faa",
+            "patch_size": 231202
+          }
+        },
+        "4.0.0.1.8": {
+          "win": {
+            "file_hash": "75ef362272ff91c6007663dbb14eb5bf12f7a41bf3a221e1f4460234e55e716c",
+            "file_size": 30440430,
+            "filename": "ATLogger-win-4.0.0-beta8.zip",
+            "patch_name": "ATLogger-win-beta-8",
+            "patch_hash": "2bbc4502bb53ff76c802fb81f026dd4e1166300c04cdefed6928790b67a63f40",
+            "patch_size": 225552
+          }
+        },
+        "4.0.0.1.9": {
+          "win": {
+            "file_hash": "9f4e73217578ac5b21022e8343a74853d4c1b0c7c491e4d81b36bea86595e6b4",
+            "file_size": 30437062,
+            "filename": "ATLogger-win-4.0.0-beta9.zip",
+            "patch_name": "ATLogger-win-beta-9",
+            "patch_hash": "c76e76986511b2ddb450429c1426e1ca75213b13e9439696747cd5701d7bc9ef",
+            "patch_size": 261461
+          }
+        },
+        "4.0.0.1.10": {
+          "win": {
+            "file_hash": "a921a5a9d4d5eb01170deb07cd9a52fb1c994fe72f24e0b7252f3e6ec4795146",
+            "file_size": 30443098,
+            "filename": "ATLogger-win-4.0.0-beta10.zip",
+            "patch_name": "ATLogger-win-beta-10",
+            "patch_hash": "ba9687d8fda3ed5af679b36b84b3b0a740198dabcbb2c0c46b2c9ddc75a1d9bd",
+            "patch_size": 241983
+          }
+        },
+        "4.0.0.1.11": {
+          "win": {
+            "file_hash": "d3b05f530d88fa3186b410a249356c791558bd95b96f9a2f9414e4f32986f464",
+            "file_size": 30298048,
+            "filename": "ATLogger-win-4.0.0-beta11.zip",
+            "patch_name": "ATLogger-win-beta-11",
+            "patch_hash": "c4b134bcc00f5189a394bb1830c0a3bc8190b810b80ff4984fb94d89d9f97224",
+            "patch_size": 6639788
+          }
+        },
+        "4.0.0.1.12": {
+          "win": {
+            "file_hash": "34b71fe4772c67d2879c19366a8432dcc126c347b83bceb913654aa28486031b",
+            "file_size": 30302484,
+            "filename": "ATLogger-win-4.0.0-beta12.zip",
+            "patch_name": "ATLogger-win-beta-12",
+            "patch_hash": "fa9fd1f4d794575b25dfa3c53beb3175994285425802682c693694aaa9a9c44b",
+            "patch_size": 617859
+          }
+        },
+        "4.0.0.1.13": {
+          "win": {
+            "file_hash": "3754dc971fb82066434eb2e84aaf7354e0855c9b4581e122e0501f8271cd84f1",
+            "file_size": 30296963,
+            "filename": "ATLogger-win-4.0.0-beta13.zip",
+            "patch_name": "ATLogger-win-beta-13",
+            "patch_hash": "f81fdcd1af60d7492de8abb0d17666498aaefab74f307e525724702d71539195",
+            "patch_size": 650713
           }
         }
       }
@@ -122,19 +190,19 @@
       "ATLogger": {
         "beta": {
           "nix64": "4.0.0.1.7",
-          "win": "4.0.0.1.5"
+          "win": "4.0.0.1.13"
         }
       }
     }
   },
   "py_repo_config": {
     "patches": {
-      "ATLogger": 7
+      "ATLogger": 13
     },
     "package": {
       "ATLogger": {
         "nix64": "4.0.0.1.7",
-        "win": "4.0.0.1.5"
+        "win": "4.0.0.1.9"
       }
     }
   }
