@@ -183,13 +183,33 @@
             "patch_hash": "f81fdcd1af60d7492de8abb0d17666498aaefab74f307e525724702d71539195",
             "patch_size": 650713
           }
+        },
+        "4.0.0.1.14": {
+          "nix64": {
+            "file_hash": "f1ec08a920676cb40da584f48b62dbd349ab55c7eeefde0ff43c0e91bc04bbec",
+            "file_size": 167246163,
+            "filename": "ATLogger-nix64-4.0.0-beta14.tar.gz",
+            "patch_name": "ATLogger-nix64-beta-14",
+            "patch_hash": "88ba06a2100295c990064c76919a8af38b9da812cc3261971b5ab41d386e430c",
+            "patch_size": 165436150
+          }
+        },
+        "4.0.0.1.15": {
+          "nix64": {
+            "file_hash": "90d59d11cdb01aa3c2ee1bf1e51ce542e54b2d9c1b1103d94998b1d0f1c360c7",
+            "file_size": 167241959,
+            "filename": "ATLogger-nix64-4.0.0-beta15.tar.gz",
+            "patch_name": "ATLogger-nix64-beta-15",
+            "patch_hash": "da2131aadf2044ff224524ddb3f215e177092441be6565e512d0c4a793820874",
+            "patch_size": 160396835
+          }
         }
       }
     },
     "latest": {
       "ATLogger": {
         "beta": {
-          "nix64": "4.0.0.1.7",
+          "nix64": "4.0.0.1.15",
           "win": "4.0.0.1.13"
         }
       }
@@ -197,7 +217,7 @@
   },
   "py_repo_config": {
     "patches": {
-      "ATLogger": 13
+      "ATLogger": 15
     },
     "package": {
       "ATLogger": {

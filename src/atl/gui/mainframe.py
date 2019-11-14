@@ -259,7 +259,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         event.Skip()
         wx.CallAfter(self.Destroy)
 
-    def on_config(self, event):
+    def on_config(self, _):
         self.save_eventfilter()
         config_dlg = ConfigDialog(self, self.config, self.devices)
         # TODO: serielle Verbindung trennen
@@ -608,9 +608,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             loglist.DeselectAll()
             loglist.EnsureCellVisible(row, col)
 
-            def select(l, r):
-                l.Select(r)
-                l.Refresh()
+            def select(loglist_ctrl, select_row):
+                loglist_ctrl.Select(select_row)
+                loglist_ctrl.Refresh()
             wx.CallAfter(select, loglist, row)
         else:
             # nicht gefunden
@@ -895,9 +895,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.Bell()
         dlg = wx.MessageDialog(
             parent=self,
-            message=
-            f'Schnittstellenfehler ({self.config.serialcfg["port"]})!\n'
-            f'Bitte Einstellungen überprüfen.',
+            message=f'Schnittstellenfehler ({self.config.serialcfg["port"]})!\n'
+                    f'Bitte Einstellungen überprüfen.',
             caption='Fehler',
             style=wx.OK | wx.ICON_EXCLAMATION
         )
@@ -1143,10 +1142,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         client.add_progress_hook(progress)
         app_update.download(background=True)
-
-    # @staticmethod
-    # def error():
-    #     logger.warning("Something is wrong")
 
     def show_app_changelog(self):
         import urllib3
