@@ -164,7 +164,7 @@ class XLCellRenderer(XLBaseRenderer):
 
         dc.SetTextForeground(attr.GetTextColour())
         dc.SetClippingRegion(rect)
-        dc.DrawText(text, x, y)
+        dc.DrawText(text, int(x), int(y))
         dc.DestroyClippingRegion()
 
     def GetBestSize(self, grid, attr, dc, row, col):

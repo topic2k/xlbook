@@ -255,9 +255,22 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.height_factor = fnt.PixelSize.height / fnt.PointSize
         self.width_factor = fnt.PixelSize.width
 
-        self.colour_map = {
-            idx: (int(item[2:4], 16), int(item[4:6], 16), int(item[6:8], 16)) for idx, item in enumerate(wb._colors)
-        }
+        self.colour_map = dict()
+        for idx, item in enumerate(wb._colors):
+            if len(item) == 8:
+                self.colour_map.update({
+                    idx: (int(item[2:4], 16), int(item[4:6], 16), int(item[6:8], 16))
+                })
+            elif item == 'System Foreground':
+                c: wx.Colour = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+                self.colour_map.update({
+                    idx: (c.red, c.green, c.blue)
+                })
+            elif item == 'system Background':
+                c: wx.Colour = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+                self.colour_map.update({
+                    idx: (c.red, c.green, c.blue)
+                })
 
         for sheet in wb:
             grid_sheet = self._read_xlsx_sheet(sheet)
@@ -269,8 +282,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         new_sheet = Sheet(parent=self)
         table = new_sheet.GetTable()
 
-        align_h = {'left': wx.ALIGN_LEFT, 'center': wx.ALIGN_CENTRE, 'right': wx.ALIGN_RIGHT}
-        align_v = {'top': wx.ALIGN_TOP, 'center': wx.ALIGN_CENTER, 'bottom': wx.ALIGN_BOTTOM}
+        align_h = {None: wx.ALIGN_INVALID, 'left': wx.ALIGN_LEFT, 'center': wx.ALIGN_CENTRE, 'right': wx.ALIGN_RIGHT}
+        align_v = {None: wx.ALIGN_INVALID, 'top': wx.ALIGN_TOP, 'center': wx.ALIGN_CENTER, 'bottom': wx.ALIGN_BOTTOM}
         line_types = {
             'dashDot': XLBOOK_LINE_STYLE_THIN_DASH_DOTTED,
             'dashDotDot': XLBOOK_LINE_STYLE_THIN_DASH_DOT_DOTTED,
@@ -287,11 +300,23 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             'thin': XLBOOK_LINE_STYLE_THIN,
         }
 
-        def pyxl_color2wx_colour(color_str):
-            r = int(color_str[2:4], 16)
-            g = int(color_str[4:6], 16)
-            b = int(color_str[6:8], 16)
-            return wx.Colour(r, g, b)
+        def pyxl_color2wx_colour(color):
+            if color.type == 'indexed':
+                return wx.Colour(*self.colour_map[color.index])
+            elif color.type == 'theme':
+                from .utils import theme_and_tint_to_rgb, get_theme_colors
+                x = theme_and_tint_to_rgb(wb_sheet.parent, color.theme, color.tint)
+                r = int(x[0:2], 16)
+                g = int(x[2:4], 16)
+                b = int(x[4:6], 16)
+                return wx.Colour(r, g, b)
+            elif color.type == 'rgb':
+                r = int(color.rgb[2:4], 16)
+                g = int(color.rgb[4:6], 16)
+                b = int(color.rgb[6:8], 16)
+                return wx.Colour(r, g, b)
+            else:
+                raise NotImplemented(f"Colour type '{color.type}' is unknown")
 
         for row_idx, wb_row in enumerate(wb_sheet.rows):
             for col_idx, cell in enumerate(wb_row):
@@ -317,7 +342,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 if cell.border:
                     if cell.border.bottom.style:
                         try:
-                            colour = pyxl_color2wx_colour(cell.border.bottom.color.rgb)
+                            colour = pyxl_color2wx_colour(cell.border.bottom.color)
                         except AttributeError:
                             colour = None
                         attr.SetBorder(
@@ -327,7 +352,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         )
                     if cell.border.top.style:
                         try:
-                            colour = pyxl_color2wx_colour(cell.border.top.color.rgb)
+                            colour = pyxl_color2wx_colour(cell.border.top.color)
                         except AttributeError:
                             colour = None
                         attr.SetBorder(
@@ -337,7 +362,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         )
                     if cell.border.left.style:
                         try:
-                            colour = pyxl_color2wx_colour(cell.border.left.color.rgb)
+                            colour = pyxl_color2wx_colour(cell.border.left.color)
                         except AttributeError:
                             colour = None
                         attr.SetBorder(
@@ -347,7 +372,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         )
                     if cell.border.right.style:
                         try:
-                            colour = pyxl_color2wx_colour(cell.border.right.color.rgb)
+                            colour = pyxl_color2wx_colour(cell.border.right.color)
                         except AttributeError:
                             colour = None
                         attr.SetBorder(
@@ -357,7 +382,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         )
                     if cell.border.diagonal.style:
                         try:
-                            colour = pyxl_color2wx_colour(cell.border.diagonal.color.rgb)
+                            colour = pyxl_color2wx_colour(cell.border.diagonal.color)
                         except AttributeError:
                             colour = None
                         if cell.border.diagonalDown:
@@ -381,11 +406,11 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 if cell.fill:
                     if cell.fill.fill_type == 'solid':
                         # TODO: other fill types (needs to be implemented in CellRenderer?)
-                        new_sheet.SetCellBackgroundColour(row_idx, col_idx, pyxl_color2wx_colour(cell.fill.fgColor.rgb))
+                        new_sheet.SetCellBackgroundColour(row_idx, col_idx, pyxl_color2wx_colour(cell.fill.fgColor))
                 if cell.font:
                     new_sheet.SetCellFont(row_idx, col_idx, wx_font_from_pyxl_font(cell.font))
                     if cell.font.color:
-                        new_sheet.SetCellTextColour(row_idx, col_idx, pyxl_color2wx_colour(cell.font.color.rgb))
+                        new_sheet.SetCellTextColour(row_idx, col_idx, pyxl_color2wx_colour(cell.font.color))
                 if cell.value:
                     new_sheet.SetCellFormatStr(row_idx, col_idx, cell.number_format)
                     if cell.is_date:
@@ -396,11 +421,11 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         from openpyxl.utils.cell import column_index_from_string
 
         for row in wb_sheet.row_dimensions:
-            new_sheet.SetRowSize(row - 1, wb_sheet.row_dimensions[row].height * self.height_factor)
+            new_sheet.SetRowSize(row - 1, int(wb_sheet.row_dimensions[row].height * self.height_factor))
         for col in wb_sheet.column_dimensions:
             col_idx = column_index_from_string(col) - 1
             if col_idx < new_sheet.GetNumberCols():
-                new_sheet.SetColSize(col_idx, wb_sheet.column_dimensions[col].width * self.width_factor)
+                new_sheet.SetColSize(col_idx, int(wb_sheet.column_dimensions[col].width * self.width_factor))
         return new_sheet
 
     def _read_xls(self, filename):
