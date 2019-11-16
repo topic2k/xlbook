@@ -318,10 +318,11 @@ def get_theme_colors(wb):
     for c in ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6']:
         accent = first_color_scheme.find(QName(xlmns, c).text)
 
-        if 'window' in accent.getchildren()[0].attrib['val']:
-            colors.append(accent.getchildren()[0].attrib['lastClr'])
+        accent_list = list(accent)
+        if 'window' in accent_list[0].attrib['val']:
+            colors.append(accent_list[0].attrib['lastClr'])
         else:
-            colors.append(accent.getchildren()[0].attrib['val'])
+            colors.append(accent_list[0].attrib['val'])
 
     return colors
 

@@ -279,7 +279,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         return True
 
     def _read_xlsx_sheet(self, wb_sheet):
-        new_sheet = Sheet(parent=self)
+        new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
         table = new_sheet.GetTable()
 
         align_h = {None: wx.ALIGN_INVALID, 'left': wx.ALIGN_LEFT, 'center': wx.ALIGN_CENTRE, 'right': wx.ALIGN_RIGHT}
@@ -484,7 +484,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 else:
                     logger.warning('No width for col %d' % col)
 
-        logger.info("XLBook _read_xls_sheet done")
         return new_sheet
 
     def _read_xls_cell(self, rb_sheet, row, col, colinfo, new_sheet):
