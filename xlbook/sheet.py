@@ -11,7 +11,6 @@ from .gridtable import XLGridTable
 
 
 logger = logging.getLogger('xlbook.sheet')
-logger.debug('importing %s' % __file__)
 
 
 # noinspection PyPep8Naming
@@ -19,11 +18,9 @@ class Sheet(wx.grid.Grid):
 
     def __init__(self, parent, xlgrid_style=0, nrows=0, ncols=0):
         super().__init__(parent=parent, name='Sheet')
-        logger.debug('Sheet init')
-
         self._xlgridStyle = xlgrid_style
 
-        self._table = XLGridTable(self)
+        self._table = XLGridTable(parent)
         self.SetTable(self._table)
 
         self.SetDefaultCellOverflow(False)
@@ -51,7 +48,6 @@ class Sheet(wx.grid.Grid):
             event.Skip()
 
     def OnKeyUp(self, event):
-        logger.debug('Sheet OnKeyUp')
         if not event.ControlDown():
             event.Skip()
             return
@@ -60,7 +56,6 @@ class Sheet(wx.grid.Grid):
             self.OnCopy(event)
 
     def OnCopy(self, _):
-        logger.debug('Sheet OnCopy')
 
         class Selection:
             cells = self.GetSelectedCells()
@@ -145,10 +140,6 @@ class Sheet(wx.grid.Grid):
             wx.TheClipboard.Close()
 
     def OnGridPopupMenu(self, event):
-        logger.debug('Sheet OnGridPopupMenu')
-        # if not self.IsSelection():
-        #    return
-
         rows = self.GetNumberRows()
         if rows == 0:
             return
@@ -299,21 +290,17 @@ class Sheet(wx.grid.Grid):
         return self.GetTable().GetCell(row, col)
 
     def GetCellBorder(self, row, col, border):
-        logger.debug('Sheet get_cell_border')
         attr = self.GetTable().GetAttr(row, col)
         return attr.GetBorder(border)
 
     def SetCellValue(self, row, col, value):
-        logger.debug('Sheet SetCellValue')
         self.GetTable().SetValue(row, col, value)
 
     def SetCellValueAs(self, row, col, value):
         """ Set cell value and automaticaly set the cell type. """
-        logger.debug('Sheet SetCellValueAs')
         self.GetTable().SetValueAs(row, col, value)
 
     def SetCellType(self, row, col, cell_typ):
-        logger.debug('Sheet SetCellType')
         self.GetTable().SetType(row, col, cell_typ)
         
     def SetCellFormatStr(self, row, col, format_str):
@@ -323,7 +310,6 @@ class Sheet(wx.grid.Grid):
         self.GetTable().SetDtFormatStr(row, col, format_str)
 
     def SetRowBackgroundColour(self, row, colour):
-        logger.debug('Sheet SetRowBackgroundColour')
         nrows = self.GetNumberRows()
         if row > nrows:
             raise ValueError
@@ -332,19 +318,16 @@ class Sheet(wx.grid.Grid):
             self.SetCellBackgroundColour(row, col, colour)
 
     def GetCellValueAsString(self, row, col):
-        logger.debug('Sheet GetCellValueAsString')
         return self.GetTable().GetValueAsString(row, col)
 
     def GetCellValueAsCustom(self, row, col, type_name):
         return self.GetTable().GetValueAsCustom(row, col, type_name)
 
     def SetColAlignment(self, col, horiz, vert):
-        logger.debug('Sheet SetColAlignment')
         for row in range(self.GetNumberRows()):
             self.SetCellAlignment(row, col, horiz, vert)
 
     def SetRowAlignment(self, row, horiz, vert):
-        logger.debug('Sheet SetRowAlignment')
         for col in range(self.GetNumberCols()):
             self.SetCellAlignment(row, col, horiz, vert)
 

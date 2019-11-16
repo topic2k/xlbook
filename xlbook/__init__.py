@@ -7,7 +7,7 @@ from .sheet import Sheet
 from .cell import Cell, XLGridCellAttr
 
 __author__ = 'topic2k'
-__version__ = '0.1.11'
+__version__ = '0.1.12'
 
 # __all__ = ['Book', 'Sheet', 'Cell']
 

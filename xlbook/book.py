@@ -8,9 +8,10 @@ import wx.lib.agw.aui
 import xlrd.formatting
 import xlrd.xldate
 import xlwt
+import openpyxl
 
 from .utils import DropTarget
-from .cell import XLGridCellAttr
+from .cell import Cell, XLGridCellAttr
 from .defs import *
 from .gridmisc import XLDateEditor, XLNumberEditor
 from .sheet import Sheet
@@ -20,6 +21,7 @@ from .utils import (
     get_factor_from_xl_font,
     get_xl_format_str_from_dt_format_str,
     wx_datetime_from_xl_datetime,
+    wx_font_from_pyxl_font,
     xf_fontweight_to_wx_fontweight,
 )
 
@@ -184,10 +186,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         logger.info("XLBook import_sheet")
         if not filename:
             return
-        rb = xlrd.open_workbook(filename, formatting_info=True)
-        rb_sheet = rb.sheet_by_index(idx)
-        grid_sheet = self.read_sheet(rb_sheet)
-        self.append_sheet(grid_sheet, rb_sheet.name, True)
+        if filename.endswith('.xlsx'):
+            pass  # TODO: implement
+        else:
+            rb = xlrd.open_workbook(filename, formatting_info=True)
+            rb_sheet = rb.sheet_by_index(idx)
+            grid_sheet = self._read_xls_sheet(rb_sheet)
+            self.append_sheet(grid_sheet, rb_sheet.name, True)
         self.set_changed(True)
 
     def load(self, filename):
@@ -237,7 +242,168 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         wx.PostEvent(self, evt)
 
     def read_book(self, filename):
-        logger.info("XLBook read_book")
+        if filename.endswith('.xlsx'):
+            return self._read_xlsx(filename)
+        else:
+            return self._read_xls(filename)
+
+    def _read_xlsx(self, filename):
+        wb = openpyxl.load_workbook(filename, read_only=False)
+
+        # TODO: how to calculate the correct factor
+        fnt = wx_font_from_pyxl_font(wb._fonts[0])
+        self.height_factor = fnt.PixelSize.height / fnt.PointSize
+        self.width_factor = fnt.PixelSize.width
+
+        self.colour_map = {
+            idx: (int(item[2:4], 16), int(item[4:6], 16), int(item[6:8], 16)) for idx, item in enumerate(wb._colors)
+        }
+
+        for sheet in wb:
+            grid_sheet = self._read_xlsx_sheet(sheet)
+            self.append_sheet(grid_sheet, sheet.title, select=True)
+        self.SetSelection(wb.index(wb.active))
+        return True
+
+    def _read_xlsx_sheet(self, wb_sheet):
+        new_sheet = Sheet(parent=self)
+        table = new_sheet.GetTable()
+
+        align_h = {'left': wx.ALIGN_LEFT, 'center': wx.ALIGN_CENTRE, 'right': wx.ALIGN_RIGHT}
+        align_v = {'top': wx.ALIGN_TOP, 'center': wx.ALIGN_CENTER, 'bottom': wx.ALIGN_BOTTOM}
+        line_types = {
+            'dashDot': XLBOOK_LINE_STYLE_THIN_DASH_DOTTED,
+            'dashDotDot': XLBOOK_LINE_STYLE_THIN_DASH_DOT_DOTTED,
+            'dashed': XLBOOK_LINE_STYLE_DASHED,
+            'dotted': XLBOOK_LINE_STYLE_DOTTED,
+            'double': XLBOOK_LINE_STYLE_DOUBLE,
+            'hair': XLBOOK_LINE_STYLE_HAIR,
+            'medium': XLBOOK_LINE_STYLE_MEDIUM,
+            'mediumDashDot': XLBOOK_LINE_STYLE_MEDIUM_DASH_DOTTED,
+            'mediumDashDotDot': XLBOOK_LINE_STYLE_MEDIUM_DASH_DOT_DOTTED,
+            'mediumDashed': XLBOOK_LINE_STYLE_MEDIUM_DASHED,
+            'slantDashDot': XLBOOK_LINE_STYLE_SLANTED_MEDIUM_DASH_DOTTED,
+            'thick': XLBOOK_LINE_STYLE_THICK,
+            'thin': XLBOOK_LINE_STYLE_THIN,
+        }
+
+        def pyxl_color2wx_colour(color_str):
+            r = int(color_str[2:4], 16)
+            g = int(color_str[4:6], 16)
+            b = int(color_str[6:8], 16)
+            return wx.Colour(r, g, b)
+
+        for row_idx, wb_row in enumerate(wb_sheet.rows):
+            for col_idx, cell in enumerate(wb_row):
+                if (
+                    cell.value
+                    or cell.font
+                    or cell.fill
+                    or cell.alignment
+                    or (
+                        cell.border and (
+                            cell.border.bottom.style
+                            or cell.border.top.style
+                            or cell.border.left.style
+                            or cell.border.right.style
+                            or cell.border.diagonal.style
+                            )
+                        )
+                ):
+                    new_sheet.AddCell(row_idx, col_idx)
+                    attr = table.GetAttr(row_idx, col_idx)
+                    new_cell: Cell = new_sheet.GetCell(row_idx, col_idx)
+                    attrx = new_cell.attr
+                if cell.border:
+                    if cell.border.bottom.style:
+                        try:
+                            colour = pyxl_color2wx_colour(cell.border.bottom.color.rgb)
+                        except AttributeError:
+                            colour = None
+                        attr.SetBorder(
+                            XLBOOK_BORDER_BOTTOM,
+                            line_types[cell.border.bottom.style],
+                            colour
+                        )
+                    if cell.border.top.style:
+                        try:
+                            colour = pyxl_color2wx_colour(cell.border.top.color.rgb)
+                        except AttributeError:
+                            colour = None
+                        attr.SetBorder(
+                            XLBOOK_BORDER_TOP,
+                            line_types[cell.border.top.style],
+                            colour
+                        )
+                    if cell.border.left.style:
+                        try:
+                            colour = pyxl_color2wx_colour(cell.border.left.color.rgb)
+                        except AttributeError:
+                            colour = None
+                        attr.SetBorder(
+                            XLBOOK_BORDER_LEFT,
+                            line_types[cell.border.left.style],
+                            colour
+                        )
+                    if cell.border.right.style:
+                        try:
+                            colour = pyxl_color2wx_colour(cell.border.right.color.rgb)
+                        except AttributeError:
+                            colour = None
+                        attr.SetBorder(
+                            XLBOOK_BORDER_RIGHT,
+                            line_types[cell.border.right.style],
+                            colour
+                        )
+                    if cell.border.diagonal.style:
+                        try:
+                            colour = pyxl_color2wx_colour(cell.border.diagonal.color.rgb)
+                        except AttributeError:
+                            colour = None
+                        if cell.border.diagonalDown:
+                            attr.SetBorder(
+                                XLBOOK_BORDER_DIAG_DOWN,
+                                line_types[cell.border.diagonal.style],
+                                colour
+                            )
+                        if cell.border.diagonalUp:
+                            attr.SetBorder(
+                                XLBOOK_BORDER_DIAG_UP,
+                                line_types[cell.border.diagonal.style],
+                                colour
+                            )
+                if cell.alignment:
+                    new_sheet.SetCellAlignment(
+                        row_idx, col_idx,
+                        horiz=align_h[cell.alignment.horizontal],
+                        vert=align_v[cell.alignment.vertical]
+                    )
+                if cell.fill:
+                    if cell.fill.fill_type == 'solid':
+                        # TODO: other fill types (needs to be implemented in CellRenderer?)
+                        new_sheet.SetCellBackgroundColour(row_idx, col_idx, pyxl_color2wx_colour(cell.fill.fgColor.rgb))
+                if cell.font:
+                    new_sheet.SetCellFont(row_idx, col_idx, wx_font_from_pyxl_font(cell.font))
+                    if cell.font.color:
+                        new_sheet.SetCellTextColour(row_idx, col_idx, pyxl_color2wx_colour(cell.font.color.rgb))
+                if cell.value:
+                    new_sheet.SetCellFormatStr(row_idx, col_idx, cell.number_format)
+                    if cell.is_date:
+                        new_sheet.SetCellValueAs(row_idx, col_idx, wx.pydate2wxdate(cell.value))
+                    else:
+                        new_sheet.SetCellValueAs(row_idx, col_idx, cell.value)
+
+        from openpyxl.utils.cell import column_index_from_string
+
+        for row in wb_sheet.row_dimensions:
+            new_sheet.SetRowSize(row - 1, wb_sheet.row_dimensions[row].height * self.height_factor)
+        for col in wb_sheet.column_dimensions:
+            col_idx = column_index_from_string(col) - 1
+            if col_idx < new_sheet.GetNumberCols():
+                new_sheet.SetColSize(col_idx, wb_sheet.column_dimensions[col].width * self.width_factor)
+        return new_sheet
+
+    def _read_xls(self, filename):
         try:
             rb = xlrd.open_workbook(filename, formatting_info=True)
         except (xlrd.XLRDError, AssertionError):
@@ -250,18 +416,15 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         active_sheet = 0
         for sheetIdx in range(rb.nsheets):
             rb_sheet = rb.sheet_by_index(sheetIdx)
-            grid_sheet = self.read_sheet(rb_sheet)
+            grid_sheet = self._read_xls_sheet(rb_sheet)
             self.append_sheet(grid_sheet, rb_sheet.name, True)
             if rb_sheet.sheet_visible:
-                logger.debug('active sheet %d' % sheetIdx)
                 active_sheet = sheetIdx
         self.SetSelection(active_sheet)
-        logger.info("XLBook read_book done")
         return True
 
-    def read_sheet(self, rb_sheet):
-        logger.info("XLBook read_sheet")
-        new_sheet = Sheet(self, self.xlstyle)
+    def _read_xls_sheet(self, rb_sheet):
+        new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
 
         for row in range(rb_sheet.nrows):
             for col in range(rb_sheet.ncols):
@@ -269,7 +432,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     colinfo = rb_sheet.colinfo_map[col]
                 except KeyError:
                     colinfo = None
-                self.read_cell(rb_sheet, row, col, colinfo, new_sheet)
+                self._read_xls_cell(rb_sheet, row, col, colinfo, new_sheet)
 
         for row in range(rb_sheet.nrows):
             height = 20
@@ -296,10 +459,10 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 else:
                     logger.warning('No width for col %d' % col)
 
-        logger.info("XLBook read_sheet done")
+        logger.info("XLBook _read_xls_sheet done")
         return new_sheet
 
-    def read_cell(self, rb_sheet, row, col, colinfo, new_sheet):
+    def _read_xls_cell(self, rb_sheet, row, col, colinfo, new_sheet):
         new_sheet.AddCell(row, col)
         xf_index = rb_sheet.cell_xf_index(row, col)
         xf = rb_sheet.book.xf_list[xf_index]

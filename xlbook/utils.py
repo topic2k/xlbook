@@ -180,6 +180,27 @@ def format_number(value, format_str):
     return results
 
 
+def wx_font_from_pyxl_font(pyxl_font):
+    fnt = wx.Font(
+        pointSize=pyxl_font.size,
+        # pixelSize=wx.Size(0, pyxl_font.size),
+        family=wx.FONTFAMILY_DEFAULT,
+        style=wx.FONTSTYLE_NORMAL,
+        weight=wx.FONTWEIGHT_NORMAL,
+        underline=False,
+        faceName=pyxl_font.name,
+    )
+    if pyxl_font.bold:
+        fnt.MakeBold()
+    if pyxl_font.italic:
+        fnt.MakeItalic()
+    if pyxl_font.underline:
+        fnt.MakeUnderlined()
+    if pyxl_font.strikethrough:
+        fnt.MakeStrikethrough()
+    return fnt
+
+
 def get_factor_from_xl_font(xl_font):
     family = XF2WX_FONT_FAMILY[xl_font.family]
     name = xl_font.name
