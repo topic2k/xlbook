@@ -1,33 +1,34 @@
 # -*- coding: utf-8 -*-
 
+import datetime
 import logging
 
+import openpyxl
 import wx
 import wx.grid
 import wx.lib.agw.aui
 import xlrd.formatting
 import xlrd.xldate
 import xlwt
-import openpyxl
 
-from .utils import DropTarget
-from .cell import Cell, XLGridCellAttr
+from .cell import Cell
+from .cell import XLGridCellAttr
 from .defs import *
-from .gridmisc import XLDateEditor, XLNumberEditor
+from .gridmisc import XLDateEditor
+from .gridmisc import XLNumberEditor
 from .sheet import Sheet
-from .utils import (
-    get_dt_format_str_from_xl_format_str,
-    get_factor_from_wx_font,
-    get_factor_from_xl_font,
-    get_xl_format_str_from_dt_format_str,
-    wx_datetime_from_xl_datetime,
-    wx_font_from_pyxl_font,
-    xf_fontweight_to_wx_fontweight,
-)
+from .utils import DropTarget
+from .utils import get_dt_format_str_from_xl_format_str
+from .utils import get_factor_from_wx_font
+from .utils import get_factor_from_xl_font
+from .utils import get_nearest_xl_colour
+from .utils import get_xl_format_str_from_dt_format_str
+from .utils import wx_datetime_from_xl_datetime
+from .utils import wx_font_from_pyxl_font
+from .utils import xf_fontweight_to_wx_fontweight
 
 
 logger = logging.getLogger('xlbook.book')
-logger.debug('importing %s' % __file__)
 
 
 class Book(wx.lib.agw.aui.AuiNotebook):
@@ -50,10 +51,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         )
         self.SetDropTarget(DropTarget(target=self))
 
-        logger.info("XLBook init")
         self.parent = parent
         self.xlstyle = xlstyle
-        self.last_wb = None
         self._is_loaded = False
         self._is_changed = False
         self.colour_map = None
@@ -94,7 +93,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def close(self):
         # self._unbind_change()
-        logger.info("XLBook close")
         for cnt in range(self.GetPageCount()):
             sheet = self.GetPage(0)
             sheet.delete()
@@ -131,7 +129,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def add_sheet(self, label, nrows, ncols):
         # TODO: create if not loaded
-        logger.info("XLBook add_sheet")
         grid_sheet = Sheet(self, self.xlstyle, nrows=nrows - 1, ncols=ncols - 1)
         self.append_sheet(page=grid_sheet, caption=label, select=True)
         self.set_changed(True)
@@ -143,7 +140,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         # TODO: create if not loaded
 
         def check_duplicate_label(label_to_check, newlabel='', cnt=1):
-            logger.info("XLBook AppendPage check_duplicate_label")
             if not newlabel:
                 newlabel = label_to_check
             nr = 1
@@ -157,7 +153,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 return check_duplicate_label(label_to_check, newlabel, cnt)
             return newlabel
 
-        logger.info("XLBook AppendPage")
         label = check_duplicate_label(caption)
         self.AddPage(page, label, select, bitmap, disabled_bitmap, control, tooltip)
 
@@ -172,7 +167,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         nrwos = initial number of rows
         ncols = initial number of cols
         """
-        logger.info("XLBook insert_sheet")
         raise NotImplemented
 
     def import_sheet(self, filename: str, idx: int = 0) -> None:
@@ -183,7 +177,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         @type idx: int
         @return: None
         """
-        logger.info("XLBook import_sheet")
         if not filename:
             return
         if filename.endswith('.xlsx'):
@@ -196,7 +189,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.set_changed(True)
 
     def load(self, filename):
-        logger.info("XLBook load")
         if not filename:
             return
 
@@ -214,7 +206,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         dlg.ShowModal()
 
     def _book_loaded(self, filename):
-        logger.info("XLBook _book_loaded")
         self.set_loaded(True)
 
         evt = BookLoaded(filename=filename, id=0)
@@ -222,8 +213,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         wx.PostEvent(self, evt)
 
     def create(self):
-        logger.info("XLBook create")
-
         #  How to get rid of the following xlrd stuff?
         rb = xlrd.Book()
         rb.formatting_info = True
@@ -304,7 +293,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             if color.type == 'indexed':
                 return wx.Colour(*self.colour_map[color.index])
             elif color.type == 'theme':
-                from .utils import theme_and_tint_to_rgb, get_theme_colors
+                from .utils import theme_and_tint_to_rgb
                 x = theme_and_tint_to_rgb(wb_sheet.parent, color.theme, color.tint)
                 r = int(x[0:2], 16)
                 g = int(x[2:4], 16)
@@ -336,9 +325,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         )
                 ):
                     new_sheet.AddCell(row_idx, col_idx)
-                    attr = table.GetAttr(row_idx, col_idx)
                     new_cell: Cell = new_sheet.GetCell(row_idx, col_idx)
-                    attrx = new_cell.attr
+                    attr = new_cell.attr
                 if cell.border:
                     if cell.border.bottom.style:
                         try:
@@ -684,16 +672,127 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         else:
             return wx.WHITE
 
-    def save(self, file):
-        if not file:
+    def save(self, filename):
+        if not filename:
             return
-        import datetime
+        if filename.endswith('.xls'):
+            self._save_xls(filename)
+        else:
+            self._save_xlsx(filename)
 
-        def get_nearest_xl_colour(colour):
-            c = colour.Get()
-            nc = xlrd.formatting.nearest_colour_index(self.colour_map, c)
-            return str(nc)
+    def _save_xlsx(self, filename):
 
+        def wx2pyxl_color(colour: wx.Colour):
+            return Color(rgb=f'00{colour.GetAsString(wx.C2S_HTML_SYNTAX)[1:]}')
+
+        from openpyxl.cell import WriteOnlyCell
+        from openpyxl.styles import Font, Color, PatternFill, Alignment, Border, Side
+        from openpyxl.utils.cell import get_column_letter
+
+        wb = openpyxl.Workbook(write_only=True)
+        for idx in range(self.GetPageCount()):
+            gridsheet = self.GetPage(idx)
+            grid_data = gridsheet.GetTable()
+            pagetext = self.GetPageText(idx)
+            ws = wb.create_sheet(title=pagetext)
+            for row in range(gridsheet.GetNumberRows()):
+                row_data = []
+                for col in range(gridsheet.GetNumberCols()):
+                    ws.column_dimensions[get_column_letter(col+1)].width = gridsheet.GetColSize(col) / self.width_factor
+                    cell = WriteOnlyCell(ws, value=grid_data.GetValue(row, col))
+
+                    attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
+                    if attr.HasBackgroundColour():
+                        if attr.GetBackgroundColour().IsOk():
+                            cell.fill = PatternFill(
+                                fgColor=wx2pyxl_color(attr.GetBackgroundColour()),
+                                fill_type='solid'
+                            )
+
+                    if attr.HasFont():
+                        if attr.HasFont:
+                            fnt = attr.GetFont()
+                            cell.font = Font(
+                                name=fnt.GetFaceName(),
+                                # family=WX2XF_FONT_FAMILY[fnt.GetFamily()],
+                                size=fnt.GetPointSize(),  # * 20
+                                bold=fnt.GetWeight() == wx.FONTWEIGHT_BOLD,
+                                italic=fnt.GetStyle() == wx.FONTSTYLE_ITALIC,
+                                underline='single' if fnt.GetUnderlined() else None,
+                                strikethrough=fnt.GetStrikethrough(),
+                                color=wx2pyxl_color(attr.GetTextColour())
+                            )
+
+                    if attr.HasAlignment():
+                        align_h = {wx.ALIGN_INVALID: None, wx.ALIGN_LEFT: 'left', wx.ALIGN_CENTRE:'center', wx.ALIGN_RIGHT: 'right'}
+                        align_v = {wx.ALIGN_INVALID: None, wx.ALIGN_TOP: 'top', wx.ALIGN_CENTER: 'center', wx.ALIGN_BOTTOM: 'bottom'}
+
+                        hal, val = attr.GetAlignment()
+                        cell.alignment = Alignment(
+                            horizontal=align_h[hal],
+                            vertical=align_v[val]
+                        )
+
+                    line_types = {
+                        XLBOOK_LINE_STYLE_NO_LINE: None,
+                        XLBOOK_LINE_STYLE_THIN_DASH_DOTTED: 'dashDot',
+                        XLBOOK_LINE_STYLE_THIN_DASH_DOT_DOTTED: 'dashDotDot',
+                        XLBOOK_LINE_STYLE_DASHED: 'dashed',
+                        XLBOOK_LINE_STYLE_DOTTED: 'dotted',
+                        XLBOOK_LINE_STYLE_DOUBLE: 'double',
+                        XLBOOK_LINE_STYLE_HAIR: 'hair',
+                        XLBOOK_LINE_STYLE_MEDIUM: 'medium',
+                        XLBOOK_LINE_STYLE_MEDIUM_DASH_DOTTED: 'mediumDashDot',
+                        XLBOOK_LINE_STYLE_MEDIUM_DASH_DOT_DOTTED: 'mediumDashDotDot',
+                        XLBOOK_LINE_STYLE_MEDIUM_DASHED: 'mediumDashed',
+                        XLBOOK_LINE_STYLE_SLANTED_MEDIUM_DASH_DOTTED: 'slantDashDot',
+                        XLBOOK_LINE_STYLE_THICK: 'thick',
+                        XLBOOK_LINE_STYLE_THIN: 'thin',
+                    }
+                    top_side = bottom_side = left_side = right_side = diag_side = Side()
+                    diag_up = diag_down = False
+                    if attr.HasBorder(XLBOOK_BORDER_TOP):
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_TOP)
+                        top_side = Side(line_types[line_style], wx2pyxl_color(color))
+                    if attr.HasBorder(XLBOOK_BORDER_RIGHT):
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_RIGHT)
+                        right_side = Side(line_types[line_style], wx2pyxl_color(color))
+                    if attr.HasBorder(XLBOOK_BORDER_BOTTOM):
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_BOTTOM)
+                        bottom_side = Side(line_types[line_style], wx2pyxl_color(color))
+                    if attr.HasBorder(XLBOOK_BORDER_LEFT):
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_LEFT)
+                        left_side = Side(line_types[line_style], wx2pyxl_color(color))
+                    if attr.HasBorder(XLBOOK_BORDER_DIAG_DOWN):
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_DIAG_DOWN)
+                        diag_side = Side(line_types[line_style], wx2pyxl_color(color))
+                        diag_down = True
+                    if attr.HasBorder(XLBOOK_BORDER_DIAG_UP):
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_DIAG_UP)
+                        diag_side = Side(line_types[line_style], wx2pyxl_color(color))
+                        diag_up = True
+                    cell.border = Border(
+                        left=left_side, right=right_side, top=top_side, bottom=bottom_side, diagonal=diag_side,
+                        diagonalUp=diag_up, diagonalDown=diag_down
+                    )
+
+                    cell.number_format = get_xl_format_str_from_dt_format_str(grid_data.GetFormatStr(row, col))
+                    cell_type = grid_data.GetType(row, col)
+                    if cell_type == XLBOOK_CELL_DATE:
+                        val = grid_data.GetValueAsDateTime(row, col)
+                        cell.value = wx.wxdate2pydate(val)
+                    elif cell_type == XLBOOK_CELL_NUMBER:
+                        cell.value = float(grid_data.GetValue(row, col))
+                    elif cell_type == XLBOOK_CELL_BOOLEAN:
+                        cell.value = bool(grid_data.GetValue(row, col))
+
+                    row_data.append(cell)
+                ws.row_dimensions[row+1].height = gridsheet.GetRowSize(row) / self.height_factor
+                ws.append(row_data)
+        wb.save(filename)
+        self.set_changed(False)
+
+    def _save_xls(self, filename):
         wb = xlwt.Workbook(style_compression=2)
         for idx in range(self.GetPageCount()):
             gridsheet = self.GetPage(idx)
@@ -712,7 +811,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     ws.col(col).width = int(round(width / self.width_factor))
 
                     if attr.HasBackgroundColour():
-                        bg_color = get_nearest_xl_colour(attr.GetBackgroundColour())
+                        bg_color = get_nearest_xl_colour(attr.GetBackgroundColour(), self.colour_map)
                         style += 'pattern: pattern solid, fore_colour ' + bg_color + ';'
 
                     if attr.HasTextColour() or attr.HasFont():
@@ -735,9 +834,9 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                             xlfont += ', struck_out ' + str(strike)
 
                         if attr.HasTextColour() and not attr.HasFont():
-                            xlfont += 'font: color ' + get_nearest_xl_colour(attr.GetTextColour()) + ';'
+                            xlfont += 'font: color ' + get_nearest_xl_colour(attr.GetTextColour(), self.colour_map) + ';'
                         elif attr.HasTextColour() and attr.HasFont():
-                            xlfont += ', color ' + get_nearest_xl_colour(attr.GetTextColour()) + ';'
+                            xlfont += ', color ' + get_nearest_xl_colour(attr.GetTextColour(), self.colour_map) + ';'
                         elif not attr.HasTextColour() and attr.HasFont():
                             xlfont += ';'
                         style += xlfont
@@ -761,44 +860,48 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     borders = ''
                     if attr.HasBorder(XLBOOK_BORDER_TOP):
                         line_style, color = attr.GetBorder(XLBOOK_BORDER_TOP)
-                        borders += 'top ' + str(line_style) + ', top_colour ' + get_nearest_xl_colour(color)
+                        borders += 'top ' + str(line_style) + ', top_colour ' + get_nearest_xl_colour(color, self.colour_map)
                     if attr.HasBorder(XLBOOK_BORDER_RIGHT):
                         if borders:
                             borders += ', '
                         line_style, color = attr.GetBorder(XLBOOK_BORDER_RIGHT)
-                        borders += 'right ' + str(line_style) + ', right_colour ' + get_nearest_xl_colour(color)
+                        borders += 'right ' + str(line_style) + ', right_colour ' + get_nearest_xl_colour(color, self.colour_map)
                     if attr.HasBorder(XLBOOK_BORDER_BOTTOM):
                         if borders:
                             borders += ', '
                         line_style, color = attr.GetBorder(XLBOOK_BORDER_BOTTOM)
-                        borders += 'bottom ' + str(line_style) + ', bottom_colour ' + get_nearest_xl_colour(color)
+                        borders += 'bottom ' + str(line_style) + ', bottom_colour ' + get_nearest_xl_colour(color, self.colour_map)
                     if attr.HasBorder(XLBOOK_BORDER_LEFT):
                         if borders:
                             borders += ', '
                         line_style, color = attr.GetBorder(XLBOOK_BORDER_LEFT)
-                        borders += 'left ' + str(line_style) + ', left_colour ' + get_nearest_xl_colour(color)
+                        borders += 'left ' + str(line_style) + ', left_colour ' + get_nearest_xl_colour(color, self.colour_map)
                     if attr.HasBorder(XLBOOK_BORDER_DIAG_DOWN):
                         if borders:
                             borders += ', '
                         borders += 'need_diag1 true'
-                        line_style, color = attr.GetBorder(XLBOOK_BORDER_DIAG_UP)
-                        borders += ', diag ' + str(line_style) + ', diag_colour ' + get_nearest_xl_colour(color)
+                        line_style, color = attr.GetBorder(XLBOOK_BORDER_DIAG_DOWN)
+                        borders += ', diag ' + str(line_style) + ', diag_colour ' + get_nearest_xl_colour(color, self.colour_map)
                     if attr.HasBorder(XLBOOK_BORDER_DIAG_UP):
                         if borders:
                             borders += ', '
                         borders += 'need_diag2 true'
                         line_style, color = attr.GetBorder(XLBOOK_BORDER_DIAG_UP)
-                        borders += ', diag ' + str(line_style) + ', diag_colour ' + get_nearest_xl_colour(color)
+                        borders += f', diag {line_style}, diag_colour {get_nearest_xl_colour(color, self.colour_map)}'
                     if borders:
-                        style += ' borders: ' + borders
+                        style += f' borders: {borders}'
 
                     format_str = grid_data.GetFormatStr(row, col)
                     value = grid_data.GetValue(row, col)
                     cell_type = grid_data.GetType(row, col)
 
                     if cell_type == XLBOOK_CELL_DATE:
-                        value = value.FormatISOCombined(' ')
-                        value = datetime.datetime.strptime(value, '%Y-%m-%d %H:%M:%S')
+                        if isinstance(value, str):
+                            pass
+                        else:
+                            val = grid_data.GetValueAsDateTime(row, col)
+                            val = val.FormatISOCombined(' ')
+                            value = datetime.datetime.strptime(val, '%Y-%m-%d %H:%M:%S')
                         format_str = get_xl_format_str_from_dt_format_str(format_str)
                         # format_str = 'DD/MM/YYYY'
                     elif cell_type == XLBOOK_CELL_NUMBER:
@@ -809,8 +912,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     # print row, col,type(value),format_str
                     easystyle = xlwt.easyxf(style, num_format_str=format_str)
                     ws.write(row, col, value, easystyle)
-        wb.save(file)
-        self.last_wb = wb
+        wb.save(filename)
         self.set_changed(False)
 
     def set_selection_alignment(self, align_h, align_v):

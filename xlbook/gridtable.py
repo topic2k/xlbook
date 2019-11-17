@@ -194,6 +194,7 @@ class XLGridTable(wx.grid.GridTableBase):
 
     # noinspection PyUnusedLocal
     def GetValueAsCustom(self, row, col, type_name):
+        # TODO: type conversion
         return self.cells[row][col].value
 
     def GetValueAsDouble(self, row, col):

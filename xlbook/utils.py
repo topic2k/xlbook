@@ -8,6 +8,7 @@ from colorsys import rgb_to_hls
 import wx
 import wx.grid
 from xlrd import xldate_as_tuple
+import xlrd.formatting
 
 from .defs import *
 
@@ -300,6 +301,12 @@ def rgb_to_hex(red, green=None, blue=None):
     if green is None:
         red, green, blue = red
     return ('%02x%02x%02x' % (int(round(red * RGBMAX)), int(round(green * RGBMAX)), int(round(blue * RGBMAX)))).upper()
+
+
+def get_nearest_xl_colour(colour, colour_map):
+    c = colour.Get()
+    nc = xlrd.formatting.nearest_colour_index(colour_map, c)
+    return str(nc)
 
 
 def get_theme_colors(wb):

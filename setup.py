@@ -23,5 +23,5 @@ setup(
     options={},
     scripts=[],
     data_files=[],
-    install_requires=['xlwt', 'xlrd', 'defaultlist', 'openpyxl']  # , 'wx'
+    install_requires=['xlwt', 'xlrd', 'defaultlist', 'openpyxl', 'lxml']  # , 'wx'
 )
