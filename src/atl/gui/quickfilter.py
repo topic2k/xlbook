@@ -29,7 +29,7 @@ class UIQuickFilter:
             qfpnl,
             aui.AuiPaneInfo().
             Name('Pane_Quickfilter').
-            Caption('Filter für Ereignis-Liste').
+            Caption('Filter für Ereignisliste').
             Right().
             MinSize(wx.Size(200, 200)).
             Floatable(True).

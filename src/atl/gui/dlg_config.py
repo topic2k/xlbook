@@ -82,11 +82,11 @@ class ConfigDialog(wx.Dialog):
             selections=config.event_filter,
             infotext=
             "Nur die ausgewählten Ereignisse werden in der Liste "
-            "auf der Seite 'Ereignis-Liste' angezeigt.",
+            "auf der Seite 'Ereignisliste' angezeigt.",
         )
         book.AddPage(
             page=self.page_loglist_items,
-            text='Ereignis-Liste',
+            text='Ereignisliste',
             select=False,
             imageId=-1
         )

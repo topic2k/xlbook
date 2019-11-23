@@ -63,8 +63,8 @@ def create_menu_file():
 
     item = wx.MenuItem(
         id=ids.ID_SAVE_LOGLIST_AS,
-        text='&Ereignis-Liste speichern unter...',
-        helpString='Ereignis-Liste speichern unter...',
+        text='&Ereignisliste speichern unter...',
+        helpString='Ereignisliste speichern unter...',
     )
     item.SetBitmap(get_bitmap('document_save_as.png'))
     mnu.Append(item)
@@ -114,7 +114,7 @@ def create_menu_file():
     item = wx.MenuItem(
         id=wx.ID_PRINT,
         text='&Drucken...\tCtrl-P',
-        helpString='Ereignis-Liste ausdrucken',
+        helpString='Ereignisliste ausdrucken',
     )
     item.SetBitmap(get_bitmap(wx.ART_PRINT))
     mnu.Append(item)
@@ -283,8 +283,8 @@ def create_menu_tools():
 
     item = wx.MenuItem(
         id=ids.ID_LOGLIST_COLUMNS,
-        text='Spalten der Ereignis-Liste...',
-        helpString='Auswahl und Reihenfolge der Spalten in der Ansicht Ereignis-Liste',
+        text='Spalten der Ereignisliste...',
+        helpString='Auswahl und Reihenfolge der Spalten in der Ansicht Ereignisliste',
     )
     mnu.Append(item)
 

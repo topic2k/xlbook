@@ -40,7 +40,7 @@ class CustomStatusBar(wx.StatusBar):
         self.tip = ''
         self._fields = [
             'Allgemeiner Status',
-            'Ereignis-Liste: sichtbare / gesamte Ereignisse',
+            'Ereignisliste: sichtbare / gesamte Ereignisse',
             'Dateiname der Wartungstabelle',
             ''
         ]

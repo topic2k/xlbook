@@ -4,43 +4,51 @@
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
 import os
 import re
-from typing import Union, Any
+from typing import Any
+from typing import Union
 
 import wx
 import wx.grid
 import xlbook
 from wx.adv import DatePickerCtrl
-from wx.lib.agw import aui, persist
-from wx.lib.agw.aui import ITEM_SEPARATOR, ITEM_SPACER, ITEM_CONTROL, AUI_TBTOOL_HORIZONTAL, ITEM_RADIO, ITEM_CHECK, \
-    AUI_BUTTON_STATE_CHECKED, ToolbarCommandCapture
-from xlbook import Sheet
+from wx.lib.agw import aui
+from wx.lib.agw import persist
+from xlbook.sheet import Sheet
 from xlrd.formatting import excel_default_palette_b8
 
-from .statusbar import CustomStatusBar
-from .. import utils
-from ..atlevents import NBPageChanged, NBPageUnchanged
+from .dialogs import LCD_ALLOW_NONE
+from .dialogs import LCD_LINK_ALL
+from .dialogs import LinkColumnsDialog
+from .dialogs import MessageDialog
+from .dialogs import SingleChoiceDialog
 from .dlg_fillservice import FillServiceDialog
 from .dlg_itemspicker import ItemsPickerDialog
-from .dialogs import SingleChoiceDialog, LinkColumnsDialog, LCD_LINK_ALL, LCD_ALLOW_NONE, MessageDialog
+from .loglistctrl import LoglistCtrl
+from .statusbar import CustomStatusBar
 from .. import ids
 from .. import logger
+from .. import utils
+from ..atlevents import NBPageChanged
+from ..atlevents import NBPageUnchanged
 from ..images import get_bitmap
-from .loglistctrl import LoglistCtrl
 
 
-WILDCARD_OPEN = "Alle unterstützten Dateitypen|*.xls;*.XLS" \
-                "|Excel 97-2003 (*.xls)|*.xls;*.XLS" \
-                "|Alle Dateien (*.*)|*.*"
-
-WILDCARD_SAVE = dict(
-    xls="Excel 97-2003 (*.xls)|*.xls;*.XLS"
+WILDCARD_OPEN = (
+    "Alle unterstützten Dateitypen|*.xls;*.XLS;*.xlsx;*.XLSX"
+    "|Excel 97-2003 (*.xls)|*.xls;*.XLS"
+    "|Excel 2007-2019 (*.xlsx)|*.xlsx;*.XLSX"
+    "|Alle Dateien (*.*)|*.*"
 )
 
-# "ODF-Tabellendokument (*.ods)|*.ods;*.ODS"
-# "Excel 2007 und später (*.xlsx)|*.xlsx;*.XLSX"
-# "CSV, TSV, SSV (*.csv, *.tsv, *.ssv)|*.csv;*.tsv;*.ssv;*.CSV;*.TSV;*.SSV"
+WILDCARD_SAVE = dict(
+    xlsx="Excel 2007-2019 (*.xlsx)|*.xlsx;*.XLSX",
+    xls="Excel 97-2003 (*.xls)|*.xls;*.XLS",
+    # "ODF-Tabellendokument (*.ods)|*.ods;*.ODS"
+    # "CSV, TSV, SSV (*.csv, *.tsv, *.ssv)|*.csv;*.tsv;*.ssv;*.CSV;*.TSV;*.SSV"
+)
 
 DEFAULT_COLOUR_CHOICES = tuple(repr(item) for item in excel_default_palette_b8)
 
@@ -319,7 +327,7 @@ class ServiceFileCtrl(wx.Window):
 
     def on_save_servicefile_as(self, event):
         event.Skip()
-        wx.CallAfter(self.save_servicefile)
+        wx.CallAfter(self.save_servicefile_as)
 
     def save_servicefile_as(self):
         if not self._book.is_loaded():
@@ -411,7 +419,7 @@ class ServiceFileCtrl(wx.Window):
         if event:
             event.Skip()
 
-        self.menubar.Enable(ids.ID_SERVICE_COLUMNS, True)
+        self.menubar.Enable(int(ids.ID_SERVICE_COLUMNS), True)
         self.statusbar.SetStatusText(os.path.basename(self.config.last_servicefile), 2)
         self.find_and_set_default_sheet()
         colours = tuple(repr(i) for i in self._book.get_colours())  # or DEFAULT_COLOUR_CHOICES
@@ -531,7 +539,7 @@ class ServiceFileCtrl(wx.Window):
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
     @staticmethod
-    def get_headers(sheet: xlbook.Sheet) -> dict:
+    def get_headers(sheet: Sheet) -> dict:
         """ return a dict with {columnNr : title} """
         cols = sheet.GetNumberCols()
         headers = {col: sheet.GetCellValue(0, col) for col in range(cols) if sheet.GetCellValue(0, col)}
@@ -595,7 +603,7 @@ class ServiceFileCtrl(wx.Window):
             return True
         return False
 
-    def get_column_index(self, sheet: xlbook.Sheet) -> dict:
+    def get_column_index(self, sheet: Sheet) -> dict:
         header_regex = HEADER_REGEX.copy()
         headers = self.get_headers(sheet)
         idx = EMPTY_COLUMN_IDX.copy()
@@ -775,7 +783,7 @@ class ServiceFileCtrl(wx.Window):
         menu.Destroy()
 
     @logger.log_it_with_return
-    def find_cell(self, sheet: xlbook.Sheet, fnd_mg: int, fnd_em: int) -> Union[int, None]:
+    def find_cell(self, sheet: Sheet, fnd_mg: int, fnd_em: int) -> Union[int, None]:
         """ mg-em finden oder Fehler werfen wenn nicht gefunden """
         m = e = False
         colidx = self.col_idx
@@ -810,7 +818,7 @@ class ServiceFileCtrl(wx.Window):
             raise XlMgNotFound(fnd_mg, fnd_em)
         return row
 
-    def find_best_row(self, sheet: xlbook.Sheet, mg: Union[int, str], em: Union[int, str]) -> int:
+    def find_best_row(self, sheet: Sheet, mg: Union[int, str], em: Union[int, str]) -> int:
         """ Zeilennummer finden wo mg-em ein-/angefügt werden muss """
         row = 1
         rows = sheet.GetNumberRows()
@@ -873,7 +881,7 @@ class ServiceFileCtrl(wx.Window):
         return row
 
     def update_item(
-            self, sheet: xlbook.Sheet, row: int, mg: int, em: int, dat: Any, entry: dict, itemidx: dict) -> None:
+            self, sheet: Sheet, row: int, mg: int, em: int, dat: Any, entry: dict, itemidx: dict) -> None:
         itemcolidx = {col: key for key, (col, label) in itemidx.items()}
         for col in range(sheet.GetNumberCols()):
             if col in itemcolidx:
@@ -893,7 +901,7 @@ class ServiceFileCtrl(wx.Window):
         if dat:
             self.write_date_to_qcell(sheet, row, dat)
 
-    def check_or_add_column(self, sheet: xlbook.Sheet) -> None:
+    def check_or_add_column(self, sheet: Sheet) -> None:
         if self.is_column_index_ok(self.col_idx):
             return
         for key in self.col_idx.keys():
@@ -903,7 +911,7 @@ class ServiceFileCtrl(wx.Window):
                 sheet.SetColLabelValue(newcolnr, key)
                 self.col_idx.update({key: (newcolnr, key)})
 
-    def write_date_to_qcell(self, sheet: xlbook.Sheet, row: int, date: wx.DateTime) -> None:
+    def write_date_to_qcell(self, sheet: Sheet, row: int, date: wx.DateTime) -> None:
         year = date.GetYear()
         colidx = self.col_idx
         if date.IsBetween(
@@ -931,13 +939,13 @@ class ServiceFileCtrl(wx.Window):
         sheet.SetCellValueAs(row, column, date)
         sheet.SetCellDtFormatStr(row, column, '%d.%m.%Y')
 
-    def set_checked(self, sheet: xlbook.Sheet, mg=0, em=0, dat=None) -> None:
+    def set_checked(self, sheet: Sheet, mg=0, em=0, dat=None) -> None:
         if mg is None or em == 0:
             return
         row = self.find_cell(sheet, mg, em)
         self.write_date_to_qcell(sheet, row, dat)
 
-    def add_and_set_checked(self, sheet: xlbook.Sheet, mg, em, dat, entry, itemidx):
+    def add_and_set_checked(self, sheet: Sheet, mg, em, dat, entry, itemidx):
         row = self.find_best_row(sheet, mg, em)
         sheet.InsertRows(row, 1)
         self.update_item(sheet, row, mg, em, dat, entry, itemidx)
