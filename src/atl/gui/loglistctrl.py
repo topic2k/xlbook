@@ -366,7 +366,7 @@ class LoglistCtrl(ObjectListView):
             parent=parent,
             id=ids.ID_LOGLIST,
             name='Loglist',
-            agwStyle=ulc.ULC_REPORT | ulc.ULC_NO_DRAG  # | ulc.ULC_VIRTUAL,
+            agwStyle=ulc.ULC_REPORT | ulc.ULC_NO_ITEM_DRAG  # | ulc.ULC_VIRTUAL,
             # getter=self.get_object
         )
         # self.all_events = list()

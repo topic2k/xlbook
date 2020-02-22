@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 #
 # Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
 # Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
@@ -503,8 +503,8 @@ class ServiceFileCtrl(wx.Window):
             ])
 
         rc = art_provider.ShowDropDown(tb_service, menu_popup)
-        # tb_service.SetToolSticky(wxid, False)
         wx.CallAfter(self.do_after_new_sheet_popup, rc)
+
 
     def do_after_new_sheet_popup(self, popup_rc):
         if popup_rc == ids.ID_NEW_BOOK_EMPTY:
@@ -1169,7 +1169,7 @@ class ServiceFileCtrl(wx.Window):
             self.config.last_servicefile = ''
             self._book.create()
         date_ctrl: DatePickerCtrl = wx.FindWindowById(ids.ID_REVIEW_DATE)
-        gui_loglist: LoglistCtrl = wx.FindWindowByName('Loglist')
+        gui_loglist: LoglistCtrl = wx.FindWindowById(ids.ID_LOGLIST)
         date: wx.DateTime = date_ctrl.GetValue()
         items = gui_loglist.GetObjects()
         sheet = self._book.add_sheet(f"Prüfbericht {date.Format('%d.%m.%Y')}", 0, 15)

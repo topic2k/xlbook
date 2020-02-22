@@ -1700,7 +1700,7 @@ class ObjectListView(UltimateListCtrl):
         sz = self.GetClientSize()
         self.stEmptyListMsg.SetSize(
             0,
-            sz.GetHeight() / 3,
+            round(sz.GetHeight() / 3),
             sz.GetWidth(),
             sz.GetHeight()
         )

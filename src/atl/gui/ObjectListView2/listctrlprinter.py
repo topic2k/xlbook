@@ -3090,4 +3090,4 @@ class RectUtils:
 
     @staticmethod
     def MultiplyOrigin(r, factor):
-        return [r[0] * factor, r[1] * factor, r[2], r[3]]
+        return [round(r[0] * factor), round(r[1] * factor), r[2], r[3]]
