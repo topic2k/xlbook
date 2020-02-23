@@ -7,9 +7,9 @@
 
 import inspect
 import logging
-import multiprocessing.util
-import os
 from functools import update_wrapper
+
+import multiprocessing.util
 
 from .cli import cli_args
 

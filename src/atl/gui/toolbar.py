@@ -172,7 +172,7 @@ class UIToolbars:
             tb,
             aui.AuiPaneInfo().
             Name('Pane_Logbook').
-            Caption('Logbook').
+            Caption('Ereignisspeicher').
             Top().
             ToolbarPane().
             Gripper(True).
