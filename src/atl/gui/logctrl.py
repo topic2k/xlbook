@@ -13,6 +13,8 @@ from .. import logger
 from ..atlevents import NBPageChanged, NBPageUnchanged
 from .. import gui
 from .loglistctrl import DropTarget
+from ..help_ids import help_ids
+
 
 # TODO: make MAX_LEN configurable (respecting os max length)
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
@@ -31,6 +33,7 @@ class LogCtrl(wx.TextCtrl):
             | wx.TE_RICH2,
             name='Logbook'
         )
+        # self.SetHelpText(help_ids['Ereignisspeicher'])
         gui.logctrl = self
         self.dirty = False
         self.saved = True

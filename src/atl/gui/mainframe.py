@@ -14,6 +14,7 @@ import wx
 import wx.lib.agw.persist as persist
 import wx.py
 import wx.py
+import wx.html
 from wx.lib.agw import aui
 
 from .applogctrl import AppLogCtrl
@@ -47,6 +48,12 @@ from ..serial_process import SerialProcess
 from ..utils import get_data_dir
 
 
+# help_provider = wx.html.HtmlHelpController()
+# ret = help_provider.AddBook(r'.\doc\project.hhp')
+# if not ret:
+#     print("Failed adding book helpfiles/testing.hhp")
+#
+
 class SearchData(wx.FindReplaceData):
     last_searched_for = ''
     last_searched_from = (0, 0, 0)
@@ -59,9 +66,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             parent=None,
             title=f"{__app__} {__version__} {__copyright__}",
             size=(1024, 768),
-            name='MainFrame'
+            name='MainFrame',
+            style=wx.DEFAULT_FRAME_STYLE | wx.FRAME_EX_CONTEXTHELP,
         )
         self.SetIcon(wx.Icon(get_logo()))
+
         self.gui_akku_dlg = None
         self._loglist_printer = None
         self.search_data = SearchData()
@@ -184,6 +193,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def bindings(self):
         # self.Bind(wx.EVT_MENU, self.on_pdf, id=ids.ID_MN_PDF)
         # self.Bind(wx.EVT_TOOL, self.on_pdf, id=ids.ID_PDF)
+        # self.Bind(wx.EVT_HELP, self.on_activate_help, id=wx.ID_HELP)
+        self.Bind(wx.EVT_HELP, self.on_help)
+        # self.Bind(wx.EVT_DETAILED_HELP, self.on_detailed_help)
+        # self.Bind(wx.EVT_CONTEXT_MENU, self.on_help)
+        self.Bind(wx.EVT_MENU, self.on_help, id=wx.ID_HELP)
         self.Bind(wx.EVT_FIND, self.on_search)
         self.Bind(wx.EVT_FIND_NEXT, self.on_search_next)
         self.Bind(wx.EVT_FIND_CLOSE, self.on_search_dlg_close)
@@ -210,7 +224,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_search_dlg, id=ids.ID_SEARCH_DLG)
         self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
-        self.Bind(aui.EVT_AUI_PANE_CLOSED, self.on_toggle_pane)   # , id=ids.ID_QUICKFILTER)
+        self.Bind(aui.EVT_AUI_PANE_CLOSED, self.on_toggle_pane)
+
         # wx.wxEVT_MENU is the same as wx.wxEVT_TOOL
         # self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
@@ -225,6 +240,87 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     # ---------------------------------------------------------------------------------------------------------------
     # <editor-fold desc="event handlers" >
+
+    def on_help(self, event):
+        if event.GetId() == wx.ID_HELP:
+            print("activate help")
+            help = wx.ContextHelp(self)
+            return
+        print('pos:', event.GetPosition())
+        print('mouse:', wx.GetMousePosition())
+        try:
+            obj = wx.FindWindowAtPoint(event.GetPosition())
+            help_key = obj.GetName()
+            print('find obj:', obj.GetName())
+            if isinstance(obj, wx.lib.agw.aui.AuiToolBar):
+                item: wx.lib.agw.aui.AuiToolBarItem = obj.HitTest(*event.GetPosition())
+                if item:
+                    help_key += '_' + item.GetLabel().replace(' ', '_').rstrip('...')
+                    print('\tlabel:', item.GetLabel())
+                    print('\tkind', item.GetKind())
+                    print('\twindow:', item.GetWindow())
+                else:
+                    print('\tno item hit')
+            elif isinstance(obj, wx.lib.agw.aui.AuiTabCtrl):
+                help_key = obj.GetParent().GetName()
+                if help_key == 'Mainbook':
+                    obj_x, obj_y = obj.GetScreenPosition()
+                    evt_x, evt_y = event.GetPosition()
+                    hit = obj.TabHitTest(evt_x - obj_x, evt_y - obj_y)
+                    if hit:
+                        help_key = hit.GetName()
+        except:
+            pass
+        try:
+            if event.GetOrigin() == wx.HelpEvent.Origin_Unknown:
+                print('Origin_Unknown')
+            elif event.GetOrigin() == wx.HelpEvent.Origin_HelpButton:
+                print('Origin_HelpButton')
+            elif event.GetOrigin() == wx.HelpEvent.Origin_Keyboard:
+                print('Origin_Keyboard')
+            else:
+                print('unknown Origin value')
+        except:
+            pass
+        try:
+            print('event obj:', event.GetEventObject().GetName())
+        except:
+            pass
+        try:
+            print('target win:', event.GetEventObject().TargetWindow.Name())
+        except:
+            pass
+        try:
+            print('evt obj parent:', event.GetEventObject().Parent.GetName(), event.GetEventObject().Parent)
+        except:
+            pass
+        try:
+            print('fnd obj parent:', obj.GetParent().GetName(), obj.GetParent())
+        except:
+            pass
+        try:
+            print('evt obj grand parent:', event.GetEventObject().GrandParent.GetName(), event.GetEventObject().GrandParent)
+        except:
+            pass
+        try:
+            print('find obj grand parent:', obj.GetGrandParent().GetName(), obj.GetGrandParent())
+        except:
+            pass
+        print('------------------------------------------------------------------------------------------')
+        try:
+            print('help key:', help_key)
+        except UnboundLocalError:
+            print('F1 key on Menu pressed?')
+        print('------------------------------------------------------------------------------------------')
+        event.Skip()
+
+    def on_activate_help(self, event):
+        print("activate help")
+        help = wx.ContextHelp(self)
+        # help.BeginContextHelp()
+
+    def on_detailed_help(self, event):
+        print("detailed event:", event)
 
     @staticmethod
     def on_about(_):
