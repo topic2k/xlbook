@@ -230,6 +230,14 @@
             "patch_name": "ATLogger-win-beta-20",
             "patch_hash": "65d0ff2cf883b7b7ba86bc5286bd5f47bc7c42075d3eddadfaee39ae768d853e",
             "patch_size": 386224
+          },
+          "nix64": {
+            "file_hash": "83884ccbf0c3f299e9dcf2bebfc45061a0c839c1820d22ed0cb71e68db94d0bb",
+            "file_size": 172307132,
+            "filename": "ATLogger-nix64-4.0.0-beta18.tar.gz",
+            "patch_name": "ATLogger-nix64-beta-22",
+            "patch_hash": "329376278c2fba6b60b70f4fec696c159f6eca7e4ef1643358d016fc09ab1d0a",
+            "patch_size": 154728263
           }
         }
       }
@@ -237,7 +245,7 @@
     "latest": {
       "ATLogger": {
         "beta": {
-          "nix64": "4.0.0.1.16",
+          "nix64": "4.0.0.1.18",
           "win": "4.0.0.1.18"
         }
       }
@@ -245,7 +253,7 @@
   },
   "py_repo_config": {
     "patches": {
-      "ATLogger": 20
+      "ATLogger": 22
     },
     "package": {
       "ATLogger": {

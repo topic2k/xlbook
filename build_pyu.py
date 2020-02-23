@@ -28,6 +28,6 @@ main([
 
 main([
     'upload',
-    '--keep',
+    # '--keep',
     '--service', 'SCP',
 ])
