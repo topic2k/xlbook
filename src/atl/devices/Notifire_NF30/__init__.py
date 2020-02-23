@@ -38,6 +38,7 @@ DEVICE_EVENTS = {
     "ERDSCHLUSS": ("Erdschluß", False),
     "FALSCHE ANTWORT RING-TREIBER": ("Falsche Antw. Ringtreiber", False),
     "FEHLER CHECKSUMME KONFIG.": ("Checksummenfehler Konfig.", False),
+    "FEHLERHAFTE ANTWORT V. ELEMENT": ("Fehlerhafte Antwort von Element", False),
     "FEUER": ("FEUER", True),
     "FEUER IM TEST": ("Feuer im Test", True),
     "GRUPPE ABSCHALTEN": ("Gruppe abgeschaltet", False),
