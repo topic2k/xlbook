@@ -1,0 +1,19 @@
+Neues Release erstellen:
+    Linux:
+        1. repo synchronisieren
+        2. Versionsnummer ändern
+        3. python build-pyu.py
+        4. repo synchronisieren
+    
+    Windows:
+        1. repo synchronisieren
+        2. Versionsnummer ändern
+        3. python build-pyu.py
+        4. python build_installer.py
+        5. repo synchronisieren
+
+    
+    
+pip install --upgrade git+https://github.com/pyinstaller/pyinstaller.git
+pip install --upgrade https://github.com/pyinstaller/pyinstaller/archive/develop.zip
+pip install --upgrade git+https://github.com/Digital-Sapphire/PyUpdater.git@master
