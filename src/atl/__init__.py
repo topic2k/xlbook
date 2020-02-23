@@ -9,8 +9,13 @@ __app__ = 'ATLogger'
 __author__ = 'Torsten Pieper'
 __vendor__ = 'ALARM-TEC GmbH'
 __vendor_full__ = 'ALARM-TEC Gesellschaft für Sicherheitstechnik mbH'
-__version__ = "4.0.0-beta16"
-__copyright_year__ = '(c) 2009-2019'
+__version__ = "4.0.0-beta18"
+v = __version__.split('-')
+if len(v) == 1:
+    __version_numbersonly__ = f'{v[0]}'
+else:
+    __version_numbersonly__ = f'{v[0]}.{v[1].replace("beta", "")}'
+__copyright_year__ = '(c) 2009-2020'
 __copyright__ = f'{__copyright_year__} {__author__} und {__vendor_full__}'
 __uri__ = r'http://www.ATLogger.de'
 __update_url__ = r'%s/upd/' % __uri__
