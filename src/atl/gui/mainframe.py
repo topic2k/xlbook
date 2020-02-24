@@ -90,7 +90,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.persist_mgr = persist_mgr = persist.PersistenceManager.Get()
         persist_mgr.SetManagerStyle(persist.PM_DEFAULT_STYLE)
         persist_mgr.SetPersistenceFile(
-            os.path.join(get_data_dir(), "persistence_data")
+            os.path.join(get_data_dir(), "persistence_data4")
         )
         self.create_gui()
         # self.activity = ActivityIndicator(self)

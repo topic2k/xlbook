@@ -67,7 +67,7 @@ class Config(Section):
 
     def __init__(self):
         Section.__init__(self)
-        self.config_file_path = os.path.join(get_data_dir(), "config.py")
+        self.config_file_path = os.path.join(get_data_dir(), "config4.py")
         self.pdf_dir = get_data_dir()
         self.temp_dir = get_temp_dir()
         os.makedirs(self.temp_dir, exist_ok=True)
