@@ -18,7 +18,7 @@ class Device(BaseDevice):
     column_for_event_filter = 5
     wildcard = "RevisionsAssistant (*.xml)|*.xml|Alle Dateien (*.*)|*.*"
     _can_fill_service: bool = False
-    _can_create_element_list: bool = False
+    _can_create_mg_list: bool = False
     _can_create_reviewer_report: bool = False
     _can_create_statistic: bool = False
     _can_read_serial: bool = False

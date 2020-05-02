@@ -5,10 +5,10 @@
 # All Rights Reserved.
 #
 
-import re
-
-import wx
-from ...gui.ObjectListView2 import ColumnDefn
+# import re
+#
+# import wx
+# from ...gui.ObjectListView2 import ColumnDefn
 
 
 DEVICE_EVENTS = {

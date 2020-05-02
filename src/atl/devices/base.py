@@ -51,7 +51,7 @@ class BaseDevice:
     column_for_event_filter = 0
     wildcard = "Alle Dateien (*.*)|*.*"
     _can_fill_service: bool = False
-    _can_create_element_list: bool = False
+    _can_create_mg_list: bool = False
     _can_create_reviewer_report: bool = False
     _can_create_statistic: bool = False
     _can_read_serial: bool = False
@@ -205,7 +205,7 @@ class BaseDevice:
             pass
         return t
 
-    def create_element_list(self, gui_xlbook: Book):
+    def create_mg_list(self, gui_xlbook: Book):
         return False
 
     def create_servicefile(self, gui_xlbook: Book):
@@ -217,8 +217,8 @@ class BaseDevice:
     def can_fill_service(self) -> bool:
         return self._can_fill_service
 
-    def can_create_element_list(self) -> bool:
-        return self._can_create_element_list
+    def can_create_mg_list(self) -> bool:
+        return self._can_create_mg_list
 
     def can_create_reviewer_report(self) -> bool:
         return self._can_create_reviewer_report

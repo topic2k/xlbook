@@ -519,7 +519,7 @@ class ServiceFileCtrl(wx.Window):
             self.sheet_from_device(self.devices.create_servicefile)
             wx.CallAfter(self.on_servicefile_loaded)
         elif popup_rc == ids.ID_MG_LIST_FROM_CONFIG:
-            self.sheet_from_device(self.devices.create_element_list)
+            self.sheet_from_device(self.devices.create_mg_list)
         elif popup_rc == ids.ID_STATISTIC:
             self.sheet_from_device(self.devices.create_statistic)
 

@@ -46,30 +46,30 @@ device_types = {
 
 # Input Action types:
 INPUT_ACTION = {
-    0 : u"<keine Aktion>",
-    2 : u"<UNKNOWN>",
-    3 : u"Alarm",
-    4 : u"Bombenalarm",
-    6 : u"Störung",
-    8 : u"Sicherheit",
-    10: u"Technischer Alarm",
-    11: u"Technischer Alarm",
-    12: u"Akustik Ab",
-    14: u"Rücksetzen",
-    16: u"Evakuieren",
-    18: u"Transparent",
-    20: u"Ebene 2 Zugriff",
-    22: u"Klassenwechsel",
-    24: u"Erkennungsmodus",
-    26: u"Störung externes Netzteil",
-    28: u"Zelle 1 abschalten",
-    30: u"Zelle 2 abschalten",
-    32: u"Alles gelöscht",
-    34: u"Systemtest",
-    36: u"Störung FAT/FBF",
-    38: u"ÜE ab",
-    40: u"Alle Relais abschalten",
-    44: u"IDS_FIRE_TX_FAULT",
+    0:"<keine Aktion>",
+    2:"<UNKNOWN>",
+    3:"Alarm",
+    4:"Bombenalarm",
+    6:"Störung",
+    8:"Sicherheit",
+    10:"Technischer Alarm",
+    11:"Technischer Alarm",
+    12:"Akustik Ab",
+    14:"Rücksetzen",
+    16:"Evakuieren",
+    18:"Transparent",
+    20:"Ebene 2 Zugriff",
+    22:"Klassenwechsel",
+    24:"Erkennungsmodus",
+    26:"Störung externes Netzteil",
+    28:"Zelle 1 abschalten",
+    30:"Zelle 2 abschalten",
+    32:"Alles gelöscht",
+    34:"Systemtest",
+    36:"Störung FAT/FBF",
+    38:"ÜE ab",
+    40:"Alle Relais abschalten",
+    44:"IDS_FIRE_TX_FAULT",
 }
 
 # Output Flags:
@@ -81,7 +81,7 @@ OUTPUT_FLAG_UBW = 16
 
 
 def read_general():
-    print readstr()
+    print(readstr())
     application = readstr()
     version = readstr()
     subversion = readstr()
@@ -93,11 +93,11 @@ def read_general():
 
 
 def read_binary():
-    print readstr()
+    print(readstr())
 
 
 def read_panelsettings():
-    print readstr()
+    print(readstr())
     fh.read(1)
     project = readstr()
     obj = readstr()
@@ -124,7 +124,7 @@ def read_panelsettings():
 
 
 def read_loopdevices():
-    print readstr()
+    print(readstr())
     fh.read(4)
     elements = []
     while True:
@@ -148,15 +148,15 @@ def read_loopdevices():
             label = fh.read(lbl_cnt),
         )
         elements.append(item)
-        # print u"{loop:>3}  {adr:>3}  {dd1:>3}  {cat:>3}  {dd2:>3}  {dd3:>3}  " \
-        #       u"{type:>3}  {in_cnt:>3}  {out_cnt:>3}  {label:>3}".format(
+        # print"{loop:>3}  {adr:>3}  {dd1:>3}  {cat:>3}  {dd2:>3}  {dd3:>3}  " \
+        #      "{type:>3}  {in_cnt:>3}  {out_cnt:>3}  {label:>3}".format(
         #     **item
         # )
     return elements
 
 
 def read_inputs(elements):
-    print readstr()
+    print(readstr())
 
     def read_inp():
         elem = dict(
@@ -186,8 +186,8 @@ def read_inputs(elements):
 
     for i in range(16):
         item = read_inp()
-        # print u"{loop:>3}  {adr:>3}  {in_nr:>3}  {group:>3}  {action:>3}  {di1:>3}  {inp_grp:>3}  " \
-        #       u"{day_pre:>3}  {day_al:>3}  {night_pre:>3}  {night_al:>3}  {ref:>3}  {di2:>3}".format(
+        # print"{loop:>3}  {adr:>3}  {in_nr:>3}  {group:>3}  {action:>3}  {di1:>3}  {inp_grp:>3}  " \
+        #      "{day_pre:>3}  {day_al:>3}  {night_pre:>3}  {night_al:>3}  {ref:>3}  {di2:>3}".format(
         #     **item)
 
     for dev in elements:
@@ -195,15 +195,15 @@ def read_inputs(elements):
         for cnt in range(dev['in_cnt']):
             item = read_inp()
             dev['inputs'].append(item)
-            # print u"{loop:>3}  {adr:>3}  {in_nr:>3}  {group:>3}  {action:>3}  {di1:>3}  {inp_grp:>3}  " \
-            #       u"{day_pre:>3}  {day_al:>3}  {night_pre:>3}  {night_al:>3}  {ref:>3}  {di2:>3}".format(
+            # print"{loop:>3}  {adr:>3}  {in_nr:>3}  {group:>3}  {action:>3}  {di1:>3}  {inp_grp:>3}  " \
+            #      "{day_pre:>3}  {day_al:>3}  {night_pre:>3}  {night_al:>3}  {ref:>3}  {di2:>3}".format(
             #     **item)
     fh.read(2)
     return elements
 
 
 def read_outputs(elements):
-    print readstr()
+    print(readstr())
 
     def read_outp():
         elem = dict(
@@ -237,15 +237,15 @@ def read_outputs(elements):
         for cnt in range(dev['out_cnt']):
             item = read_outp()
             dev['outputs'].append(item)
-            # print u"{loop:>3}  {adr:>3}  {out_nr:>3}  {group:>3}  {ref:>3}  " \
-            #       u"{pattern:>3}  {cell:>3}  {flags:>3}  {level:>3}  " \
-            #       u"{mode:>3}  {do1:>3}  {do2:>3}".format(**item)
+            # print"{loop:>3}  {adr:>3}  {out_nr:>3}  {group:>3}  {ref:>3}  " \
+            #      "{pattern:>3}  {cell:>3}  {flags:>3}  {level:>3}  " \
+            #      "{mode:>3}  {do1:>3}  {do2:>3}".format(**item)
     fh.read(2)
     return elements
 
 
 def read_zonetext():
-    print readstr()
+    print(readstr())
     elements = dict()
     while True:
         cnt = ord(fh.read(1)) - 2
@@ -255,12 +255,12 @@ def read_zonetext():
         label = fh.read(cnt)
         elements[group] = label
     # for group, label in elements.iteritems():
-    #     print u"{:>3}  {}".format(group, label)
+    #     print"{:>3}  {}".format(group, label)
     return elements
 
 
 def read_type_b_settings():
-    print readstr()
+    print(readstr())
     while True:
         x = ord(fh.read(1))
         if x == 255:
@@ -269,7 +269,7 @@ def read_type_b_settings():
 
 
 def read_patterns():
-    print readstr()
+    print(readstr())
     while True:
         x = ord(fh.read(1))
         if x == 255:
@@ -278,7 +278,7 @@ def read_patterns():
 
 
 def read_timers():
-    print readstr()
+    print(readstr())
     while True:
         x = ord(fh.read(1))
         if x == 255:
@@ -287,7 +287,7 @@ def read_timers():
 
 
 def read_access():
-    print readstr()
+    print(readstr())
     while True:
         x = ord(fh.read(1))
         if x == 255:
@@ -296,7 +296,7 @@ def read_access():
 
 
 def read_network_settings():
-    print readstr()
+    print(readstr())
     while True:
         x = ord(fh.read(1))
         if x == 255:
@@ -305,7 +305,7 @@ def read_network_settings():
 
 
 def read_event_logic():
-    print readstr()
+    print(readstr())
     while True:
         x = ord(fh.read(1))
         if x == 255:
@@ -334,26 +334,27 @@ with codecs.open('tesstt.cpo', encoding='iso-8859-1') as fh:
     read_access()
     read_network_settings()
     read_event_logic()
-    print "done."
+    print("done.")
 
 # exit()
 
-print
-print
-print u"+----------+------+-----+----+---------------------------------" \
-      u"-------------------+----------------------+--------------------" \
-      u"--+------------+--------+"
-print u"|          | Eing/|     |    |                                 " \
-      u"                   |                      |                    " \
-      u"  |            |        |"
-print u"| Ring-Adr | Ausg | MG  | EM | Meldertyp                       " \
-      u"                   | Meldertext           | Gruppentext        " \
-      u"  | Lautstärke | Tonart |"
-print u"+----------+------+-----+----+---------------------------------" \
-      u"-------------------+----------------------+--------------------" \
-      u"--+------------+--------+"
-template = u"| {:>4}-{:03} | {:3}  | {:>03} | {:>02} | {:50} | {:20} | " \
-           u"{:20} | {:^10} | {:^6} |"
+print(
+    ""
+    ""
+    "+----------+------+-----+----+---------------------------------"
+    "-------------------+----------------------+--------------------"
+    "--+------------+--------+"
+    "|          | Eing/|     |    |                                 "
+    "                   |                      |                    "
+    "  |            |        |"
+    "| Ring-Adr | Ausg | MG  | EM | Meldertyp                       "
+    "                   | Meldertext           | Gruppentext        "
+    "  | Lautstärke | Tonart |"
+    "+----------+------+-----+----+---------------------------------"
+    "-------------------+----------------------+--------------------"
+    "--+------------+--------+"
+)
+template ="| {:>4}-{:03} | {:3}  | {:>03} | {:>02} | {:50} | {:20} | {:20} | {:^10} | {:^6} |"
 for dvc in devices:
     cat = dvc['cat']
     dvc_type = dvc['type']
@@ -362,38 +363,41 @@ for dvc in devices:
     for inp in dvc['inputs']:
         mg = inp.get('group', '')
         em = inp.get('ref', '')
-        print template.format(
-            dvc['loop'],
-            dvc['adr'],
-            inp['in_nr'],
-            mg,
-            em,
-            dev_type,
-            dvc['label'] or inp.get('label', ''),
-            zonetext.get(mg,''),
-            '',
-            '',
+        print(
+            template.format(
+                dvc['loop'],
+                dvc['adr'],
+                inp['in_nr'],
+                mg,
+                em,
+                dev_type,
+                dvc['label'] or inp.get('label', ''),
+                zonetext.get(mg,''),
+                '',
+                '',
+            )
         )
     for out in dvc['outputs']:
         mg = out.get('group', '')
         em = out.get('ref', '')
         lvl = out['level'] if (out['flags'] & OUTPUT_FLAG_AKUSTIK) else ''
         mode = out['mode'] if (out['flags'] & OUTPUT_FLAG_AKUSTIK) else ''
-        print template.format(
-            dvc['loop'],
-            dvc['adr'],
-            out['out_nr'],
-            mg,
-            em,
-            dev_type,
-            dvc['label'] or out.get('label', ''),
-            zonetext.get(mg,''),
-            lvl,
-            mode,
+        print(
+            template.format(
+                dvc['loop'],
+                dvc['adr'],
+                out['out_nr'],
+                mg,
+                em,
+                dev_type,
+                dvc['label'] or out.get('label', ''),
+                zonetext.get(mg,''),
+                lvl,
+                mode,
+            )
         )
-print u"+----------+------+-----+----+---------------------------------" \
-      u"-------------------+----------------------+--------------------" \
-      u"--+------------+--------+"
-
-
-
+print(
+    "+----------+------+-----+----+---------------------------------"
+    "-------------------+----------------------+--------------------"
+    "--+------------+--------+"
+)

@@ -16,12 +16,7 @@ multiprocessing.freeze_support()
 import warnings
 warnings.simplefilter('ignore', DeprecationWarning)
 
-# noinspection PyUnresolvedReferences,PyPackageRequirements
-import wx.adv  # this is just to avoid a debug message (Adding duplicate image handler...)
-
 import wx
-
-wx._core.WindowIDRef.__index__ = wx._core.WindowIDRef.__int__  # hack to surpress DeprecationWarnings
 
 from wx.lib.mixins.inspection import InspectableApp
 

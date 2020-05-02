@@ -122,7 +122,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_loglist: LoglistCtrl = self.FindWindowByName('Loglist')
         self.gui_filter: LoglistPanel = self.FindWindowByName('LoglistPanel')
         self.gui_applog: AppLogCtrl = self.FindWindowByName('AppLog')
-        self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
+        # self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
         self.gui_device_choice_ctrl = self.FindWindowByName('DeviceChoiceCtrl')
         self.gui_toolbar = self.FindWindowByName('Toolbar_Device')
         self.gui_event_filter = self.FindWindowByName('EventFilter')
@@ -217,6 +217,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_app_changelog, id=ids.ID_HISTORY)
         self.Bind(wx.EVT_MENU, self.on_email_app_msg, id=ids.ID_EMAIL_APP_MSG)
         self.Bind(wx.EVT_MENU, self.on_update_check, id=ids.ID_APPUPDATE)
+        self.Bind(wx.EVT_MENU, self.on_create_servicefile, id=ids.ID_NEW_SHEET_DEVICE)
+        self.Bind(wx.EVT_MENU, self.on_create_mg_list, id=ids.ID_MG_LIST_FROM_CONFIG)
+        self.Bind(wx.EVT_MENU, self.on_create_statistic, id=ids.ID_STATISTIC)
         self.Bind(wx.EVT_TEXT_ENTER, self.on_search_from_txtctrl, id=ids.ID_SEARCH_STRING)
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_accu_calc, id=ids.ID_ACCUCALC)
@@ -370,6 +373,15 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     # def on_device_menu(self, event):
     #     event.Skip()
     #     wx.CallAfter(self.on_new_sheet_popup, event.GetId())
+
+    def on_create_mg_list(self, event):
+        self.gui_xlbook.sheet_from_device(self.devices.create_mg_list)
+
+    def on_create_servicefile(self, event):
+        self.gui_xlbook.sheet_from_device(self.devices.create_servicefile)
+
+    def on_create_statistic(self, event):
+        self.gui_xlbook.sheet_from_device(self.devices.create_statistic)
 
     def on_device_selected(self, event):
         wx.CallAfter(self.set_device, event.GetString())

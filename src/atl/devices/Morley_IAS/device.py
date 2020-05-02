@@ -24,7 +24,7 @@ class Device(BaseDevice):
     column_for_event_filter = 4
     codepage = "iso-8859-1"
     _can_fill_service: bool = True
-    _can_create_element_list: bool = True
+    _can_create_mg_list: bool = True
     _can_create_reviewer_report: bool = False
     _can_create_statistic: bool = True
     _can_read_serial: bool = False
@@ -98,7 +98,7 @@ class Device(BaseDevice):
     def create_servicefile(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_servicefile)
 
-    def create_element_list(self, gui_xlbook):
+    def create_mg_list(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_mg_list)
 
     def create_statistic(self, gui_xlbook):
