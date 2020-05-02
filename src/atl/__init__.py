@@ -9,7 +9,7 @@ __app__ = 'ATLogger'
 __author__ = 'Torsten Pieper'
 __vendor__ = 'ALARM-TEC GmbH'
 __vendor_full__ = 'ALARM-TEC Gesellschaft für Sicherheitstechnik mbH'
-__version__ = "4.0.0-beta25"
+__version__ = "4.0.0-beta26"
 v = __version__.split('-')
 if len(v) == 1:
     __version_numbersonly__ = f'{v[0]}'
