@@ -135,7 +135,7 @@ class BaseDevice:
         # get self.relativ_to_date from file (or eventually from User?)
         # self.relativ_to_date = wx.DateTimeFromTimeT(os.path.getctime(fname))
         stat = os.stat(filename)
-        relativ_to_date = wx.DateTime().FromTimeT(stat.st_mtime)
+        relativ_to_date = wx.DateTime().FromTimeT(round(stat.st_mtime))
         logger.info(f'relativ_to_date: {repr(relativ_to_date)}')
         size = stat.st_size
         return relativ_to_date, size

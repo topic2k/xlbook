@@ -119,10 +119,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.serial_proc.start()
 
         self.gui_logbook: LogCtrl = self.FindWindowByName('Logbook')
-        self.gui_loglist: LoglistCtrl = self.FindWindowByName('Loglist')
         self.gui_filter: LoglistPanel = self.FindWindowByName('LoglistPanel')
         self.gui_applog: AppLogCtrl = self.FindWindowByName('AppLog')
-        # self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
         self.gui_device_choice_ctrl = self.FindWindowByName('DeviceChoiceCtrl')
         self.gui_toolbar = self.FindWindowByName('Toolbar_Device')
         self.gui_event_filter = self.FindWindowByName('EventFilter')
@@ -138,11 +136,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if cli_args.debug or cli_args.verbose:
             self.gui_tb_debug: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Debug').window
         self.gui_menubar: wx.MenuBar = self.GetMenuBar()
-        self.gui_loglist: LoglistCtrl = self.FindWindowByName('Loglist')
+        self.gui_loglist: LoglistCtrl = self.FindWindowById(ids.ID_LOGLIST)
         self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
         self.gui_mainbook: Mainbook = self.FindWindowByName('Mainbook')
         self.gui_statusbar: CustomStatusBar = self.GetStatusBar()
-        self.gui_xlbook.devices = self.devices
         self.gui_user_filter.SetChoices(
             sorted(
                 config.user_filter_active +

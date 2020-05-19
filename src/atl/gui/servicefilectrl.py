@@ -1012,7 +1012,7 @@ class ServiceFileCtrl(wx.Window):
         dnf_mg = {}
         dnf_em = {}
         checked = 0
-        gui_loglist = wx.FindWindowByName('Loglist')
+        gui_loglist = wx.FindWindowById(ids.ID_LOGLIST)
         config = self.config
 
         loglist = gui_loglist.GetObjects()

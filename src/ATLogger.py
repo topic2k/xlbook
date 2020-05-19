@@ -13,9 +13,6 @@ multiprocessing.freeze_support()
 # import sys
 # sys.frozen = True
 
-import warnings
-warnings.simplefilter('ignore', DeprecationWarning)
-
 import wx
 
 from wx.lib.mixins.inspection import InspectableApp

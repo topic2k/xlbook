@@ -123,6 +123,9 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
+        if 'Adr' in item and not item.get('EM'):
+            item['EM'] = item.get('Adr', '')
+
         if 'Datum' in item:
             item['Datum'] = item['Uhrzeit'] = self.make_wx_date(item['Datum'], item['Uhrzeit'])
         return item

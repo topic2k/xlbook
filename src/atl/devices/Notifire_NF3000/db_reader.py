@@ -27,7 +27,7 @@
 # install the 64-bit version of the "ACE" driver. If you only see ['Microsoft Access Driver (*.mdb)'] and
 # you need to work with an .accdb file then you need to install the 32-bit version of the "ACE" driver.
 
-import pypyodbc
+import pyodbc
 import wx
 from wx.lib.agw.ultimatelistctrl import ULC_FORMAT_CENTER, ULC_FORMAT_LEFT
 from ...gui.dialogs import UltimateCheckListDialog
