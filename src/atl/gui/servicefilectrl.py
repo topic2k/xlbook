@@ -281,6 +281,7 @@ class ServiceFileCtrl(wx.Window):
         self._book.Freeze()
         self._book.create()
         self._book.load(utils.find_path('Template.xls'))
+        self.find_and_set_default_sheet()
         self._book.Thaw()
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
@@ -295,6 +296,7 @@ class ServiceFileCtrl(wx.Window):
         self._book.Freeze()
         self._book.create()
         self._book.load(utils.find_path('Template.xls'))
+        self.find_and_set_default_sheet()
         self._book.Thaw()
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
@@ -532,6 +534,7 @@ class ServiceFileCtrl(wx.Window):
             self._book.create()
         self._book.Freeze()
         done = func(self._book)
+        self.find_and_set_default_sheet()
         self._book.Thaw()
         if new and not done:
             self.close_servicefile()
