@@ -76,7 +76,7 @@ class UIToolbars:
             Top().
             ToolbarPane().
             Gripper(True).
-            CloseButton(False).
+            CloseButton(True).
             Floatable(True)
         )
         return tb
@@ -129,7 +129,7 @@ class UIToolbars:
             Top().
             ToolbarPane().
             Gripper(True).
-            CloseButton(False).
+            CloseButton(True).
             Floatable(True)
         )
 
@@ -176,7 +176,7 @@ class UIToolbars:
             Top().
             ToolbarPane().
             Gripper(True).
-            CloseButton(False).
+            CloseButton(True).
             Floatable(True)
         )
 
@@ -259,7 +259,7 @@ class UIToolbars:
             Top().
             ToolbarPane().
             Gripper(True).
-            CloseButton(False).
+            CloseButton(True).
             Floatable(True)
         )
 
@@ -309,7 +309,7 @@ class UIToolbars:
             Top().Row(1).
             ToolbarPane().
             Gripper(True).
-            CloseButton(False).
+            CloseButton(True).
             Floatable(True)
         )
 
@@ -377,7 +377,7 @@ class UIToolbars:
             Top().Row(0).
             ToolbarPane().
             Gripper(True).
-            CloseButton(False).
+            CloseButton(True).
             Floatable(True)
         )
 
@@ -453,7 +453,7 @@ class UIToolbars:
             .Row(1)
             .ToolbarPane()
             .Gripper(True)
-            .CloseButton(False)
+            .CloseButton(True)
             .Floatable(True)
         )
 
@@ -512,6 +512,6 @@ class UIToolbars:
             .Top().Row(1)
             .ToolbarPane()
             .Gripper(True)
-            .CloseButton(False)
+            .CloseButton(True)
             .Floatable(True)
         )

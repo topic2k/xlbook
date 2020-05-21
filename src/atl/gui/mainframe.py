@@ -138,6 +138,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_menubar: wx.MenuBar = self.GetMenuBar()
         self.gui_loglist: LoglistCtrl = self.FindWindowById(ids.ID_LOGLIST)
         self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
+        self.gui_xlbook.devices = self.devices
         self.gui_mainbook: Mainbook = self.FindWindowByName('Mainbook')
         self.gui_statusbar: CustomStatusBar = self.GetStatusBar()
         self.gui_user_filter.SetChoices(
@@ -483,7 +484,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         dlg.ShowModal()
 
     def on_toggle_pane(self, event):
-        if event.GetId() == aui.wxEVT_AUI_PANE_CLOSED:
+        if event.GetEventType() == aui.wxEVT_AUI_PANE_CLOSED:
             pane: aui.AuiPaneInfo = event.GetPane()
             self.gui_menubar.Check(pane.window.GetId(), pane.IsShown())
         else:

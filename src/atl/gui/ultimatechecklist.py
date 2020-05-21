@@ -126,7 +126,7 @@ class UltimateChecklist(ulc.UltimateListCtrl):
             info.SetText(columns[0])
             info.SetAlign(ulc.ULC_FORMAT_LEFT)
         info.SetWidth(ulc.ULC_AUTOSIZE)
-        info.SetKind(1)
+        info.SetKind(ULC_KIND_CHECKBOX)
         self.InsertColumnInfo(0, info)
 
         def insert_column(c1, c2, fmt):

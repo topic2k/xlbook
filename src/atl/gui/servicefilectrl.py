@@ -111,9 +111,6 @@ class ServiceFileCtrl(wx.Window):
         szr.Add(self._book, 1, wx.EXPAND)
         self.SetSizer(szr)
 
-        # create_toolbar_editxl_font(toplevel, aui_mgr)
-        # create_toolbar_editxl_align(toplevel, aui_mgr)
-        #
         self.gui_mg_colour = wx.FindWindowByName('ServiceMGColor')
         self.gui_txt_colour = wx.FindWindowByName('TB_Text_Colour')
         self.gui_bg_colour = wx.FindWindowByName('TB_Background_Colour')
