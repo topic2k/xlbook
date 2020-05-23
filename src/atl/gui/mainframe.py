@@ -516,9 +516,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             tb_ids.append([ids.ID_TB_DEBUG, self.gui_tb_debug])
 
         mb = self.gui_menubar
+        gp = self.aui_mgr.GetPane
         for wxid, toolbar in tb_ids:
             mi: wx.MenuItem = mb.FindItemById(wxid)
-            mi.Check(toolbar.IsShown())
+            mi.Check(gp(toolbar).IsShown())
 
     def update_device_choice_ctrl(self):
         tb_item = self.gui_toolbar.FindToolByIndex(0)
