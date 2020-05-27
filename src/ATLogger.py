@@ -37,8 +37,8 @@ class ATLogger(InspectableApp):
 
 def main():
 
-    # import sentry_sdk
-    # sentry_sdk.init("https://4c46c39536a545ddaba68338080f6df5@sentry.io/1545467")
+    import sentry_sdk
+    sentry_sdk.init("https://4c46c39536a545ddaba68338080f6df5@sentry.io/1545467")
 
     app = ATLogger()
     win = MainFrame()

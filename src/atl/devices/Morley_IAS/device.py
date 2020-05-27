@@ -141,7 +141,7 @@ class Device(BaseDevice):
             label += device_config.ort
 
         gui_xlbook.add_sheet(
-            label=label,
+            label=label if label else "Melderübersicht",
             nrows=len(device_config),
             ncols=11
         )
@@ -180,7 +180,7 @@ class Device(BaseDevice):
             gui_xlbook.SetCellValueAs(row, 2, dev_type[0])
             gui_xlbook.SetCellValueAs(row, 3, item['label'])
             gui_xlbook.SetCellValueAs(
-                row, 4, device_config.gruppentexte[item['group']]
+                row, 4, device_config.gruppentexte.get(item['group'], '')
             )
             if item.get('action'):
                 gui_xlbook.SetCellValueAs(
@@ -292,9 +292,9 @@ class Device(BaseDevice):
                 for i in cnt_set:
                     txt += u'{} {}\n'.format(item.count(i), i)
                 gui_xlbook.SetCellValueAs(row, 7, txt.strip())
-                _, h, _ = dc.GetMultiLineTextExtent(txt.strip())
+                _, h, _ = dc.GetFullMultiLineTextExtent(txt.strip())
                 gui_xlbook.SetRowSize(row, h + 2)
-            gui_xlbook.SetCellValueAs(row, 8, device_config.gruppentexte[grp])
+            gui_xlbook.SetCellValueAs(row, 8, device_config.gruppentexte.get(grp, ''))
         wx.CallAfter(gui_xlbook.AutoSizeColumns)
         return True
 

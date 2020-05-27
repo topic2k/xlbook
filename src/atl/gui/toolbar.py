@@ -93,7 +93,7 @@ class UIToolbars:
             parent=tb,
             id=ids.ID_DEVICE,
             name='DeviceChoiceCtrl',
-            size=(wx.Size(220, 32))
+            # size=(wx.Size(220, 32))
         )
 
         tb.AddControl(control=dev_select, label='Anlagentyp')
