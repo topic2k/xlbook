@@ -267,6 +267,46 @@
             "patch_hash": "a73bdeb6b448ac7a25a85066f193c95e803f5e97eaa7a0ab7d015fea7c4123a0",
             "patch_size": 28860470
           }
+        },
+        "4.0.0.1.27": {
+          "win": {
+            "file_hash": "aa6f07545063e361cf987cfa5e30d2161e12aa57b95c1bf2da86dba22ce866a3",
+            "file_size": 41930772,
+            "filename": "ATLogger-win-4.0.0-beta27.zip",
+            "patch_name": "ATLogger-win-beta-27",
+            "patch_hash": "869a45a591d230390d926451160bbda650442f604db7c761c1dc6cba0cfc24b8",
+            "patch_size": 799751
+          }
+        },
+        "4.0.0.1.28": {
+          "win": {
+            "file_hash": "977221ec7ebfe373902af7746f81bb486bafce4359f9c3a0a043f1f3d2f562bd",
+            "file_size": 41930775,
+            "filename": "ATLogger-win-4.0.0-beta28.zip",
+            "patch_name": "ATLogger-win-beta-28",
+            "patch_hash": "086b19078863313cb16be36656e47fed921ac1083de0a160bfcf54b48694dfe7",
+            "patch_size": 327955
+          }
+        },
+        "4.0.0.1.29": {
+          "win": {
+            "file_hash": "b67f2a28247a48f3dc873a59f754591cd939eb183e056b07bbf97b634b03cc01",
+            "file_size": 41875295,
+            "filename": "ATLogger-win-4.0.0-beta29.zip",
+            "patch_name": "ATLogger-win-beta-29",
+            "patch_hash": "e094a3b7b89391ae1833a89a56821de31bd6897b3789ff36dba0d4c7ff9687db",
+            "patch_size": 708076
+          }
+        },
+        "4.0.0.1.30": {
+          "win": {
+            "file_hash": "370a32ba9ee9be0e6dc51d0fb2728eb07f38cb56d910c11cc3bfe3ab9c13799e",
+            "file_size": 41875309,
+            "filename": "ATLogger-win-4.0.0-beta30.zip",
+            "patch_name": "ATLogger-win-beta-30",
+            "patch_hash": "d5a1f8d85a2cce893a6a20c509ed8a2e9d3ef598c3cef7caf68cf19ba259c8db",
+            "patch_size": 410156
+          }
         }
       }
     },
@@ -274,14 +314,14 @@
       "ATLogger": {
         "beta": {
           "nix64": "4.0.0.1.26",
-          "win": "4.0.0.1.26"
+          "win": "4.0.0.1.30"
         }
       }
     }
   },
   "py_repo_config": {
     "patches": {
-      "ATLogger": 26
+      "ATLogger": 30
     },
     "package": {
       "ATLogger": {

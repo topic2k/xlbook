@@ -76,7 +76,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.search_data = SearchData()
 
         self.config = config = Config()
-        self.config.load()
+        config.load()
 
         self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
