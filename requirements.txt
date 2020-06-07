@@ -1,7 +1,7 @@
-urllib3
 PyUpdater
 PyInstaller
 PyUpdater-SCP-Plugin
+urllib3
 
 ObjectListView2==1.0.1
 pyodbc==4.0.30
