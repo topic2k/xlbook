@@ -6,7 +6,7 @@ PyUpdater-SCP-Plugin
 # pywin32==224
 # sentry_sdk==0.8.0
 
-wx>=4.0.0
+wx>=4.1.0
 # fpdf==1.7.2
 ObjectListView2==1.0.1
 pyodbc==4.0.30
