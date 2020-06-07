@@ -2,12 +2,8 @@ urllib3
 PyUpdater
 PyInstaller
 PyUpdater-SCP-Plugin
-# pypubsub==4.0.3
-# pywin32==224
-# sentry_sdk==0.8.0
 
 wx>=4.1.0
-# fpdf==1.7.2
 ObjectListView2==1.0.1
 pyodbc==4.0.30
 pyserial==3.4
@@ -15,3 +11,8 @@ serial==3.4
 xlbook>=0.2.1
 xlrd==1.2.0
 xlwt==1.3.0
+
+# pypubsub==4.0.3
+# pywin32==224
+# sentry_sdk==0.8.0
+# fpdf==1.7.2
