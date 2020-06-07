@@ -40,7 +40,6 @@ class ATLogger(InspectableApp):
 
 def main():
 
-
     app = ATLogger()
     win = MainFrame()
     win.Show()
