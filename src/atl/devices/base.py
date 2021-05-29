@@ -281,6 +281,7 @@ class ParserBase(CommonBase):
         self._cache = []
         self.use_cache = True
         for item in eventlist:
+            # TODO: worker pool ?
             self.parse_line(item)
         self.use_cache = False
         self.post_new_entry(self._cache)

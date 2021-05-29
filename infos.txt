@@ -13,8 +13,17 @@ Neues Release erstellen:
         5. repo synchronisieren
 
     
+Serielle Ports für Simulation:
+socat -d -d pty,raw,echo=0 pty,raw,echo=0
+
+Datei übertragen:
+cat BBB.txt > /dev/pts/5
+
     
 pip install --upgrade git+https://github.com/pyinstaller/pyinstaller.git@develop
-pip install --upgrade https://github.com/pyinstaller/pyinstaller/archive/develop.zip
 pip install --upgrade git+https://github.com/Digital-Sapphire/PyUpdater.git@master
-pip install --upgrade https://github.com/Digital-Sapphire/PyUpdater/archive/master.zip
+pip install --upgrade git+https://github.com/Digital-Sapphire/PyUpdater-SCP-Plugin.git@master
+
+# pip install --upgrade https://github.com/pyinstaller/pyinstaller/archive/develop.zip
+# pip install --upgrade https://github.com/Digital-Sapphire/PyUpdater/archive/master.zip
+# pip install --upgrade https://github.com/Digital-Sapphire/PyUpdater-SCP-Plugin/archive/master.zip

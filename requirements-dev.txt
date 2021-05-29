@@ -1,0 +1,13 @@
+-r requirements.txt
+
+wheel
+sentry-sdk
+
+# PyInstaller
+git+https://github.com/pyinstaller/pyinstaller.git@develop
+
+# PyUpdater
+git+https://github.com/Digital-Sapphire/PyUpdater.git@master
+
+# PyUpdater-SCP-Plugin
+git+https://github.com/Digital-Sapphire/PyUpdater-SCP-Plugin.git@master

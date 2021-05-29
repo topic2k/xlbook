@@ -23,6 +23,15 @@ from wx.lib.mixins.inspection import InspectableApp
 from atl import __app__, __copyright__, __vendor__, __vendor_full__
 from atl.gui.mainframe import MainFrame
 
+try:
+    import pyodbc
+except ImportError:
+    import pypyodbc as pyodbc
+
+# import pypyodbc
+# import sys
+# sys.modules['pyodbc'] = pypyodbc
+
 
 class ATLogger(InspectableApp):
     def __init__(self):
