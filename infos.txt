@@ -1,29 +1,6 @@
-Neues Release erstellen:
-    Linux:
-        1. repo synchronisieren
-        2. Versionsnummer ändern (atl/__init__.py)
-        3. python build_pyu.py
-        4. repo synchronisieren
-    
-    Windows:
-        1. repo synchronisieren
-        2. Versionsnummer ändern (atl/__init__.py)
-        3. python build_pyu.py
-        4. python build_installer.py
-        5. repo synchronisieren
 
-    
 Serielle Ports für Simulation:
 socat -d -d pty,raw,echo=0 pty,raw,echo=0
 
 Datei übertragen:
 cat BBB.txt > /dev/pts/5
-
-    
-pip install --upgrade git+https://github.com/pyinstaller/pyinstaller.git@develop
-pip install --upgrade git+https://github.com/Digital-Sapphire/PyUpdater.git@master
-pip install --upgrade git+https://github.com/Digital-Sapphire/PyUpdater-SCP-Plugin.git@master
-
-# pip install --upgrade https://github.com/pyinstaller/pyinstaller/archive/develop.zip
-# pip install --upgrade https://github.com/Digital-Sapphire/PyUpdater/archive/master.zip
-# pip install --upgrade https://github.com/Digital-Sapphire/PyUpdater-SCP-Plugin/archive/master.zip

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -10,7 +10,7 @@ import sys
 
 import wx
 
-from . import __app__, __version__
+from atl import __app__, __version__
 
 
 def get_prog_dir():
@@ -73,26 +73,3 @@ def get_user_documents_dir(create=False):
             os.makedirs(usr_docs_dir)
     return usr_docs_dir
 
-
-def find_path(fname):
-    """ Pfad für Vorlagedatei ermitteln: Programmpfad oder Appdata. """
-    filename = os.path.join(get_user_documents_dir(), fname)
-    if not os.path.isfile(filename):
-        filename = os.path.join(get_user_data_dir(), fname)
-        if not os.path.isfile(filename):
-            filename = os.path.join(get_prog_dir(), fname)
-            if not os.path.isfile(filename):
-                dlg = wx.MessageDialog(
-                    self.toplevel,
-                    message=f'Die Vorlage {fname} wurde nicht gefunden. Diese muss\n'
-                    f'in einem der folgenden Ordner liegen:\n\n'
-                    f'{get_user_documents_dir()}\n'
-                    f'{get_user_data_dir()}\n'
-                    f'{get_prog_dir()}',
-                    caption="Achtung",
-                    style=wx.OK | wx.ICON_ERROR
-                )
-                dlg.ShowModal()
-                dlg.Destroy()
-                filename = None
-    return filename
