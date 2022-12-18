@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2020 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2020 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -9,7 +9,7 @@ import inspect
 import logging
 from functools import update_wrapper
 
-import multiprocessing.util
+import multiprocessing
 
 from .cli import cli_args
 

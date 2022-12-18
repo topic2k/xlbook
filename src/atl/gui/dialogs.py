@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2020 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2020 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -151,7 +151,7 @@ class AboutDialog(wx.Dialog):
         st2 = wx.StaticText(
             pnl_main,
             wx.ID_ANY,
-            f'Version {__version__} (1.Q 2019)')
+            f'Version {__version__}')
         st2.SetFont(font_normal)
         szr_prog_info.Add(st2, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
 

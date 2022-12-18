@@ -1,12 +1,24 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2020 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2020 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 from ...gui.ObjectListView2 import ColumnDefn
 
+DEVICE_TYPES = {
+    'DO': 'Opt',
+    'DO2T': 'O²T',
+    'DO2T_ALARM': 'O²T/Akustik',
+    'DOT': 'OT',
+    'DOTG': 'OTG',
+    'DO_ALARM': 'Opt/Akustik',
+    'MCP': 'DKM',
+    'T12R': 'eK 12R',
+    'T4G2R_EOL': 'eK 4G2R',
+    'TFCT': 'eK FCT',
+}
 
 DEVICE_EVENTS = {
     # False : Zweizeilige Ereignisse

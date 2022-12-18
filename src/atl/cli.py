@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -27,5 +27,5 @@ argparser.add_argument(
     action='store_true',
 )
 
-cli_args = argparser.parse_args(sys.argv[1:])
-
+cli_args = argparser.parse_args(dict())
+# cli_args = argparser.parse_args(sys.argv[1:])

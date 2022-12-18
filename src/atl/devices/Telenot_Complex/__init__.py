@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2020 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2020 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -65,7 +65,7 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ColumnDefn(title='LogNr', value_getter='LogNr', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='LogNr', value_getter='LogNr', align='left'), #, width=80, minimum_width=40),
     ColumnDefn(title='Datum', value_getter='Datum', align='center', width=80, minimum_width=40, string_converter='%x'),  # "%d.%m.%Y"),
     ColumnDefn(title='Uhrzeit', value_getter='Uhrzeit', align='center', width=80, minimum_width=40, string_converter='%X'),
     ColumnDefn(title='Ereignis', value_getter='Event', align='left', width=80, minimum_width=40),

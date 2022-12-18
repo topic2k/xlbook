@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2019 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2019 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -226,6 +226,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
         self.Bind(aui.EVT_AUI_PANE_CLOSED, self.on_toggle_pane)
+
+        def on_button(event):
+            event.Skip()
+            wx.GetApp().ShowInspectionTool()
+        self.Bind(wx.EVT_TOOL, on_button, id=ids.ID_WIT)
 
         # wx.wxEVT_MENU is the same as wx.wxEVT_TOOL
         # self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
@@ -1180,13 +1185,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         from ..client_config import ClientConfig
 
         # init PyUpdater-Client
-        client = Client(ClientConfig())
-        client.refresh()
+        cfg = ClientConfig()
+        client = Client(cfg)
+        try:
+            client.refresh()
+        except AttributeError:
+            pass
 
         # update check
         app_update = client.update_check(
             __app__, __version__, channel=self.config.update_channel.lower()
         )
+
         if app_update is None:
             if doit:
                 wx.MessageBox(message="Keine neue Version verfügbar.")

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2020 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2020 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -16,6 +16,8 @@ import xlbook
 from wx.adv import DatePickerCtrl
 from wx.lib.agw import aui
 from wx.lib.agw import persist
+
+from atl.utils import get_user_documents_dir, get_user_data_dir, get_prog_dir
 from xlbook.sheet import Sheet
 from xlrd.formatting import excel_default_palette_b8
 
@@ -30,7 +32,6 @@ from .loglistctrl import LoglistCtrl
 from .statusbar import CustomStatusBar
 from .. import ids
 from .. import logger
-from .. import utils
 from ..atlevents import NBPageChanged
 from ..atlevents import NBPageUnchanged
 from ..images import get_bitmap
@@ -277,7 +278,7 @@ class ServiceFileCtrl(wx.Window):
     def new_sheet_from_template(self):
         self._book.Freeze()
         self._book.create()
-        self._book.load(utils.find_path('Template.xls'))
+        self._book.load(self.find_path('Template.xls'))
         self.find_and_set_default_sheet()
         self._book.Thaw()
         self.QueueEvent(NBPageChanged(page=self, id=0))
@@ -292,9 +293,12 @@ class ServiceFileCtrl(wx.Window):
         self.config.last_servicefile = ''
         self._book.Freeze()
         self._book.create()
-        self._book.load(utils.find_path('Template.xls'))
+        self._book.load(self.find_path('Template.xls'))
         self.find_and_set_default_sheet()
         self._book.Thaw()
+        self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
+        self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
+        wx.CallAfter(self.gui_tb_service.Refresh)
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_save_servicefile(self, event):
@@ -311,6 +315,8 @@ class ServiceFileCtrl(wx.Window):
     def do_save_servicefile(self):
         try:
             self._book.save(self.config.last_servicefile)
+            self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, True)
+            wx.CallAfter(self.gui_tb_service.Refresh)
         except IOError as err:
             dlg = wx.MessageDialog(
                 parent=self,
@@ -479,6 +485,7 @@ class ServiceFileCtrl(wx.Window):
                 short_help_string='Neue Tabelle von Vorlage',
                 kind=aui.ITEM_NORMAL
             ),
+            # Add additional menu items specific for the current device type
             *self.devices.get_new_sheet_popup(tb_popup)
         ]
 
@@ -504,23 +511,23 @@ class ServiceFileCtrl(wx.Window):
         rc = art_provider.ShowDropDown(tb_service, menu_popup)
         wx.CallAfter(self.do_after_new_sheet_popup, rc)
 
-
     def do_after_new_sheet_popup(self, popup_rc):
-        if popup_rc == ids.ID_NEW_BOOK_EMPTY:
-            self.new_servicefile()
-        elif popup_rc == ids.ID_NEW_BOOK_TEMPLATE:
-            self.new_servicefile_from_template()
-        elif popup_rc == ids.ID_NEW_SHEET_EMPTY:
-            self.new_sheet()
-        elif popup_rc == ids.ID_NEW_SHEET_TEMPLATE:
-            self.new_sheet_from_template()
-        elif popup_rc == ids.ID_NEW_SHEET_DEVICE:
-            self.sheet_from_device(self.devices.create_servicefile)
-            wx.CallAfter(self.on_servicefile_loaded)
-        elif popup_rc == ids.ID_MG_LIST_FROM_CONFIG:
-            self.sheet_from_device(self.devices.create_mg_list)
-        elif popup_rc == ids.ID_STATISTIC:
-            self.sheet_from_device(self.devices.create_statistic)
+        match popup_rc:
+            case ids.ID_NEW_BOOK_EMPTY:
+                self.new_servicefile()
+            case ids.ID_NEW_BOOK_TEMPLATE:
+                self.new_servicefile_from_template()
+            case ids.ID_NEW_SHEET_EMPTY:
+                self.new_sheet()
+            case ids.ID_NEW_SHEET_TEMPLATE:
+                self.new_sheet_from_template()
+            case ids.ID_NEW_SHEET_DEVICE:
+                self.sheet_from_device(self.devices.create_servicefile)
+                wx.CallAfter(self.on_servicefile_loaded)
+            case ids.ID_MG_LIST_FROM_CONFIG:
+                self.sheet_from_device(self.devices.create_mg_list)
+            case ids.ID_STATISTIC:
+                self.sheet_from_device(self.devices.create_statistic)
 
     def sheet_from_device(self, func):
         new = not self._book.is_loaded()
@@ -1270,3 +1277,26 @@ class ServiceFileCtrl(wx.Window):
             row = rows
         for col in range(nval):
             sheet.SetCellValueAs(row, col, values[col])
+
+    def find_path(self, fname):
+        """ Pfad für Vorlagedatei ermitteln: Programmpfad oder Appdata. """
+        filename = os.path.join(get_user_documents_dir(), fname)
+        if not os.path.isfile(filename):
+            filename = os.path.join(get_user_data_dir(), fname)
+            if not os.path.isfile(filename):
+                filename = os.path.join(get_prog_dir(), fname)
+                if not os.path.isfile(filename):
+                    dlg = wx.MessageDialog(
+                        self.toplevel,
+                        message=f'Die Vorlage {fname} wurde nicht gefunden. Diese muss\n'
+                        f'in einem der folgenden Ordner liegen:\n\n'
+                        f'{get_user_documents_dir()}\n'
+                        f'{get_user_data_dir()}\n'
+                        f'{get_prog_dir()}',
+                        caption="Achtung",
+                        style=wx.OK | wx.ICON_ERROR
+                    )
+                    dlg.ShowModal()
+                    dlg.Destroy()
+                    filename = None
+        return filename
