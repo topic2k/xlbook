@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "xlbook"
+dynamic = ["version"]
+description = "spreadsheet widget based on wxPython"
+license = ""
+dependencies = [
+    "defaultlist",
+    "lxml",
+    "openpyxl",
+    "xlrd",
+    "xlwt",
+]
+
+[tool.hatch.version]
+path = "xlbook/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/xlbook",
+]
+

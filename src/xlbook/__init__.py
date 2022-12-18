@@ -7,7 +7,7 @@ from .sheet import Sheet
 from .cell import Cell, XLGridCellAttr
 
 __author__ = 'topic2k'
-__version__ = '0.2.1'
+__version__ = '0.3.3'
 
 # __all__ = ['Book', 'Sheet', 'Cell']
 
@@ -15,6 +15,6 @@ __version__ = '0.2.1'
 # some code from xlrd
 
 # TODO: beim einlesen der Zellen prüfen ob Hintergrundfarbe
-# TODO: gesetzt ist oder nicht (= weiss => Transparent bei Draw)
+#       gesetzt ist oder nicht (= weiss => Transparent bei Draw)
 
 # pip install -U --force --no-deps .

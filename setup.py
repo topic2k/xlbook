@@ -5,7 +5,7 @@
 from setuptools import setup
 
 
-with open(r'xlbook/__init__.py') as fh:
+with open(r'src/xlbook/__init__.py') as fh:
     while fh.readable():
         v = fh.readline()
         print(repr(v))

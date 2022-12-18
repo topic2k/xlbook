@@ -291,7 +291,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         def pyxl_color2wx_colour(color):
             if color.type == 'indexed':
-                return wx.Colour(*self.colour_map[color.index])
+                return wx.Colour(*self.colour_map[color.index-1])
             elif color.type == 'theme':
                 from .utils import theme_and_tint_to_rgb
                 x = theme_and_tint_to_rgb(wb_sheet.parent, color.theme, color.tint)
@@ -452,10 +452,10 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             try:
                 rowinfo = rb_sheet.rowinfo_map[row]
             except KeyError:
-                height = rb_sheet.default_row_height * self.height_factor
+                height = round(rb_sheet.default_row_height * self.height_factor)
             else:
                 if rowinfo.height:
-                    height = rowinfo.height * self.height_factor
+                    height = round(rowinfo.height * self.height_factor)
                 else:
                     logger.warning('No height for row %d in rowinfo.' % row)
             new_sheet.SetRowSize(row, height)
@@ -467,7 +467,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 logger.info('No colinfo for column %d' % col)
             else:
                 if colinfo.width:
-                    width = colinfo.width * self.width_factor
+                    width = round(colinfo.width * self.width_factor)
                     new_sheet.SetColSize(col, width)
                 else:
                     logger.warning('No width for col %d' % col)
@@ -680,6 +680,22 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         else:
             self._save_xlsx(filename)
 
+    def _calculate_column_width(self, column, gridsheet):
+        # width = Truncate(
+        #           [
+        #               {Number of Characters}
+        #               * {Maximum Digit Width}
+        #               + {5 pixel padding}
+        #           ]
+        #           /
+        #           {Maximum Digit Width}
+        #           * 256
+        #         )
+        #         /
+        #         256
+        width = gridsheet.GetColSize(column) / 8  # * self.width_factor * 256
+        return width
+
     def _save_xlsx(self, filename):
 
         def wx2pyxl_color(colour: wx.Colour):
@@ -698,7 +714,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             for row in range(gridsheet.GetNumberRows()):
                 row_data = []
                 for col in range(gridsheet.GetNumberCols()):
-                    ws.column_dimensions[get_column_letter(col+1)].width = gridsheet.GetColSize(col) / self.width_factor
+                    #ws.column_dimensions[get_column_letter(col+1)].width = self._calculate_column_width(col, gridsheet)
                     cell = WriteOnlyCell(ws, value=grid_data.GetValue(row, col))
 
                     attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
@@ -787,7 +803,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         cell.value = bool(grid_data.GetValue(row, col))
 
                     row_data.append(cell)
-                ws.row_dimensions[row+1].height = gridsheet.GetRowSize(row) / self.height_factor
+                ws.row_dimensions[row+1].height = gridsheet.GetRowSize(row) / 1.3 #* self.height_factor * 256
                 ws.append(row_data)
         wb.save(filename)
         self.set_changed(False)
