@@ -7,10 +7,14 @@ name = "xlbook"
 dynamic = ["version"]
 description = "spreadsheet widget based on wxPython"
 license = ""
+authors = [
+  { name="Torsten Pieper", email="topic2k@atlogger.de" },
+]
 dependencies = [
     "defaultlist",
     "lxml",
     "openpyxl",
+    "wxPython",
     "xlrd",
     "xlwt",
 ]
@@ -22,4 +26,7 @@ path = "xlbook/__init__.py"
 include = [
     "/xlbook",
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = ["xlbook"]
 

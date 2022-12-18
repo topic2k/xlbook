@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+# Copyright (C) 2023 Torsten Pieper <t.pieper@alarm-tec.de>
+
 import wx.grid
 import wx.lib.agw.aui
 import wx.lib.newevent
@@ -172,3 +174,5 @@ WXGRID_TYPE_TO_XLBOOK_TYPE = {
     wx.grid.GRID_VALUE_NUMBER: XLBOOK_CELL_NUMBER,
     wx.grid.GRID_VALUE_STRING: XLBOOK_CELL_TEXT,
 }
+
+pass

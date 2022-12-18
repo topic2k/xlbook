@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+# Copyright (C) 2023 Torsten Pieper <t.pieper@alarm-tec.de>
+
 import datetime
 import logging
 
@@ -680,20 +682,18 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         else:
             self._save_xlsx(filename)
 
-    def _calculate_column_width(self, column, gridsheet):
-        # width = Truncate(
-        #           [
-        #               {Number of Characters}
-        #               * {Maximum Digit Width}
-        #               + {5 pixel padding}
-        #           ]
-        #           /
-        #           {Maximum Digit Width}
-        #           * 256
-        #         )
-        #         /
-        #         256
-        width = gridsheet.GetColSize(column) / 8  # * self.width_factor * 256
+    myDC = wx.MemoryDC()
+
+    def _calculate_column_width(self, column, row, gridsheet):
+        # width = gridsheet.GetColSize(column) / 8  # * self.width_factor * 256
+        inch = 2.54
+        disp = wx.Display(gridsheet)
+        ppi = disp.GetPPI()[0]
+        fnt = gridsheet.GetCellFont(0, 0)
+        w = self.myDC.GetFullTextExtent("0", fnt)[0]
+        factor = (inch/ppi) * w
+        text_width = (inch/ppi) * gridsheet.GetColSize(column)
+        width = text_width / factor
         return width
 
     def _save_xlsx(self, filename):
@@ -714,7 +714,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             for row in range(gridsheet.GetNumberRows()):
                 row_data = []
                 for col in range(gridsheet.GetNumberCols()):
-                    #ws.column_dimensions[get_column_letter(col+1)].width = self._calculate_column_width(col, gridsheet)
+                    ws.column_dimensions[get_column_letter(col+1)].width = self._calculate_column_width(col, row, gridsheet)
                     cell = WriteOnlyCell(ws, value=grid_data.GetValue(row, col))
 
                     attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
@@ -803,7 +803,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         cell.value = bool(grid_data.GetValue(row, col))
 
                     row_data.append(cell)
-                ws.row_dimensions[row+1].height = gridsheet.GetRowSize(row) / 1.3 #* self.height_factor * 256
+                ws.row_dimensions[row+1].height = gridsheet.GetRowSize(row) / 1.3  # * self.height_factor * 256
                 ws.append(row_data)
         wb.save(filename)
         self.set_changed(False)

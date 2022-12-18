@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+# Copyright (C) 2023 Torsten Pieper <t.pieper@alarm-tec.de>
+
 import logging
 import re
 from colorsys import hls_to_rgb
