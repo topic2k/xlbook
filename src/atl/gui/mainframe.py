@@ -9,6 +9,7 @@ import atexit
 import multiprocessing
 import os
 import queue
+from json import JSONDecodeError
 
 import wx
 import wx.lib.agw.persist as persist
@@ -1178,87 +1179,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             pass  # TODO: show dialog with error
 
     def check_for_update(self, doit=False):
-        if not self.config.update_check and not doit:
-            return
-
-        from pyupdater.client import Client
-        from ..client_config import ClientConfig
-
-        # init PyUpdater-Client
-        cfg = ClientConfig()
-        client = Client(cfg)
-        try:
-            client.refresh()
-        except AttributeError:
-            pass
-
-        # update check
-        app_update = client.update_check(
-            __app__, __version__, channel=self.config.update_channel.lower()
-        )
-
-        if app_update is None:
-            if doit:
-                wx.MessageBox(message="Keine neue Version verfügbar.")
-            return
-
-        # found new version
-        rc = wx.MessageBox(
-            message=f"{__app__} Version {app_update.version} ist verfügbar.\n"
-                    f"Möchten Sie jetzt aktualisieren?",
-            style=wx.YES_DEFAULT | wx.NO
-        )
-        if rc != wx.YES:
-            return
-        if not self.before_closing():
-            return
-
-        def update():
-            wx.MessageBox(
-                message="Die Aktualisierung wird nach Klick auf 'OK' gestartet.\n"
-                        "Bitte einen Augenblick Geduld haben."
-            )
-            app_update.extract_restart()
-            wx.CallAfter(self.Destroy)
-
-        if app_update.is_downloaded():
-            wx.CallAfter(update)
-            return
-
-        dl_dlg = wx.ProgressDialog(
-            title="Programm-Update",
-            message="downloading...",
-            maximum=100,
-            style=wx.PD_ELAPSED_TIME | wx.PD_ESTIMATED_TIME | wx.PD_SMOOTH
-        )
-
-        def finished_dl():
-            dl_dlg.Destroy()
-            wx.CallAfter(update)
-
-        def downloading(total, downloaded):
-            dl_dlg.SetRange(total)
-            dl_dlg.Update(downloaded)
-
-        update_now = False
-
-        def progress(info):
-            nonlocal update_now
-            if info['status'] == 'downloading':
-                wx.CallAfter(
-                    downloading,
-                    info.get('total', 100),
-                    info.get('downloaded', 0)
-                )
-            elif info['status'] == 'finished' and not update_now:
-                update_now = True
-                wx.CallAfter(finished_dl)
-            else:
-                pass
-                # print("dl error?")
-
-        client.add_progress_hook(progress)
-        app_update.download(background=True)
+        return
 
     def show_app_changelog(self):
         import urllib3

@@ -91,5 +91,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name='win'
+    name='ATLogger4'
 )

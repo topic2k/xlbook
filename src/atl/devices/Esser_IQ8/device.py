@@ -182,7 +182,7 @@ class Device(BaseDevice):
         try:
             d, m, _ = item['Datum'].split('.')
             d = int(d)
-            m = int(m)# - 1
+            m = int(m)  # - 1
             y = self.relativ_to_date.GetYear()
             if m > self.relativ_to_date.GetMonth():
                 y -= 1
@@ -243,19 +243,54 @@ class Device(BaseDevice):
                 cnt += the_list.count(x)
             return cnt
 
+        alle = {
+            'Meldergruppen': {},
+            'Steuergruppen': {},
+        }
+
+        def add(typ, grup, art, value):
+            try:
+                alle[typ][grup][art] += value
+            except KeyError:
+                try:
+                    alle[typ][grup][art] = value
+                except KeyError:
+                    try:
+                        alle[typ][grup].update({art: value})
+                    except KeyError:
+                        alle[typ][grup] = {art: value}
+            except TypeError:
+                k, v = value.popitem()
+                try:
+                    alle[typ][grup][art][k] += v
+                except KeyError:
+                    alle[typ][grup][art].update({k: v})
+
+        dkm = {'DKM'}
+        opt = {'OPT', 'OPT/Akustik'}
+        thermo = {'TDIFF', 'TMAX'}
+        multi = {'O²T', 'O²T/Akustik', 'OT', 'OTI', 'OTG'}
+        ak = {'IQ8 Sounder', 'OPT/Akustik', 'O²T/Akustik'}
+        other = dkm | opt | thermo | multi | ak
+
+        dc = wx.MemoryDC()
+
+        one_node = len(sheets) == 2
         for label in sheets:
             sheet = sheets[label]
+            zentralen_typ, zentralen_nr, gruppenart = label.split('_')
 
             groups = dict()
-            sheet[0].sort(key=lambda x: x[0])
-            for item in sheet[0]:
-                try:
-                    groups[item[0]].append(item[3])
-                except KeyError:
-                    groups[item[0]] = [item[3]]
+            # sheet.sort(key=lambda x: x[0])
+            for grp in sheet:
+                for item in sheet[grp]:
+                    try:
+                        groups[grp].append(sheet[grp][item]['Type'])
+                    except KeyError:
+                        groups[grp] = [sheet[grp][item]['Type']]
 
             gui_xlbook.add_sheet(
-                label='Gruppenübersicht',
+                label=gruppenart if one_node else f"Zentrale {zentralen_nr} {gruppenart}",
                 nrows=len(groups) + 2,
                 ncols=9
             )
@@ -263,7 +298,7 @@ class Device(BaseDevice):
             gui_xlbook.SetCellValueAs(0, 0, 'MG')
             gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
             gui_xlbook.SetCellValueAs(0, 2, 'DKM')
-            gui_xlbook.SetCellValueAs(0, 3, 'ORM')
+            gui_xlbook.SetCellValueAs(0, 3, 'Optisch')
             gui_xlbook.SetCellValueAs(0, 4, 'Thermo')
             gui_xlbook.SetCellValueAs(0, 5, 'Multi')
             gui_xlbook.SetCellValueAs(0, 6, 'Akustik')
@@ -279,17 +314,9 @@ class Device(BaseDevice):
             gui_xlbook.SetColAlignment(7, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(8, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
 
-            row = 1
-            dkm = {'DKM'}
-            opt = {'Optisch', 'ION', 'VIEW'}
-            thermo = {'THERMO'}
-            multi = {'MULTI', 'SMT2', 'SMT3', 'SMT4'}
-            ak = {'AKUSTIK'}
-            other = dkm | opt | thermo | multi | ak
-
-            dc = wx.MemoryDC()
-
+            row = 0
             for grp, item in groups.items():
+                row += 1
                 gui_xlbook.SetCellValueAs(row, 0, grp)
 
                 cnt_set = dkm.intersection(item)
@@ -312,36 +339,100 @@ class Device(BaseDevice):
                     + cnt_ak
                     + cnt_other
                 )
-
                 if cnt_all:
                     gui_xlbook.SetCellValueAs(row, 1, cnt_all)
+                    add(gruppenart, grp, 'gesamt', cnt_all)
                 if cnt_dkm:
                     gui_xlbook.SetCellValueAs(row, 2, cnt_dkm)
+                    add(gruppenart, grp, 'dkm', cnt_dkm)
                 if cnt_opt:
                     gui_xlbook.SetCellValueAs(row, 3, cnt_opt)
+                    add(gruppenart, grp, 'opt', cnt_opt)
                 if cnt_thermo:
                     gui_xlbook.SetCellValueAs(row, 4, cnt_thermo)
+                    add(gruppenart, grp, 'thermo', cnt_thermo)
                 if cnt_multi:
                     gui_xlbook.SetCellValueAs(row, 5, cnt_multi)
+                    add(gruppenart, grp, 'multi', cnt_multi)
                 if cnt_ak:
                     gui_xlbook.SetCellValueAs(row, 6, cnt_ak)
+                    add(gruppenart, grp, 'akustik', cnt_ak)
                 if cnt_set:
                     txt = ''
                     for i in cnt_set:
                         txt += f'{item.count(i)} {i}\n'
+                        add(gruppenart, grp, 'other', {i: item.count(i)})
                     gui_xlbook.SetCellValueAs(row, 7, txt.strip())
                     gui_xlbook.SetRowSize(
                         row=row,
                         height=dc.GetMultiLineTextExtent(txt.strip()).GetHeight() + 2
                     )
                 try:
-                    # Gruppentext
-                    gui_xlbook.SetCellValueAs(row, 8, sheet[1][grp])
+                    # mit Gruppentext
+                    gui_xlbook.SetCellValueAs(row, 8, group_labels[grp])
+                except KeyError:
+                    # kein Gruppentext
+                    pass
+            wx.CallAfter(gui_xlbook.AutoSizeColumns)
+
+        if one_node:
+            return
+
+        for gruppenart, groups in alle.items():
+            gui_xlbook.add_sheet(
+                label=f"Alle {gruppenart}",
+                nrows=len(groups) + 2,
+                ncols=9
+            )
+
+            gui_xlbook.SetCellValueAs(0, 0, 'MG')
+            gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
+            gui_xlbook.SetCellValueAs(0, 2, 'DKM')
+            gui_xlbook.SetCellValueAs(0, 3, 'Optisch')
+            gui_xlbook.SetCellValueAs(0, 4, 'Thermo')
+            gui_xlbook.SetCellValueAs(0, 5, 'Multi')
+            gui_xlbook.SetCellValueAs(0, 6, 'Akustik')
+            gui_xlbook.SetCellValueAs(0, 7, 'Andere')
+            gui_xlbook.SetCellValueAs(0, 8, 'Gruppentext')
+            gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(6, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(7, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(8, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+
+            row = 0
+            grps = sorted(groups.keys())
+            for grp in grps:
+                item = groups[grp]
+                row += 1
+                gui_xlbook.SetCellValueAs(row, 0, grp)
+
+                gui_xlbook.SetCellValueAs(row, 1, item.get('gesamt', ''))
+                gui_xlbook.SetCellValueAs(row, 2, item.get('dkm', ''))
+                gui_xlbook.SetCellValueAs(row, 3, item.get('opt', ''))
+                gui_xlbook.SetCellValueAs(row, 4, item.get('thermo', ''))
+                gui_xlbook.SetCellValueAs(row, 5, item.get('multi', ''))
+                gui_xlbook.SetCellValueAs(row, 6, item.get('akustik', ''))
+
+                txt = ''
+                for i in item.get('other', []):
+                    txt += f"{item['other'][i]} {i}\n"
+                gui_xlbook.SetCellValueAs(row, 7, txt.strip())
+                gui_xlbook.SetRowSize(
+                    row=row,
+                    height=dc.GetMultiLineTextExtent(txt.strip()).GetHeight() + 2
+                )
+                try:
+                    # mit Gruppentext
+                    gui_xlbook.SetCellValueAs(row, 8, group_labels[grp])
                 except KeyError:
                     # kein Gruppentext
                     pass
 
-                row += 1
             wx.CallAfter(gui_xlbook.AutoSizeColumns)
 
     @staticmethod

@@ -59,6 +59,6 @@ class Parser(ParserBase):
         # Automatisch auf '1' setzen (für Wartungstabelle ausfüllen).
         # TODO: Automatisch '1' per Voreinstellung de-/aktivieren
         if entry.get('MG', False) and not entry.get('EM', ''):
-            entry['EM'] = u'1'
+            entry['EM'] = '1'
 
         return entry

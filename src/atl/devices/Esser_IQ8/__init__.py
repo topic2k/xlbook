@@ -8,15 +8,22 @@
 from ...gui.ObjectListView2 import ColumnDefn
 
 DEVICE_TYPES = {
-    'DO': 'Opt',
+    'DO': 'OPT',
     'DO2T': 'O²T',
     'DO2T_ALARM': 'O²T/Akustik',
     'DOT': 'OT',
+    'DOTI': 'OTI',
     'DOTG': 'OTG',
-    'DO_ALARM': 'Opt/Akustik',
+    'DO_ALARM': 'OPT/Akustik',
+    'DTDIFF': 'TDIFF',
+    'DTMAX': 'TMAX',
     'MCP': 'DKM',
+    'SALARM_NG': 'IQ8 Sounder',
+    'T1G': 'eK 1G',
     'T12R': 'eK 12R',
-    'T4G2R_EOL': 'eK 4G2R',
+    'T4G2R': 'eK 4G2R',
+    'T4G2R_EOL': 'eK 4G2R EOL',
+    'TAL': 'TAL',
     'TFCT': 'eK FCT',
 }
 
@@ -74,7 +81,7 @@ COLUMNS = (
     ColumnDefn(title=u'Ereignis', value_getter='Ereignis', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'Parameter', value_getter='Parameter', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'Gruppe', value_getter='MG', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Melder', value_getter='MG', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Melder', value_getter='EM', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'Relais', value_getter='Relais', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'Leitung', value_getter='Leitung', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'Kanal', value_getter='Kanal', align='left', width=80, minimum_width=40),
