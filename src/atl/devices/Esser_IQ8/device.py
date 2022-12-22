@@ -103,6 +103,68 @@ def get_panel_data(panel_data):
     return sheets_dict, group_labels
 
 
+def _create_servicefiles(gui_xlbook: Book, sheets: dict, group_labels: dict):
+    year = wx.DateTime().GetCurrentYear()
+    for label, groups in sheets.items():
+        cnt = 0
+        for grp in groups:
+            cnt += len(groups[grp])
+        gui_xlbook.add_sheet(label, cnt + 1, 12)
+
+        gui_xlbook.SetCellValueAs(0, 0, 'MG')
+        gui_xlbook.SetCellValueAs(0, 1, 'EM')
+        gui_xlbook.SetCellValueAs(0, 2, 'Typ')
+        gui_xlbook.SetCellValueAs(0, 3, 'Ein-/Ausgang von Element')
+        gui_xlbook.SetCellValueAs(0, 4, 'Ring')
+        gui_xlbook.SetCellValueAs(0, 5, 'Adresse')
+        gui_xlbook.SetCellValueAs(0, 6, 'Gruppentext')
+        gui_xlbook.SetCellValueAs(0, 7, 'Meldertext')
+        gui_xlbook.SetCellValueAs(0, 8, '1.Q %d' % year)
+        gui_xlbook.SetCellValueAs(0, 9, '2.Q %d' % year)
+        gui_xlbook.SetCellValueAs(0, 10, '3.Q %d' % year)
+        gui_xlbook.SetCellValueAs(0, 11, '4.Q %d' % year)
+        gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(8, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(9, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+        gui_xlbook.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+
+        row = 1
+        for mg in groups:
+            for em, device_info in groups[mg].items():
+                gui_xlbook.SetCellValueAs(row, 0, mg)  # MG
+                gui_xlbook.SetCellValueAs(row, 1, em)  # EM
+                gui_xlbook.SetCellValueAs(row, 2, device_info['Type'])  # Typ
+                gui_xlbook.SetCellValueAs(row, 3, device_info.get('DeviceZoneNumer', ''))  # MG-EM von Gerät
+                gui_xlbook.SetCellValueAs(row, 4, device_info['LoopNumber'])  # Ring
+                gui_xlbook.SetCellValueAs(row, 5, device_info['PositionOnLoop'])  # Adresse
+                gui_xlbook.SetCellValueAs(row, 6, group_labels.get(mg, ''))  # Gruppentext
+                gui_xlbook.SetCellValueAs(row, 7, device_info['Label'])  # Meldertext
+                row += 1
+
+        gui_xlbook.AutoSizeColumns()
+
+
+def _create_single_servicefile(gui_xlbook: Book, sheets: dict, group_labels: dict):
+    gruppen = {
+        'Meldergruppen': {},
+        'Steuergruppen': {}
+    }
+
+    for label, groups in sheets.items():
+        zentralen_typ, zentralen_nr, gruppenart = label.split('_')
+        gruppen[gruppenart].update(groups)
+
+    gruppen['Meldergruppen'] = dict(sorted(gruppen['Meldergruppen'].items(), key=lambda item: item[0]))
+    gruppen['Steuergruppen'] = dict(sorted(gruppen['Steuergruppen'].items(), key=lambda item: item[0]))
+    _create_servicefiles(gui_xlbook, gruppen, group_labels)
+
+
 class Device(BaseDevice):
     long_name = 'Esser IQ8control (CSV)'
     short_name = 'IQ8_CSV'
@@ -437,51 +499,18 @@ class Device(BaseDevice):
 
     @staticmethod
     def do_create_servicefile(gui_xlbook: Book, sheets: dict, group_labels: dict):
-        cnt = 0
-        for labels, items in sheets.items():
-            cnt += len(items)
-        gui_xlbook.add_sheet(list(sheets.keys())[0], cnt + 1, 12)
-        row = 1
-
-        year = wx.DateTime().GetCurrentYear()
-        gui_xlbook.SetCellValueAs(0, 0, 'MG')
-        gui_xlbook.SetCellValueAs(0, 1, 'EM')
-        gui_xlbook.SetCellValueAs(0, 2, 'Typ')
-        gui_xlbook.SetCellValueAs(0, 3, 'Ein-/Ausgang von Element')
-        gui_xlbook.SetCellValueAs(0, 4, 'Ring')
-        gui_xlbook.SetCellValueAs(0, 5, 'Adresse')
-        gui_xlbook.SetCellValueAs(0, 6, 'Gruppentext')
-        gui_xlbook.SetCellValueAs(0, 7, 'Meldertext')
-        gui_xlbook.SetCellValueAs(0, 8, '1.Q %d' % year)
-        gui_xlbook.SetCellValueAs(0, 9, '2.Q %d' % year)
-        gui_xlbook.SetCellValueAs(0, 10, '3.Q %d' % year)
-        gui_xlbook.SetCellValueAs(0, 11, '4.Q %d' % year)
-        gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(8, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(9, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-
-        for label in sheets:
-            sheet = sheets[label]
-            for mg, devices in sheet.items():
-                for em, device_info in devices.items():
-                    gui_xlbook.SetCellValueAs(row, 0, mg)  # MG
-                    gui_xlbook.SetCellValueAs(row, 1, em)  # EM
-                    gui_xlbook.SetCellValueAs(row, 2, device_info['Type'])  # Typ
-                    gui_xlbook.SetCellValueAs(row, 3, device_info.get('DeviceZoneNumer', ''))  # MG-EM von Gerät
-                    gui_xlbook.SetCellValueAs(row, 4, device_info['LoopNumber'])  # Ring
-                    gui_xlbook.SetCellValueAs(row, 5, device_info['PositionOnLoop'])  # Adresse
-                    gui_xlbook.SetCellValueAs(row, 6, group_labels.get(mg, ''))  # Gruppentext
-                    gui_xlbook.SetCellValueAs(row, 7, device_info['Label'])  # Meldertext
-                    row += 1
-
-        gui_xlbook.AutoSizeColumns()
+        if len(sheets) > 2:
+            dlg = wx.MessageDialog(
+                parent=None,
+                message="Soll jede Zentrale einzeln gelistet werden,\noder eine Liste für alle zusammen?",
+                caption='Mehrere Zentralen vorhanden',
+                style=wx.OK | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_QUESTION
+            )
+            dlg.SetOKCancelLabels('einzeln', 'zusammen')
+            rc = dlg.ShowModal()
+            if rc == wx.ID_OK:
+                return _create_servicefiles(gui_xlbook, sheets, group_labels)
+        _create_single_servicefile(gui_xlbook, sheets, group_labels)
 
     @staticmethod
     def do_create_statistic(gui_xlbook: Book, sheets: dict):
