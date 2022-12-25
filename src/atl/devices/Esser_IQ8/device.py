@@ -19,150 +19,119 @@ from ... import ids
 from ...images import get_bitmap
 
 
-def get_panel_data(panel_data):
+def get_panel_data(panel_data: etree.ElementTree) -> (dict, dict):
+    """
+    Wandelt die aus Tools8000 exportierten Topologie-Daten in einfacher
+    zu benutztende Strukturen.
+
+    :param panel_data : ElemenTree class with exported topology data from Tools8000
+    :type panel_data : etree.ElementTree
+
+    :returns : sheets, labels
+
+    """
     root = panel_data.getroot()
 
     groups = root.find('DetectorZones')
-    group_labels = {int(item.findtext('Number')): item.findtext('Label', '') for item in groups}
+    group_labels = {
+        int(item.findtext('Number')): item.findtext('Label', '') for item in groups
+    }
+
+    def sort_elements(element_dict):
+        sorted_devices = dict()
+        for mg in element_dict:
+            sorted_devices[mg] = dict(sorted(element_dict[mg].items(), key=lambda item: item[0]))
+        sorted_elements = dict(sorted(sorted_devices.items(), key=lambda item: item[0]))
+        return sorted_elements
 
     sheets_dict = defaultdict(defaultdict)
-    for child in root.getchildren():
-        if child.tag == 'PanelData':
-            panel_number = child.find('PanelNumber').text
+    nodes = root.findall('PanelData')
+    onesheet = True
+    if len(nodes) > 1:
+        dlg = wx.MessageDialog(
+            parent=None,
+            message="Soll jede Zentrale einzeln gelistet werden,\noder eine Liste für alle zusammen?",
+            caption='Mehrere Zentralen vorhanden',
+            style=wx.OK | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_QUESTION
+        )
+        dlg.SetOKCancelLabels('einzeln', 'zusammen')
+        onesheet = dlg.ShowModal() != wx.ID_OK
+
+    for child in nodes:
+        panel_number = child.find('PanelNumber').text
+        elements_inputs = defaultdict(defaultdict)
+        elements_outputs = defaultdict(defaultdict)
+        for element in child.getchildren():
+            if element.tag != 'Device':
+                continue
+            zone = element.find('DetectorZone')
+            mg = int(zone.findtext('Number'))
+            em = int(zone.findtext('DeviceNumber'))
+            try:
+                typ = DEVICE_TYPES[element.findtext('Type', '')]  # '<unbekannt>'
+            except KeyError:
+                print(mg, em, element.findtext('Type', ''))
+                typ = element.findtext('Type', '')
+            ring = int(panel_number + element.findtext('LoopNumber', 0))
+            ka = int(element.findtext('PositionOnLoop', 0))
+            em_txt = element.findtext('Label', '')  # '<kein Meldertext vorhanden>'
+            snr = int(element.findtext('SerialNumber', 0))
+            device_info = {
+                'Type': typ,
+                'SerialNumber': snr,
+                'LoopNumber': ring,
+                'PositionOnLoop': ka,
+                'Label': em_txt,
+            }
+            elements_inputs[mg].update({em: device_info})
+
+            controls = element.find('ControlZones')
+            if controls is not None:
+                for ctrl in controls:
+                    out_nr = int(ctrl.findtext('OutputNumber'))
+                    device_info = {
+                        'Type': typ,
+                        'DeviceZoneNumer': f'{mg:>03}-{em:>02},  Ausgang {out_nr:>02}',
+                        'SerialNumber': snr,
+                        'LoopNumber': ring,
+                        'PositionOnLoop': ka,
+                        'OutputNumber': out_nr,
+                        'Label': ctrl.findtext('Label', ''),
+                    }
+                    ctrl_mg = int(ctrl.findtext('Number', ''))
+                    elements_outputs[ctrl_mg].update({0: device_info})
+
+            inputs = element.find('InputZones')
+            if inputs is not None:
+                for inp in inputs:
+                    inp_nr = int(inp.findtext('InputNumber'))
+                    device_info = {
+                        'Type': typ,
+                        'SerialNumber': snr,
+                        'DeviceZoneNumer': f'{mg:>03}-{em:>02},  Eingang {inp_nr:>02}',
+                        'LoopNumber': ring,
+                        'PositionOnLoop': ka,
+                        'InputNumber': inp_nr,
+                        'Label': inp.findtext('Label', ''),
+                    }
+                    inp_mg = int(inp.findtext('Number', ''))
+                    elements_inputs[inp_mg].update({0: device_info})
+
+        if onesheet:
+            label_inputs = "Meldergruppen"
+            label_outputs = "Steuergruppen"
+        else:
             label_inputs = f"{child.attrib['Type']}_{panel_number}_Meldergruppen"
             label_outputs = f"{child.attrib['Type']}_{panel_number}_Steuergruppen"
 
-            elements_inputs = defaultdict(defaultdict)
-            elements_outputs = defaultdict(defaultdict)
-            for element in child.getchildren():
-                if element.tag != 'Device':
-                    continue
-                zone = element.find('DetectorZone')
-                mg = int(zone.findtext('Number'))
-                em = int(zone.findtext('DeviceNumber'))
-                try:
-                    typ = DEVICE_TYPES[element.findtext('Type', '')]  # '<unbekannt>'
-                except KeyError:
-                    print(mg, em, element.findtext('Type', ''))
-                    typ = element.findtext('Type', '')
-                ring = int(panel_number + element.findtext('LoopNumber', 0))
-                ka = int(element.findtext('PositionOnLoop', 0))
-                em_txt = element.findtext('Label', '')  # '<kein Meldertext vorhanden>'
-                snr = int(element.findtext('SerialNumber', 0))
-                device_info = {
-                    'Type': typ,
-                    'SerialNumber': snr,
-                    'LoopNumber': ring,
-                    'PositionOnLoop': ka,
-                    'Label': em_txt,
-                }
-                elements_inputs[mg].update({em: device_info})
+        sheets_dict[label_inputs].update(sort_elements(elements_inputs))
+        sheets_dict[label_outputs].update(sort_elements(elements_outputs))
 
-                controls = element.find('ControlZones')
-                if controls is not None:
-                    for ctrl in controls:
-                        out_nr = int(ctrl.findtext('OutputNumber'))
-                        device_info = {
-                            'Type': typ,
-                            'DeviceZoneNumer': f'{mg:>03}-{em:>02},  Ausgang {out_nr:>02}',
-                            'SerialNumber': snr,
-                            'LoopNumber': ring,
-                            'PositionOnLoop': ka,
-                            'OutputNumber': out_nr,
-                            'Label': ctrl.findtext('Label', ''),
-                        }
-                        ctrl_mg = int(ctrl.findtext('Number', ''))
-                        elements_outputs[ctrl_mg].update({0: device_info})
-
-                inputs = element.find('InputZones')
-                if inputs is not None:
-                    for inp in inputs:
-                        inp_nr = int(inp.findtext('InputNumber'))
-                        device_info = {
-                            'Type': typ,
-                            'SerialNumber': snr,
-                            'DeviceZoneNumer': f'{mg:>03}-{em:>02},  Eingang {inp_nr:>02}',
-                            'LoopNumber': ring,
-                            'PositionOnLoop': ka,
-                            'InputNumber': inp_nr,
-                            'Label': inp.findtext('Label', ''),
-                        }
-                        inp_mg = int(inp.findtext('Number', ''))
-                        elements_inputs[inp_mg].update({0: device_info})
-
-            def sort_elements(element_dict):
-                sorted_devices = dict()
-                for mg in element_dict:
-                    sorted_devices[mg] = dict(sorted(element_dict[mg].items(), key=lambda item: item[0]))
-                sorted_elements = dict(sorted(sorted_devices.items(), key=lambda item: item[0]))
-                return sorted_elements
-
-            sheets_dict.update({label_inputs: sort_elements(elements_inputs)})
-            sheets_dict.update({label_outputs: sort_elements(elements_outputs)})
+    if onesheet:
+        sheets_dict['Meldergruppen'] = sort_elements(sheets_dict['Meldergruppen'])
+        sheets_dict['Steuergruppen'] = sort_elements(sheets_dict['Steuergruppen'])
 
     return sheets_dict, group_labels
-
-
-def _create_servicefiles(gui_xlbook: Book, sheets: dict, group_labels: dict):
-    year = wx.DateTime().GetCurrentYear()
-    for label, groups in sheets.items():
-        cnt = 0
-        for grp in groups:
-            cnt += len(groups[grp])
-        gui_xlbook.add_sheet(label, cnt + 1, 12)
-
-        gui_xlbook.SetCellValueAs(0, 0, 'MG')
-        gui_xlbook.SetCellValueAs(0, 1, 'EM')
-        gui_xlbook.SetCellValueAs(0, 2, 'Typ')
-        gui_xlbook.SetCellValueAs(0, 3, 'Ein-/Ausgang von Element')
-        gui_xlbook.SetCellValueAs(0, 4, 'Ring')
-        gui_xlbook.SetCellValueAs(0, 5, 'Adresse')
-        gui_xlbook.SetCellValueAs(0, 6, 'Gruppentext')
-        gui_xlbook.SetCellValueAs(0, 7, 'Meldertext')
-        gui_xlbook.SetCellValueAs(0, 8, '1.Q %d' % year)
-        gui_xlbook.SetCellValueAs(0, 9, '2.Q %d' % year)
-        gui_xlbook.SetCellValueAs(0, 10, '3.Q %d' % year)
-        gui_xlbook.SetCellValueAs(0, 11, '4.Q %d' % year)
-        gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(8, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(9, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-
-        row = 1
-        for mg in groups:
-            for em, device_info in groups[mg].items():
-                gui_xlbook.SetCellValueAs(row, 0, mg)  # MG
-                gui_xlbook.SetCellValueAs(row, 1, em)  # EM
-                gui_xlbook.SetCellValueAs(row, 2, device_info['Type'])  # Typ
-                gui_xlbook.SetCellValueAs(row, 3, device_info.get('DeviceZoneNumer', ''))  # MG-EM von Gerät
-                gui_xlbook.SetCellValueAs(row, 4, device_info['LoopNumber'])  # Ring
-                gui_xlbook.SetCellValueAs(row, 5, device_info['PositionOnLoop'])  # Adresse
-                gui_xlbook.SetCellValueAs(row, 6, group_labels.get(mg, ''))  # Gruppentext
-                gui_xlbook.SetCellValueAs(row, 7, device_info['Label'])  # Meldertext
-                row += 1
-
-        gui_xlbook.AutoSizeColumns()
-
-
-def _create_single_servicefile(gui_xlbook: Book, sheets: dict, group_labels: dict):
-    gruppen = {
-        'Meldergruppen': {},
-        'Steuergruppen': {}
-    }
-
-    for label, groups in sheets.items():
-        zentralen_typ, zentralen_nr, gruppenart = label.split('_')
-        gruppen[gruppenart].update(groups)
-
-    gruppen['Meldergruppen'] = dict(sorted(gruppen['Meldergruppen'].items(), key=lambda item: item[0]))
-    gruppen['Steuergruppen'] = dict(sorted(gruppen['Steuergruppen'].items(), key=lambda item: item[0]))
-    _create_servicefiles(gui_xlbook, gruppen, group_labels)
 
 
 class Device(BaseDevice):
@@ -280,7 +249,7 @@ class Device(BaseDevice):
             return False
 
         try:
-            topo = etree.parse(topo_xml)
+            topo: etree.ElementTree = etree.parse(topo_xml)
             root = topo.getroot()
             assert root.tag == 'TopologyImportExport'
         except AssertionError:
@@ -294,7 +263,9 @@ class Device(BaseDevice):
             dlg.ShowModal()
             return False
 
-        func(gui_xlbook, *get_panel_data(topo))
+        sheets, labels = get_panel_data(topo)
+
+        func(gui_xlbook, sheets, labels)
         return True
 
     @staticmethod
@@ -304,29 +275,6 @@ class Device(BaseDevice):
             for x in the_set:
                 cnt += the_list.count(x)
             return cnt
-
-        alle = {
-            'Meldergruppen': {},
-            'Steuergruppen': {},
-        }
-
-        def add(typ, grup, art, value):
-            try:
-                alle[typ][grup][art] += value
-            except KeyError:
-                try:
-                    alle[typ][grup][art] = value
-                except KeyError:
-                    try:
-                        alle[typ][grup].update({art: value})
-                    except KeyError:
-                        alle[typ][grup] = {art: value}
-            except TypeError:
-                k, v = value.popitem()
-                try:
-                    alle[typ][grup][art][k] += v
-                except KeyError:
-                    alle[typ][grup][art].update({k: v})
 
         dkm = {'DKM'}
         opt = {'OPT', 'OPT/Akustik'}
@@ -340,10 +288,8 @@ class Device(BaseDevice):
         one_node = len(sheets) == 2
         for label in sheets:
             sheet = sheets[label]
-            zentralen_typ, zentralen_nr, gruppenart = label.split('_')
 
             groups = dict()
-            # sheet.sort(key=lambda x: x[0])
             for grp in sheet:
                 for item in sheet[grp]:
                     try:
@@ -351,11 +297,19 @@ class Device(BaseDevice):
                     except KeyError:
                         groups[grp] = [sheet[grp][item]['Type']]
 
-            gui_xlbook.add_sheet(
-                label=gruppenart if one_node else f"Zentrale {zentralen_nr} {gruppenart}",
-                nrows=len(groups) + 2,
-                ncols=9
-            )
+            if one_node:
+                gui_xlbook.add_sheet(
+                    label=label,
+                    nrows=len(groups) + 2,
+                    ncols=9
+                )
+            else:
+                zentralen_typ, zentralen_nr, gruppenart = label.split('_')
+                gui_xlbook.add_sheet(
+                    label=gruppenart if one_node else f"Zentrale {zentralen_nr} {gruppenart}",
+                    nrows=len(groups) + 2,
+                    ncols=9
+                )
 
             gui_xlbook.SetCellValueAs(0, 0, 'MG')
             gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
@@ -403,27 +357,27 @@ class Device(BaseDevice):
                 )
                 if cnt_all:
                     gui_xlbook.SetCellValueAs(row, 1, cnt_all)
-                    add(gruppenart, grp, 'gesamt', cnt_all)
+                    # add(gruppenart, grp, 'gesamt', cnt_all)
                 if cnt_dkm:
                     gui_xlbook.SetCellValueAs(row, 2, cnt_dkm)
-                    add(gruppenart, grp, 'dkm', cnt_dkm)
+                    # add(gruppenart, grp, 'dkm', cnt_dkm)
                 if cnt_opt:
                     gui_xlbook.SetCellValueAs(row, 3, cnt_opt)
-                    add(gruppenart, grp, 'opt', cnt_opt)
+                    # add(gruppenart, grp, 'opt', cnt_opt)
                 if cnt_thermo:
                     gui_xlbook.SetCellValueAs(row, 4, cnt_thermo)
-                    add(gruppenart, grp, 'thermo', cnt_thermo)
+                    # add(gruppenart, grp, 'thermo', cnt_thermo)
                 if cnt_multi:
                     gui_xlbook.SetCellValueAs(row, 5, cnt_multi)
-                    add(gruppenart, grp, 'multi', cnt_multi)
+                    # add(gruppenart, grp, 'multi', cnt_multi)
                 if cnt_ak:
                     gui_xlbook.SetCellValueAs(row, 6, cnt_ak)
-                    add(gruppenart, grp, 'akustik', cnt_ak)
+                    # add(gruppenart, grp, 'akustik', cnt_ak)
                 if cnt_set:
                     txt = ''
                     for i in cnt_set:
                         txt += f'{item.count(i)} {i}\n'
-                        add(gruppenart, grp, 'other', {i: item.count(i)})
+                        # add(gruppenart, grp, 'other', {i: item.count(i)})
                     gui_xlbook.SetCellValueAs(row, 7, txt.strip())
                     gui_xlbook.SetRowSize(
                         row=row,
@@ -437,80 +391,52 @@ class Device(BaseDevice):
                     pass
             wx.CallAfter(gui_xlbook.AutoSizeColumns)
 
-        if one_node:
-            return
-
-        for gruppenart, groups in alle.items():
-            gui_xlbook.add_sheet(
-                label=f"Alle {gruppenart}",
-                nrows=len(groups) + 2,
-                ncols=9
-            )
+    @staticmethod
+    def do_create_servicefile(gui_xlbook: Book, sheets: dict, group_labels: dict):
+        year = wx.DateTime().GetCurrentYear()
+        for label, groups in sheets.items():
+            cnt = 0
+            for grp in groups:
+                cnt += len(groups[grp])
+            gui_xlbook.add_sheet(label, cnt + 1, 12)
 
             gui_xlbook.SetCellValueAs(0, 0, 'MG')
-            gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
-            gui_xlbook.SetCellValueAs(0, 2, 'DKM')
-            gui_xlbook.SetCellValueAs(0, 3, 'Optisch')
-            gui_xlbook.SetCellValueAs(0, 4, 'Thermo')
-            gui_xlbook.SetCellValueAs(0, 5, 'Multi')
-            gui_xlbook.SetCellValueAs(0, 6, 'Akustik')
-            gui_xlbook.SetCellValueAs(0, 7, 'Andere')
-            gui_xlbook.SetCellValueAs(0, 8, 'Gruppentext')
+            gui_xlbook.SetCellValueAs(0, 1, 'EM')
+            gui_xlbook.SetCellValueAs(0, 2, 'Typ')
+            gui_xlbook.SetCellValueAs(0, 3, 'Ein-/Ausgang von Element')
+            gui_xlbook.SetCellValueAs(0, 4, 'Ring')
+            gui_xlbook.SetCellValueAs(0, 5, 'Adresse')
+            gui_xlbook.SetCellValueAs(0, 6, 'Gruppentext')
+            gui_xlbook.SetCellValueAs(0, 7, 'Meldertext')
+            gui_xlbook.SetCellValueAs(0, 8, '1.Q %d' % year)
+            gui_xlbook.SetCellValueAs(0, 9, '2.Q %d' % year)
+            gui_xlbook.SetCellValueAs(0, 10, '3.Q %d' % year)
+            gui_xlbook.SetCellValueAs(0, 11, '4.Q %d' % year)
             gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(4, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(5, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gui_xlbook.SetColAlignment(6, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-            gui_xlbook.SetColAlignment(7, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
-            gui_xlbook.SetColAlignment(8, wx.ALIGN_LEFT, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(8, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(9, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+            gui_xlbook.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
 
-            row = 0
-            grps = sorted(groups.keys())
-            for grp in grps:
-                item = groups[grp]
-                row += 1
-                gui_xlbook.SetCellValueAs(row, 0, grp)
+            row = 1
+            for mg in groups:
+                for em, device_info in groups[mg].items():
+                    gui_xlbook.SetCellValueAs(row, 0, mg)  # MG
+                    gui_xlbook.SetCellValueAs(row, 1, em)  # EM
+                    gui_xlbook.SetCellValueAs(row, 2, device_info['Type'])  # Typ
+                    gui_xlbook.SetCellValueAs(row, 3, device_info.get('DeviceZoneNumer', ''))  # MG-EM von Gerät
+                    gui_xlbook.SetCellValueAs(row, 4, device_info['LoopNumber'])  # Ring
+                    gui_xlbook.SetCellValueAs(row, 5, device_info['PositionOnLoop'])  # Adresse
+                    gui_xlbook.SetCellValueAs(row, 6, group_labels.get(mg, ''))  # Gruppentext
+                    gui_xlbook.SetCellValueAs(row, 7, device_info['Label'])  # Meldertext
+                    row += 1
 
-                gui_xlbook.SetCellValueAs(row, 1, item.get('gesamt', ''))
-                gui_xlbook.SetCellValueAs(row, 2, item.get('dkm', ''))
-                gui_xlbook.SetCellValueAs(row, 3, item.get('opt', ''))
-                gui_xlbook.SetCellValueAs(row, 4, item.get('thermo', ''))
-                gui_xlbook.SetCellValueAs(row, 5, item.get('multi', ''))
-                gui_xlbook.SetCellValueAs(row, 6, item.get('akustik', ''))
-
-                txt = ''
-                for i in item.get('other', []):
-                    txt += f"{item['other'][i]} {i}\n"
-                gui_xlbook.SetCellValueAs(row, 7, txt.strip())
-                gui_xlbook.SetRowSize(
-                    row=row,
-                    height=dc.GetMultiLineTextExtent(txt.strip()).GetHeight() + 2
-                )
-                try:
-                    # mit Gruppentext
-                    gui_xlbook.SetCellValueAs(row, 8, group_labels[grp])
-                except KeyError:
-                    # kein Gruppentext
-                    pass
-
-            wx.CallAfter(gui_xlbook.AutoSizeColumns)
-
-    @staticmethod
-    def do_create_servicefile(gui_xlbook: Book, sheets: dict, group_labels: dict):
-        if len(sheets) > 2:
-            dlg = wx.MessageDialog(
-                parent=None,
-                message="Soll jede Zentrale einzeln gelistet werden,\noder eine Liste für alle zusammen?",
-                caption='Mehrere Zentralen vorhanden',
-                style=wx.OK | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_QUESTION
-            )
-            dlg.SetOKCancelLabels('einzeln', 'zusammen')
-            rc = dlg.ShowModal()
-            if rc == wx.ID_OK:
-                return _create_servicefiles(gui_xlbook, sheets, group_labels)
-        _create_single_servicefile(gui_xlbook, sheets, group_labels)
+            gui_xlbook.AutoSizeColumns()
 
     @staticmethod
     def do_create_statistic(gui_xlbook: Book, sheets: dict):
