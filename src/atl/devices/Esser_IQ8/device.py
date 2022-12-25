@@ -19,13 +19,17 @@ from ... import ids
 from ...images import get_bitmap
 
 
-def get_panel_data(panel_data: etree.ElementTree) -> (dict, dict):
+def get_panel_data(panel_data: etree.ElementTree, no_merge: bool) -> (dict, dict):
     """
     Wandelt die aus Tools8000 exportierten Topologie-Daten in einfacher
     zu benutztende Strukturen.
 
     :param panel_data : ElemenTree class with exported topology data from Tools8000
     :type panel_data : etree.ElementTree
+    :param no_merge : if more than one node in topologie data, don't ask if they should be merged into one list.
+    :type no_merge: bool
+
+
 
     :returns : sheets, labels
 
@@ -47,7 +51,7 @@ def get_panel_data(panel_data: etree.ElementTree) -> (dict, dict):
     sheets_dict = defaultdict(defaultdict)
     nodes = root.findall('PanelData')
     onesheet = True
-    if len(nodes) > 1:
+    if len(nodes) > 1 and not no_merge:
         dlg = wx.MessageDialog(
             parent=None,
             message="Soll jede Zentrale einzeln gelistet werden,\noder eine Liste für alle zusammen?",
@@ -230,9 +234,9 @@ class Device(BaseDevice):
         return self.do_with_topo_data(gui_xlbook, self.do_create_mg_list)
 
     def create_statistic(self, gui_xlbook: Book):
-        return self.do_with_topo_data(gui_xlbook, self.do_create_statistic)
+        return self.do_with_topo_data(gui_xlbook, self.do_create_statistic, no_merge=True)
 
-    def do_with_topo_data(self, gui_xlbook: Book, func: Callable):
+    def do_with_topo_data(self, gui_xlbook: Book, func: Callable, no_merge=False):
         wildcard = "Topologiedaten (*.xml)|*.xml"
         dlg = wx.FileDialog(
             parent=None,
@@ -263,9 +267,7 @@ class Device(BaseDevice):
             dlg.ShowModal()
             return False
 
-        sheets, labels = get_panel_data(topo)
-
-        func(gui_xlbook, sheets, labels)
+        func(gui_xlbook, *get_panel_data(topo, no_merge))
         return True
 
     @staticmethod
@@ -439,7 +441,7 @@ class Device(BaseDevice):
             gui_xlbook.AutoSizeColumns()
 
     @staticmethod
-    def do_create_statistic(gui_xlbook: Book, sheets: dict):
+    def do_create_statistic(gui_xlbook: Book, sheets: dict, group_labels: dict):
         statistic = dict()
         statistic['Gesamt'] = dict()
         # statistic[ Zentrale ][ Ring ][ Meldertyp ]

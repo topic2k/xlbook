@@ -273,13 +273,16 @@ class ServiceFileCtrl(wx.Window):
         self._book.create()
         self._book.add_sheet('Tabelle 1', 50, 20)
         self._book.Thaw()
+        self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
+        self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
+        wx.CallAfter(self.gui_tb_service.Refresh)
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def new_sheet_from_template(self):
         self._book.Freeze()
         self._book.create()
         self._book.load(self.find_path('Template.xls'))
-        self.find_and_set_default_sheet()
+        # self.find_and_set_default_sheet()
         self._book.Thaw()
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
@@ -523,7 +526,7 @@ class ServiceFileCtrl(wx.Window):
                 self.new_sheet_from_template()
             case ids.ID_NEW_SHEET_DEVICE:
                 self.sheet_from_device(self.devices.create_servicefile)
-                wx.CallAfter(self.on_servicefile_loaded)
+                #wx.CallAfter(self.on_servicefile_loaded)
             case ids.ID_MG_LIST_FROM_CONFIG:
                 self.sheet_from_device(self.devices.create_mg_list)
             case ids.ID_STATISTIC:
@@ -543,6 +546,9 @@ class ServiceFileCtrl(wx.Window):
         if new and not done:
             self.close_servicefile()
         # self._book.Refresh()
+        self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
+        self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
+        wx.CallAfter(self.gui_tb_service.Refresh)
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
     @staticmethod
