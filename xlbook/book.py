@@ -130,7 +130,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         return colours
 
     def add_sheet(self, label, nrows, ncols):
-        # TODO: create if not loaded
         grid_sheet = Sheet(self, self.xlstyle, nrows=nrows - 1, ncols=ncols - 1)
         self.append_sheet(page=grid_sheet, caption=label, select=True)
         self.set_changed(True)
@@ -139,7 +138,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def append_sheet(self, page, caption, select=False, bitmap=wx.NullBitmap,
                      disabled_bitmap=wx.NullBitmap, control=None, tooltip=''):
-        # TODO: create if not loaded
 
         def check_duplicate_label(label_to_check, newlabel='', cnt=1):
             if not newlabel:
