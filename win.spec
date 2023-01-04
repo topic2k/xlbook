@@ -4,8 +4,8 @@ block_cipher = None
 
 
 a = Analysis(
-    [r'D:\ATLogger4\src\ATLogger.py'],
-    pathex=['D:\\ATLogger4', 'D:\\ATLogger4'],
+    [r'src\ATLogger.py'],
+    # pathex=['D:\\ATLogger4', 'D:\\ATLogger4'],
     binaries=[],
     datas=[
         ('src/Template.xls', '.'),

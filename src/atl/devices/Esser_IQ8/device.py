@@ -149,7 +149,7 @@ class Device(BaseDevice):
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True
     _can_create_reviewer_report: bool = False
-    _can_create_statistic: bool = False
+    _can_create_statistic: bool = True
     _can_read_serial: bool = False
     wildcard = "IQ8control Ereignisspeicher (*.csv)|*.csv;*.CSV|Alle Dateien (*.*)|*.*"
 
@@ -234,7 +234,7 @@ class Device(BaseDevice):
         return self.do_with_topo_data(gui_xlbook, self.do_create_mg_list)
 
     def create_statistic(self, gui_xlbook: Book):
-        return self.do_with_topo_data(gui_xlbook, self.do_create_statistic, no_merge=True)
+        return self.do_with_topo_data(gui_xlbook, self._do_create_statistic, no_merge=True)
 
     def do_with_topo_data(self, gui_xlbook: Book, func: Callable, no_merge=False):
         wildcard = "Topologiedaten (*.xml)|*.xml"
@@ -441,12 +441,11 @@ class Device(BaseDevice):
             gui_xlbook.AutoSizeColumns()
 
     @staticmethod
-    def do_create_statistic(gui_xlbook: Book, sheets: dict, group_labels: dict):
+    def _do_create_statistic(gui_xlbook: Book, sheets: dict, group_labels: dict):
         statistic = dict()
         statistic['Gesamt'] = dict()
-        # statistic[ Zentrale ][ Ring ][ Meldertyp ]
         lines = 1
-        for node in sheets:
+        for label, groups in sheets:
             lines += 2
             statistic[node] = [dict()]
             for element in sheets[node][0]:
