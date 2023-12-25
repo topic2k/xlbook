@@ -116,15 +116,16 @@ class ItemsPicker(wx.Panel):
         try:
             assert len(items) == len(set(items)), \
                 'duplicate items are not allowed'
-        except AssertionError:
-            # print err
-            # print "----- SetSelections-----"
-            # if items != None:
-                # for i in items: print i
-            # else:
-                # print "no items"
-            # print "--------------"
-            # it = list(set(items))
+        except AssertionError as err:
+            print(err)
+            print("----- SetSelections-----")
+            if items is not None:
+                for i in items:
+                    print(i)
+            else:
+                print("no items")
+            print("--------------")
+            it = list(set(items))
             raise
         if items != self._dest.GetItems():
             self._dest.SetItems(items)

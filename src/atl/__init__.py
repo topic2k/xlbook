@@ -17,6 +17,6 @@ else:
     __version_numbersonly__ = f'{v[0]}.{v[1].replace("beta", "")}'
 __copyright_year__ = '(C) 2009-2023'
 __copyright__ = f'{__copyright_year__} {__author__} und {__vendor_full__}'
-__uri__ = r'http://www.ATLogger.de'
+__uri__ = r'https://www.ATLogger.de'
 __update_url__ = rf'{__uri__}/upd/'
 __changelog_url__ = f'{__update_url__}ChangeLog.txt'

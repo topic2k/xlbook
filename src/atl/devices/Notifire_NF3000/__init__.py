@@ -6,7 +6,6 @@
 #
 
 import re
-
 from ...gui.ObjectListView2 import ColumnDefn
 
 

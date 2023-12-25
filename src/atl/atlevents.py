@@ -7,6 +7,7 @@
 
 import wx.lib.newevent
 
+# noinspection DuplicatedCode
 ResultEvent, EVT_RESULT = wx.lib.newevent.NewCommandEvent()
 SerialRxEvent, EVT_SERIAL_RX = wx.lib.newevent.NewCommandEvent()
 EvaluateEvent, EVT_EVALUATE = wx.lib.newevent.NewCommandEvent()

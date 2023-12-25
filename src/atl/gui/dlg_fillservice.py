@@ -71,8 +71,9 @@ class FillServiceDialog(wx.Dialog):
         szr2.Add(self.quarter, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.CENTER, 5)
         szr2.Add(self.year, 0, wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
 
+        curr_year = wx.DateTime().GetCurrentYear()
         self.fullyear = wx.Slider(self.get_window(FULL_YEAR), wx.ID_ANY, dat.GetYear(),
-                                  2010, 2025, style=wx.SL_HORIZONTAL | wx.SL_AUTOTICKS | wx.SL_LABELS)
+                                  curr_year-20, curr_year+20, style=wx.SL_HORIZONTAL | wx.SL_AUTOTICKS | wx.SL_LABELS)
         szr3 = wx.BoxSizer(wx.VERTICAL)
         szr3.Add(self.fullyear, 0, wx.EXPAND | wx.ALL, 5)
 

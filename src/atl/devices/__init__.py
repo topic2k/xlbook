@@ -10,7 +10,6 @@ import locale
 import typing
 from multiprocessing import Queue
 
-import setuptools
 import wx
 
 from .base import BaseDevice
@@ -26,14 +25,23 @@ class Devices(DeviceList):
         super().__init__()
         self.serial_queue: Queue = serial_queue
         self.raw_queue: Queue = raw_queue
-        device_packages: typing.List = setuptools.find_packages(__path__[0])
-
+        device_packages: list = [
+            'ABI',
+            'Esser_IQ8',
+            'Hekatron_Integral_b5evt_log',
+            'Hekatron_Integral_revi',
+            'Hekatron_Integral_v6',
+            'Morley_IAS',
+            'Notifire_NF30',
+            'Notifire_NF3000',
+            'Telenot_Comfire',
+            'Telenot_Complex',
+            'Telenot_hiplex',
+        ]
         for device in device_packages:
-            if device.startswith('_'):
-                continue
             device_module = importlib.import_module(f'.{device}.device', 'atl.devices')
             self.append(device_module.Device(serial_queue, raw_queue, config))
-        self.current: typing.Union[BaseDevice, None] = None
+        self.current: typing.Type[BaseDevice] | None = None
 
     def __getitem__(self, item):
         if isinstance(item, str):
@@ -57,7 +65,7 @@ class Devices(DeviceList):
         if rc == ID_NEW_SHEET_DEVICE:
             wx.CallAfter(self.do_new_sheet)
 
-    def get_name(self) -> typing.Union[str, None]:
+    def get_name(self) -> str | None:
         """ Return the long name of the current device or None if no current device. """
         if self.current:
             return self.current.long_name
