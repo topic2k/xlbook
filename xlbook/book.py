@@ -28,7 +28,7 @@ from .utils import get_xl_format_str_from_dt_format_str
 from .utils import wx_datetime_from_xl_datetime
 from .utils import wx_font_from_pyxl_font
 from .utils import xf_fontweight_to_wx_fontweight
-
+from .utils import ch_px, get_screen_dpi
 
 logger = logging.getLogger('xlbook.book')
 
@@ -162,7 +162,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
     @staticmethod
     def insert_sheet(idx, label, nrows, ncols):
         """
-         Insert a new Sheet to the book with the given index.
+        Insert a new Sheet to the book with the given index.
 
         idx = index/position for the new sheet
         label = Label for the sheet
@@ -243,8 +243,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         # TODO: how to calculate the correct factor
         fnt = wx_font_from_pyxl_font(wb._fonts[0])
-        self.height_factor = fnt.PixelSize.height / fnt.PointSize
-        self.width_factor = fnt.PixelSize.width
+        self.height_factor = wx.GetDisplayPPI().height / 72
 
         self.colour_map = dict()
         for idx, item in enumerate(wb._colors):
@@ -273,8 +272,19 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
         table = new_sheet.GetTable()
 
-        align_h = {None: wx.ALIGN_INVALID, 'left': wx.ALIGN_LEFT, 'center': wx.ALIGN_CENTRE, 'right': wx.ALIGN_RIGHT}
-        align_v = {None: wx.ALIGN_INVALID, 'top': wx.ALIGN_TOP, 'center': wx.ALIGN_CENTER, 'bottom': wx.ALIGN_BOTTOM}
+        align_h = {
+            None: wx.ALIGN_INVALID,
+            'left': wx.ALIGN_LEFT,
+            'center': wx.ALIGN_CENTRE,
+            'right': wx.ALIGN_RIGHT,
+            'general': wx.ALIGN_INVALID
+        }
+        align_v = {
+            None: wx.ALIGN_INVALID,
+            'top': wx.ALIGN_TOP,
+            'center': wx.ALIGN_CENTER,
+            'bottom': wx.ALIGN_BOTTOM
+        }
         line_types = {
             'dashDot': XLBOOK_LINE_STYLE_THIN_DASH_DOTTED,
             'dashDotDot': XLBOOK_LINE_STYLE_THIN_DASH_DOT_DOTTED,
@@ -293,7 +303,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         def pyxl_color2wx_colour(color):
             if color.type == 'indexed':
-                return wx.Colour(*self.colour_map[color.index-1])
+                return wx.Colour(*self.colour_map[color.index - 1])
             elif color.type == 'theme':
                 from .utils import theme_and_tint_to_rgb
                 x = theme_and_tint_to_rgb(wb_sheet.parent, color.theme, color.tint)
@@ -312,19 +322,19 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         for row_idx, wb_row in enumerate(wb_sheet.rows):
             for col_idx, cell in enumerate(wb_row):
                 if (
-                    cell.value
-                    or cell.font
-                    or cell.fill
-                    or cell.alignment
-                    or (
+                        cell.value
+                        or cell.font
+                        or cell.fill
+                        or cell.alignment
+                        or (
                         cell.border and (
-                            cell.border.bottom.style
-                            or cell.border.top.style
-                            or cell.border.left.style
-                            or cell.border.right.style
-                            or cell.border.diagonal.style
-                            )
-                        )
+                        cell.border.bottom.style
+                        or cell.border.top.style
+                        or cell.border.left.style
+                        or cell.border.right.style
+                        or cell.border.diagonal.style
+                )
+                )
                 ):
                     new_sheet.AddCell(row_idx, col_idx)
                     new_cell: Cell = new_sheet.GetCell(row_idx, col_idx)
@@ -411,11 +421,14 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         from openpyxl.utils.cell import column_index_from_string
 
         for row in wb_sheet.row_dimensions:
-            new_sheet.SetRowSize(row - 1, int(wb_sheet.row_dimensions[row].height * self.height_factor))
+            row_height = int(wb_sheet.row_dimensions[row].height * self.height_factor)
+            new_sheet.SetRowSize(row - 1, row_height)
+
         for col in wb_sheet.column_dimensions:
             col_idx = column_index_from_string(col) - 1
             if col_idx < new_sheet.GetNumberCols():
-                new_sheet.SetColSize(col_idx, int(wb_sheet.column_dimensions[col].width * self.width_factor))
+                col_width = ch_px(wb_sheet.column_dimensions[col].width)
+                new_sheet.SetColSize(col_idx, int(col_width))
         return new_sheet
 
     def _read_xls(self, filename):
@@ -691,8 +704,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         ppi = disp.GetPPI()[0]
         fnt = gridsheet.GetCellFont(0, 0)
         w = self.myDC.GetFullTextExtent("0", fnt)[0]
-        factor = (inch/ppi) * w
-        text_width = (inch/ppi) * gridsheet.GetColSize(column)
+        factor = (inch / ppi) * w
+        text_width = (inch / ppi) * gridsheet.GetColSize(column)
         width = text_width / factor
         return width
 
@@ -714,7 +727,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             for row in range(gridsheet.GetNumberRows()):
                 row_data = []
                 for col in range(gridsheet.GetNumberCols()):
-                    ws.column_dimensions[get_column_letter(col+1)].width = self._calculate_column_width(col, row, gridsheet)
+                    ws.column_dimensions[get_column_letter(col + 1)].width = self._calculate_column_width(col, row, gridsheet)
                     cell = WriteOnlyCell(ws, value=grid_data.GetValue(row, col))
 
                     attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
@@ -740,7 +753,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                             )
 
                     if attr.HasAlignment():
-                        align_h = {wx.ALIGN_INVALID: None, wx.ALIGN_LEFT: 'left', wx.ALIGN_CENTRE:'center', wx.ALIGN_RIGHT: 'right'}
+                        align_h = {wx.ALIGN_INVALID: None, wx.ALIGN_LEFT: 'left', wx.ALIGN_CENTRE: 'center', wx.ALIGN_RIGHT: 'right'}
                         align_v = {wx.ALIGN_INVALID: None, wx.ALIGN_TOP: 'top', wx.ALIGN_CENTER: 'center', wx.ALIGN_BOTTOM: 'bottom'}
 
                         hal, val = attr.GetAlignment()
@@ -803,7 +816,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         cell.value = bool(grid_data.GetValue(row, col))
 
                     row_data.append(cell)
-                ws.row_dimensions[row+1].height = gridsheet.GetRowSize(row) / 1.3  # * self.height_factor * 256
+                ws.row_dimensions[row + 1].height = gridsheet.GetRowSize(row) / 1.3  # * self.height_factor * 256
                 ws.append(row_data)
         wb.save(filename)
         self.set_changed(False)

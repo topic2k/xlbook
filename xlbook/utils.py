@@ -6,14 +6,16 @@ import logging
 import re
 from colorsys import hls_to_rgb
 from colorsys import rgb_to_hls
+from math import floor
 
+import win32gui
+import win32print
 import wx
 import wx.grid
-from xlrd import xldate_as_tuple
 import xlrd.formatting
+from xlrd import xldate_as_tuple
 
 from .defs import *
-
 
 logger = logging.getLogger('xlbook.utils')
 
@@ -351,5 +353,50 @@ def theme_and_tint_to_rgb(wb, theme, tint):
     h, l, s = rgb_to_ms_hls(rgb)
     return rgb_to_hex(ms_hls_to_rgb(h, tint_luminance(tint, l), s))
 
+
+# </editor-fold>
+
+# ========================================================================================================
+# <editor-fold desc="Convert between Excel character width and pixel width" >
+#
+# the following code is baes on
+# https://stackoverflow.com/a/61041831/5952807
+
+def get_screen_dpi():
+    dc = win32gui.GetDC(0)
+    logpixelsx, logpixelsy = 88, 90
+    dpi = [win32print.GetDeviceCaps(dc, i) for i in (logpixelsx, logpixelsy)]
+    win32gui.ReleaseDC(0, dc)
+    return dpi
+
+
+def get_text_metrics(fontname, fontsize):
+    """ Measures '0' char size for the specified font name and size in pt """
+    dpi = get_screen_dpi()
+    dc = win32gui.GetDC(0)
+    font = win32gui.LOGFONT()
+    font.lfFaceName = fontname
+    font.lfHeight = int(-fontsize * dpi[1] / 72)
+    hfont = win32gui.CreateFontIndirect(font)
+    win32gui.SelectObject(dc, hfont)
+    metrics = win32gui.GetTextExtentPoint32(dc, "0")
+    win32gui.ReleaseDC(0, dc)
+    return metrics
+
+
+def ch_px(v, unit="ch"):
+    """
+    Convert between Excel character width and pixel width.
+    `unit` - unit to convert from: 'ch' (default) or 'px'
+    """
+    font = "Calibri", 11
+    z = get_text_metrics(font[0], font[1] + 0.3)[0]  # "0" char width in px
+    # pad = left cell padding + right cell padding + cell border(1)
+    pad = floor((((z + 1) / 4) * 2 + 1) + .5)
+    z_p = z + pad  # space (px) for "0" character with padding
+    if unit == "ch":
+        return v * z_p if v < 1 else v * z + pad
+    else:
+        return v / z_p if v < z_p else (v - pad) / z
 
 # </editor-fold>
