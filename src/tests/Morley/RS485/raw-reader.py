@@ -2,7 +2,6 @@ import string
 import serial
 
 
-
 next_raw_data = None
 
 
@@ -32,7 +31,7 @@ with open('raw export', 'rb') as raw_incoming:
             continue
         raw_data = raw_incoming.read(40)
         print(raw_data.decode('latin-1'), end='  |  ')
-        raw_data = raw_incoming.read(10)
+        raw_incoming.read(10)
         raw_data = raw_incoming.read(40)
         print(raw_data.decode('latin-1'))
 
@@ -53,10 +52,10 @@ with open('raw export', 'rb') as raw_incoming:
         #     else:
         #         print(ord(raw_data), end=' ', flush=False)
 
-        #if next_raw_data:
-        #    raw_data = next_raw_data
-        #    next_raw_data = None
-        #else:
+        # if next_raw_data:
+        #     raw_data = next_raw_data
+        #     next_raw_data = None
+        # else:
         raw_data = raw_incoming.read(1)
 
 
