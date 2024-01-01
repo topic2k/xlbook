@@ -526,7 +526,7 @@ class ServiceFileCtrl(wx.Window):
                 self.new_sheet_from_template()
             case ids.ID_NEW_SHEET_DEVICE:
                 self.sheet_from_device(self.devices.create_servicefile)
-                #wx.CallAfter(self.on_servicefile_loaded)
+                # wx.CallAfter(self.on_servicefile_loaded)
             case ids.ID_MG_LIST_FROM_CONFIG:
                 self.sheet_from_device(self.devices.create_mg_list)
             case ids.ID_STATISTIC:
@@ -622,8 +622,8 @@ class ServiceFileCtrl(wx.Window):
         idx = EMPTY_COLUMN_IDX.copy()
         for nr, txt in headers.items():
             for key in header_regex:
-                match = header_regex[key].match(txt)
-                if match:
+                mtch = header_regex[key].match(txt)
+                if mtch:
                     idx.update({key: [nr, txt]})
                     header_regex.pop(key)
                     break

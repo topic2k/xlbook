@@ -8,7 +8,7 @@ xlrd>=1.2.0
 xlwt
 lxml>=4.9.2
 defaultlist
-
+# git+https://github.com/dateutil/dateutil.git
 #six>=1.15.0
 #setuptools>=54.2.0
 

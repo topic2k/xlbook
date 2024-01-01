@@ -27,7 +27,7 @@ class Device(BaseDevice):
     _can_create_mg_list: bool = True
     _can_create_reviewer_report: bool = False
     _can_create_statistic: bool = True
-    _can_read_serial: bool = False
+    _can_read_serial: bool = True
 
     @staticmethod
     def get_module_name():

@@ -72,6 +72,6 @@ class Device(BaseDevice):
             xml_decl_r_e = re.compile(xml_decl_pattern, re.VERBOSE)
 
             # search and extract encoding string
-            match = xml_decl_r_e.search(buf)
-            if match:
-                self.codepage = match.group("encstr")
+            mtch = xml_decl_r_e.search(buf)
+            if mtch:
+                self.codepage = mtch.group("encstr")
