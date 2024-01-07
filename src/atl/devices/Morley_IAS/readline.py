@@ -1,0 +1,85 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+
+def readline(com):
+    raw_data = com.read(1)
+    if not raw_data:
+        return b''
+
+    if raw_data != b'\x2e':
+        return b''
+
+    raw_data = com.read(1)
+    if not raw_data:
+        return b''
+
+    meldungsmerkmale = raw_data.hex()
+    match raw_data:
+        case b'\x11' | b'\x01' | b'\x09' | b'\x19' | b'\x05' | b'\x0D' | b'\x1D' | b'\x15' | \
+             b'\x55' | b'\x5D' | b'\x45' | b'\x4d' | b'\x41' | b'\x51' | b'\x59' | b'\x49' | \
+             b'\x0B' | b'\x1B' | b'\x0F' | b'\x1F':
+            pass
+            # Kennzeichnung Meldungsart?
+            # x11 Störung
+            # x01 Ruhe/Normalbetrieb
+            # x05 Abschaltung ?
+            # x09 Feuer
+            # x19 Feuer und Störung
+            # x0D Feuer und Abschaltung ?
+            # x1D Feuer, Störung und Abschaltung ?
+            # x15 Abschaltung und Störung ?
+            # x55 Test
+            # x5D Feuer, Test, Abschaltung
+            # x45
+            # x4d
+            # x4c Gruppentest
+            # x51 Gruppentest und Störung
+            # x59 Gruppentest, Störung, Testalarm
+            # x49 Gruppentest, Testalarm
+            # x0B Feuer (laufende Akustik ausgeschaltet)
+            # x1B Feuer (laufende Akustik ausgeschaltet), Störung
+            # x0F Feuer (laufende Akustik ausgeschaltet), Abschaltung einer MG
+            # x1F Feuer (laufende Akustik ausgeschaltet), Abschaltung einer MG
+        case _:
+            return b''
+
+    raw_data = com.read(1)
+    if not raw_data:
+        return b''
+
+    if raw_data != b'\x00':
+        return b''
+
+    raw_data = com.read(1)
+    if not raw_data:
+        return b''
+
+    if raw_data not in [b'\x01', '\x02']:
+        # Kennzeichnung Zeile Nr?
+        return b''
+    line_no = int(raw_data.hex(), 16)
+
+    raw_data = com.read(40)
+    if not raw_data:
+        return b''
+    zeile_1 = raw_data.decode('latin-1')
+
+    raw_data = com.read(10)
+    if not raw_data:
+        return b''
+
+    raw_data = com.read(40)
+    if not raw_data:
+        return b''
+    zeile_2 = raw_data.decode('latin-1')
+
+    return f"{zeile_1}\n{zeile_2}\n".encode('utf-8')
+
+
+def read_n(com, n):
+    com.read(n)
+    return b''

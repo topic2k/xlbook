@@ -5,15 +5,11 @@ pyserial>=3.4  # serial>=3.4
 wxPython>=4.1.0
 # xlbook>=0.2.1
 xlrd>=1.2.0
-xlwt
 lxml>=4.9.2
-defaultlist
 # git+https://github.com/dateutil/dateutil.git
 #six>=1.15.0
 #setuptools>=54.2.0
 
-six~=1.16.0
 xlbook>=0.3.5
-setuptools>=65.6.3
-pyodbc
-openpyxl
+pyodbc>=5.0.1
+python-dateutil>=2.8.3.dev40+g0586f4a

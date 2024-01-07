@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 from collections import Counter
@@ -21,7 +21,7 @@ class Device(BaseDevice):
     short_name = "Morley"
     columns = COLUMNS
     events = DEVICE_EVENTS
-    column_for_event_filter = 4
+    column_for_event_filter = 2
     codepage = "iso-8859-1"
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True
