@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import importlib
 import multiprocessing
 import time
 
@@ -24,6 +24,8 @@ class SerialProcess(multiprocessing.Process):
         self.raw_queue = raw_queue
         self.serial_queue = serial_queue
         self.cmd_queue = cmd_queue
+        self.readline = None
+        self.read = None
         self.__stop_process__ = None
         self.com = None
         self.log = None
@@ -35,13 +37,12 @@ class SerialProcess(multiprocessing.Process):
 
         __stop_process__ = self.__stop_process__ = multiprocessing.Event()
         check_cmd_pipe = self.check_cmd_pipe
-        serial_read = self.serial_read
         self.com = serial.Serial()
 
         log.info("starting comport loop")
         while not __stop_process__.is_set():
             check_cmd_pipe()
-            serial_read()
+            self.serial_read()
             time.sleep(.2)
         self.close()
         log.info('serial process ended')
@@ -82,17 +83,25 @@ class SerialProcess(multiprocessing.Process):
     def serial_read(self):
         com = self.com
         try:
-            text = com.readline()
+            text = self.readline(com)
         except (AttributeError, TypeError, serial.SerialException):
             # TODO: check for com error and give a message (dialog)
             return
 
         if text:
             if com.inWaiting():
-                text += com.read(com.inWaiting())
+                text += self.read(com, com.inWaiting())
             decoded = text.decode()
             self.serial_queue.put_nowait(decoded)
             self.raw_queue.put_nowait(decoded)
+
+    @staticmethod
+    def read_line(com):
+        return com.readline()
+
+    @staticmethod
+    def read_n(com, n):
+        return com.read(n)
 
     # ----- commands (executed through command pipe) -----
 
@@ -142,7 +151,7 @@ class SerialProcess(multiprocessing.Process):
             self.cmd_queue.send('on_comport_error')
             self.com = None
         else:
-            if not com.isOpen():
+            if not com.is_open:
                 com.open()
                 self.cmd_queue.send(('on_comport_status', True))
 
@@ -165,3 +174,13 @@ class SerialProcess(multiprocessing.Process):
             self.open()
         else:
             self.close()
+
+    def set_device(self, device_mod_name):
+        try:
+            reader = importlib.import_module(f'{device_mod_name}.readline')
+        except ModuleNotFoundError:
+            self.readline = self.read_line
+            self.read = self.read_n
+        else:
+            self.readline = reader.readline
+            self.read = reader.read_n

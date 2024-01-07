@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2023 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2023 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -918,19 +918,19 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         self.gui_loglist.SetName(f'Loglist_{self.devices.get_name()}')
         self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
-        self.gui_loglist.SetColumns(self.devices.get_columns(), repopulate=False)
+        columns = self.devices.get_columns()
+        self.gui_loglist.SetColumns(columns, repopulate=False)
         self.persist_mgr.Restore(self.gui_loglist)
 
         self.gui_filter.set_column_for_event_filter(self.devices.get_column_for_event_filter())
-        self.parser_proc_cmd.send(['set_device', self.devices.get_module_name()])
+        self.parser_proc_cmd.send(('set_device', self.devices.get_module_name()))
+        self.serial_proc_cmd.send(('set_device', self.devices.get_module_name()))
         self.update_gui_event_filter()
 
         self.serial_proc_cmd.send('get_status')
         if self.devices.can_read_serial():
-            # self.CloseComPort()
             self.gui_tb_device.EnableTool(ids.ID_LOGGING_ON_OFF, True)
         else:
-            # self.CloseComPort()
             self.gui_tb_device.EnableTool(ids.ID_LOGGING_ON_OFF, False)
 
         self.gui_tb_service.EnableTool(ids.ID_FILL_SERVICE, self.devices.can_fill_service())
