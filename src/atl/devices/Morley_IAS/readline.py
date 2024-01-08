@@ -5,47 +5,48 @@
 # All Rights Reserved.
 #
 
+
+# Kennzeichnung Meldungsart?
+# x00
+# x10
+# x11 Störung
+# x01 Ruhe/Normalbetrieb
+# x05 Abschaltung ?
+# x09 Feuer
+# x19 Feuer und Störung
+# x0D Feuer und Abschaltung ?
+# x1D Feuer, Störung und Abschaltung ?
+# x15 Abschaltung und Störung ?
+# x55 Test
+# x5D Feuer, Test, Abschaltung
+# x45
+# x4d
+# x4c Gruppentest
+# x51 Gruppentest und Störung
+# x59 Gruppentest, Störung, Testalarm
+# x49 Gruppentest, Testalarm
+# x0B Feuer (laufende Akustik ausgeschaltet)
+# x1B Feuer (laufende Akustik ausgeschaltet), Störung
+# x0F Feuer (laufende Akustik ausgeschaltet), Abschaltung einer MG
+# x1F Feuer (laufende Akustik ausgeschaltet), Abschaltung einer MG
+allowed_msg = (
+    b'\x11', b'\x01', b'\x09', b'\x19', b'\x05', b'\x0D', b'\x1D', b'\x15',
+    b'\x55', b'\x5D', b'\x45', b'\x4d', b'\x41', b'\x51', b'\x59', b'\x49',
+    b'\x0B', b'\x1B', b'\x0F', b'\x1F', b'\x00', b'\x10', b'\x58'
+)
+
+
 def readline(com):
-    raw_data = com.read(1)
-    if not raw_data:
-        return b''
-
-    if raw_data != b'\x2e':
-        return b''
+    raw_data = b''
+    while raw_data != b'\x2e':
+        raw_data = com.read(1)
 
     raw_data = com.read(1)
-    if not raw_data:
+    if raw_data not in allowed_msg:
+        if raw_data != b'\xFD':
+            print("Meldungskennung:", raw_data.hex())
         return b''
-
     meldungsmerkmale = raw_data.hex()
-    match raw_data:
-        case b'\x11' | b'\x01' | b'\x09' | b'\x19' | b'\x05' | b'\x0D' | b'\x1D' | b'\x15' | \
-             b'\x55' | b'\x5D' | b'\x45' | b'\x4d' | b'\x41' | b'\x51' | b'\x59' | b'\x49' | \
-             b'\x0B' | b'\x1B' | b'\x0F' | b'\x1F':
-            pass
-            # Kennzeichnung Meldungsart?
-            # x11 Störung
-            # x01 Ruhe/Normalbetrieb
-            # x05 Abschaltung ?
-            # x09 Feuer
-            # x19 Feuer und Störung
-            # x0D Feuer und Abschaltung ?
-            # x1D Feuer, Störung und Abschaltung ?
-            # x15 Abschaltung und Störung ?
-            # x55 Test
-            # x5D Feuer, Test, Abschaltung
-            # x45
-            # x4d
-            # x4c Gruppentest
-            # x51 Gruppentest und Störung
-            # x59 Gruppentest, Störung, Testalarm
-            # x49 Gruppentest, Testalarm
-            # x0B Feuer (laufende Akustik ausgeschaltet)
-            # x1B Feuer (laufende Akustik ausgeschaltet), Störung
-            # x0F Feuer (laufende Akustik ausgeschaltet), Abschaltung einer MG
-            # x1F Feuer (laufende Akustik ausgeschaltet), Abschaltung einer MG
-        case _:
-            return b''
 
     raw_data = com.read(1)
     if not raw_data:

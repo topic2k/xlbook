@@ -1,6 +1,21 @@
 import serial
 import re
 from dateutil.parser import parse as dtparser
+import unicodedata, re, itertools, sys
+
+
+all_chars = (chr(i) for i in range(sys.maxunicode))
+categories = {'Cc'}
+# control_chars = ''.join(c for c in all_chars if unicodedata.category(c) in categories)
+# or equivalently and much more efficiently
+control_chars = ''.join(map(chr, itertools.chain(range(0x00, 0x20), range(0x7f, 0xa0))))
+
+control_char_re = re.compile(r'[%s]' % re.escape(control_chars))
+
+
+def remove_control_chars(s):
+    return control_char_re.sub('', s)
+
 
 # Variante 1
 # "                 FRE 29/12/2023 11:35:52"
@@ -34,7 +49,7 @@ pat_zeile_2_variante_3 = re.compile(r"^(?P<mg_text>.*?)\s*?R(?P<loop>\d+)\s*?A(?
 #
 # "STÖRUNG                R2          11:56"
 # "KURZSCHLUSS RING                        "
-pat_zeile_1_variante_4 = re.compile(r"^(?P<event>.*?)\s*?(.((?P<mg>(?<=G)\d+)|(?P<loop>(?<=R)\d+?)))?\s*(?P<evt_time>\d{2}:\d{2})?$")
+pat_zeile_1_variante_4 = re.compile(r"^(?P<event>\w*)\s*?((G(?P<mg>\d+))((\s?-)\s*G(?P<mg2>\d+))?|(R(?P<loop>\d+))|\s*?)\s*(?P<evt_time>\d{2}:\d{2})?$")
 
 # import serial.tools.list_ports as lp
 # x = lp.comports()
@@ -54,8 +69,8 @@ try:
         stopbits=1
     )
 except serial.SerialException:
-    raise
-    com = open(r'testanlage 4', 'rb')
+    # raise
+    com = open(r'logfile-1.log', 'rb')
 # else:
 #     com.open()
 
@@ -71,12 +86,9 @@ try:
         raw_data = com.read(1)
         if not raw_data:
             break
-        if logfile: logfile.write(raw_data)
-        if raw_data in [b'\x1F',]:  # b'\x0D', b'\x0A'
-            # print()
-            # prt()
-            continue
-        # prt()
+        if logfile:
+            logfile.write(raw_data)
+
         if raw_data != b'\x2e':
             continue
         # print()
@@ -84,13 +96,14 @@ try:
         raw_data = com.read(1)
         if not raw_data:
             break
-        if logfile: logfile.write(raw_data)
+        if logfile:
+            logfile.write(raw_data)
         # prt()
         meldungsmerkmale = raw_data.hex()
         match raw_data:
             case b'\x11' | b'\x01' | b'\x09' | b'\x19' | b'\x05' | b'\x0D' | b'\x1D' | b'\x15' | \
                  b'\x55' | b'\x5D' | b'\x45' | b'\x4d' | b'\x41' | b'\x51' | b'\x59' | b'\x49' | \
-                 b'\x0B' | b'\x1B' | b'\x0F' | b'\x1F':
+                 b'\x0B' | b'\x1B' | b'\x0F' | b'\x1F' | b'\x00' | b'\x10' | b'\x58':
                 pass
                 # Kennzeichnung Meldungsart?
                 # x11 Störung
@@ -113,6 +126,8 @@ try:
                 # x1B Feuer (laufende Akustik ausgeschaltet), Störung
                 # x0F Feuer (laufende Akustik ausgeschaltet), Abschaltung einer MG
                 # x1F Feuer (laufende Akustik ausgeschaltet), Abschaltung einer MG
+            case b'\xFD':
+                continue
             case _:
                 print('Meldungsart unbekannt:', raw_data.hex())
                 continue
@@ -120,16 +135,18 @@ try:
         raw_data = com.read(1)
         if not raw_data:
             break
-        if logfile: logfile.write(raw_data)
+        if logfile:
+            logfile.write(raw_data)
         if raw_data != b'\x00':
-            # prt()
+            prt()
             continue
         # prt()
 
         raw_data = com.read(1)
         if not raw_data:
             break
-        if logfile: logfile.write(raw_data)
+        if logfile:
+            logfile.write(raw_data)
         if raw_data not in [b'\x01', '\x02']:
             # prt()
             # Kennzeichnung Zeile Nr?
@@ -138,19 +155,24 @@ try:
         raw_data = com.read(40)
         if not raw_data:
             break
-        if logfile: logfile.write(raw_data)
+        if logfile:
+            logfile.write(raw_data)
 
         print("Merkmale:", meldungsmerkmale)
         zeile_1 = raw_data.decode('latin-1')
         print(f"Zeile 1:", zeile_1)  #, end='  |  ')
         raw_data = com.read(10)
+        # prt()
         if not raw_data:
             break
-        if logfile: logfile.write(raw_data)
+        if logfile:
+            logfile.write(raw_data)
         raw_data = com.read(40)
         if not raw_data:
             break
-        if logfile: logfile.write(raw_data)
+        # prt()
+        if logfile:
+            logfile.write(raw_data)
         zeile_2 = raw_data.decode('latin-1')
         print("Zeile 2:", raw_data.decode('latin-1'))  # , end=' ')
         # print()
@@ -178,11 +200,11 @@ try:
                         # print(f"{matcher['event']} ({zeile_2.strip()}) um {dt}")
 
         if not matcher:
-            if not "Alle Elemente in den Spezifiationen" in zeile_2:
+            if "Alle Elemente in den Spezifi" not in zeile_2:
                 print("Kein passendes pattern vorhanden")
         else:
-            zeile_2a = zeile_2[:20].strip()
-            zeile_2b = zeile_2[20:].strip()
+            zeile_2a = remove_control_chars(zeile_2[:20].strip())
+            zeile_2b = remove_control_chars(zeile_2[20:].strip())
             event = {}
             match matcher['event']:
                 case 'STÖRUNG':
@@ -252,6 +274,11 @@ try:
                                 'mg_text': zeile_2a,
                                 'em_text': zeile_2b
                             })
+                        case 'START GRUPPENTEST':
+                            event.update({
+                                'event': 'START GRUPPENTEST',
+                                'mg': f"{matcher['mg']} - {matcher['mg2']}",
+                            })
                         case _:
                             print("unbekannter Gruppentest")
                 case 'ABGESCHALTET':
@@ -296,7 +323,8 @@ try:
         cnt += 1
 except KeyboardInterrupt:
     com.close()
-    if logfile: logfile.close()
+    if logfile:
+        logfile.close()
 
 
 print()
