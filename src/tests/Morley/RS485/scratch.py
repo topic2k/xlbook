@@ -14,7 +14,7 @@ control_char_re = re.compile(r'[%s]' % re.escape(control_chars))
 
 
 def remove_control_chars(s):
-    return control_char_re.sub('', s)
+    return control_char_re.sub(' ', s)
 
 
 # Variante 1
@@ -70,7 +70,7 @@ try:
     )
 except serial.SerialException:
     # raise
-    com = open(r'logfile-1.log', 'rb')
+    com = open(r'raw export 2.log', 'rb')
 # else:
 #     com.open()
 
@@ -203,8 +203,8 @@ try:
             if "Alle Elemente in den Spezifi" not in zeile_2:
                 print("Kein passendes pattern vorhanden")
         else:
-            zeile_2a = remove_control_chars(zeile_2[:20].strip())
-            zeile_2b = remove_control_chars(zeile_2[20:].strip())
+            zeile_2a = remove_control_chars(zeile_2[:20]).strip()
+            zeile_2b = remove_control_chars(zeile_2[20:]).strip()
             event = {}
             match matcher['event']:
                 case 'STÖRUNG':
@@ -266,12 +266,12 @@ try:
                     match zeile_2a:
                         case 'TEST FEUERALARM':
                             event.update({
-                                'event': 'ALARM in Test',
+                                'event': 'TEST FEUERALARM',
                                 'mg': matcher['mg'],
                                 'em': matcher['em'],
                                 'device_type': matcher['device_type'],
                                 'evt_time': dtparser(matcher['evt_time'], fuzzy=True),
-                                'mg_text': zeile_2a,
+                                'mg_text': '',
                                 'em_text': zeile_2b
                             })
                         case 'START GRUPPENTEST':
