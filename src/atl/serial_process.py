@@ -91,7 +91,11 @@ class SerialProcess(multiprocessing.Process):
         if text:
             if com.inWaiting():
                 text += self.read(com, com.inWaiting())
-            decoded = text.decode()
+            try:
+                decoded = text.decode()
+            except UnicodeDecodeError:
+                decoded = text
+
             self.serial_queue.put_nowait(decoded)
             self.raw_queue.put_nowait(decoded)
 

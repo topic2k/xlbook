@@ -51,9 +51,9 @@ pat_zeile_2_variante_3 = re.compile(r"^(?P<mg_text>.*?)\s*?R(?P<loop>\d+)\s*?A(?
 # "KURZSCHLUSS RING                        "
 pat_zeile_1_variante_4 = re.compile(r"^(?P<event>\w*)\s*?((G(?P<mg>\d+))((\s?-)\s*G(?P<mg2>\d+))?|(R(?P<loop>\d+))|\s*?)\s*(?P<evt_time>\d{2}:\d{2})?$")
 
-# import serial.tools.list_ports as lp
-# x = lp.comports()
-# print(x)
+import serial.tools.list_ports as lp
+x = lp.comports()
+print(x)
 
 
 def prt():

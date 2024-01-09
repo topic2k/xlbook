@@ -123,7 +123,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_filter: LoglistPanel = self.FindWindowByName('LoglistPanel')
         self.gui_applog: AppLogCtrl = self.FindWindowByName('AppLog')
         self.gui_device_choice_ctrl = self.FindWindowByName('DeviceChoiceCtrl')
-        self.gui_toolbar = self.FindWindowByName('Toolbar_Device')
+        self.gui_comport_choice_ctrl = self.FindWindowByName('ComportChoiceCtrl')
+        # self.gui_device_toolbar = self.FindWindowByName('Toolbar_Device')
         self.gui_event_filter = self.FindWindowByName('EventFilter')
         self.gui_user_filter = self.FindWindowByName('UserFilter')
         self.gui_tb_device = self.aui_mgr.GetPaneByName('Pane_Device').window
@@ -154,8 +155,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_user_filter.SetChecked(config.user_filter_active)
         self.gui_device_choice_ctrl.SetItems(self.devices.get_names())
         self.gui_device_choice_ctrl.SetStringSelection(last_device)
+        self.gui_comport_choice_ctrl.SetStringSelection(config.serialcfg['port'])
 
         self.update_device_choice_ctrl()
+        self.update_comport_choice_ctrl()
         self.aui_mgr.Update()
 
         # self.pdfsaver = PdfSaver(config)
@@ -528,14 +531,25 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             mi.Check(gp(toolbar).IsShown())
 
     def update_device_choice_ctrl(self):
-        tb_item = self.gui_toolbar.FindToolByIndex(0)
-        w, h = self.gui_device_choice_ctrl.GetBestSize()
-        w += 10
-        tb_item.SetMinSize((w, h))
-        self.gui_toolbar.Realize()
+        tb = self.FindWindowByName('Toolbar_Device')
+        tb_item = tb.FindToolByIndex(0)
+        w, h = tb_item.window.GetBestSize()
+        tb_item.window.SetSize((w, h))
+        tb_item.SetMinSize((w+10, h))
+        tb.Realize()
         self.aui_mgr.DoFrameLayout()
         self.aui_mgr.Update()
-        self.aui_mgr.Update()  # TODO: check why a second Update() is needed
+        # self.aui_mgr.Update()  # TODO: check why a second Update() is needed
+
+    def update_comport_choice_ctrl(self):
+        tb = self.FindWindowByName('Toolbar_Comport')
+        tb_item = tb.FindToolByIndex(0)
+        w, h = tb_item.window.GetBestSize()
+        tb_item.SetMinSize((w+10, h))
+        tb.Realize()
+        self.aui_mgr.DoFrameLayout()
+        self.aui_mgr.Update()
+        # self.aui_mgr.Update()  # TODO: check why a second Update() is needed
 
     def update_gui_event_filter(self):
         self.gui_event_filter.SetChoices(self.devices.get_list_of_events())

@@ -13,11 +13,11 @@ To add a new constant, just add it to the `all_ids`-list. A unique
 number will then automatically be assigned on module import.
 """
 
-from wx import ID_HIGHEST, NewIdRef
+from wx import NewIdRef  # ID_HIGHEST,
 import sys
 
 
-__all__ = [
+_all_ = [
     'DLG_ABOUT',
     'DLG_ASK_SAVE_LOGBOOK',
     'DLG_ASK_SAVE_SERVICEFILE',
@@ -41,6 +41,7 @@ __all__ = [
     'ID_CLEAR_LOG',
     'ID_CLOSE_SERVICE',
     'ID_COLOURIZE_MG',
+    'ID_COMPORT',
     'ID_CONFIG',
     'ID_DEVICE',
     'ID_EMAIL_APP_MSG',
@@ -92,6 +93,7 @@ __all__ = [
     'ID_REVIEW_DATE',
     'ID_STATUSBAR',
     'ID_STRIKETHROUGH',
+    'ID_TB_COMPORT',
     'ID_TB_DEBUG',
     'ID_TB_DEVICE',
     'ID_TB_EDITXL_ALIGN',
@@ -109,8 +111,11 @@ __all__ = [
 
 thismodule = sys.modules[__name__]
 
-for label in __all__:
+for label in _all_:
     setattr(thismodule, label, NewIdRef())
+
+__all__ = _all_
+
 
 # def enum(*sequential, **named):
 #     enums = dict(

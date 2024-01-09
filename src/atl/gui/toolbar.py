@@ -8,6 +8,7 @@
 import wx
 from wx.lib.agw import aui
 from wx.adv import DP_DROPDOWN, DatePickerCtrl
+from serial.tools.list_ports_windows import comports
 
 from .colourchoice import ColourChoice
 from .. import ids
@@ -23,6 +24,7 @@ class UIToolbars:
 
     def create_toolbars(self):
         self.create_toolbar_device()
+        self.create_toolbar_comport()
         self.create_toolbar_logbook()
         self.create_toolbar_service()
         self.create_toolbar_tools()
@@ -95,14 +97,46 @@ class UIToolbars:
             name='DeviceChoiceCtrl',
             # size=(wx.Size(220, 32))
         )
-
+        dev_select.SetToolTip("Anlagentyp")
         tb.AddControl(control=dev_select, label='Anlagentyp')
+        tb.Realize()
+
+        self.aui_mgr.AddPane(
+            tb,
+            aui.AuiPaneInfo().
+            Name('Pane_Device').
+            Caption('Device').
+            Top().
+            ToolbarPane().
+            Gripper(True).
+            CloseButton(True).
+            Floatable(True)
+        )
+
+    def create_toolbar_comport(self):
+        tb = aui.AuiToolBar(
+            parent=self,
+            id=ids.ID_TB_COMPORT,
+            agwStyle=aui.AUI_TB_OVERFLOW
+        )
+        tb.SetName('Toolbar_Comport')
+
+        port_select = wx.Choice(
+            parent=tb,
+            id=ids.ID_COMPORT,
+            name='ComportChoiceCtrl',
+            choices=[x.name for x in comports()],
+            # size=(wx.Size(220, 32))
+        )
+        port_select.SetToolTip('COM-Port')
+        tb.AddControl(control=port_select, label='COM-Port')
+
         tb.AddCheckTool(
             tool_id=ids.ID_LOGGING_ON_OFF,
             label='protokollieren',
             bitmap=get_bitmap('control_power.png'),
             disabled_bitmap=get_bitmap('control_power_x.png'),
-            short_help_string='protokollieren',
+            short_help_string='protokollieren an/aus',
             long_help_string='Serielle Schnittstelle verbinden//freigeben'
         )
         tb.Realize()
@@ -124,8 +158,8 @@ class UIToolbars:
         self.aui_mgr.AddPane(
             tb,
             aui.AuiPaneInfo().
-            Name('Pane_Device').
-            Caption('Device').
+            Name('Pane_Comport').
+            Caption('COM-Port').
             Top().
             ToolbarPane().
             Gripper(True).
