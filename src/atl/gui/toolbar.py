@@ -121,11 +121,13 @@ class UIToolbars:
         )
         tb.SetName('Toolbar_Comport')
 
+        ports = [x.name for x in comports()]
+        ports.sort()
         port_select = wx.Choice(
             parent=tb,
             id=ids.ID_COMPORT,
             name='ComportChoiceCtrl',
-            choices=[x.name for x in comports()],
+            choices=ports,
             # size=(wx.Size(220, 32))
         )
         port_select.SetToolTip('COM-Port')

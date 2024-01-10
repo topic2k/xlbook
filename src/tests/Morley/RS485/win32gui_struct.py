@@ -995,40 +995,7 @@ def UnpackDEV_BROADCAST(lparam):
             fmt, buf[: struct.calcsize(fmt)]
         )
     elif devtype == win32con.DBT_DEVTYP_PORT:
-        # the following function is from:
-        # https://stackoverflow.com/questions/11850950/unpacking-a-struct-ending-with-an-asciiz-string/11850951?r=Saves_UserSavesList#11850951
-        def unpack_with_final_asciiz(fmt, dat):
-            """
-            Unpack binary data, handling a null-terminated string at the end
-            (and only at the end) automatically.
-
-            The first argument, fmt, is a struct.unpack() format string with the
-            following modfications:
-            If fmt's last character is 'z', the returned string will drop the NUL.
-            If it is 's' with no length, the string including NUL will be returned.
-            If it is 's' with a length, behavior is identical to normal unpack().
-            """
-            # Just pass on if no special behavior is required
-            if fmt[-1] not in ('z', 's') or (fmt[-1] == 's' and fmt[-2].isdigit()):
-                return struct.unpack(fmt, dat)
-
-            # Use format string to get size of contained string and rest of record
-            non_str_len = struct.calcsize(fmt[:-1])
-            str_len = len(dat) - non_str_len
-
-            # Set up new format string
-            # If passed 'z', treat terminating NUL as a "pad byte"
-            if fmt[-1] == 'z':
-                str_fmt = "{0}sx".format(str_len - 1)
-            else:
-                str_fmt = "{0}s".format(str_len)
-            new_fmt = fmt[:-1] + str_fmt
-
-            return struct.unpack(new_fmt, dat)
-
-        fmt = hdr_format + "z"
-        _, _, _, friendly = unpack_with_final_asciiz(fmt, buf)
-        x["friendly_name"] = friendly.replace(b'\x00', b'')
+        x["name"] = win32gui.PyGetString(lparam + struct.calcsize(hdr_format))
     else:
         raise NotImplementedError("unknown device type %d" % (devtype,))
     return DEV_BROADCAST_INFO(devtype, **extra)

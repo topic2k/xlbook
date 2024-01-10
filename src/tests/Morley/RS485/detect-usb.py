@@ -29,11 +29,11 @@ class DeviceWatcher(wx.EvtHandler):
         info = win32gui_struct.UnpackDEV_BROADCAST(lp)
         # print("Device change notification:", wp, str(info))
         if wp == win32con.DBT_DEVICEARRIVAL and info.devicetype == win32con.DBT_DEVTYP_PORT:
-            evt = PortChangeEvent(id=wx.NewIdRef(), port=info.friendly_name.decode('latin1'), status='connected')
+            evt = PortChangeEvent(id=wx.NewIdRef(), port=info.name, status='connected')
             evt.SetEventObject(self)
             wx.QueueEvent(self.wx_win, evt)
         elif wp == win32con.DBT_DEVICEREMOVECOMPLETE and info.devicetype == win32con.DBT_DEVTYP_PORT:
-            evt = PortChangeEvent(id=wx.NewIdRef(), port=info.friendly_name.decode('latin1'), status='disconnected')
+            evt = PortChangeEvent(id=wx.NewIdRef(), port=info.name, status='disconnected')
             evt.SetEventObject(self)
             wx.QueueEvent(self.wx_win, evt)
         elif wp == win32con.DBT_DEVICEQUERYREMOVE and info.devicetype == win32con.DBT_DEVTYP_HANDLE:
@@ -89,7 +89,7 @@ if __name__ == '__main__':
     # Eg, plug in a USB device - assume it connects as E: - then execute:
     # % win32gui_devicenotify.py E:
     # Then remove and insert the device.
-    # test_device_notifications()
+    # register_device_notifications()
     a = wx.App()
     f = wx.Frame(None, -1, "")
     PortChangeEvent, EVT_PORT_CHANGE = wx.lib.newevent.NewCommandEvent()

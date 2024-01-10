@@ -23,6 +23,7 @@ from wx.lib.mixins.inspection import InspectableApp
 from atl import __app__, __copyright__, __vendor__, __vendor_full__
 from atl.gui.mainframe import MainFrame
 
+
 try:
     import pyodbc
 except ImportError:

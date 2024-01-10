@@ -9,15 +9,15 @@ import atexit
 import multiprocessing
 import os
 import queue
-from json import JSONDecodeError
 
 import wx
+import wx.html
 import wx.lib.agw.persist as persist
 import wx.py
 import wx.py
-import wx.html
 from wx.lib.agw import aui
 
+from .ObjectListView2 import ListCtrlPrinter
 from .applogctrl import AppLogCtrl
 from .dialogs import AboutDialog
 from .dialogs import MessageDialog
@@ -29,7 +29,6 @@ from .loglistctrl import ObjectListViewHandler
 from .mainbook import Mainbook
 from .mainbook import UINotebook
 from .menu import UIMenubar
-from .ObjectListView2 import ListCtrlPrinter
 from .quickfilter import UIQuickFilter
 from .servicefilectrl import ServiceFileCtrl
 from .statusbar import CustomStatusBar
@@ -39,12 +38,14 @@ from .. import __copyright__
 from .. import __version__
 from .. import ids
 from ..atlevents import ComportStatusEvent
+from ..atlevents import EVT_PORT_CHANGE
 from ..atlevents import NewEntryEvent
 from ..cli import cli_args
 from ..config import Config
 from ..devices import Devices
 from ..images import get_logo
 from ..parser_process import ParserProcess
+from ..port_watcher import PortWatcher
 from ..serial_process import SerialProcess
 from ..utils import get_data_dir
 
@@ -72,6 +73,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         )
         self.SetIcon(wx.Icon(get_logo()))
 
+        self.port_watcher = PortWatcher(self)
+        self.Bind(EVT_PORT_CHANGE, self.on_port_change)
         self.gui_akku_dlg = None
         self._loglist_printer = None
         self.search_data = SearchData()
@@ -165,6 +168,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         # self.dailyTimer = wx.Timer(owner=self, id=ids.ID_SAVE_TIMER)
         # wx.CallAfter(self.init_timer)
 
+        wx.CallAfter(self.port_watcher.register_device_notifications)
         wx.CallAfter(self.check_for_temp_log)
         wx.CallAfter(self.update_view_menu)
         wx.CallAfter(self.update_serial_port)
@@ -204,6 +208,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_FIND_NEXT, self.on_search_next)
         self.Bind(wx.EVT_FIND_CLOSE, self.on_search_dlg_close)
         self.Bind(wx.EVT_CHOICE, self.on_device_selected, id=ids.ID_DEVICE)
+        self.Bind(wx.EVT_CHOICE, self.on_port_selected, id=ids.ID_COMPORT)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_IDLE, self.on_idle)
         self.Bind(wx.EVT_MENU, self.on_print, id=wx.ID_PRINT)
@@ -363,6 +368,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if not self.before_closing():
             return
         event.Skip()
+        self.port_watcher.unregister_device_notifications()
         wx.CallAfter(self.Destroy)
 
     def on_config(self, _):
@@ -372,7 +378,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if config_dlg.ShowModal() == wx.ID_OK:
             config_dlg.get_config()
             self.config.save()
-            # self.update_serial_port()
+            self.gui_comport_choice_ctrl.SetStringSelection(self.config.serialcfg['port'])
+            self.update_serial_port()
             # self.start_stop_pdf()
             wx.CallAfter(self.update_gui_event_filter)
         config_dlg.Destroy()
@@ -392,6 +399,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_device_selected(self, event):
         wx.CallAfter(self.set_device, event.GetString())
+        event.Skip()
+
+    def on_port_selected(self, event):
+        wx.CallAfter(self.update_serial_port)
         event.Skip()
 
     def on_drop_files(self, filenames):
@@ -427,6 +438,38 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_page_setup(self, _):
         printer = self.get_loglist_printer()
         printer.PageSetup()
+
+    def on_port_change(self, evt):
+        evt.Skip()
+        tb = self.FindWindowByName('Toolbar_Comport')
+        tb_item: wx.Choice = tb.FindToolByIndex(0).window
+        items: list = tb_item.GetItems()
+        selected = tb_item.GetStringSelection()
+        for item in items:
+            if item.startswith(evt.port):
+                if item != evt.port:
+                    items.remove(item)
+                    items.append(evt.port)
+                    items.sort()
+                    tb_item.SetItems(items)
+                    if selected.startswith(evt.port):
+                        selected = evt.port
+                    tb_item.SetStringSelection(selected)
+                elif evt.status == 'disconnected':
+                    items.remove(item)
+                    items.append(f"{evt.port} (nicht verfügbar)")
+                    items.sort()
+                    tb_item.SetItems(items)
+                    if selected.startswith(evt.port):
+                        selected = f"{evt.port} (nicht verfügbar)"
+                    tb_item.SetStringSelection(selected)
+                break
+        else:
+            items.append(evt.port)
+            items.sort()
+            tb_item.SetItems(items)
+            tb_item.SetStringSelection(selected)
+
 
     def on_print(self, _):
         printer = self.get_loglist_printer()
@@ -557,6 +600,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_filter.update_filters()
 
     def update_serial_port(self):
+        self.config.serialcfg['port'] = self.gui_comport_choice_ctrl.GetStringSelection()
         self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
 
     def save_eventfilter(self):
