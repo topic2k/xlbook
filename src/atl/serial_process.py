@@ -21,6 +21,7 @@ class SerialProcess(multiprocessing.Process):
     @logger.log_it
     def __init__(self, raw_queue, serial_queue, cmd_queue):
         super().__init__(name='SerialProcess')
+        self.reader = None
         self.raw_queue = raw_queue
         self.serial_queue = serial_queue
         self.cmd_queue = cmd_queue
@@ -43,7 +44,6 @@ class SerialProcess(multiprocessing.Process):
         while not __stop_process__.is_set():
             check_cmd_pipe()
             self.serial_read()
-            time.sleep(.2)
         self.close()
         log.info('serial process ended')
 
@@ -181,10 +181,20 @@ class SerialProcess(multiprocessing.Process):
 
     def set_device(self, device_mod_name):
         try:
-            reader = importlib.import_module(f'{device_mod_name}.readline')
+            self.reader = importlib.import_module(f'{device_mod_name}.readline')
         except ModuleNotFoundError:
             self.readline = self.read_line
             self.read = self.read_n
+            self.reader = None
         else:
-            self.readline = reader.readline
-            self.read = reader.read_n
+            self.readline = self.reader.readline
+            self.read = self.reader.read_n
+
+    def clear_log(self):
+        try:
+            # import pprint
+            print(len(self.reader.History.log))
+            # pprint.pprint(self.reader.History.log)
+            self.reader.History.log = list()
+        except:
+            pass

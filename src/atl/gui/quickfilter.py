@@ -50,8 +50,8 @@ class QuickFilterPanel(aui.AuiNotebook):
             agwStyle=aui.AUI_NB_SCROLL_BUTTONS | aui.AUI_NB_TOP,
             name='QuickFilterPanel'
         )
-        self.AddPage(UserFilter(self), 'Eigene Filter')
         self.AddPage(EventFilter(self), 'Ereignisfilter')
+        self.AddPage(UserFilter(self), 'Eigene Filter')
 
 
 class UserFilter(wx.Panel):

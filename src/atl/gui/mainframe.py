@@ -235,6 +235,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
         self.Bind(aui.EVT_AUI_PANE_CLOSED, self.on_toggle_pane)
+        self.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
 
         def on_button(event):
             event.Skip()
@@ -255,6 +256,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     # ---------------------------------------------------------------------------------------------------------------
     # <editor-fold desc="event handlers" >
+
+    def on_clear(self, event):
+        event.Skip()
+        self.serial_proc_cmd.send('clear_log')
+        self.parser_proc_cmd.send('clear_log')
 
     def on_help(self, event):
         if event.GetId() == wx.ID_HELP:
@@ -469,7 +475,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             items.sort()
             tb_item.SetItems(items)
             tb_item.SetStringSelection(selected)
-
 
     def on_print(self, _):
         printer = self.get_loglist_printer()
@@ -1074,7 +1079,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         dlg.ShowModal()
 
     def on_comport_status(self, status):
-        wx.QueueEvent(self.gui_tb_device, ComportStatusEvent(status=status, id=0))
+        wx.QueueEvent(
+            self.aui_mgr.GetPaneByName('Pane_Comport').window,
+            ComportStatusEvent(status=status, id=0)
+        )
 
     # </editor-fold>
     # ---------------------------------------------------------------------------------------------------------------

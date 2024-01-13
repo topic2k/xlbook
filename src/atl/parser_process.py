@@ -39,7 +39,6 @@ class ParserProcess(multiprocessing.Process):
         while not __stop_process__.is_set():
             check_cmd_pipe()
             check_serial_queue()
-            time.sleep(0.2)
 
     def check_cmd_pipe(self):
         try:
@@ -109,3 +108,6 @@ class ParserProcess(multiprocessing.Process):
     def set_device(self, device_mod_name):
         parser = importlib.import_module(f'{device_mod_name}.parser')
         self.device_parser = parser.Parser(self.mcp_cmd_pipe, self.event_queue)
+
+    def clear_log(self):
+        self.device_parser.clear_log()

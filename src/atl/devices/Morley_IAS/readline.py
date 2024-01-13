@@ -36,15 +36,32 @@ allowed_msg = (
 )
 
 
+class Singleton:
+    def __new__(cls):
+        if not hasattr(cls, 'instance'):
+            cls.instance = super(Singleton, cls).__new__(cls)
+        # noinspection PyUnresolvedReferences
+        return cls.instance
+
+    def __init__(self, *args, **kw):
+        super().__init__()
+        self.log = list()
+
+    def on_clear(self, evt):
+        evt.Skip()
+        self.log = list()
+
+
+History = Singleton()
+
+
 def readline(com):
-    raw_data = b''
-    while raw_data != b'\x2e':
-        raw_data = com.read(1)
+    raw_data = com.read(1)
+    if raw_data != b'\x2e':
+        return b''
 
     raw_data = com.read(1)
     if raw_data not in allowed_msg:
-        if raw_data != b'\xFD':
-            print("Meldungskennung:", raw_data.hex())
         return b''
     meldungsmerkmale = raw_data.hex()
 
@@ -78,7 +95,12 @@ def readline(com):
         return b''
     zeile_2 = raw_data.decode('latin-1')
 
-    return f"{zeile_1}\n{zeile_2}\n".encode('utf-8')
+    line = f"{zeile_1}\n{zeile_2}\n\n".encode('utf-8')
+    if line not in History.log:
+        History.log.append(line)
+        return line
+
+    return b''
 
 
 def read_n(com, n):

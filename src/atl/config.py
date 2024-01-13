@@ -21,7 +21,7 @@ from .utils import get_data_dir, get_temp_dir
 
 port_list = list_ports()
 def_port = None if not port_list else port_list[0].device
-DEFAULT_TIMEOUT = 0.2
+DEFAULT_TIMEOUT = 1.2
 
 
 class Section:

@@ -304,37 +304,8 @@ class ParserBase(CommonBase):
             if v is None:
                 self.evententry[k] = ''
 
-
-class OldDeviceBase(CommonBase):
-    def __str__(self):
-        return 'Base Device'
-
-    def __repr__(self):
-        return 'Base Device'
-
-    @logger.log_it
-    def __init__(self, parent, event_queue, cmd_pipe):
-        super().__init__(cmd_pipe, event_queue)
-
-        self.parent = parent
-        self.toplevel = parent.GetTopLevelParent()
-        self.cmd_pipe = cmd_pipe
-        self.device_menu = None
-        self.relativ_to_date = wx.DateTime().Today()
-        self.options_panel = OptionsPanel
-        self.has_fill_service = False
-        self.has_seriell_support = False
-        self.has_reviewer_report = False
-        self.can_create_servicefile = False
-        self.can_get_elements = False
-
-        # Spalten die mit Daten aus dem Ereignisspeicher gefüllt werden können
-        self.extra_info_items = {}
-
-
-    def get_options_panel(self, parent, config=None):
-        """ Liefert ein wx.Panel() mit zusätzlichen Einstellungen für eine Anlage. """
-        return self.options_panel(parent, config)
+    def clear_log(self):
+        pass
 
 
 class OptionsPanel(wx.Panel):

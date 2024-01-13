@@ -9,7 +9,7 @@ import re
 
 from dateutil.parser import parse as dtparser
 
-from . import DEVICE_EVENTS, pat_zeile_1_variante_1, pat_zeile_1_variante_2, pat_zeile_1_variante_3, \
+from . import pat_zeile_1_variante_1, pat_zeile_1_variante_2, pat_zeile_1_variante_3, \
     pat_zeile_1_variante_4, pat_zeile_2_variante_3
 from ..base import ParserBase
 from ... import logger
@@ -19,7 +19,9 @@ class Parser(ParserBase):
     @logger.log_it
     def __init__(self, mcp_cmd_pipe, event_queue):
         super().__init__(mcp_cmd_pipe, event_queue)
-        self.evententry = None
+        self.event_dict = dict()
+        self.entries = list()
+        self.evententry = dict()
         self.zeile1 = None
         self.zeile2 = None
         self.parse = self.parse_line1
@@ -30,7 +32,8 @@ class Parser(ParserBase):
         Set some defaults for parsing.
         Needs to be called on start and when a new event begins
         """
-        self.evententry = None
+        self.event_dict = dict()
+        self.evententry = dict()
         self.zeile1 = None
         self.zeile2 = None
         self.parse = self.parse_line1
@@ -52,89 +55,93 @@ class Parser(ParserBase):
                 matcher = re.match(pat_zeile_1_variante_3, inputstr)
                 if not matcher:
                     matcher = re.match(pat_zeile_1_variante_4, inputstr)
-                    # if matcher:
-                    #     print("Variante 4")
-                    #     dt = dtparser(matcher['evt_time'], fuzzy=True)
-                    #     print(f"{matcher['event']} ({zeile_2.strip()}) um {dt}")
-                # else:
-                #     print("Variante 3")
-                #     dt = dtparser(matcher['evt_time'], fuzzy=True)
-                #     print(f"{matcher['event']} um {dt}")
-            # else:
-            #     print("Variante 2")
-        else:
-            # systemzeit = dtparser(matcher['system_time'], fuzzy=True)
-            # print(f"Uhrzeit von der BMZ: {systemzeit}")
-            matcher = None
+                    if not matcher:
+                        self.post_app_msg(
+                            f"Kein passendes Pattern vorhanden für:\n"
+                            f"   '{inputstr}'\n"
+                        )
+                        self.reset_parser()
+                        return
 
-        if not matcher:
-            if "Alle Elemente in den Spezifiationen" not in inputstr:
-                print(f"Kein passendes Pattern vorhanden für: {repr(inputstr)}")
-        else:
-            self.evententry = matcher.groupdict()
-            self.parse = self.parse_line2
+        self.event_dict = matcher.groupdict()
+        self.parse = self.parse_line2
 
     def parse_line2(self, inputstr: str):
+        if "Alle Elemente in den Spezifiationen" in inputstr:
+            self.reset_parser()
+            return
+        if 'event' not in self.event_dict:
+            print(f"missing event: {self.event_dict}")
+            self.reset_parser()
+            return
+        self.evententry.update({'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True)})
         self.zeile2 = inputstr
         zeile_2a = inputstr[:20].strip()
         zeile_2b = inputstr[20:].strip()
-        event = {}
-        if not self.evententry:
-            print(f"Zeile 2 ohne evententry: Zeile 1={repr(self.zeile1)}, Zeile 2={repr(self.zeile2)}")
 
-        match self.evententry['event']:
+        if not self.event_dict:
+            self.post_app_msg(
+                f"Zeile 2 ohne evententry:\n"
+                f"   '{self.zeile1}'\n"
+                f"   '{self.zeile2}'\n"
+            )
+            self.reset_parser()
+            return
+
+        match self.event_dict['event']:
             case 'STÖRUNG':
                 match zeile_2a:
                     case 'KURZSCHLUSS RING' | 'UNTERBRECHUNG RING':
                         self.evententry.update({
-                            'event': f"{self.evententry['event']}: {zeile_2a}",
-                            'loop': self.evententry['loop'],
+                            'event': f"{self.event_dict['event']}: {zeile_2a}",
+                            'loop': self.event_dict['loop'],
                         })
                     case 'ELEMENT K. ANTWORT':
                         self.evententry.update({
-                            'event': f"{self.evententry['event']}: {zeile_2a}",
-                            'mg': self.evententry['mg'],
-                            'em': self.evententry['em'],
+                            'event': f"{self.event_dict['event']}: {zeile_2a}",
+                            'mg': self.event_dict['mg'],
+                            'em': self.event_dict['em'],
                             'em_text': zeile_2b,
                         })
                     case _:
                         mtch2 = re.match(pat_zeile_2_variante_3, inputstr)
                         if mtch2:
                             self.evententry.update({
-                                'event': f"{self.evententry['event']}",
-                                'mg': self.evententry['mg'],
+                                'event': f"{self.event_dict['event']}",
+                                'mg': self.event_dict['mg'],
                                 'mg_text': mtch2['mg_text'],
                                 'loop': mtch2['loop'],
                                 'adr': mtch2['adr'],
                             })
                         else:
-                            if 'em' in self.evententry.keys():
+                            if 'em' in self.event_dict:
                                 self.evententry.update({
-                                    'event': f"{self.evententry['event']}: {zeile_2a}",
-                                    'em': self.evententry['em'],
-                                    'device_type': self.evententry['device_type'],
-                                    'evt_time': dtparser(self.evententry['evt_time'], fuzzy=True),
+                                    'event': f"{self.event_dict['event']}: {zeile_2a}",
+                                    'em': self.event_dict['em'],
+                                    'device_type': self.event_dict['device_type'],
+                                    'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                                     'em_text': zeile_2b
                                 })
-                                if 'mg' in self.evententry.keys():
-                                    self.evententry.update({'mg': self.evententry['mg']})
-                                if 'loop' in self.evententry.keys():
-                                    self.evententry.update({'loop': self.evententry['loop']})
+                                if 'mg' in self.event_dict:
+                                    self.evententry.update({'mg': self.event_dict['mg']})
+                                if 'loop' in self.evententry:
+                                    self.evententry.update({'loop': self.event_dict['loop']})
                             else:
                                 self.evententry.update({
-                                    'event': f"{self.evententry['event']}: {zeile_2a}",
-                                    'mg': self.evententry['mg'],
-                                    'evt_time': dtparser(self.evententry['evt_time'], fuzzy=True),
+                                    'event': f"{self.event_dict['event']}",
+                                    'mg': self.event_dict['mg'],
+                                    'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
+                                    'mg_text': zeile_2a,
                                     'em_text': zeile_2b
                                 })
 
             case 'ALARM':
                 self.evententry.update({
-                    'event': self.evententry['event'],
-                    'mg': self.evententry['mg'],
-                    'em': self.evententry['em'],
-                    'device_type': self.evententry['device_type'],
-                    'evt_time': dtparser(self.evententry['evt_time'], fuzzy=True),
+                    'event': self.event_dict['event'],
+                    'mg': self.event_dict['mg'],
+                    'em': self.event_dict['em'],
+                    'device_type': self.event_dict['device_type'],
+                    'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                     'mg_text': zeile_2a,
                     'em_text': zeile_2b
                 })
@@ -142,16 +149,28 @@ class Parser(ParserBase):
                 match zeile_2a:
                     case 'TEST FEUERALARM':
                         self.evententry.update({
-                            'event': 'ALARM in Test',
-                            'mg': self.evententry['mg'],
-                            'em': self.evententry['em'],
-                            'device_type': self.evententry['device_type'],
-                            'evt_time': dtparser(self.evententry['evt_time'], fuzzy=True),
-                            'mg_text': zeile_2a,
+                            'event': 'TEST FEUERALARM',
+                            'mg': self.event_dict['mg'],
+                            'em': self.event_dict['em'],
+                            'device_type': self.event_dict['device_type'],
+                            'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                             'em_text': zeile_2b
                         })
+                    case 'START GRUPPENTEST':
+                        self.evententry.update({
+                            'event': 'START GRUPPENTEST',
+                            'mg': f"{self.event_dict['mg']} - {self.event_dict['mg2']}",
+                            'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
+                        })
                     case _:
-                        print("unbekannter Gruppentest")
+                        self.post_app_msg(
+                            f"Unbekanntes Gruppentest-Event: {zeile_2a}\n"
+                            f"   '{self.zeile1}'\n"
+                            f"   '{self.zeile2}'\n"
+                        )
+                        self.reset_parser()
+                        return
+
             case 'ABGESCHALTET':
                 match zeile_2a:
                     case 'AKUSTIK ABSCHALTEN':
@@ -173,36 +192,50 @@ class Parser(ParserBase):
                     case 'GRUPPE ABSCHALTEN':
                         self.evententry.update({
                             'event': "Gruppe abgeschaltet",
-                            'mg': self.evententry['mg'],
+                            'mg': self.event_dict['mg'],
                         })
                     case _:
                         self.evententry.update({
                             'event': "Element abgeschaltet",
-                            'mg': self.evententry['mg'],
-                            'em': self.evententry['em'],
-                            'device_type': self.evententry['device_type'],
-                            'evt_time': dtparser(self.evententry['evt_time'], fuzzy=True),
+                            'mg': self.event_dict['mg'],
+                            'em': self.event_dict['em'],
+                            'device_type': self.event_dict['device_type'],
+                            'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                             'mg_text': zeile_2a,
                             'em_text': zeile_2b
                         })
             case _:
-                print("unbekanntes event")
+                self.post_app_msg(
+                    f"Unbekanntes event: {self.event_dict['event']}\n"
+                    f"   '{self.zeile1}'\n"
+                    f"   '{self.zeile2}'\n"
+                )
+                self.reset_parser()
+                return
 
-        print("Event:", self.evententry)
+        # print("Event:", self.evententry)
         self.post_event()
 
     @logger.log_it
     def post_event(self):
         self.prepare_evententry()
-        self.post_new_entry(self.evententry)
+        if self.evententry not in self.entries:
+            self.entries.append(self.evententry)
+            self.post_new_entry(self.evententry)
         self.reset_parser()
+
+    def clear_log(self):
+        self.entries = list()
 
     @logger.log_it
     def prepare_evententry(self):
         try:
-            self.evententry['MG'] = self.evententry.get('MG').lstrip('0')
+            self.evententry['mg'] = self.evententry.get('mg').lstrip('0')
         except AttributeError:
-            self.evententry['MG'] = ''
+            try:
+                self.evententry['mg'] = ''
+            except TypeError:
+                pass
 
         for k, v in self.evententry.items():
             if v is None:
