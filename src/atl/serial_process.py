@@ -192,9 +192,6 @@ class SerialProcess(multiprocessing.Process):
 
     def clear_log(self):
         try:
-            # import pprint
-            print(len(self.reader.History.log))
-            # pprint.pprint(self.reader.History.log)
             self.reader.History.log = list()
         except:
             pass
