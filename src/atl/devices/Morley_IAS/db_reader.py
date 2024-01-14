@@ -253,7 +253,8 @@ class MorleyDXcConfig:
                 dev['inputs'].append(item)
         fh.read(2)
 
-    def _read_label(self, elem, fh):
+    @staticmethod
+    def _read_label(elem, fh):
         if elem['more']:
             c = elem['more']
             lbl = ''
