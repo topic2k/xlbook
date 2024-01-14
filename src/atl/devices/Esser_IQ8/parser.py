@@ -34,7 +34,7 @@ class Parser(ParserBase):
         if a:
             entry[a] = c
             if a == 'Gruppe':
-                entry['MG'] = c
+                entry['event'] = c
 
         a, b, c = entry['Objekt 2'].partition(': ')
         if a:
@@ -47,7 +47,7 @@ class Parser(ParserBase):
             else:
                 entry[a] = c
                 if a == 'Melder':
-                    entry['EM'] = c
+                    entry['event'] = c
 
         try:
             entry['Ereignis'] = DEVICE_EVENTS[entry['Ereignis']][0]
@@ -58,7 +58,7 @@ class Parser(ParserBase):
         # Bei MG von Kopplern gibt es keine EM, deshalb
         # Automatisch auf '1' setzen (für Wartungstabelle ausfüllen).
         # TODO: Automatisch '1' per Voreinstellung de-/aktivieren
-        if entry.get('MG', False) and not entry.get('EM', ''):
-            entry['EM'] = '1'
+        if entry.get('event', False) and not entry.get('event', ''):
+            entry['event'] = '1'
 
         return entry

@@ -56,10 +56,10 @@ class Parser(ParserBase):
             if mtch:
                 # self.evententry = {}
                 self.evententry.update(mtch.groupdict())
-                self.evententry['Uhrzeit'] = self.evententry['Uhrzeit']
-                self.event = mtch.group('Event').strip()
+                self.evententry['uhrzeit'] = self.evententry['uhrzeit']
+                self.event = mtch.group('event').strip()
                 try:
-                    self.evententry['Event'] = DEVICE_EVENTS[self.event][0]
+                    self.evententry['event'] = DEVICE_EVENTS[self.event][0]
                     self.parse = self.next_stage[DEVICE_EVENTS[self.event][1]]
                     self.parse(eventstring)
                 except KeyError:
@@ -69,10 +69,10 @@ class Parser(ParserBase):
                         mtch2 = PATTERN[6].match(eventstring)
                         if mtch2:
                             self.evententry.update(mtch2.groupdict())
-                            self.evententry['Uhrzeit'] = self.evententry['Uhrzeit']
-                            self.event = mtch2.group('Event').strip()
+                            self.evententry['uhrzeit'] = self.evententry['uhrzeit']
+                            self.event = mtch2.group('event').strip()
                             try:
-                                self.evententry['Event'] = DEVICE_EVENTS[self.event][0]
+                                self.evententry['event'] = DEVICE_EVENTS[self.event][0]
                                 self.parse = self.next_stage[DEVICE_EVENTS[self.event][1]]
                                 self.parse(eventstring)
                             except KeyError:
@@ -139,7 +139,7 @@ class Parser(ParserBase):
         self.post_event()
 
     def parsing_7(self, eventstring):
-        self.evententry['Meldebereich'] = self.evententry['Event']
+        self.evententry['Meldebereich'] = self.evententry['event']
         self.more = True
         self.parse = self.parsing_8
 
@@ -155,9 +155,9 @@ class Parser(ParserBase):
         mtch = PATTERN[2].match(eventstring)
         if mtch:
             self.evententry.update(mtch.groupdict())
-            self.event = mtch.group('Event').strip()
+            self.event = mtch.group('event').strip()
             try:
-                self.evententry['Event'] = DEVICE_EVENTS[self.event][0]
+                self.evententry['event'] = DEVICE_EVENTS[self.event][0]
             except KeyError:
                 self.post_app_msg(f'parsing_9 >>> {eventstring}')
         self.parse = self.parsing_10

@@ -54,21 +54,21 @@ class Parser(ParserBase):
                 self.parse = self.line3
                 return
             elif mtch.group('Loop'):
-                self.evententry['Event'] = "Störung Ringleitung"
+                self.evententry['event'] = "Störung Ringleitung"
                 if mtch.group('Fault').upper() == 'DB':
-                    self.evententry['Event'] += " (Drahtbruch)"
+                    self.evententry['event'] += " (Drahtbruch)"
                 elif mtch.group('Fault').upper() == 'KS':
-                    self.evententry['Event'] += " (Kurzschluss)"
+                    self.evententry['event'] += " (Kurzschluss)"
             else:
                 try:
-                    self.evententry['Event'] = DEVICE_EVENTS[mtch.group('Event')][0]
+                    self.evententry['event'] = DEVICE_EVENTS[mtch.group('event')][0]
                 except KeyError:
                     print(f"Unbekannte Meldung (line2) >>> {eventstring}")
                     self.reset_parser()
                     return
             self.finalize_entry()
         elif eventstring in DEVICE_EVENTS:
-            self.evententry['Event'] = DEVICE_EVENTS[eventstring][0]
+            self.evententry['event'] = DEVICE_EVENTS[eventstring][0]
             self.finalize_entry()
         else:
             print(f"Pattern passt nicht (line2) >>> {eventstring}")
@@ -83,7 +83,7 @@ class Parser(ParserBase):
             self.evententry['AW'] = self.evententry['AW'] or maw
             self.evententry.update(mdic)
             if mtch.group('AW'):
-                self.evententry['Event'] = "<unbekannte Meldung>"
+                self.evententry['event'] = "<unbekannte Meldung>"
                 self.finalize_entry()
                 return
             else:
@@ -98,9 +98,9 @@ class Parser(ParserBase):
         if mtch:
             self.evententry.update(mtch.groupdict())
             try:
-                self.evententry['Event'] = DEVICE_EVENTS[mtch.group('Event')][0]
+                self.evententry['event'] = DEVICE_EVENTS[mtch.group('event')][0]
             except KeyError:
-                print(f"Unbekannte Meldung (line4) >>> {self.evententry['Event']} <<< : {eventstring}")
+                print(f"Unbekannte Meldung (line4) >>> {self.evententry['event']} <<< : {eventstring}")
                 self.reset_parser()
                 return
             else:
@@ -131,10 +131,10 @@ class Parser(ParserBase):
         #     dt.ParseTime(self.evententry["Uhrzeit"])
         #     self.evententry["Uhrzeit"] = dt
         # except KeyError:
-        #     self.evententry['Uhrzeit'] = wx.DateTime()
+        #     self.evententry['uhrzeit'] = wx.DateTime()
         #     self.PostAppMsg('Keine Uhrzeit: %s' % repr(self.evententry))
 
-        # for key in ['AW', 'MG', 'EM']:
+        # for key in ['AW', 'event', 'event']:
         #     try:
         #         self.evententry[key] = int(self.evententry[key])
         #     except (ValueError, KeyError, TypeError):

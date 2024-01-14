@@ -33,12 +33,12 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        d, m, y = map(int, item['Datum'].split('-'))
+        d, m, y = map(int, item['datum'].split('-'))
         m -= 1
         cy = wx.DateTime.GetCurrentYear()
         y += 2000 if y+2000 < cy else 1900
-        item['Datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
+        item['datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
 
-        item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
 
         return item

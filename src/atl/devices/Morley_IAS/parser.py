@@ -6,9 +6,7 @@
 #
 
 import re
-import time
-
-from dateutil.parser import parse as dtparser
+from datetime import date, datetime, time as dt_time
 
 from . import pat_variante_1_zeile_1
 from . import pat_variante_2_zeile_1
@@ -79,14 +77,11 @@ class Parser(ParserBase):
             self.reset_parser()
             return
 
-        try:
-            self.evententry.update({
-                'evt_time': time.strptime(self.event_dict['evt_time'], '%H:%M:%S')
-            })
-        except ValueError:
-            self.evententry.update({
-                'evt_time': time.strptime(self.event_dict['evt_time'], '%H:%M')
-            })
+        self.evententry.update({
+            'evt_time': datetime.combine(date.today(), dt_time.fromisoformat(self.event_dict['evt_time'])),
+            'datum': date.today()
+        })
+
         self.zeile2 = inputstr
         zeile_2a = inputstr[:20].strip()
         zeile_2b = inputstr[20:].strip()
@@ -131,7 +126,6 @@ class Parser(ParserBase):
                                     'event': f"{self.event_dict['event']}: {zeile_2a}",
                                     'em': self.event_dict['em'],
                                     'device_type': self.event_dict['device_type'],
-                                    'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                                     'em_text': zeile_2b
                                 })
                                 if 'mg' in self.event_dict:
@@ -142,7 +136,6 @@ class Parser(ParserBase):
                                 self.evententry.update({
                                     'event': f"{self.event_dict['event']}",
                                     'mg': self.event_dict['mg'],
-                                    'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                                     'mg_text': zeile_2a,
                                     'em_text': zeile_2b
                                 })
@@ -153,7 +146,6 @@ class Parser(ParserBase):
                     'mg': self.event_dict['mg'],
                     'em': self.event_dict['em'],
                     'device_type': self.event_dict['device_type'],
-                    'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                     'mg_text': zeile_2a,
                     'em_text': zeile_2b
                 })
@@ -165,14 +157,12 @@ class Parser(ParserBase):
                             'mg': self.event_dict['mg'],
                             'em': self.event_dict['em'],
                             'device_type': self.event_dict['device_type'],
-                            'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                             'em_text': zeile_2b
                         })
                     case 'START GRUPPENTEST':
                         self.evententry.update({
                             'event': 'START GRUPPENTEST',
                             'mg': f"{self.event_dict['mg']} - {self.event_dict['mg2']}",
-                            'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                         })
                     case _:
                         self.post_app_msg(
@@ -212,7 +202,6 @@ class Parser(ParserBase):
                             'mg': self.event_dict['mg'],
                             'em': self.event_dict['em'],
                             'device_type': self.event_dict['device_type'],
-                            'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True),
                             'mg_text': zeile_2a,
                             'em_text': zeile_2b
                         })
@@ -237,7 +226,9 @@ class Parser(ParserBase):
         self.reset_parser()
 
     def clear_log(self):
+        before = len(self.entries)
         self.entries = list()
+        print(f"clear parser log: before={before}, after={len(self.entries)}")
 
     @logger.log_it
     def prepare_evententry(self):

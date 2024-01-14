@@ -49,7 +49,7 @@ PATTERN = (
     # pattern 0:
     re.compile(
         r'(?P<Datum>\d{2}-\d{2}-\d{2})\s*'
-        r'(?P<Uhrzeit>\d{2}:\d{2}:\d{2})\s*'
+        r'(?P<uhrzeit>\d{2}:\d{2}:\d{2})\s*'
         r'(?P<Info>.*)?'
     ),
     # pattern 1:
@@ -58,9 +58,9 @@ PATTERN = (
         r'(?P<AW>\d+))|St.: Loop\s'
         r'(?P<Loop>\d+)\s'
         r'(?P<Fault>..).*$|\s*?'
-        r'(?P<Event>.*?)\s*?G'
-        r'(?P<MG>\d+)(\s*M'
-        r'(?P<EM>\d+)\s.'
+        r'(?P<event>.*?)\s*?G'
+        r'(?P<mg>\d+)(\s*M'
+        r'(?P<em>\d+)\s.'
         r'S(?P<S>\d+)\sA'
         r'(?P<A>\d+).)?)'
     ),
@@ -75,20 +75,20 @@ PATTERN = (
     # pattern 3:
     re.compile(
         r'\s*'
-        r'(?P<Event>.*?)\s*: G0*'
-        r'(?P<MG>\d*)\s*M0*'
-        r'(?P<EM>\d*)'
+        r'(?P<event>.*?)\s*: G0*'
+        r'(?P<mg>\d*)\s*M0*'
+        r'(?P<em>\d*)'
     ),
 )
 
 COLUMNS = (
-    ColumnDefn(title=u'Datum', value_getter='Datum', align='center', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', value_getter='Uhrzeit', align='center', width=80, minimum_width=40, string_converter="%X"),
-    ColumnDefn(title=u'Ereignis', value_getter='Event', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Datum', value_getter='datum', align='center', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
+    ColumnDefn(title=u'Uhrzeit', value_getter='uhrzeit', align='center', width=80, minimum_width=40, string_converter="%X"),
+    ColumnDefn(title=u'Ereignis', value_getter='event', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'AW', value_getter='AW', align='center', width=80, minimum_width=40),
     ColumnDefn(title=u'Ort', value_getter='Ort', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Gruppe', value_getter='MG', align='center', width=80, minimum_width=40),
-    ColumnDefn(title=u'Melder', value_getter='EM', align='center', width=80, minimum_width=40),
+    ColumnDefn(title=u'Gruppe', value_getter='event', align='center', width=80, minimum_width=40),
+    ColumnDefn(title=u'Melder', value_getter='event', align='center', width=80, minimum_width=40),
     ColumnDefn(title=u'S', value_getter='S', align='center', width=80, minimum_width=40),
     ColumnDefn(title=u'A', value_getter='A', align='center', width=80, minimum_width=40),
 )

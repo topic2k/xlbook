@@ -70,7 +70,7 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    ColumnDefn(title=u'Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter='%d.%m.%Y'),
+    ColumnDefn(title=u'Datum', value_getter='datum', align='left', width=80, minimum_width=40, string_converter='%d.%m.%Y'),
     ColumnDefn(title=u'Uhrzeit', value_getter='Zeit', align='left', width=80, minimum_width=40, string_converter='%X'),
     ColumnDefn(title=u'Ereignis', value_getter='Meldungsart', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'Meldungskennung', value_getter='Meldungskennung', align='left', width=80, minimum_width=40),

@@ -37,7 +37,7 @@ class Device(BaseDevice):
                 item[k] = ''
 
         dt = wx.DateTime()
-        dt.ParseDateTime(item['Datum'])
-        item['Datum'] = item['Uhrzeit'] = dt
+        dt.ParseDateTime(item['datum'])
+        item['datum'] = item['uhrzeit'] = dt
 
         return item

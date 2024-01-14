@@ -190,7 +190,7 @@ class LoglistPanel(wx.Panel):
         self.statusbar: CustomStatusBar = wx.GetTopLevelParent(self).GetStatusBar()
         self._dirty = False
         self._event_filter = []
-        self._event_filter_column = 4  # Spalte 'Ereignis'/'Event'
+        self._event_filter_column = 4  # Spalte 'Ereignis'/'event'
         self._user_filter = []
         self._date_from = wx.DateTime()
         self._date_to = wx.DateTime()
@@ -319,9 +319,9 @@ class LoglistPanel(wx.Panel):
 
     def __do_date_filter(self, filtered):
         def _is_between(model_object):
-            if 'Datum' in model_object:
+            if 'datum' in model_object:
                 return self.is_date_time_between(
-                    model_object['Datum'],
+                    model_object['datum'],
                     self._date_from,
                     self._date_to
                 )
@@ -330,9 +330,9 @@ class LoglistPanel(wx.Panel):
 
     def __do_time_filter(self, filtered):
         def _is_between(model_object):
-            if 'Uhrzeit' in model_object:
+            if 'uhrzeit' in model_object:
                 return self.is_time_between(
-                    model_object['Uhrzeit'],
+                    model_object['uhrzeit'],
                     self._time_from,
                     self._time_to
                 )

@@ -97,10 +97,10 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        if 'Datum' in item:
-            item['Datum'] = self.datestring_to_wx_date(item['Datum'])
-        if 'Uhrzeit' in item:
-            item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        if 'datum' in item:
+            item['datum'] = self.datestring_to_wx_date(item['datum'])
+        if 'uhrzeit' in item:
+            item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
         return item
 
     def create_servicefile(self, gui_xlbook):
@@ -142,7 +142,7 @@ class Device(BaseDevice):
             ncols=11
         )
         year = wx.DateTime().GetCurrentYear()
-        gui_xlbook.SetCellValueAs(0, 0, 'MG')
+        gui_xlbook.SetCellValueAs(0, 0, 'event')
         gui_xlbook.SetCellValueAs(0, 1, 'EM (Adresse)')
         gui_xlbook.SetCellValueAs(0, 2, 'Typ')
         gui_xlbook.SetCellValueAs(0, 3, 'Meldertext')
@@ -198,7 +198,7 @@ class Device(BaseDevice):
             nrows=len(groups) + 2,
             ncols=9
         )
-        gui_xlbook.SetCellValueAs(0, 0, 'MG')
+        gui_xlbook.SetCellValueAs(0, 0, 'event')
         gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
         gui_xlbook.SetCellValueAs(0, 2, 'DKM')
         gui_xlbook.SetCellValueAs(0, 3, 'ORM')

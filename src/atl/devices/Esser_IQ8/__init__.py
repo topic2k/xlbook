@@ -76,12 +76,12 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    ColumnDefn(title='Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
-    ColumnDefn(title='Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
+    ColumnDefn(title='Datum', value_getter='datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
+    ColumnDefn(title='Uhrzeit', value_getter='uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
     ColumnDefn(title='Ereignis', value_getter='Ereignis', align='left', width=80, minimum_width=40),
     ColumnDefn(title='Parameter', value_getter='Parameter', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Gruppe', value_getter='MG', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Melder', value_getter='EM', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Gruppe', value_getter='event', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Melder', value_getter='event', align='left', width=80, minimum_width=40),
     ColumnDefn(title='Relais', value_getter='Relais', align='left', width=80, minimum_width=40),
     ColumnDefn(title='Leitung', value_getter='Leitung', align='left', width=80, minimum_width=40),
     ColumnDefn(title='Kanal', value_getter='Kanal', align='left', width=80, minimum_width=40),

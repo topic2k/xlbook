@@ -61,13 +61,13 @@ PATTERN = dict(
     ElementState=re.compile(
         r'<ElementState'
         r' datetime = \"(?P<Wochentag>.*),'
-        r' (?P<Datum>(.{10})?), (?P<Uhrzeit>.{8})\"'
+        r' (?P<Datum>(.{10})?), (?P<uhrzeit>.{8})\"'
         r' elementtype = \"(?P<Element>.*?)\"'
         r' fun = \"(?P<func>.*?)\"'
         r' subtype = \"(?P<subtype>.*?)\"'
-        r' enr = \"(?P<MG>\d*?)\"'
-        r' ignr = \"(?P<EM>\d*?)\"'
-        r' state = \"(?P<Event>.*?)\"'
+        r' enr = \"(?P<mg>\d*?)\"'
+        r' ignr = \"(?P<em>\d*?)\"'
+        r' state = \"(?P<event>.*?)\"'
         r' substate = \"(?P<substate>.*?)\"'
         r' level = \"(?P<level>.*?)\"'
         r' clientid = \"(?P<ClientID>.*?)\"'
@@ -77,10 +77,10 @@ PATTERN = dict(
         r'\/>'
     ),
     Command=re.compile(
-        r'<(?P<Event>Command)'
+        r'<(?P<event>Command)'
         r' type = \"(?P<type>.*?)\"'
         r' datetime = \"(?P<Wochentag>.*),'
-        r' (?P<Datum>(.{10})?), (?P<Uhrzeit>.{8})\"'
+        r' (?P<Datum>(.{10})?), (?P<uhrzeit>.{8})\"'
         r' elementtype = \"(?P<Element>.*?)\"'
         r' fun = \"(?P<func>.*?)\"'
         r' rangeinfo = \"(?P<rangeinfo>.*?)\"'
@@ -91,9 +91,9 @@ PATTERN = dict(
         r'\/>'
     ),
     InternalState=re.compile(
-        r'<(?P<Event>InternalState)'
+        r'<(?P<event>InternalState)'
         r' datetime = \"(?P<Wochentag>.*),'
-        r' (?P<Datum>(.{10})?), (?P<Uhrzeit>.{8})\"'
+        r' (?P<Datum>(.{10})?), (?P<uhrzeit>.{8})\"'
         r' state = \"(?P<substate>.*?)\"'
         r' msgnr = \"(?P<msgnr>.*?)\"'
         r'\/>'
@@ -103,14 +103,14 @@ PATTERN = dict(
 COLUMNS = (
     ColumnDefn(title=u'LogNr', value_getter='msgnr', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'Wochentag', value_getter='Wochentag', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Datum', value_getter='Datum', align='left', width=80, minimum_width=40,
+    ColumnDefn(title=u'Datum', value_getter='datum', align='left', width=80, minimum_width=40,
                string_converter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
+    ColumnDefn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
     ColumnDefn(title=u'Element', value_getter='Element', align='left', width=160, minimum_width=40),
-    ColumnDefn(title=u'Ereignis', value_getter='Event', align='left', width=120, minimum_width=40),
+    ColumnDefn(title=u'Ereignis', value_getter='event', align='left', width=120, minimum_width=40),
     ColumnDefn(title=u'Sub-Ereignis', value_getter='substate', align='left', width=130, minimum_width=40),
-    ColumnDefn(title=u'Gruppe', value_getter='MG', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Melder', value_getter='EM', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Gruppe', value_getter='event', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Melder', value_getter='event', align='left', width=80, minimum_width=40),
     # ColumnDefn(title=u'Level', value_getter='level', align='left', width=80, minimum_width=40),
     # ColumnDefn(title=u'ClientID', value_getter='ClientID', align='left', width=80, minimum_width=40),
     # ColumnDefn(title=u'nnrtransm', value_getter='transm', align='left', width=80, minimum_width=40),

@@ -21,7 +21,7 @@ class Device(BaseDevice):
     short_name = "Morley"
     columns = COLUMNS
     events = DEVICE_EVENTS
-    column_for_event_filter = 1
+    column_for_event_filter = 2
     codepage = "iso-8859-1"
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True
@@ -89,10 +89,10 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        if 'Datum' in item:
-            item['Datum'] = self.datestring_to_wx_date(item['Datum'])
-        if 'Uhrzeit' in item:
-            item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        if 'datum' in item:
+            item['datum'] = self.datestring_to_wx_date(item['datum'])
+        if 'uhrzeit' in item:
+            item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
         return item
 
     def create_servicefile(self, gui_xlbook):
@@ -146,8 +146,8 @@ class Device(BaseDevice):
             ncols=11
         )
         year = wx.DateTime().GetCurrentYear()
-        gui_xlbook.SetCellValueAs(0, 0, 'MG')
-        gui_xlbook.SetCellValueAs(0, 1, 'EM')
+        gui_xlbook.SetCellValueAs(0, 0, 'event')
+        gui_xlbook.SetCellValueAs(0, 1, 'event')
         gui_xlbook.SetCellValueAs(0, 2, 'Typ')
         gui_xlbook.SetCellValueAs(0, 3, 'Meldertext')
         gui_xlbook.SetCellValueAs(0, 4, 'Gruppentext')
@@ -217,7 +217,7 @@ class Device(BaseDevice):
             nrows=len(groups) + 2,
             ncols=9
         )
-        gui_xlbook.SetCellValueAs(0, 0, u'MG')
+        gui_xlbook.SetCellValueAs(0, 0, u'event')
         gui_xlbook.SetCellValueAs(0, 1, u'Anzahl Gesamt')
         gui_xlbook.SetCellValueAs(0, 2, u'DKM')
         gui_xlbook.SetCellValueAs(0, 3, u'ORM')

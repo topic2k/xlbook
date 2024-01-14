@@ -192,6 +192,8 @@ class SerialProcess(multiprocessing.Process):
 
     def clear_log(self):
         try:
+            before = len(self.reader.History.log)
             self.reader.History.log = list()
+            print(f"clear serial log: before={before}, after={len(self.reader.History.log)}")
         except:
             pass

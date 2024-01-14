@@ -61,8 +61,8 @@ class Parser(ParserBase):
             self.post_app_msg(u'Kein passender regex: %s' % repr(eventstring))
 
         try:
-            self.evententry["Event"] = DEVICE_EVENTS[
-                self.evententry['Event']][0]
+            self.evententry['event'] = DEVICE_EVENTS[
+                self.evententry['event']][0]
         except KeyError:
             self.post_msg += u'Unbekanntes Ereignis: %s\n' % repr(eventstring)
         else:
@@ -77,17 +77,17 @@ class Parser(ParserBase):
             return
         evt = self.evententry = mtch.groupdict()
         if evt['addinfo'] in ('1', '129'):
-            evt['Event'] += ' Ende'
+            evt['event'] += ' Ende'
         elif evt['addinfo'] not in ('0', '128'):
             evt['substate'] += ' <addinfo %s>' % evt['addinfo']
         if evt['level'] == '0':
             evt['substate'] += ' Wertigkeit 1 1'
-        mg = evt.get('MG', None)
+        mg = evt.get('event', None)
         if mg:
-            evt['MG'] = int(mg)
-        em = evt['EM']
+            evt['event'] = int(mg)
+        em = evt['event']
         if em:
-            evt['EM'] = int(em) if em != '255' else ''
+            evt['event'] = int(em) if em != '255' else ''
         if evt['func']:
             evt['Element'] += '/' + evt['func']
         if evt['subtype']:
@@ -99,11 +99,11 @@ class Parser(ParserBase):
             self.post_msg += u'Unbekanntes Ereignis: %s\n' % repr(eventstring)
             return
         evt = self.evententry = mtch.groupdict()
-        evt['Event'] += evt['type']
+        evt['event'] += evt['type']
         if evt['rangeinfo'] == '0':
-            evt['MG'] = int(evt['start'])
+            evt['event'] = int(evt['start'])
         else:
-            evt['MG'] = '%s-%s' % (
+            evt['event'] = '%s-%s' % (
                 str(int(evt['start'])),
                 str(int(evt['end'])),
             )
@@ -114,7 +114,7 @@ class Parser(ParserBase):
             self.post_msg += u'Unbekanntes Ereignis: %s\n' % repr(eventstring)
             return
         self.evententry = mtch.groupdict()
-        self.evententry['Event'] += self.evententry['substate']
+        self.evententry['event'] += self.evententry['substate']
         self.evententry['substate'] = ''
 
     @logger.log_it
@@ -125,13 +125,13 @@ class Parser(ParserBase):
 
     @logger.log_it
     def prepare_evententry(self):
-        if not self.evententry.get('Datum'):
+        if not self.evententry.get('datum'):
             self.post_msg += 'Kein Datum: %s\n' % repr(self.evententry)
-            self.evententry['Datum'] = '01.01.1900'
+            self.evententry['datum'] = '01.01.1900'
 
-        if not self.evententry.get('Uhrzeit'):
+        if not self.evententry.get('uhrzeit'):
             self.post_msg += 'Keine Uhrzeit: %s\n' % repr(self.evententry)
-            self.evententry['Uhrzeit'] = '00:00:00'
+            self.evententry['uhrzeit'] = '00:00:00'
 
         for k, v in self.evententry.items():
             if v is None:

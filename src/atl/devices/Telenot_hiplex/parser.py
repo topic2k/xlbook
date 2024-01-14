@@ -57,7 +57,7 @@ class Parser(ParserBase):
             self.evententry.update(mtch.groupdict())
             evt = self.evententry.get('Event_Part1')
             try:
-                self.evententry['Event'] = DEVICE_EVENTS[evt][0]
+                self.evententry['event'] = DEVICE_EVENTS[evt][0]
             except KeyError:
                 print(f"Unbekanntes Ereignis: {evt} ({inputstr})")
                 self.reset_parser()
@@ -90,7 +90,7 @@ class Parser(ParserBase):
             raise StopProcessing
 
     def process_item_before(self, entry, inputstr):
-        if entry['Event'] in ["Sabotagealarm", "Überfallalarm", "Einbruchalarm", "Störungsalarm"]:
+        if entry['event'] in ["Sabotagealarm", "Überfallalarm", "Einbruchalarm", "Störungsalarm"]:
             if self.next_key == 'AT_text2' and inputstr in ["hiplex-Platine", "Leser", "Bedienteil"]:
                 self.get_next_key()
             elif self.next_key == 'allg_text2' and inputstr == "--":
@@ -99,7 +99,7 @@ class Parser(ParserBase):
             # elif self.next_key == 'part2' and inputstr.startswith("In ") or inputstr == "230V Netz fehlt":
             #     self.get_next_key()
 
-        elif entry['Event'] == "Klarmeldung" and self.next_key == 'AT_text2' and inputstr in ["hiplex-Platine", "Bedienteil"]:
+        elif entry['event'] == "Klarmeldung" and self.next_key == 'AT_text2' and inputstr in ["hiplex-Platine", "Bedienteil"]:
             self.get_next_key()
         elif self.next_key == 'allg_text1' and inputstr in ["hiplex-Platine", "Leser", "Bedienteil"]:
             self.get_next_key()
@@ -108,14 +108,14 @@ class Parser(ParserBase):
                  "Extern scharf", "Extern unscharf", "Sabotagealarm", "Überfallalarm"]
 
     def process_item_after(self, entry, inputstr):
-        if entry['Event'] in ["Sabotagealarm", "Überfallalarm", "Einbruchalarm", "Störungsalarm", "Klarmeldung"]:
+        if entry['event'] in ["Sabotagealarm", "Überfallalarm", "Einbruchalarm", "Störungsalarm", "Klarmeldung"]:
             if self.next_key == "part1" and inputstr.startswith("In ") or inputstr == "230V Netz fehlt":
                 # hat eine Zeile weniger
                 _ = next(self.next_key_iter)
-        elif entry['Event'] == "Klarmeldung":
+        elif entry['event'] == "Klarmeldung":
             if self.next_key == 'allg_text1' and inputstr in ["hiplex-Platine", "Leser", "Bedienteil"]:  # and entry['allg_text1'] in ["Einbruch", "Sabotage"]:
                 _ = next(self.next_key_iter)
-        elif self.next_key == 'user_text1' and inputstr == "--":  # entry['Event'] in self.EVENTGROUP_01 and
+        elif self.next_key == 'user_text1' and inputstr == "--":  # entry['event'] in self.EVENTGROUP_01 and
             _ = next(self.next_key_iter)
 
     @logger.log_it
@@ -128,11 +128,11 @@ class Parser(ParserBase):
     @logger.log_it
     def prepare_evententry(self):
         try:
-            self.evententry['MG'] = self.evententry.get('MG').lstrip('0')
+            self.evententry['event'] = self.evententry.get('event').lstrip('0')
         except AttributeError:
-            self.evententry['MG'] = ''
+            self.evententry['event'] = ''
 
         try:
-            self.evententry['EM'] = self.evententry.get('EM').lstrip('0')
+            self.evententry['event'] = self.evententry.get('event').lstrip('0')
         except AttributeError:
-            self.evententry['EM'] = ''
+            self.evententry['event'] = ''

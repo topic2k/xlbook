@@ -212,19 +212,19 @@ class Device(BaseDevice):
         for k, v in item.items():
             if v is None:
                 item[k] = ''
-        item['Event'] = item['Ereignis']
+        item['event'] = item['Ereignis']
 
         try:
-            d, m, _ = item['Datum'].split('.')
+            d, m, _ = item['datum'].split('.')
             d = int(d)
             m = int(m)  # - 1
             y = self.relativ_to_date.GetYear()
             if m > self.relativ_to_date.GetMonth():
                 y -= 1
-            item['Datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
+            item['datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
         except ValueError:
             print("Datumsfehler:", repr(item))
-        item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
         return item
 
     def create_servicefile(self, gui_xlbook: Book):
@@ -313,7 +313,7 @@ class Device(BaseDevice):
                     ncols=9
                 )
 
-            gui_xlbook.SetCellValueAs(0, 0, 'MG')
+            gui_xlbook.SetCellValueAs(0, 0, 'event')
             gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
             gui_xlbook.SetCellValueAs(0, 2, 'DKM')
             gui_xlbook.SetCellValueAs(0, 3, 'Optisch')
@@ -402,8 +402,8 @@ class Device(BaseDevice):
                 cnt += len(groups[grp])
             gui_xlbook.add_sheet(label, cnt + 1, 12)
 
-            gui_xlbook.SetCellValueAs(0, 0, 'MG')
-            gui_xlbook.SetCellValueAs(0, 1, 'EM')
+            gui_xlbook.SetCellValueAs(0, 0, 'event')
+            gui_xlbook.SetCellValueAs(0, 1, 'event')
             gui_xlbook.SetCellValueAs(0, 2, 'Typ')
             gui_xlbook.SetCellValueAs(0, 3, 'Ein-/Ausgang von Element')
             gui_xlbook.SetCellValueAs(0, 4, 'Ring')

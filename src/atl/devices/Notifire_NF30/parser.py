@@ -64,12 +64,12 @@ class Parser(ParserBase):
                     print(f"Unbekanntes Ereignis: {evnt} ({item})")
                     continue
             entry = {
-                'Event': DEVICE_EVENTS[item[reader.fieldnames[5]]][0],
+                'event': DEVICE_EVENTS[item[reader.fieldnames[5]]][0],
                 'MGText': item[reader.fieldnames[3]],
                 'EMText': item[reader.fieldnames[4]],
                 'Wochentag': item[reader.fieldnames[1]].split()[0],
-                'Datum': item[reader.fieldnames[1]].split()[1],
-                'Uhrzeit': item[reader.fieldnames[1]].split()[2]
+                'datum': item[reader.fieldnames[1]].split()[1],
+                'uhrzeit': item[reader.fieldnames[1]].split()[2]
             }
             mtch = PATTERN[3].match(item[reader.fieldnames[2]])
             if mtch:
@@ -97,10 +97,10 @@ class Parser(ParserBase):
         # if eventstring match("01/01/2000 -> 31/12/2063") : Ausdruck-Ereignis
         # else:
         try:
-            self.evententry["Event"] = DEVICE_EVENTS[eventstring][0]
+            self.evententry['event'] = DEVICE_EVENTS[eventstring][0]
         except KeyError:
             print(f'line2 >>> unknown event: > {eventstring}')
-            self.evententry['Event'] = eventstring
+            self.evententry['event'] = eventstring
             self.do_eval = self.line1
         else:
             if DEVICE_EVENTS[eventstring][1]:
@@ -129,15 +129,15 @@ class Parser(ParserBase):
             if entry['Adr']:
                 em = str(int(entry['Adr']))
                 entry.update({
-                    'EM': em,
+                    'event': em,
                     'Adr': em
                 })
 
         # MG ohne führende Nullen
         try:
-            entry['MG'] = entry.get('MG', '').lstrip('0')
+            entry['event'] = entry.get('event', '').lstrip('0')
         except AttributeError:
-            entry['MG'] = ''
+            entry['event'] = ''
 
         if 'HWTyp' in entry:
             entry['HWTyp'] = HWTyp[entry['HWTyp']]

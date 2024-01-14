@@ -51,10 +51,10 @@ class Parser(ParserBase):
 
     @logger.log_it
     def stage2(self, inputstr):
-        event = self.evententry['Event']
+        event = self.evententry['event']
         if event:
             try:
-                self.evententry['Event'] = DEVICE_EVENTS[event][0]
+                self.evententry['event'] = DEVICE_EVENTS[event][0]
             except KeyError:
                 self.post_app_msg(f'Unbekannte Meldung: {repr(event)} ||| {repr(inputstr)}')
             self.post_event()
@@ -75,9 +75,9 @@ class Parser(ParserBase):
     @logger.log_it
     def prepare_evententry(self):
         try:
-            self.evententry['MG'] = self.evententry.get('MG').lstrip('0')
+            self.evententry['event'] = self.evententry.get('event').lstrip('0')
         except AttributeError:
-            self.evententry['MG'] = ''
+            self.evententry['event'] = ''
 
         for k, v in self.evententry.items():
             if v is None:

@@ -38,10 +38,10 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        if 'Datum' in item:
-            item['Datum'] = self.datestring_to_wx_date(item['Datum'])
-        if 'Uhrzeit' in item:
-            item['Uhrzeit'] = wx.DateTime().SetHMS(*map(int, item['Uhrzeit'].split('h')))
+        if 'datum' in item:
+            item['datum'] = self.datestring_to_wx_date(item['datum'])
+        if 'uhrzeit' in item:
+            item['uhrzeit'] = wx.DateTime().SetHMS(*map(int, item['uhrzeit'].split('h')))
         return item
 
     def datestring_to_wx_date(self, datestr):

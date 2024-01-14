@@ -28,21 +28,21 @@ class Parser(ParserBase):
                         'ElementNumber': item.attrib['ElementNumber'],
                         'IndicatorNumber': item.attrib['IndicatorNumber'],
                         'Typ': item.attrib['Slave'],
-                        'Event': item.attrib['State'],
+                        'event': item.attrib['State'],
                     }
                 )
                 if item.attrib['State'].endswith('Geprüft'):
                     entry.update(
                         {
-                            'Datum': item.attrib['Start'],
-                            'Uhrzeit': item.attrib['Start'],
+                            'datum': item.attrib['Start'],
+                            'uhrzeit': item.attrib['Start'],
                         }
                     )
                 else:
                     entry.update(
                         {
-                            'Datum': '01.01.1900 00:00:00',
-                            'Uhrzeit': '01.01.1900 00:00:00',
+                            'datum': '01.01.1900 00:00:00',
+                            'uhrzeit': '01.01.1900 00:00:00',
                         }
                     )
             else:

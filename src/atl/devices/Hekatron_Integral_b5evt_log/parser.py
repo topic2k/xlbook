@@ -447,7 +447,7 @@ def parse_element_state(log):
     #     evententry['Elementinfo'] = 'Fehler?'
 
     evententry['Nummer'] = str(enr+1)
-    evententry['MG'] = evententry['Nummer']
+    evententry['event'] = evententry['Nummer']
     if ign != 255:
 
         # Bei einigen ElementTypen Meldernummer um eins erhöhen
@@ -455,10 +455,10 @@ def parse_element_state(log):
         #     em = ign
         # else:
         #     em = ign+1
-        evententry['EM'] = str(ign if etyp in ['0', '5', '8', '9', '18'] else ign+1)
-        evententry['Nummer'] += '/%s' % evententry['EM']
+        evententry['event'] = str(ign if etyp in ['0', '5', '8', '9', '18'] else ign+1)
+        evententry['Nummer'] += '/%s' % evententry['event']
     else:
-        evententry['EM'] = '255'
+        evententry['event'] = '255'
 
     try:
         evententry['Zustand'] = stat_State[stat]
@@ -506,7 +506,7 @@ def parse_element_state(log):
             info2 = '<ATL: unbekannte Info>'
         evententry['Bemerkung'] = 'TZ %d, Slot %s%s %s' % (tz+1, slot_nr, sub_tn, info2)
 
-    evententry['Datum'] = evententry['Uhrzeit'] = log.attrib['TimeAndDate']  # dt
+    evententry['datum'] = evententry['uhrzeit'] = log.attrib['TimeAndDate']  # dt
 
     return evententry
 
@@ -544,7 +544,7 @@ def parse_command(log):
             evententry['Nummer'] = '%d/6-0' % nr_start
         else:
             evententry['Nummer'] = str(nr_start)
-        evententry['MG'] = evententry['Nummer']
+        evententry['event'] = evententry['Nummer']
 
     if etyp == '0' and ftyp == '0':
         evententry['Elementinfo'] = 'automatischer Melder'
@@ -561,7 +561,7 @@ def parse_command(log):
         evententry['Zustand'] = 'ATLogger: unbekanntes Command %s' % cmd
         print ('%s >>> %s' % (evententry['Zustand'], repr(log.attrib)))
 
-    evententry['Datum'] = evententry['Uhrzeit'] = log.attrib['TimeAndDate']  # dt
+    evententry['datum'] = evententry['uhrzeit'] = log.attrib['TimeAndDate']  # dt
 
     try:
         tx = ElementType[log.attrib['ElementTypeTransmitter']]
@@ -590,7 +590,7 @@ def parse_internal_state(log):
         evententry['Zustand'] = 'ATLogger: unbekannter InternalState %s' % stat
         print ('%s >>> %s' % (evententry['Zustand'], repr(log.attrib)))
 
-    evententry['Datum'] = evententry['Uhrzeit'] = log.attrib['TimeAndDate']  # dt
+    evententry['datum'] = evententry['uhrzeit'] = log.attrib['TimeAndDate']  # dt
 
     return evententry
 
@@ -616,7 +616,7 @@ class Parser(ParserBase):
                 continue
 
             if entry:
-                entry['Event'] = entry.pop('Zustand')
+                entry['event'] = entry.pop('Zustand')
                 events.append(entry)
         if events:
             events.reverse()

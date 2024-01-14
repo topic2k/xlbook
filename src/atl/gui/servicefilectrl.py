@@ -64,8 +64,8 @@ HEADER_REGEX = dict(
 
 EMPTY_COLUMN_IDX = dict(
     # key: [Spalten-Nr, Spalten-Titel]
-    MG=[-1, -1],
-    EM=[-1, -1],
+    mg=[-1, -1],
+    em=[-1, -1],
     Q1=[-1, -1],
     Q2=[-1, -1],
     Q3=[-1, -1],
@@ -678,15 +678,15 @@ class ServiceFileCtrl(wx.Window):
         rows = sheet.GetNumberRows()
         colorize = False
         try:
-            prev_row_mg = sheet.GetCellValue(1, colidx['MG'][0])
-            prev_row_em = sheet.GetCellValue(1, colidx['EM'][0])
+            prev_row_mg = sheet.GetCellValue(1, colidx['event'][0])
+            prev_row_em = sheet.GetCellValue(1, colidx['event'][0])
         except (ValueError, IndexError):
             return
         sheet.Freeze()
         for row in range(2, rows):
             try:
-                this_row_mg = sheet.GetCellValue(row, colidx['MG'][0])
-                this_row_em = sheet.GetCellValue(row, colidx['EM'][0])
+                this_row_mg = sheet.GetCellValue(row, colidx['event'][0])
+                this_row_em = sheet.GetCellValue(row, colidx['event'][0])
             except ValueError:
                 continue
             if not device.is_same_group(prev_row_mg, prev_row_em, this_row_mg, this_row_em, ):
@@ -705,8 +705,8 @@ class ServiceFileCtrl(wx.Window):
 
     def column_mapping_dialog(self, sheet_idx: int) -> None:
         labels = dict()
-        labels.update({'MG': "Meldergruppe (MG)"})
-        labels.update({'EM': "Melder (EM)"})
+        labels.update({'event': "Meldergruppe (MG)"})
+        labels.update({'event': "Melder (EM)"})
         labels.update({'Q1': "1. Quartal"})
         labels.update({'Q2': "2. Quartal"})
         labels.update({'Q3': "3. Quartal"})
@@ -809,8 +809,8 @@ class ServiceFileCtrl(wx.Window):
         for row in range(sheet.GetNumberRows()):
             m = e = False
             try:
-                mg2 = sheet.GetCellValue(row, colidx["MG"][0])
-                em2 = sheet.GetCellValue(row, colidx["EM"][0])
+                mg2 = sheet.GetCellValue(row, colidx['mg'][0])
+                em2 = sheet.GetCellValue(row, colidx['em'][0])
 
                 if isinstance(fnd_mg, int):
                     mg2 = int(float(mg2))
@@ -854,7 +854,7 @@ class ServiceFileCtrl(wx.Window):
             mg = mg.strip()
 
         while row < rows:
-            col = colidx["MG"][0]
+            col = colidx['mg'][0]
             m = sheet.GetCellValue(row, col)  # get_val(row, col)
             if isinstance(mg, int):
                 try:
@@ -867,7 +867,7 @@ class ServiceFileCtrl(wx.Window):
                     # MG gibts schon, jetzt EM vergleichen
                     ok = (row < rows) and (m == mg)
                     while ok:
-                        e = sheet.GetCellValue(row, colidx["EM"][0])
+                        e = sheet.GetCellValue(row, colidx['em'][0])
                         if isinstance(em, int):
                             try:
                                 e = int(float(e))
@@ -914,8 +914,8 @@ class ServiceFileCtrl(wx.Window):
                     sheet.SetCellValueAs(row, col, value)
         self.check_or_add_column(sheet)
         colidx = self.col_idx
-        sheet.SetCellValueAs(row, colidx["MG"][0], mg)
-        sheet.SetCellValueAs(row, colidx["EM"][0], em)
+        sheet.SetCellValueAs(row, colidx['mg'][0], mg)
+        sheet.SetCellValueAs(row, colidx['em'][0], em)
         if dat:
             self.write_date_to_qcell(sheet, row, dat)
 
@@ -1058,17 +1058,17 @@ class ServiceFileCtrl(wx.Window):
             # gauge_size += 1
             # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
 
-            if entry['Event'] in service_filter:
+            if entry['event'] in service_filter:
                 mg, em = device.get_mg_em_from_entry(entry)
                 if mg is not None:
                     try:
-                        rc = entry['Datum'].IsBetween(dat1, dat2)
+                        rc = entry['datum'].IsBetween(dat1, dat2)
                     except AssertionError:
                         rc = False
                     if rc:
                         checked += 1
                         try:
-                            self.set_checked(sheet, mg, em, entry['Datum'])
+                            self.set_checked(sheet, mg, em, entry['datum'])
                         except XlMgNotFound as err:
                             if type(mg) == int:
                                 ky = f"{err.MG:04}-{err.EM:02}"
@@ -1159,11 +1159,11 @@ class ServiceFileCtrl(wx.Window):
                     # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
                     entry = notfound[key][0]
                     mg, em = device.get_mg_em_from_entry(entry)
-                    self.add_and_set_checked(sheet, mg, em, entry['Datum'], entry, extra_items)
+                    self.add_and_set_checked(sheet, mg, em, entry['datum'], entry, extra_items)
                     # for idx in range(1, len(notfound[key])):
                     #     entry = notfound[key][idx]
                         # mg, em = device.get_mg_em_from_entry(entry)
-                        # self.set_checked(sheet, mg, em, entry['Datum'])
+                        # self.set_checked(sheet, mg, em, entry['datum'])
                 self._book.Thaw()
                 # self.parent.gui_StatusBar.stop_pulse()
             dlg.Destroy()
@@ -1215,8 +1215,8 @@ class ServiceFileCtrl(wx.Window):
     def create_review_report(self, sheet: Sheet, review_date: wx.DateTime, loglist: list, event_filter: list):
         check_list = dict()
         for entry in loglist:
-            if entry['Event'] in event_filter:
-                entry_date = entry['Datum']
+            if entry['event'] in event_filter:
+                entry_date = entry['datum']
                 if entry_date.IsSameDate(review_date):
                     mg, em = self.devices.get_mg_em_from_entry(entry)
                     mg = str(mg)
@@ -1227,8 +1227,8 @@ class ServiceFileCtrl(wx.Window):
                         # first = check_list[key]['first']
                         check_list.update({
                             key: {
-                                'mg': mg,  # entry['MG'],
-                                'em': em,  # entry['EM'],
+                                'mg': mg,  # entry['event'],
+                                'em': em,  # entry['event'],
                                 'type': entry["Typ"] if 'Typ' in entry else '',
                                 'count': check_list[key]['count'] + 1,  # cnt,
                                 'first': check_list[key]['first'],  # first,
@@ -1240,8 +1240,8 @@ class ServiceFileCtrl(wx.Window):
                     else:
                         check_list.update({
                             key: {
-                                'mg': mg,  # entry['MG'],
-                                'em': em,  # entry['EM'],
+                                'mg': mg,  # entry['event'],
+                                'em': em,  # entry['event'],
                                 'type': entry["Typ"] if 'Typ' in entry else '',
                                 'count': 1,
                                 'first': entry["Uhrzeit"].FormatTime(),

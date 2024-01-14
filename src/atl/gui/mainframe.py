@@ -1012,14 +1012,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             start_date = '<erstes Datum>'
             end_date = '<letztes Datum>'
         else:
-            start_date = self.gui_loglist.model_objects[0]['Datum']
-            end_date = self.gui_loglist.model_objects[0]['Datum']
+            start_date = self.gui_loglist.model_objects[0]['datum']
+            end_date = self.gui_loglist.model_objects[0]['datum']
 
             for item in iter(self.gui_loglist.model_objects[1:]):
-                if item['Datum'] < start_date:
-                    start_date = item['Datum']
-                elif item['Datum'] > end_date:
-                    end_date = item['Datum']
+                if item['datum'] < start_date:
+                    start_date = item['datum']
+                elif item['datum'] > end_date:
+                    end_date = item['datum']
             start_date = start_date.FormatDate()
             end_date = end_date.FormatDate()
 

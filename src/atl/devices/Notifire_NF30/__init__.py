@@ -81,8 +81,8 @@ PATTERN = (
     re.compile(
         r"(?P<Wochentag>...)\s*"
         r"(?P<Datum>[0-9]{2}/[0-9]{2}/[0-9]{4})\s*"
-        r"(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2})(\s*(B"
-        r"(?P<B>\d*)|(G(?P<MG>\d{2})(\s"
+        r"(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2})(\s*(B"
+        r"(?P<B>\d*)|(G(?P<mg>\d{2})(\s"
         r"(?P<HWTyp>.)"
         r"(?P<Adr>\d{2})\s"
         r"(?P<Typ>.*))?)|"
@@ -94,15 +94,15 @@ PATTERN = (
         r'(?P<Index>\d*),"'
         r'(?P<Wochentag>...) '
         r'(?P<Datum>[0-9]{2}/[0-9]{2}/[0-9]{4}) '
-        r'(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2})","'
+        r'(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2})","'
         r'(?P<Identity>.*?)","'
         r'(?P<MGText>.*?)","'
         r'(?P<EMText>.*?)","'
-        r'(?P<Event>.*?)"'
+        r'(?P<event>.*?)"'
     ),
     #
     re.compile(
-        r'G(?P<MG>\d*)(\s*?'
+        r'G(?P<mg>\d*)(\s*?'
         r'(?P<HWTyp>[MS])'
         r'(?P<Adr>\d*)\s*?'
         r'(?P<Typ>.*))?'
@@ -111,10 +111,10 @@ PATTERN = (
 
 COLUMNS = (
     ColumnDefn(title='Wochentag', value_getter='Wochentag', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter='%d.%m.%Y'),
-    ColumnDefn(title='Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter='%X'),
-    ColumnDefn(title='Ereignis', value_getter='Event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Gruppe', value_getter='MG', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Datum', value_getter='datum', align='left', width=80, minimum_width=40, string_converter='%d.%m.%Y'),
+    ColumnDefn(title='Uhrzeit', value_getter='uhrzeit', align='left', width=80, minimum_width=40, string_converter='%X'),
+    ColumnDefn(title='Ereignis', value_getter='event', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Gruppe', value_getter='event', align='left', width=80, minimum_width=40),
     ColumnDefn(title='Adr', value_getter='Adr', align='left', width=80, minimum_width=40),
     ColumnDefn(title='Typ', value_getter='Typ', align='left', width=80, minimum_width=40),
     ColumnDefn(title='HWTyp', value_getter='HWTyp', align='left', width=80, minimum_width=40),

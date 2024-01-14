@@ -21,8 +21,8 @@ PATTERN = (
         r'(?P<LogNr>[0-9]*?):\s*'
         r'(?P<Wochentag>...)\s*'
         r'(?P<Datum>[0-9]{2}-...-[0-9]{2})\s*'
-        r'(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
-        r'(?P<Event>\D*)?'
+        r'(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
+        r'(?P<event>\D*)?'
     ),
 )
 
@@ -41,14 +41,14 @@ COLUMNS = (
     ),
     ColumnDefn(
         title='Datum',
-        value_getter='Datum',
+        value_getter='datum',
         width=50,
         minimum_width=40,
         string_converter='%d.%m.%Y'
     ),
     ColumnDefn(
-        title='Uhrzeit',
-        value_getter='Uhrzeit',
+        title='uhrzeit',
+        value_getter='uhrzeit',
         width=50,
         minimum_width=40,
         string_converter='%X',
@@ -56,20 +56,20 @@ COLUMNS = (
     ),
     ColumnDefn(
         title='Ereignis',
-        value_getter='Event',
+        value_getter='event',
         width=140,
         minimum_width=40
     ),
     ColumnDefn(
-        title='MG',
-        value_getter='MG',
+        title='event',
+        value_getter='event',
         width=40,
         minimum_width=40,
         align='center'
     ),
     ColumnDefn(
-        title='EM',
-        value_getter='EM',
+        title='event',
+        value_getter='event',
         width=40,
         minimum_width=40,
         align='center'

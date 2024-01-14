@@ -9,7 +9,7 @@ def test_element_voralarm():
     parser.parse_line("       Ort: Konditorei Messw.: 87%")
     event_dict = {
         'Adr': '11',
-        'Datum': '06-Sep-13',
+        'datum': '06-Sep-13',
         'sep': ' - Gruppe'
     }
     assert parser.evententry == event_dict

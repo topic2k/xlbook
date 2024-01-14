@@ -56,7 +56,7 @@ PATTERN = (
     re.compile(
         r"""
         ^(?P<LogNr>[0-9]{4})\s
-        (?P<Uhrzeit>[0-9]{2}h[0-9]{2})\s
+        (?P<uhrzeit>[0-9]{2}h[0-9]{2})\s
         (?P<Datum>[0-9]{2}.[0-9]{2})\s
         (?P<Event_Part1>.*)?$
         """,
@@ -73,15 +73,15 @@ COLUMNS = (
         minimum_width=40
     ),
     ColumnDefn(
-        title='Datum',
-        value_getter='Datum',
+        title='datum',
+        value_getter='datum',
         width=50,
         minimum_width=40,
         string_converter='%d.%m.%Y'
     ),
     ColumnDefn(
-        title='Uhrzeit',
-        value_getter='Uhrzeit',
+        title='uhrzeit',
+        value_getter='uhrzeit',
         width=50,
         minimum_width=40,
         string_converter='%X',
@@ -89,20 +89,20 @@ COLUMNS = (
     ),
     ColumnDefn(
         title='Ereignis',
-        value_getter='Event',
+        value_getter='event',
         width=140,
         minimum_width=40
     ),
     # ColumnDefn(
-    #     title='MG',
-    #     value_getter='MG',
+    #     title='event',
+    #     value_getter='event',
     #     width=40,
     #     minimum_width=40,
     #     align='center'
     # ),
     # ColumnDefn(
-    #     title='EM',
-    #     value_getter='EM',
+    #     title='event',
+    #     value_getter='event',
     #     width=40,
     #     minimum_width=40,
     #     align='center'

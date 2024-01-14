@@ -466,8 +466,8 @@ PATTERN = (
         r'(?P<LogNr>[0-9]*?):\s*'
         r'(?P<Wochentag>...)\s*'
         r'(?P<Datum>[0-9]{2}-...-[0-9]{2})\s*'
-        r'(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
-        r'(((?P<ValueEvent>\D*) (?P<Value>\d+)%?)|(?P<Event>\D*))?'
+        r'(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
+        r'(((?P<ValueEvent>\D*) (?P<Value>\d+)%?)|(?P<event>\D*))?'
     ),
     # pattern 1: 2.Zeile: MG/EM
     re.compile(
@@ -480,8 +480,8 @@ PATTERN = (
         (?P<HWTyp>(Meld\.)|(Mod\.))\s*
         (?P<Adr>\d*)(
         (?P<sep>\s-\sGruppe)\s*
-        (?P<MG>\d*).
-        (?P<EM>\d*)?(\s*-\s)?)?\s*
+        (?P<mg>\d*).
+        (?P<em>\d*)?(\s*-\s)?)?\s*
         (?P<Typ>.*))|(
         (?P<Grp>Gruppe\s)?(?(Grp)
         (?P<MeG>\d*)|)\s*
@@ -499,14 +499,14 @@ PATTERN = (
     ),
     # pattern 4: MG, EM etc aus Ausdruck extrahieren
     re.compile(
-        r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe (?P<MG>\d*)/(?P<EM>\d*)'
+        r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe (?P<mg>\d*)/(?P<em>\d*)'
         r' - (?P<Typ>\S*)\s*(Ort:\s*(?P<EMText>.*?)\s*)?'
         r'MW.:\s*(?P<MW>[0-9]*)%.*$'
     ),
     # pattern 5: MG, EM etc aus Ausdruck extrahieren
     re.compile(
         r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe '
-        r'(?P<MG>\d*)/(?P<EM>\d*) - (?P<Typ>\S*)\s*'
+        r'(?P<mg>\d*)/(?P<em>\d*) - (?P<Typ>\S*)\s*'
     ),
     # pattern 6: MW bei Ausdruck in zweiter Kopfzeile
     re.compile(r'Messwert.*?\s*(?P<MW>\d*)%'),
@@ -527,15 +527,15 @@ COLUMNS = (
         minimum_width=40
     ),
     ColumnDefn(
-        title='Datum',
-        value_getter='Datum',
+        title='datum',
+        value_getter='datum',
         width=50,
         minimum_width=40,
         string_converter='%d.%m.%Y',
     ),
     ColumnDefn(
-        title='Uhrzeit',
-        value_getter='Uhrzeit',
+        title='uhrzeit',
+        value_getter='uhrzeit',
         width=50,
         minimum_width=40,
         string_converter='%X',
@@ -543,20 +543,20 @@ COLUMNS = (
     ),
     ColumnDefn(
         title='Ereignis',
-        value_getter='Event',
+        value_getter='event',
         width=140,
         minimum_width=40
     ),
     ColumnDefn(
-        title='MG',
-        value_getter='MG',
+        title='event',
+        value_getter='event',
         width=40,
         minimum_width=40,
         align='center'
     ),
     ColumnDefn(
-        title='EM',
-        value_getter='EM',
+        title='event',
+        value_getter='event',
         width=40,
         minimum_width=40,
         align='center'

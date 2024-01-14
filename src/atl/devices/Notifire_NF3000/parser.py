@@ -89,10 +89,10 @@ class Parser(ParserBase):
 
     @logger.log_it
     def parsing_stage2(self, inputstr):
-        event = self.evententry['Event'] or self.evententry['ValueEvent']
+        event = self.evententry['event'] or self.evententry['ValueEvent']
         if event:
             try:
-                self.evententry['Event'] = DEVICE_EVENTS[event][0]
+                self.evententry['event'] = DEVICE_EVENTS[event][0]
             except KeyError:
                 self.post_app_msg(
                     f'Unbekannte Meldung: {repr(event)} ||| {repr(inputstr)}'
@@ -106,12 +106,12 @@ class Parser(ParserBase):
                             f'Ausdruck: Meßwerte über ' \
                             f'{self.evententry["Value"]}%%'
                     elif event.startswith('TEST aktiviert: AE-Akustik'):
-                        self.evententry['MG'] = 'intern'
-                        self.evententry['EM'] = \
+                        self.evententry['event'] = 'intern'
+                        self.evententry['event'] = \
                             f'AE {self.evententry.pop("Value")}'
                         self.evententry['Typ'] = 'Akustik'
                     else:
-                        self.evententry['MG'] = self.evententry.pop('Value')
+                        self.evententry['event'] = self.evententry.pop('Value')
                 else:
                     self.evententry.pop('ValueEvent')
 
@@ -126,7 +126,7 @@ class Parser(ParserBase):
     @logger.log_it
     def parsing_stage3(self, inputstr):
         try:
-            self.evententry['Event'] = DEVICE_EVENTS[inputstr][0]
+            self.evententry['event'] = DEVICE_EVENTS[inputstr][0]
         except KeyError:
             self.parsing_stage4(inputstr)
         else:
@@ -146,35 +146,35 @@ class Parser(ParserBase):
             )
             self.evententry.update(mtch.groupdict())
             event = self.evententry['GrpEvent']
-            if event and not self.evententry['Event']:
+            if event and not self.evententry['event']:
                 try:
-                    self.evententry['Event'] = DEVICE_EVENTS[event][0]
+                    self.evententry['event'] = DEVICE_EVENTS[event][0]
                 except KeyError:
                     if inputstr:
                         self.parsing_stage1(inputstr)
                 else:
                     if self.evententry['MeG']:
-                        self.evententry['MG'] = self.evententry['MeG']
+                        self.evententry['event'] = self.evententry['MeG']
 
                     if self.evententry['Object']:
                         if 'Akustik' in event:
-                            self.evententry['MG'] = 'intern'
-                            self.evententry['EM'] =\
+                            self.evententry['event'] = 'intern'
+                            self.evententry['event'] =\
                                 f'AE {self.evententry.pop("Object")}'
                             self.evententry['Typ'] = 'Akustik'
                         elif 'Kanal' in event:
-                            self.evententry['MG'] = \
+                            self.evententry['event'] = \
                                 f'Kanal {self.evententry.pop("Object")}'
                             self.evententry['Typ'] = 'ID²net'
                             if self.evententry['NodeNr']:
-                                self.evententry['EM'] = \
+                                self.evententry['event'] = \
                                     f'Node {self.evententry["NodeNr"]}'
 
                     if DEVICE_EVENTS[event][1]:
                         self.parse = self.next_stage(event)
                     else:
                         self.post_event()
-            elif not event and not self.evententry.get('MG'):
+            elif not event and not self.evententry.get('event'):
                 # print("A:", self.evententry)
                 self.post_event()
             else:
@@ -258,8 +258,8 @@ class Parser(ParserBase):
         self.post_printout_event('** Ausdruck begonnen **')
 
     def clear_printout_entry(self):
-        self.evententry['MG'] = ''
-        self.evententry['EM'] = ''
+        self.evententry['event'] = ''
+        self.evententry['event'] = ''
         self.evententry['Typ'] = ''
         self.evententry['Loop'] = ''
         self.evententry['Adr'] = ''
@@ -290,8 +290,8 @@ class Parser(ParserBase):
             self.reset_parser()
         else:
             if (
-                'Steuerverknüpfungen' in self.evententry.get('Event', '')
-                or 'Netzwerk-Konfig' in self.evententry.get('Event', '')
+                'Steuerverknüpfungen' in self.evententry.get('event', '')
+                or 'Netzwerk-Konfig' in self.evententry.get('event', '')
             ):
                 self.post_printout_event(inputstr)
             else:
@@ -324,14 +324,14 @@ class Parser(ParserBase):
                 self.post_printout_event(self.addinfo[inputstr[-1]])
 
     def post_printout_event(self, info=''):
-        if not self.evententry.get('MG', ''):
+        if not self.evententry.get('event', ''):
             return
         self.prepare_evententry()
 
         # TODO: Zeit anpassen für Ausdruck (jeder + 1ms)
-        # t = wx.DateTime(self.evententry['Uhrzeit'])
+        # t = wx.DateTime(self.evententry['uhrzeit'])
         # t.SetMillisecond(t.GetMillisecond() + 1)
-        # self.evententry['Uhrzeit'] = t
+        # self.evententry['uhrzeit'] = t
 
         new_entry = self.evententry.copy()
         new_entry['Info'] = info
@@ -352,9 +352,9 @@ class Parser(ParserBase):
 
     def prepare_evententry(self):
         try:
-            self.evententry['MG'] = self.evententry.get('MG').lstrip('0')
+            self.evententry['event'] = self.evententry.get('event').lstrip('0')
         except AttributeError:
-            self.evententry['MG'] = ''
+            self.evententry['event'] = ''
 
     def next_stage(self, event):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)

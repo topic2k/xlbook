@@ -97,7 +97,14 @@ DEVICE_EVENTS = {
 
 COLUMNS = (
     ColumnDefn(
-        title='Uhrzeit',
+        title='datum',
+        value_getter='datum',
+        width=50,
+        minimum_width=40,
+        string_converter='%d.%m.%Y',
+    ),
+    ColumnDefn(
+        title='uhrzeit',
         value_getter='evt_time',
         width=50,
         minimum_width=40,
@@ -110,14 +117,14 @@ COLUMNS = (
         minimum_width=40
     ),
     ColumnDefn(
-        title='MG',
+        title='event',
         value_getter='mg',
         width=40,
         minimum_width=40,
         align='center'
     ),
     ColumnDefn(
-        title='EM',
+        title='event',
         value_getter='em',
         width=40,
         minimum_width=40,

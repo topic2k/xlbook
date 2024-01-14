@@ -5,11 +5,11 @@ def test_abschaltung_gruppe():
     parser = Parser(None, None)
     parser.parse_line("09329: Mit 25-Mrz-09 13:53:50:   ABSCHALTUNG GRUPPE 201")
     event_dict = {
-        'Datum': '25-Mrz-09',
-        'Event': 'Gruppe abgeschaltet',
+        'datum': '25-Mrz-09',
+        'event': 'Gruppe abgeschaltet',
         'LogNr': '09329',
-        'MG': '201',
-        'Uhrzeit': '13:53:50',
+        'event': '201',
+        'uhrzeit': '13:53:50',
         'ValueEvent': 'ABSCHALTUNG GRUPPE',
         'Wochentag': 'Mit'
     }
@@ -20,11 +20,11 @@ def test_abschaltung_ae_akustik():
     parser = Parser(None, None)
     parser.parse_line("65391: Fre 06-Mrz-09 06:52:24:   Abschaltung: AE-Akustik 2")
     event_dict = {
-        'Datum': '06-Mrz-09',
-        'Event': 'Abschaltung: AE-Akustik',
+        'datum': '06-Mrz-09',
+        'event': 'Abschaltung: AE-Akustik',
         'LogNr': '65391',
-        'MG': '2',
-        'Uhrzeit': '06:52:24',
+        'event': '2',
+        'uhrzeit': '06:52:24',
         'ValueEvent': 'Abschaltung: AE-Akustik',
         'Wochentag': 'Fre'
     }

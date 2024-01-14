@@ -27,9 +27,9 @@ DEVICE_EVENTS = {
 
 PATTERN = re.compile(
     r'.*<RevisionEntry '
-    r'ElementNumber="(?P<MG>.*?)" '
-    r'End="(?P<Datum>(.{10})?) ?(?P<Uhrzeit>(.{8})?)" '
-    r'IndicatorNumber="(?P<EM>.*?)".*'
+    r'ElementNumber="(?P<mg>.*?)" '
+    r'End="(?P<Datum>(.{10})?) ?(?P<uhrzeit>(.{8})?)" '
+    r'IndicatorNumber="(?P<em>.*?)".*'
     r'Slave="(?P<Typ>.*?)" '
     r'Start="(?P<Datum2>(.{10})?) ?(?P<Uhrzeit2>(.{8})?)" '
     r'State="(?P<checked>.*?)" .*'
@@ -37,11 +37,11 @@ PATTERN = re.compile(
 )
 
 COLUMNS = (
-    ColumnDefn(title=u'Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
-    ColumnDefn(title=u'MG', value_getter='ElementNumber', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'EM', value_getter='IndicatorNumber', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Datum', value_getter='datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
+    ColumnDefn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
+    ColumnDefn(title=u'event', value_getter='ElementNumber', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'event', value_getter='IndicatorNumber', align='left', width=80, minimum_width=40),
     ColumnDefn(title=u'Typ', value_getter='Typ', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Ereignis', value_getter='Event', align='left', width=80, minimum_width=40),
+    ColumnDefn(title=u'Ereignis', value_getter='event', align='left', width=80, minimum_width=40),
     # ColumnDefn(title=u'TopAdresse', value_getter='TopAdresse', align='left', width=80, minimum_width=40),
 )

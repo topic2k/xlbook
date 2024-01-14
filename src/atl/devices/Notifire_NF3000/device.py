@@ -123,11 +123,11 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        if 'Adr' in item and not item.get('EM'):
-            item['EM'] = item.get('Adr', '')
+        if 'Adr' in item and not item.get('event'):
+            item['event'] = item.get('Adr', '')
 
-        if 'Datum' in item:
-            item['Datum'] = item['Uhrzeit'] = self.make_wx_date(item['Datum'], item['Uhrzeit'])
+        if 'datum' in item:
+            item['datum'] = item['uhrzeit'] = self.make_wx_date(item['datum'], item['uhrzeit'])
         return item
 
     @staticmethod
@@ -255,8 +255,8 @@ class Device(BaseDevice):
             gui_xlbook.add_sheet(label, len(sheet[0]) + 1, 15)
             row = 1
             year = wx.DateTime().GetCurrentYear()
-            gui_xlbook.SetCellValueAs(0, 0, 'MG')
-            gui_xlbook.SetCellValueAs(0, 1, 'EM')
+            gui_xlbook.SetCellValueAs(0, 0, 'event')
+            gui_xlbook.SetCellValueAs(0, 1, 'event')
             gui_xlbook.SetCellValueAs(0, 2, 'Untergruppe')
             gui_xlbook.SetCellValueAs(0, 3, 'Typ')
             gui_xlbook.SetCellValueAs(0, 4, 'Ring')
@@ -322,7 +322,7 @@ class Device(BaseDevice):
                 ncols=9
             )
 
-            gui_xlbook.SetCellValueAs(0, 0, 'MG')
+            gui_xlbook.SetCellValueAs(0, 0, 'event')
             gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
             gui_xlbook.SetCellValueAs(0, 2, 'DKM')
             gui_xlbook.SetCellValueAs(0, 3, 'ORM')

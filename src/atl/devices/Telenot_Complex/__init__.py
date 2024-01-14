@@ -49,26 +49,26 @@ DEVICE_EVENTS = {
 
 PATTERN = (
     re.compile(
-        r"^(?P<LogNr>[0-9]{4}) (?P<Uhrzeit>[0-9]{2}h[0-9]{2}) "
-        r"(?P<Datum>[0-9]{2}.[0-9]{2}) (?P<Event>.+?)(?P<NR>[0-9]*?)\s*?$"
+        r"^(?P<LogNr>[0-9]{4}) (?P<uhrzeit>[0-9]{2}h[0-9]{2}) "
+        r"(?P<Datum>[0-9]{2}.[0-9]{2}) (?P<event>.+?)(?P<NR>[0-9]*?)\s*?$"
     ),
     re.compile(r"(?P<AlarmTypNr>.*): (?P<AlarmTyp>.*)"),
-    re.compile(r"(?P<Event>.*)"),
+    re.compile(r"(?P<event>.*)"),
     re.compile(r"\s*(?P<Node>.*?)\s*-(?P<HWTyp>(Mbus|MG|DK|Adr...))\s*(?P<Adr>\S*)\s*"),
     re.compile(r"(\s*Key\s*(?P<Key>.*))?(?(Key)|(?P<Ort>.*))"),
     re.compile(r"(\s*Bereich.?\s*(?P<Bereich>.*))?(?(Bereich)|(?P<Ort>.*))"),
     re.compile(
-        r"(?P<LogNr>[0-9]{4}) (?P<Uhrzeit>[0-9]{2}h[0-9]{2}) "
+        r"(?P<LogNr>[0-9]{4}) (?P<uhrzeit>[0-9]{2}h[0-9]{2}) "
         r"(?P<Datum>[0-9]{2}.[0-9]{2})\s*(?P<d1>MB)?(?(d1)\s*(?P<Meldebereich>\d*)\s*)"
-        r"(?P<Event>.*?(?= Ber\.|$))(?P<Ber>\s*Ber\.)?(?(Ber)\s*(?P<Bereich>.*))"
+        r"(?P<event>.*?(?= Ber\.|$))(?P<Ber>\s*Ber\.)?(?(Ber)\s*(?P<Bereich>.*))"
     ),
 )
 
 COLUMNS = (
     ColumnDefn(title='LogNr', value_getter='LogNr', align='left'), #, width=80, minimum_width=40),
-    ColumnDefn(title='Datum', value_getter='Datum', align='center', width=80, minimum_width=40, string_converter='%x'),  # "%d.%m.%Y"),
-    ColumnDefn(title='Uhrzeit', value_getter='Uhrzeit', align='center', width=80, minimum_width=40, string_converter='%X'),
-    ColumnDefn(title='Ereignis', value_getter='Event', align='left', width=80, minimum_width=40),
+    ColumnDefn(title='Datum', value_getter='datum', align='center', width=80, minimum_width=40, string_converter='%x'),  # "%d.%m.%Y"),
+    ColumnDefn(title='Uhrzeit', value_getter='uhrzeit', align='center', width=80, minimum_width=40, string_converter='%X'),
+    ColumnDefn(title='Ereignis', value_getter='event', align='left', width=80, minimum_width=40),
     ColumnDefn(title='AlarmTypNr', value_getter='AlarmTypNr', align='center', width=80, minimum_width=40),
     ColumnDefn(title='AlarmTyp', value_getter='AlarmTyp', align='left', width=80, minimum_width=40),
     ColumnDefn(title='Node', value_getter='Node', align='left', width=80, minimum_width=40),

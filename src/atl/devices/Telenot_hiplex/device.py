@@ -34,12 +34,12 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        if 'Datum' in item:
-            item['Datum'] = self.datestring_to_wx_date(item['Datum'])
-        if 'Uhrzeit' in item:
-            item['Uhrzeit'] = wx.DateTime().SetHMS(*map(int, item['Uhrzeit'].split('h')))
+        if 'datum' in item:
+            item['datum'] = self.datestring_to_wx_date(item['datum'])
+        if 'uhrzeit' in item:
+            item['uhrzeit'] = wx.DateTime().SetHMS(*map(int, item['uhrzeit'].split('h')))
 
-        if item['Event'] == "Ethernet":
+        if item['event'] == "Ethernet":
             item['allg_text1'] = f"{item.get('lbl_ipv4')} {item.get('ipv4_adr')}"
             item['allg_text2'] = f"{item.get('lbl_port')} {item.get('port_nr')}"
             item['allg_text3'] = f"{item.get('lbl_socket')} {item.get('socket_nr')}"
@@ -48,7 +48,7 @@ class Device(BaseDevice):
                     item.pop(k)
                 except KeyError:
                     pass
-        elif item['Event'] == "DHCP - Zuweisung":
+        elif item['event'] == "DHCP - Zuweisung":
             item['allg_text1'] = f"{item.pop('lbl_ipv4')} {item.pop('ipv4_adr')}"
             item['allg_text1'] = f"{item.pop('lbl_gw')} {item.pop('std_gw_adr')}"
 

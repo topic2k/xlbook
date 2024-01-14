@@ -165,13 +165,13 @@ class BaseDevice:
 
     @staticmethod
     def get_mg_em_from_entry(entry):
-        if 'MG' in entry:
-            mg = entry.get('MG', None)
+        if 'event' in entry:
+            mg = entry.get('event', None)
             if mg and isinstance(mg, str):
                 if isnumeric(mg):
                     mg = int(float(mg))
-            if 'EM' in entry:
-                em = entry["EM"]
+            if 'event' in entry:
+                em = entry['em']
                 if em and isinstance(em, str):
                     if isnumeric(em):
                         em = int(float(em))
@@ -202,7 +202,10 @@ class BaseDevice:
         try:
             t.ParseDate(datestr)
         except TypeError:
-            pass
+            try:
+                t = wx.DateTime(datestr)
+            except TypeError:
+                pass
         return t
 
     def create_mg_list(self, gui_xlbook: Book):
