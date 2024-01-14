@@ -16,6 +16,7 @@ __date__ = "18 June 2008"
 
 
 import datetime
+import time
 
 import wx
 import wx.lib.agw.ultimatelistctrl as ulc
@@ -379,6 +380,8 @@ class ColumnDefn(object):
              datetime.date,
              datetime.time)):
             return value.strftime(self.string_converter)
+        elif isinstance(value, time.struct_time):
+            return time.strftime(converter, value)
         elif converter and isinstance(value, wx.DateTime):
             return value.Format(self.string_converter)
         elif not converter and value is None:

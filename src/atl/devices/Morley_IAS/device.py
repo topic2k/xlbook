@@ -21,7 +21,7 @@ class Device(BaseDevice):
     short_name = "Morley"
     columns = COLUMNS
     events = DEVICE_EVENTS
-    column_for_event_filter = 2
+    column_for_event_filter = 1
     codepage = "iso-8859-1"
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True

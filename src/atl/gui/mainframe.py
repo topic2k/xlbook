@@ -374,7 +374,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if not self.before_closing():
             return
         event.Skip()
-        self.port_watcher.unregister_device_notifications()
         wx.CallAfter(self.Destroy)
 
     def on_config(self, _):
@@ -1145,6 +1144,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def before_closing(self):
         if self.gui_logbook.on_close() == wx.ID_CANCEL:
             return False
+
+        self.port_watcher.unregister_device_notifications()
 
         self.serial_proc_cmd.send("stop")
         if self.serial_proc:

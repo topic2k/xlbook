@@ -2,13 +2,13 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 ;#define MyAppName "ATLogger"
-;#define MyAppVersion "4.0.0-alpha0"
+;#define MyAppVersion "4.0.0"
 ;#define MyAppVersionNumbersOnly "4.0.0.0"
 #define MyAppPublisher "Torsten Pieper + ALARM-TEC GmbH"
-#define MyAppURL "http://www.ATLogger.de/"
+#define MyAppURL "https://www.atlogger.de/"
 #define MyAppExeName "ATLogger.exe"
 #define MyCompany "ALARM-TEC GmbH"
-#define MyCompanyURL "http://www.ALARM-TEC.de/"
+#define MyCompanyURL "https://www.ALARM-TEC.de/"
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application.
@@ -28,9 +28,10 @@ DefaultDirName={autopf}\{#MyAppName}4
 DefaultGroupName={#MyAppName} 4
 OutputBaseFilename={#MyAppName}-{#MyAppVersion}-setup
 OutputDir=.\.dist
-SetupIconFile=.\src\atl\images\Newsfire.ico
+SetupIconFile=src\atl\images\Newsfire.ico
 ShowLanguageDialog=auto
 SolidCompression=yes
+UninstallDisplayIcon={app}\{#MyAppExeName}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoCopyright={#MyAppPublisher}
 VersionInfoDescription=Install {#MyAppName}
@@ -39,44 +40,22 @@ VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoProductVersion={#MyAppVersionNumbersOnly}
 VersionInfoTextVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersionNumbersOnly}
-WizardSmallImageFile=.\Newsfire.bmp
+WizardSmallImageFile=Newsfire.bmp
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "armenian"; MessagesFile: "compiler:Languages\Armenian.isl"
-Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
-Name: "catalan"; MessagesFile: "compiler:Languages\Catalan.isl"
-Name: "corsican"; MessagesFile: "compiler:Languages\Corsican.isl"
-Name: "czech"; MessagesFile: "compiler:Languages\Czech.isl"
-Name: "danish"; MessagesFile: "compiler:Languages\Danish.isl"
-Name: "dutch"; MessagesFile: "compiler:Languages\Dutch.isl"
-Name: "finnish"; MessagesFile: "compiler:Languages\Finnish.isl"
-Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
-Name: "hebrew"; MessagesFile: "compiler:Languages\Hebrew.isl"
-Name: "italian"; MessagesFile: "compiler:Languages\Icelandic.isl"
-Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
-Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
-Name: "norwegian"; MessagesFile: "compiler:Languages\Norwegian.isl"
-Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
-Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
-Name: "slovenian"; MessagesFile: "compiler:Languages\Slovak.isl"
-Name: "slovenian"; MessagesFile: "compiler:Languages\Slovenian.isl"
-Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
-Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
-Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: ".\.build\ATLogger\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: ".\src\Template.xls"; DestDir: "{app}"; Flags: ignoreversion
+Source: "build\exe.win-amd64-3.12\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "src\Template.xls"; DestDir: "{app}"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]
-Name: "{group}\{#MyAppName} 4"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\{#MyAppName}  4"; Filename: "{app}\{#MyAppExeName}"
 Name: "{group}\{cm:ProgramOnTheWeb,{#MyAppName}}"; Filename: "{#MyAppURL}"
 Name: "{group}\{cm:ProgramOnTheWeb,{#MyCompany}}"; Filename: "{#MyCompanyURL}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"

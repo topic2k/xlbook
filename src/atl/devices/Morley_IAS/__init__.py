@@ -9,10 +9,6 @@ import re
 
 from ...gui.ObjectListView2 import ColumnDefn
 
-# import re
-#
-# import wx
-# from ...gui.ObjectListView2 import ColumnDefn
 
 # Variante 1
 # "                 FRE 29/12/2023 11:35:52"
@@ -21,15 +17,19 @@ from ...gui.ObjectListView2 import ColumnDefn
 # " Alle Elemente in den Spezifiationen   "
 # "                 FRE 29/12/2023 11:35:53"
 # "*Alle Elemente in den Spezifiationen*  "
-pat_zeile_1_variante_1 = re.compile(
-    r"^(\s*?(?P<weekday>[A-Z]{3})?\s(?P<day>\d+)\/(?P<month>\d+)(.*)(?P<year>\d{4})\s*?(?P<system_time>\d{2}:\d{2}:\d{2}))$"
+# noinspection RegExpRedundantEscape
+pat_variante_1_zeile_1 = re.compile(
+    r"^(\s*?(?P<weekday>[A-Z]{3})?\s(?P<day>\d+)\/"
+    r"(?P<month>\d+)(.*)(?P<year>\d{4})\s*?(?P<system_time>\d{2}:\d{2}:\d{2}))$"
 )
 
 # Variante 2
 # "ALARM          01/01  D001/2  OPT  11:35"
 # "                    BÜRO                "
-pat_zeile_1_variante_2 = re.compile(
-    r"^(?P<event>.*?)?\s*?(?P<entry_no>\d+)\/(?P<entries_count>\d+)\s*?D(?P<mg>\d+)\/(?P<em>\d+)\s*(?P<device_type>.*?)\s*(?P<evt_time>.{5})$"
+# noinspection RegExpRedundantEscape
+pat_variante_2_zeile_1 = re.compile(
+    r"^(?P<event>.*?)?\s*?(?P<entry_no>\d+)\/(?P<entries_count>\d+)\s*?D(?P<mg>\d+)\/"
+    r"(?P<em>\d+)\s*(?P<device_type>.*?)\s*(?P<evt_time>\d{2}:\d{2})$"
 )
 
 # Variante 3
@@ -38,10 +38,13 @@ pat_zeile_1_variante_2 = re.compile(
 #
 # "STÖRUNG        09/78   G001   -    11:56"
 # "EG Eingang                   R1 A168    "
-pat_zeile_1_variante_3 = re.compile(
-    r"^(?P<event>.*?)\s*?(?P<entry_no>\d+)\/(?P<entries_count>\d+)\s*?G(?P<mg>\d+)\s*?-\s*?(?P<evt_time>.{5})$"
+# noinspection RegExpRedundantEscape
+pat_variante_3_zeile_1 = re.compile(
+    r"^(?P<event>.*?)\s*?(?P<entry_no>\d+)\/"
+    r"(?P<entries_count>\d+)\s*?G(?P<mg>\d+)\s*?-\s*?(?P<evt_time>\d{2}:\d{2})$"
 )
-pat_zeile_2_variante_3 = re.compile(
+# noinspection RegExpRedundantEscape
+pat_variante_3_zeile_2 = re.compile(
     r"^(?P<mg_text>.*?)\s*?R(?P<loop>\d+)\s*?A(?P<adr>\d+)\s*?$"
 )
 
@@ -57,8 +60,10 @@ pat_zeile_2_variante_3 = re.compile(
 #
 # "GRUPPENTEST        G001 - G100     00:00"
 # "START GRUPPENTEST                       "
-pat_zeile_1_variante_4 = re.compile(
-    r"^(?P<event>.*?)\s*?(.((G(?P<mg>\d+))( - G(?P<mg2>\d+))?|(?P<loop>(?<=R)\d+?)))?\s*(?P<evt_time>\d{2}:\d{2})?$"
+# noinspection RegExpRedundantEscape
+pat_variante_4_zeile_1 = re.compile(
+    r"^(?P<event>.*?)\s*?(.((G(?P<mg>\d+))( - G(?P<mg2>\d+))?|"
+    r"(?P<loop>(?<=R)\d+?)))?\s*(?P<evt_time>\d{2}:\d{2})?$"
 )
 
 
@@ -89,43 +94,14 @@ DEVICE_EVENTS = {
     'STÖRUNG: EXT. NT NEU': ('STÖRUNG: EXT. NT NEU',),
 }
 
-PATTERN = (
-    # pattern 0: erste Zeile
-    # re.compile(
-    #     r'(?P<LogNr>[0-9]*?):\s*'
-    #     r'(?P<Wochentag>...)\s*'
-    #     r'(?P<Datum>[0-9]{2}-...-[0-9]{2})\s*'
-    #     r'(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
-    #     r'(?P<Event>\D*)?'
-    # ),
-)
 
 COLUMNS = (
-    # ColumnDefn(
-    #     title='LogNr',
-    #     value_getter='LogNr',
-    #     width=80,
-    #     minimum_width=40
-    # ),
-    # ColumnDefn(
-    #     title='Wochentag',
-    #     value_getter='Wochentag',
-    #     width=40,
-    #     minimum_width=40
-    # ),
-    ColumnDefn(
-        title='Datum',
-        value_getter='datum',
-        width=50,
-        minimum_width=40,
-        # string_converter='%d.%m.%Y'
-    ),
     ColumnDefn(
         title='Uhrzeit',
         value_getter='evt_time',
         width=50,
         minimum_width=40,
-        # string_converter='%X',
+        string_converter='%X',
     ),
     ColumnDefn(
         title='Ereignis',

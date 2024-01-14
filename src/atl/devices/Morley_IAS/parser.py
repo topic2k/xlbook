@@ -6,11 +6,15 @@
 #
 
 import re
+import time
 
 from dateutil.parser import parse as dtparser
 
-from . import pat_zeile_1_variante_1, pat_zeile_1_variante_2, pat_zeile_1_variante_3, \
-    pat_zeile_1_variante_4, pat_zeile_2_variante_3
+from . import pat_variante_1_zeile_1
+from . import pat_variante_2_zeile_1
+from . import pat_variante_3_zeile_1
+from . import pat_variante_3_zeile_2
+from . import pat_variante_4_zeile_1
 from ..base import ParserBase
 from ... import logger
 
@@ -48,13 +52,13 @@ class Parser(ParserBase):
     @logger.log_it
     def parse_line1(self, inputstr):
         self.zeile1 = inputstr
-        matcher = re.match(pat_zeile_1_variante_1, inputstr)
+        matcher = re.match(pat_variante_1_zeile_1, inputstr)
         if not matcher:
-            matcher = re.match(pat_zeile_1_variante_2, inputstr)
+            matcher = re.match(pat_variante_2_zeile_1, inputstr)
             if not matcher:
-                matcher = re.match(pat_zeile_1_variante_3, inputstr)
+                matcher = re.match(pat_variante_3_zeile_1, inputstr)
                 if not matcher:
-                    matcher = re.match(pat_zeile_1_variante_4, inputstr)
+                    matcher = re.match(pat_variante_4_zeile_1, inputstr)
                     if not matcher:
                         self.post_app_msg(
                             f"Kein passendes Pattern vorhanden für:\n"
@@ -71,10 +75,18 @@ class Parser(ParserBase):
             self.reset_parser()
             return
         if 'event' not in self.event_dict:
-            print(f"missing event: {self.event_dict}")
+            self.post_app_msg(f"missing event: {self.event_dict}\n")
             self.reset_parser()
             return
-        self.evententry.update({'evt_time': dtparser(self.event_dict['evt_time'], fuzzy=True)})
+
+        try:
+            self.evententry.update({
+                'evt_time': time.strptime(self.event_dict['evt_time'], '%H:%M:%S')
+            })
+        except ValueError:
+            self.evententry.update({
+                'evt_time': time.strptime(self.event_dict['evt_time'], '%H:%M')
+            })
         self.zeile2 = inputstr
         zeile_2a = inputstr[:20].strip()
         zeile_2b = inputstr[20:].strip()
@@ -104,7 +116,7 @@ class Parser(ParserBase):
                             'em_text': zeile_2b,
                         })
                     case _:
-                        mtch2 = re.match(pat_zeile_2_variante_3, inputstr)
+                        mtch2 = re.match(pat_variante_3_zeile_2, inputstr)
                         if mtch2:
                             self.evententry.update({
                                 'event': f"{self.event_dict['event']}",

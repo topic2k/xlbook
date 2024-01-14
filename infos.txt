@@ -1,6 +1,0 @@
-
-Serielle Ports für Simulation:
-socat -d -d pty,raw,echo=0 pty,raw,echo=0
-
-Datei übertragen:
-cat BBB.txt > /dev/pts/5

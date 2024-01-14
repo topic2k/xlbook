@@ -280,9 +280,9 @@ class ObjectListView(UltimateListCtrl):
         self.Bind(wx.EVT_SIZE, self._handle_size)
 
         self.stEmptyListMsg = wx.StaticText(
-            parent=self,
+            parent=self._mainWin,
             label="This list is empty",
-            style=wx.ALIGN_CENTER | wx.ST_NO_AUTORESIZE | wx.FULL_REPAINT_ON_RESIZE
+            style=wx.ALIGN_CENTER | wx.ST_NO_AUTORESIZE
         )
         self.stEmptyListMsg.SetForegroundColour(wx.LIGHT_GREY)
         self.stEmptyListMsg.SetFont(
