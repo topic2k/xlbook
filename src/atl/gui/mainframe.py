@@ -158,7 +158,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_user_filter.SetChecked(config.user_filter_active)
         self.gui_device_choice_ctrl.SetItems(self.devices.get_names())
         self.gui_device_choice_ctrl.SetStringSelection(last_device)
-        self.gui_comport_choice_ctrl.SetStringSelection(config.serialcfg['port'])
+        if config.serialcfg.get('port'):
+            self.gui_comport_choice_ctrl.SetStringSelection(config.serialcfg['port'])
 
         self.update_device_choice_ctrl()
         self.update_comport_choice_ctrl()
@@ -424,8 +425,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.check_cmd_pipe(self.parser_proc_cmd)
         self.check_event_queue()
         self.check_raw_queue()
+        event.RequestMore()
         event.Skip()
-        # event.RequestMore()  # TODO: needed for pipe cmds?
 
     def on_logging_switch(self, event):
         wx.CallAfter(

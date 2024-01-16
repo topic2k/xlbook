@@ -77,8 +77,12 @@ class Parser(ParserBase):
             self.reset_parser()
             return
 
+        try:
+            evt_time = dt_time.fromisoformat(self.event_dict['evt_time'])
+        except TypeError:
+            evt_time = "23:59:59"
         self.evententry.update({
-            'evt_time': datetime.combine(date.today(), dt_time.fromisoformat(self.event_dict['evt_time'])),
+            'evt_time': datetime.combine(date.today(), evt_time),
             'datum': date.today()
         })
 

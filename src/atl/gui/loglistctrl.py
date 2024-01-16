@@ -388,9 +388,6 @@ class LoglistCtrl(ObjectListView):
         self.Bind(ulc.EVT_LIST_ITEM_RIGHT_CLICK, self.on_right_click)
         aui.GetManager(self).Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
 
-    # def get_object(self, idx):
-    #     return self.all_events[idx]
-
     def on_right_click(self, event):
         selected_count = self.GetSelectedItemCount()
         index = event.GetIndex()
@@ -562,14 +559,11 @@ class LoglistCtrl(ObjectListView):
     def on_new_entry(self, event):
         if isinstance(event.item, list):
             self.AddObjects(event.item)
-            # self.all_events.extend(event.item)
             self.stEmptyListMsg.Hide()
             self.SetEmptyListMsg(self.stEmptyListMsg.GetName())
         else:
             self.AddObject(event.item)
-            # self.all_events.append(event.item)
         self.update_statusbar()
-        # self.FindWindowByName('MainFrame').activity.Stop()
         if not self.dirty:
             self.dirty = True
             self.QueueEvent(NBPageChanged(page=self.parent, id=0))

@@ -96,6 +96,7 @@ def readline(com):
     zeile_2 = raw_data.decode('latin-1')
 
     line = f"{zeile_1}\n{zeile_2}\n\n".encode('utf-8')
+    # print(line)
     if line not in History.log:
         History.log.append(line)
         return line
