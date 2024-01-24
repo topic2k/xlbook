@@ -117,14 +117,14 @@ COLUMNS = (
         minimum_width=40
     ),
     ColumnDefn(
-        title='event',
+        title='MG',
         value_getter='mg',
         width=40,
         minimum_width=40,
         align='center'
     ),
     ColumnDefn(
-        title='event',
+        title='EM',
         value_getter='em',
         width=40,
         minimum_width=40,
