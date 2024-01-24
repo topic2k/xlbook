@@ -364,7 +364,7 @@ class XLValidator(wx.Validator):
         grid = self.GetWindow().GetParent()
         row = grid.GetGridCursorRow()
         col = grid.GetGridCursorCol()
-        grid.SetCellValueAs(row, col, wx.DateTime().Today())
+        grid.SetValueAutoType(row, col, wx.DateTime().Today())
 
     def OnDelete(self):
         grid = self.GetWindow().GetParent()
@@ -414,5 +414,5 @@ class XLValidator(wx.Validator):
 
     @staticmethod
     def DeleteOne(grid, row, col):
-        grid.SetCellValueAs(row, col, None)
+        grid.SetValueAutoType(row, col, None)
         grid.GetParent().set_changed(True)

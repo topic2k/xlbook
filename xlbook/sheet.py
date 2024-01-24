@@ -298,9 +298,9 @@ class Sheet(wx.grid.Grid):
     def SetCellValue(self, row, col, value):
         self.GetTable().SetValue(row, col, value)
 
-    def SetCellValueAs(self, row, col, value):
+    def SetValueAutoType(self, row, col, value):
         """ Set cell value and automaticaly set the cell type. """
-        self.GetTable().SetValueAs(row, col, value)
+        self.GetTable().SetValueAutoType(row, col, value)
 
     def SetCellType(self, row, col, cell_typ):
         self.GetTable().SetType(row, col, cell_typ)

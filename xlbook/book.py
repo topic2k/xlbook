@@ -402,9 +402,9 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 if cell.value:
                     new_sheet.SetCellFormatStr(row_idx, col_idx, cell.number_format)
                     if cell.is_date:
-                        new_sheet.SetCellValueAs(row_idx, col_idx, wx.pydate2wxdate(cell.value))
+                        new_sheet.SetValueAutoType(row_idx, col_idx, wx.pydate2wxdate(cell.value))
                     else:
-                        new_sheet.SetCellValueAs(row_idx, col_idx, cell.value)
+                        new_sheet.SetValueAutoType(row_idx, col_idx, cell.value)
 
         from openpyxl.utils.cell import column_index_from_string
 
