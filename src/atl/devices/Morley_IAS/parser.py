@@ -203,9 +203,9 @@ class Parser(ParserBase):
                     case _:
                         self.evententry.update({
                             'event': "Element abgeschaltet",
-                            'mg': self.event_dict['mg'],
-                            'em': self.event_dict['em'],
-                            'device_type': self.event_dict['device_type'],
+                            'mg': self.event_dict.get('mg'),
+                            'em': self.event_dict.get('em'),
+                            'device_type': self.event_dict.get('device_type'),
                             'mg_text': zeile_2a,
                             'em_text': zeile_2b
                         })

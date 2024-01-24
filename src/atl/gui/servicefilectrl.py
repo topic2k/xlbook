@@ -64,8 +64,8 @@ HEADER_REGEX = dict(
 
 EMPTY_COLUMN_IDX = dict(
     # key: [Spalten-Nr, Spalten-Titel]
-    mg=[-1, -1],
-    em=[-1, -1],
+    MG=[-1, -1],
+    EM=[-1, -1],
     Q1=[-1, -1],
     Q2=[-1, -1],
     Q3=[-1, -1],
@@ -303,6 +303,7 @@ class ServiceFileCtrl(wx.Window):
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
         wx.CallAfter(self.gui_tb_service.Refresh)
         self.QueueEvent(NBPageChanged(page=self, id=0))
+        # self.set_default_service_page(0)
 
     def on_save_servicefile(self, event):
         event.Skip()
@@ -456,8 +457,6 @@ class ServiceFileCtrl(wx.Window):
         return self._book.is_loaded()
 
     def on_new_sheet_dropdown(self, event):
-        # wx.CallAfter(self.gui_tb_service.Refresh)
-        # wxid = event.GetToolId()
         if event.IsDropDownClicked():
             self.new_sheet_dropdown(event.GetEventObject())
         else:
@@ -465,7 +464,6 @@ class ServiceFileCtrl(wx.Window):
         event.Skip()
 
     def new_sheet_dropdown(self, tb_service):
-        # tb_service.SetToolSticky(wxid, True)
         art_provider = tb_service.GetArtProvider()
 
         tb_popup = aui.AuiToolBar(self, wx.ID_ANY, agwStyle=aui.AUI_TB_OVERFLOW)
@@ -705,8 +703,8 @@ class ServiceFileCtrl(wx.Window):
 
     def column_mapping_dialog(self, sheet_idx: int) -> None:
         labels = dict()
-        labels.update({'event': "Meldergruppe (MG)"})
-        labels.update({'event': "Melder (EM)"})
+        labels.update({'MG': "Meldergruppe (MG)"})
+        labels.update({'EM': "Melder (EM)"})
         labels.update({'Q1': "1. Quartal"})
         labels.update({'Q2': "2. Quartal"})
         labels.update({'Q3': "3. Quartal"})
@@ -809,8 +807,8 @@ class ServiceFileCtrl(wx.Window):
         for row in range(sheet.GetNumberRows()):
             m = e = False
             try:
-                mg2 = sheet.GetCellValue(row, colidx['mg'][0])
-                em2 = sheet.GetCellValue(row, colidx['em'][0])
+                mg2 = sheet.GetCellValue(row, colidx['MG'][0])
+                em2 = sheet.GetCellValue(row, colidx['EM'][0])
 
                 if isinstance(fnd_mg, int):
                     mg2 = int(float(mg2))
@@ -854,7 +852,7 @@ class ServiceFileCtrl(wx.Window):
             mg = mg.strip()
 
         while row < rows:
-            col = colidx['mg'][0]
+            col = colidx['MG'][0]
             m = sheet.GetCellValue(row, col)  # get_val(row, col)
             if isinstance(mg, int):
                 try:
@@ -867,7 +865,7 @@ class ServiceFileCtrl(wx.Window):
                     # MG gibts schon, jetzt EM vergleichen
                     ok = (row < rows) and (m == mg)
                     while ok:
-                        e = sheet.GetCellValue(row, colidx['em'][0])
+                        e = sheet.GetCellValue(row, colidx['EM'][0])
                         if isinstance(em, int):
                             try:
                                 e = int(float(e))
@@ -909,13 +907,13 @@ class ServiceFileCtrl(wx.Window):
                 except KeyError:
                     value = val
                 if not val:
-                    sheet.SetCellValueAs(row, col, value)
+                    sheet.SetValueAutoType(row, col, value)
                 elif not val.strip():
-                    sheet.SetCellValueAs(row, col, value)
+                    sheet.SetValueAutoType(row, col, value)
         self.check_or_add_column(sheet)
         colidx = self.col_idx
-        sheet.SetCellValueAs(row, colidx['mg'][0], mg)
-        sheet.SetCellValueAs(row, colidx['em'][0], em)
+        sheet.SetValueAutoType(row, colidx['MG'][0], mg)
+        sheet.SetValueAutoType(row, colidx['EM'][0], em)
         if dat:
             self.write_date_to_qcell(sheet, row, dat)
 
@@ -954,7 +952,7 @@ class ServiceFileCtrl(wx.Window):
             column = colidx["Q4"][0]
         else:
             raise ValueError
-        sheet.SetCellValueAs(row, column, date)
+        sheet.SetValueAutoType(row, column, date)
         sheet.SetCellDtFormatStr(row, column, '%d.%m.%Y')
 
     def set_checked(self, sheet: Sheet, mg=0, em=0, dat=None) -> None:
@@ -1070,7 +1068,7 @@ class ServiceFileCtrl(wx.Window):
                         try:
                             self.set_checked(sheet, mg, em, entry['datum'])
                         except XlMgNotFound as err:
-                            if type(mg) == int:
+                            if isinstance(mg, int):
                                 ky = f"{err.MG:04}-{err.EM:02}"
                             else:
                                 ky = f"{err.MG}-{err.EM}"
@@ -1079,7 +1077,7 @@ class ServiceFileCtrl(wx.Window):
                             except KeyError:
                                 dnf_mg.update({ky: [entry, ]})
                         except XlEmNotFound as err:
-                            if type(mg) == int:
+                            if isinstance(mg, int):
                                 if err.EM:
                                     ky = f"{err.MG:04}-{err.EM:02}"
                                 else:
@@ -1091,7 +1089,7 @@ class ServiceFileCtrl(wx.Window):
                             except KeyError:
                                 dnf_em.update({ky: [entry, ]})
                         else:
-                            if type(mg) == int:
+                            if isinstance(mg, int):
                                 if em:
                                     ky = f"{mg:04}-{em:02}"
                                 else:
@@ -1302,7 +1300,7 @@ class ServiceFileCtrl(wx.Window):
             sheet.AppendRows(1)
             row = rows
         for col in range(nval):
-            sheet.SetCellValueAs(row, col, values[col])
+            sheet.SetValueAutoType(row, col, values[col])
 
     def find_path(self, fname):
         """ Pfad für Vorlagedatei ermitteln: Programmpfad oder Appdata. """

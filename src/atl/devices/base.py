@@ -166,7 +166,7 @@ class BaseDevice:
     @staticmethod
     def get_mg_em_from_entry(entry):
         if 'event' in entry:
-            mg = entry.get('event', None)
+            mg = entry.get('mg', None)
             if mg and isinstance(mg, str):
                 if isnumeric(mg):
                     mg = int(float(mg))

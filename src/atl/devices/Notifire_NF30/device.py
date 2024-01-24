@@ -142,16 +142,16 @@ class Device(BaseDevice):
             ncols=11
         )
         year = wx.DateTime().GetCurrentYear()
-        gui_xlbook.SetCellValueAs(0, 0, 'event')
-        gui_xlbook.SetCellValueAs(0, 1, 'EM (Adresse)')
-        gui_xlbook.SetCellValueAs(0, 2, 'Typ')
-        gui_xlbook.SetCellValueAs(0, 3, 'Meldertext')
-        gui_xlbook.SetCellValueAs(0, 4, 'Gruppentext')
-        gui_xlbook.SetCellValueAs(0, 5, f'1.Q {year}')
-        gui_xlbook.SetCellValueAs(0, 6, f'2.Q {year}')
-        gui_xlbook.SetCellValueAs(0, 7, f'3.Q {year}')
-        gui_xlbook.SetCellValueAs(0, 8, f'4.Q {year}')
-        gui_xlbook.SetCellValueAs(0, 9, 'Bemerkung')
+        gui_xlbook.SetValueAutoType(0, 0, 'event')
+        gui_xlbook.SetValueAutoType(0, 1, 'EM (Adresse)')
+        gui_xlbook.SetValueAutoType(0, 2, 'Typ')
+        gui_xlbook.SetValueAutoType(0, 3, 'Meldertext')
+        gui_xlbook.SetValueAutoType(0, 4, 'Gruppentext')
+        gui_xlbook.SetValueAutoType(0, 5, f'1.Q {year}')
+        gui_xlbook.SetValueAutoType(0, 6, f'2.Q {year}')
+        gui_xlbook.SetValueAutoType(0, 7, f'3.Q {year}')
+        gui_xlbook.SetValueAutoType(0, 8, f'4.Q {year}')
+        gui_xlbook.SetValueAutoType(0, 9, 'Bemerkung')
         gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
         gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
         gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
@@ -166,18 +166,18 @@ class Device(BaseDevice):
         row = 0
         for item in items:
             row += 1
-            gui_xlbook.SetCellValueAs(row, 0, item['Gruppe'])
-            gui_xlbook.SetCellValueAs(row, 1, item['Adresse'])
-            gui_xlbook.SetCellValueAs(row, 2, item['Typ'])
-            gui_xlbook.SetCellValueAs(row, 3, item['Beschreibung'])
-            gui_xlbook.SetCellValueAs(
+            gui_xlbook.SetValueAutoType(row, 0, item['Gruppe'])
+            gui_xlbook.SetValueAutoType(row, 1, item['Adresse'])
+            gui_xlbook.SetValueAutoType(row, 2, item['Typ'])
+            gui_xlbook.SetValueAutoType(row, 3, item['Beschreibung'])
+            gui_xlbook.SetValueAutoType(
                 row, 4, device_config.group_text[item['Gruppe'] - 1]
             )
             if item.get('Aktion'):
-                gui_xlbook.SetCellValueAs(
+                gui_xlbook.SetValueAutoType(
                     row, 9, u'Modul-Aktion: {}'.format(item['Aktion'])
                 )
-            # gui_xlbook.SetCellValueAs(
+            # gui_xlbook.SetValueAutoType(
             #     row, 10, repr(item.get('Steuerm.-Liste', ''))
             # )
         wx.CallAfter(gui_xlbook.AutoSizeColumns)
@@ -198,15 +198,15 @@ class Device(BaseDevice):
             nrows=len(groups) + 2,
             ncols=9
         )
-        gui_xlbook.SetCellValueAs(0, 0, 'event')
-        gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
-        gui_xlbook.SetCellValueAs(0, 2, 'DKM')
-        gui_xlbook.SetCellValueAs(0, 3, 'ORM')
-        gui_xlbook.SetCellValueAs(0, 4, 'Thermo')
-        gui_xlbook.SetCellValueAs(0, 5, 'Multi')
-        gui_xlbook.SetCellValueAs(0, 6, 'Akustik')
-        gui_xlbook.SetCellValueAs(0, 7, 'Andere')
-        gui_xlbook.SetCellValueAs(0, 8, 'Gruppentext')
+        gui_xlbook.SetValueAutoType(0, 0, 'event')
+        gui_xlbook.SetValueAutoType(0, 1, 'Anzahl Gesamt')
+        gui_xlbook.SetValueAutoType(0, 2, 'DKM')
+        gui_xlbook.SetValueAutoType(0, 3, 'ORM')
+        gui_xlbook.SetValueAutoType(0, 4, 'Thermo')
+        gui_xlbook.SetValueAutoType(0, 5, 'Multi')
+        gui_xlbook.SetValueAutoType(0, 6, 'Akustik')
+        gui_xlbook.SetValueAutoType(0, 7, 'Andere')
+        gui_xlbook.SetValueAutoType(0, 8, 'Gruppentext')
         gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
         gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
         gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
@@ -234,7 +234,7 @@ class Device(BaseDevice):
         row = 0
         for grp, item in groups.items():
             row += 1
-            gui_xlbook.SetCellValueAs(row, 0, grp)
+            gui_xlbook.SetValueAutoType(row, 0, grp)
 
             cnt_set = dkm.intersection(item)
             cnt_dkm = count(cnt_set, item)
@@ -258,25 +258,25 @@ class Device(BaseDevice):
             )
 
             if cnt_all:
-                gui_xlbook.SetCellValueAs(row, 1, cnt_all)
+                gui_xlbook.SetValueAutoType(row, 1, cnt_all)
             if cnt_dkm:
-                gui_xlbook.SetCellValueAs(row, 2, cnt_dkm)
+                gui_xlbook.SetValueAutoType(row, 2, cnt_dkm)
             if cnt_opt:
-                gui_xlbook.SetCellValueAs(row, 3, cnt_opt)
+                gui_xlbook.SetValueAutoType(row, 3, cnt_opt)
             if cnt_thermo:
-                gui_xlbook.SetCellValueAs(row, 4, cnt_thermo)
+                gui_xlbook.SetValueAutoType(row, 4, cnt_thermo)
             if cnt_multi:
-                gui_xlbook.SetCellValueAs(row, 5, cnt_multi)
+                gui_xlbook.SetValueAutoType(row, 5, cnt_multi)
             if cnt_ak:
-                gui_xlbook.SetCellValueAs(row, 6, cnt_ak)
+                gui_xlbook.SetValueAutoType(row, 6, cnt_ak)
             if cnt_set:
                 txt = ''
                 for i in cnt_set:
                     txt += f'{item.count(i)} {i}\n'
-                gui_xlbook.SetCellValueAs(row, 7, txt.strip())
+                gui_xlbook.SetValueAutoType(row, 7, txt.strip())
                 _, h, _ = dc.GetMultiLineTextExtent(txt.strip())
                 gui_xlbook.SetRowSize(row, h + 2)
-            gui_xlbook.SetCellValueAs(row, 8, device_config.group_text[grp])
+            gui_xlbook.SetValueAutoType(row, 8, device_config.group_text[grp])
         wx.CallAfter(gui_xlbook.AutoSizeColumns)
         return True
 
@@ -302,6 +302,6 @@ class Device(BaseDevice):
         row = 0
         for typ in statistic:
             row += 1
-            gui_xlbook.SetCellValueAs(row, 0, typ)
-            gui_xlbook.SetCellValueAs(row, 1, statistic[typ])
+            gui_xlbook.SetValueAutoType(row, 0, typ)
+            gui_xlbook.SetValueAutoType(row, 1, statistic[typ])
         return True

@@ -915,10 +915,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if type(rcv) is not list:
             rcv = [rcv]
         for item in rcv:
-            # decoded = self.devices.decode_text(item)
-            # # if self.config.create_pdf or cli_args.create_pdf:
-            # #     self.pdfsaver.append_text(decoded)
-            # self.gui_logbook.append_text(decoded)
+            try:
+                item = self.devices.decode_text(item)
+            except UnicodeEncodeError:
+                pass
+            # if self.config.create_pdf or cli_args.create_pdf:
+            #     self.pdfsaver.append_text(decoded)
             wx.CallAfter(self.gui_logbook.append_text, item)
 
     def process_single_new_item(self, item):
