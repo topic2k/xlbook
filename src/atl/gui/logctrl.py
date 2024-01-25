@@ -6,6 +6,7 @@
 #
 
 import wx
+from wx.lib.agw import aui
 
 from .dialogs import MessageDialog
 from .. import ids
@@ -51,6 +52,13 @@ class LogCtrl(wx.TextCtrl):
         self.tb.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
         self.tb.Bind(wx.EVT_TOOL, self.on_save_log, id=ids.ID_SAVE_LOG)
         self.tb.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
+        wx.GetTopLevelParent(self).Bind(aui.EVT_AUINOTEBOOK_PAGE_CHANGED, self.on_notebook_changed)
+
+    def on_notebook_changed(self, event):
+        event.Skip()
+        if event.EventObject.GetCurrentPage() is self:
+            self.dirty = False
+            self.QueueEvent(NBPageUnchanged(page=self, id=0))
 
     def append_text(self, txt):
         self.AppendText(txt)

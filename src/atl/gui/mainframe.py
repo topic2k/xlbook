@@ -989,7 +989,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         self.gui_filter.set_column_for_event_filter(self.devices.get_column_for_event_filter())
         self.parser_proc_cmd.send(('set_device', self.devices.get_module_name()))
-        self.serial_proc_cmd.send(('set_device', self.devices.get_module_name()))
+        self.serial_proc_cmd.send(('set_device', self.devices.get_module_name(), self.devices.current.codepage))
         self.update_gui_event_filter()
 
         self.serial_proc_cmd.send('get_status')
@@ -1252,26 +1252,21 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         return
 
     def show_app_changelog(self):
-        import urllib3
+        import requests
         import wx.lib.dialogs
         from .. import __changelog_url__
         try:
-            http = urllib3.PoolManager()
-            req = http.urlopen(url=__changelog_url__, method='GET', timeout=4)
-            changelog_text = req.data.decode('utf8')
-            rc = req.status
-            req.close()
-        except urllib3.exceptions.HTTPError:
+            req = requests.get(url=__changelog_url__+"jkiok+", timeout=4)
+        except (requests.HTTPError, requests.ConnectionError):
             pass
         else:
-            if rc == 200:
+            if req.status_code != 200:
+                wx.MessageBox(message="Die Programmchronik konnte nicht (online) abgerufen werden.")
+            else:
                 wx.lib.dialogs.MultiMessageBox(
                     'Was sich so über die Zeit verändert hat:', 'Programmchronik',
-                    msg2=changelog_text,
+                    msg2=req.text,
                     parent=self,
                     # icon=self.appicon
                 )
-                return
-        wx.MessageBox(
-            message="Die Programmchronik konnte nicht (online) abgerufen werden."
-        )
+            req.close()

@@ -466,7 +466,7 @@ PATTERN = (
         r'(?P<LogNr>[0-9]*?):\s*'
         r'(?P<Wochentag>...)\s*'
         r'(?P<Datum>[0-9]{2}-...-[0-9]{2})\s*'
-        r'(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
+        r'(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
         r'(((?P<ValueEvent>\D*) (?P<Value>\d+)%?)|(?P<event>\D*))?'
     ),
     # pattern 1: 2.Zeile: MG/EM
@@ -527,15 +527,15 @@ COLUMNS = (
         minimum_width=40
     ),
     ColumnDefn(
-        title='datum',
-        value_getter='datum',
+        title='Datum',
+        value_getter='Datum',
         width=50,
         minimum_width=40,
         string_converter='%d.%m.%Y',
     ),
     ColumnDefn(
-        title='uhrzeit',
-        value_getter='uhrzeit',
+        title='Uhrzeit',
+        value_getter='Uhrzeit',
         width=50,
         minimum_width=40,
         string_converter='%X',
@@ -548,15 +548,15 @@ COLUMNS = (
         minimum_width=40
     ),
     ColumnDefn(
-        title='event',
-        value_getter='event',
+        title='MG',
+        value_getter='mg',
         width=40,
         minimum_width=40,
         align='center'
     ),
     ColumnDefn(
-        title='event',
-        value_getter='event',
+        title='EM',
+        value_getter='em',
         width=40,
         minimum_width=40,
         align='center'

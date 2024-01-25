@@ -387,6 +387,13 @@ class LoglistCtrl(ObjectListView):
         self.Bind(ulc.EVT_LIST_COL_RIGHT_CLICK, self.on_right_click)
         self.Bind(ulc.EVT_LIST_ITEM_RIGHT_CLICK, self.on_right_click)
         aui.GetManager(self).Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+        wx.GetTopLevelParent(self).Bind(aui.EVT_AUINOTEBOOK_PAGE_CHANGED, self.on_notebook_changed)
+
+    def on_notebook_changed(self, event):
+        event.Skip()
+        if event.EventObject.GetCurrentPage() is self.parent:
+            self.dirty = False
+            self.QueueEvent(NBPageUnchanged(page=self.parent, id=0))
 
     def on_right_click(self, event):
         selected_count = self.GetSelectedItemCount()

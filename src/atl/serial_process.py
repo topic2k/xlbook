@@ -25,6 +25,7 @@ class SerialProcess(multiprocessing.Process):
         self.raw_queue = raw_queue
         self.serial_queue = serial_queue
         self.cmd_queue = cmd_queue
+        self.codepage = 'cp850'
         self.readline = None
         self.read = None
         self.__stop_process__ = None
@@ -92,7 +93,7 @@ class SerialProcess(multiprocessing.Process):
             if com.inWaiting():
                 text += self.read(com, com.inWaiting())
             try:
-                decoded = text.decode()
+                decoded = text.decode(self.codepage)
             except UnicodeDecodeError:
                 decoded = text
 
@@ -179,7 +180,8 @@ class SerialProcess(multiprocessing.Process):
         else:
             self.close()
 
-    def set_device(self, device_mod_name):
+    def set_device(self, device_mod_name, codepage='cp850'):
+        self.codepage = codepage
         try:
             self.reader = importlib.import_module(f'{device_mod_name}.readline')
         except ModuleNotFoundError:
@@ -191,9 +193,6 @@ class SerialProcess(multiprocessing.Process):
             self.read = self.reader.read_n
 
     def clear_log(self):
-        try:
-            before = len(self.reader.History.log)
-            self.reader.History.log = list()
-            print(f"clear serial log: before={before}, after={len(self.reader.History.log)}")
-        except:
-            pass
+        # before = len(self.reader.History.log)
+        self.reader.History.log = list()
+        # print(f"clear serial log: before={before}, after={len(self.reader.History.log)}")

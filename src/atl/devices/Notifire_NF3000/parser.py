@@ -4,7 +4,6 @@
 # Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-import os
 
 from . import DEVICE_EVENTS, PATTERN
 from ..base import ParserBase
@@ -106,12 +105,11 @@ class Parser(ParserBase):
                             f'Ausdruck: Meßwerte über ' \
                             f'{self.evententry["Value"]}%%'
                     elif event.startswith('TEST aktiviert: AE-Akustik'):
-                        self.evententry['event'] = 'intern'
-                        self.evententry['event'] = \
-                            f'AE {self.evententry.pop("Value")}'
+                        self.evententry['mg'] = 'intern'
+                        self.evententry['em'] = f'AE {self.evententry.pop("Value")}'
                         self.evententry['Typ'] = 'Akustik'
                     else:
-                        self.evententry['event'] = self.evententry.pop('Value')
+                        self.evententry['mg'] = self.evententry.pop('Value')
                 else:
                     self.evententry.pop('ValueEvent')
 
@@ -154,21 +152,18 @@ class Parser(ParserBase):
                         self.parsing_stage1(inputstr)
                 else:
                     if self.evententry['MeG']:
-                        self.evententry['event'] = self.evententry['MeG']
+                        self.evententry['mg'] = self.evententry['MeG']
 
                     if self.evententry['Object']:
                         if 'Akustik' in event:
-                            self.evententry['event'] = 'intern'
-                            self.evententry['event'] =\
-                                f'AE {self.evententry.pop("Object")}'
+                            self.evententry['mg'] = 'intern'
+                            self.evententry['em'] = f'AE {self.evententry.pop("Object")}'
                             self.evententry['Typ'] = 'Akustik'
                         elif 'Kanal' in event:
-                            self.evententry['event'] = \
-                                f'Kanal {self.evententry.pop("Object")}'
+                            self.evententry['mg'] = f'Kanal {self.evententry.pop("Object")}'
                             self.evententry['Typ'] = 'ID²net'
                             if self.evententry['NodeNr']:
-                                self.evententry['event'] = \
-                                    f'Node {self.evententry["NodeNr"]}'
+                                self.evententry['em'] = f'Node {self.evententry["NodeNr"]}'
 
                     if DEVICE_EVENTS[event][1]:
                         self.parse = self.next_stage(event)
@@ -176,6 +171,8 @@ class Parser(ParserBase):
                         self.post_event()
             elif not event and not self.evententry.get('event'):
                 # print("A:", self.evententry)
+                self.post_event()
+            elif not event and self.evententry['event'] and not self.evententry['mg']:
                 self.post_event()
             else:
                 # print('B:', self.evententry)
@@ -258,8 +255,8 @@ class Parser(ParserBase):
         self.post_printout_event('** Ausdruck begonnen **')
 
     def clear_printout_entry(self):
-        self.evententry['event'] = ''
-        self.evententry['event'] = ''
+        self.evententry['mg'] = ''
+        self.evententry['em'] = ''
         self.evententry['Typ'] = ''
         self.evententry['Loop'] = ''
         self.evententry['Adr'] = ''
@@ -329,9 +326,9 @@ class Parser(ParserBase):
         self.prepare_evententry()
 
         # TODO: Zeit anpassen für Ausdruck (jeder + 1ms)
-        # t = wx.DateTime(self.evententry['uhrzeit'])
+        # t = wx.DateTime(self.evententry['Uhrzeit'])
         # t.SetMillisecond(t.GetMillisecond() + 1)
-        # self.evententry['uhrzeit'] = t
+        # self.evententry['Uhrzeit'] = t
 
         new_entry = self.evententry.copy()
         new_entry['Info'] = info
@@ -350,11 +347,13 @@ class Parser(ParserBase):
         self.post_new_entry(self.evententry)
         self.reset_parser()
 
-    def prepare_evententry(self):
-        try:
-            self.evententry['event'] = self.evententry.get('event').lstrip('0')
-        except AttributeError:
-            self.evententry['event'] = ''
+    # def prepare_evententry(self):
+    #     if self.evententry.get('event', '').startswith('0'):
+    #         print(self.evententry.get('event'))
+        # try:
+        #     self.evententry['event'] = self.evententry.get('event').lstrip('0')
+        # except AttributeError:
+        #     self.evententry['event'] = ''
 
     def next_stage(self, event):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)

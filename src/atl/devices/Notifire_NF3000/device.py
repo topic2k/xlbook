@@ -126,8 +126,8 @@ class Device(BaseDevice):
         if 'Adr' in item and not item.get('event'):
             item['event'] = item.get('Adr', '')
 
-        if 'datum' in item:
-            item['datum'] = item['uhrzeit'] = self.make_wx_date(item['datum'], item['uhrzeit'])
+        if 'Datum' in item:
+            item['Datum'] = item['Uhrzeit'] = self.make_wx_date(item['Datum'], item['Uhrzeit'])
         return item
 
     @staticmethod

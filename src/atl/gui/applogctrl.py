@@ -32,6 +32,13 @@ class AppLogCtrl(wx.TextCtrl):
         # tb = self.toplevel.FindWindowById(id=ids.ID_TB_LOGBOOK)
         aui_mgr = aui.GetManager(parent)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+        wx.GetTopLevelParent(self).Bind(aui.EVT_AUINOTEBOOK_PAGE_CHANGED, self.on_notebook_changed)
+
+    def on_notebook_changed(self, event):
+        event.Skip()
+        if event.EventObject.GetCurrentPage() is self:
+            self.dirty = False
+            self.QueueEvent(NBPageUnchanged(page=self, id=0))
 
     def append_text(self, txt):
         self.AppendText(txt)
