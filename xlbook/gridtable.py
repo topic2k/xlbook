@@ -209,7 +209,7 @@ class XLGridTable(wx.grid.GridTableBase):
         # TODO; prüfen ob 'value' wirklich 'DateTime' ist.
         return self.cells[row][col].value
 
-    def SetValueAs(self, row, col, value):
+    def SetValueAutoType(self, row, col, value):
         # TODO: format_str beachten
         new_type = XLBOOK_CELL_EMPTY
 

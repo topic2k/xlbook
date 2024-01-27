@@ -130,7 +130,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         return colours
 
     def add_sheet(self, label, nrows, ncols):
-        # TODO: create if not loaded
         grid_sheet = Sheet(self, self.xlstyle, nrows=nrows - 1, ncols=ncols - 1)
         self.append_sheet(page=grid_sheet, caption=label, select=True)
         self.set_changed(True)
@@ -139,7 +138,6 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def append_sheet(self, page, caption, select=False, bitmap=wx.NullBitmap,
                      disabled_bitmap=wx.NullBitmap, control=None, tooltip=''):
-        # TODO: create if not loaded
 
         def check_duplicate_label(label_to_check, newlabel='', cnt=1):
             if not newlabel:
@@ -414,9 +412,9 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 if cell.value:
                     new_sheet.SetCellFormatStr(row_idx, col_idx, cell.number_format)
                     if cell.is_date:
-                        new_sheet.SetCellValueAs(row_idx, col_idx, wx.pydate2wxdate(cell.value))
+                        new_sheet.SetValueAutoType(row_idx, col_idx, wx.pydate2wxdate(cell.value))
                     else:
-                        new_sheet.SetCellValueAs(row_idx, col_idx, cell.value)
+                        new_sheet.SetValueAutoType(row_idx, col_idx, cell.value)
 
         from openpyxl.utils.cell import column_index_from_string
 
