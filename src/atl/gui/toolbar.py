@@ -23,14 +23,14 @@ class UIToolbars:
         self.aui_mgr = wx.GetApp().GetTopWindow().aui_mgr
 
     def create_toolbars(self):
+        self.create_toolbar_logbook()
         self.create_toolbar_device()
         self.create_toolbar_comport()
-        self.create_toolbar_logbook()
         self.create_toolbar_service()
         self.create_toolbar_tools()
-        self.create_toolbar_search()
-        self.create_toolbar_editxl_font()
-        self.create_toolbar_editxl_align()
+        # self.create_toolbar_search()
+        # self.create_toolbar_editxl_font()
+        # self.create_toolbar_editxl_align()
         if cli_args.debug or cli_args.verbose:
             self.create_toolbar_debug()
 
@@ -75,7 +75,7 @@ class UIToolbars:
             aui.AuiPaneInfo().
             Name('Pane_Debug').
             Caption('Debugger').
-            Top().
+            Top().Row(1).
             ToolbarPane().
             Gripper(True).
             CloseButton(True).
@@ -292,7 +292,7 @@ class UIToolbars:
             aui.AuiPaneInfo().
             Name('Pane_Service').
             Caption('Service').
-            Top().
+            Top().Row(1).
             ToolbarPane().
             Gripper(True).
             CloseButton(True).
@@ -410,7 +410,7 @@ class UIToolbars:
             aui.AuiPaneInfo().
             Name('Pane_Tools').
             Caption('Tools').
-            Top().Row(0).
+            Top().Row(1).
             ToolbarPane().
             Gripper(True).
             CloseButton(True).

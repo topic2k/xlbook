@@ -15,10 +15,18 @@ from ..atlevents import NBPageChanged, NBPageUnchanged
 from .. import gui
 from .loglistctrl import DropTarget
 from ..help_ids import help_ids
+from ..images import get_bitmap
 
 
 # TODO: make MAX_LEN configurable (respecting os max length)
 MAX_LEN = 50000  # Maximale Anzahl Zeichen die angezeigt werden können/sollen
+
+WILDCARD = (
+    "Alle unterstützten Dateitypen|*.txt;*.log"
+    "|Text-Datei (*.txt)|*.txt;*.TXT"
+    "|Log-Datei (*.log)|*.log;*.LOG"
+    "|Alle Dateien (*.*)|*.*"
+)
 
 
 class LogCtrl(wx.TextCtrl):
@@ -35,41 +43,47 @@ class LogCtrl(wx.TextCtrl):
             name='Logbook'
         )
         # self.SetHelpText(help_ids['Ereignisspeicher'])
+        aui_mgr = aui.GetManager(parent)
         gui.logctrl = self
         self.dirty = False
         self.saved = True
         self.parent = parent
         self.config = wx.GetApp().get_config()
         self.SetDropTarget(DropTarget())
-        # mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
+        mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
         # mb.Bind(wx.EVT_MENU, self.on_clear, id=ids.ID_CLEAR_LOG)
-        # mb.Bind(wx.EVT_MENU, self.on_save_log, id=ids.ID_SAVE_LOG)
-        # mb.Bind(wx.EVT_MENU, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
+        # mb.Bind(wx.EVT_MENU, self.on_save, id=ids.ID_SAVE_LOG)
+        mb.Bind(wx.EVT_MENU, self.on_save_as, id=ids.ID_SAVE_LOG_AS)
         # self.Bind(wx.EVT_IDLE, self.on_idle)
         self.tb = self.FindWindowById(id=ids.ID_TB_LOGBOOK)
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
-        self.tb.Bind(wx.EVT_TOOL, self.on_save_log, id=ids.ID_SAVE_LOG)
-        self.tb.Bind(wx.EVT_TOOL, self.on_save_log_as, id=ids.ID_SAVE_LOG_AS)
+        self.tb.Bind(wx.EVT_TOOL, self.on_save, id=ids.ID_SAVE_LOG)
+        # self.tb.Bind(wx.EVT_TOOL, self.on_save_as, id=ids.ID_SAVE_LOG_AS)
+        aui_mgr.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_save_as_dropdown, ids.ID_SAVE_LOG_AS)
         wx.GetTopLevelParent(self).Bind(aui.EVT_AUINOTEBOOK_PAGE_CHANGED, self.on_notebook_changed)
 
     def on_notebook_changed(self, event):
         event.Skip()
         if event.EventObject.GetCurrentPage() is self:
             self.dirty = False
-            self.QueueEvent(NBPageUnchanged(page=self, id=0))
+            self.mark_page_unchanged()
 
     def append_text(self, txt):
         self.AppendText(txt)
-        # with open(self.config.temp_logfile, 'ta') as fh:
-        #     fh.write(txt)
         if not self.dirty:
             self.dirty = True
             self.tb.EnableTool(ids.ID_SAVE_LOG, True)
             self.tb.EnableTool(ids.ID_SAVE_LOG_AS, True)
             self.tb.Refresh()
-            self.QueueEvent(NBPageChanged(page=self, id=0))
+            self.mark_page_changed()
+
+    def mark_page_changed(self):
+        self.QueueEvent(NBPageChanged(page=self, id=0))
+
+    def mark_page_unchanged(self):
+        self.QueueEvent(NBPageUnchanged(page=self, id=0))
 
     def on_clear(self, event=None):
         if event:
@@ -81,8 +95,7 @@ class LogCtrl(wx.TextCtrl):
         self.tb.EnableTool(ids.ID_SAVE_LOG, False)
         self.tb.EnableTool(ids.ID_SAVE_LOG_AS, False)
         self.tb.Refresh()
-        self.QueueEvent(NBPageUnchanged(page=self, id=0))
-        # os.remove(self.config.temp_logfile)
+        self.mark_page_unchanged()
 
     def on_idle(self, event):
         current_text = self.GetValue()
@@ -99,6 +112,48 @@ class LogCtrl(wx.TextCtrl):
             self.Refresh()
         event.Skip()
 
+    def on_save_as_dropdown(self, evt):
+        if evt.IsDropDownClicked():
+            self.new_sheet_dropdown(evt.GetEventObject())
+        else:
+            wx.CallAfter(self.save_as)
+        evt.Skip()
+
+    def new_sheet_dropdown(self, tb_logbok):
+        art_provider = tb_logbok.GetArtProvider()
+
+        tb_popup = aui.AuiToolBar(self, wx.ID_ANY, agwStyle=aui.AUI_TB_OVERFLOW)
+        tb_popup.SetName('Log_SaveAs_Popup')
+        tb_popup.Hide()
+
+        bmp = get_bitmap('document_save_as.png')
+        menu_popup = [
+            tb_popup.AddSimpleTool(
+                tool_id=ids.ID_SAVE_LOG_AS,
+                label='Ereignisspeicher (*.txt | *.log)',
+                bitmap=bmp,
+                # short_help_string='Den reinen empfangenen Text speichern.',
+                kind=aui.ITEM_NORMAL
+            ),
+            tb_popup.AddSimpleTool(
+                tool_id=ids.ID_SAVE_LOGLIST_AS,
+                label='Ereignisliste (*.csv | *.tsv | *.xlsx | *.ods)',
+                bitmap=bmp,
+                # short_help_string='Als formatierten Text speichern.',
+                kind=aui.ITEM_NORMAL
+            ),
+        ]
+
+        rc = art_provider.ShowDropDown(tb_logbok, menu_popup)
+        wx.CallAfter(self.do_after_save_as_popup, rc)
+
+    def do_after_save_as_popup(self, popup_rc):
+        match popup_rc:
+            case ids.ID_SAVE_LOG_AS:
+                wx.CallAfter(self.save_as)
+            case ids.ID_SAVE_LOGLIST_AS:
+                wx.CallAfter(self.FindWindowById(ids.ID_LOGLIST).save_as)
+
     def save(self, fname):
         with open(fname, 'w') as fh:
             fh.write(self.GetValue())
@@ -106,13 +161,11 @@ class LogCtrl(wx.TextCtrl):
         self.saved = True
         self.set_tooltip(fname)
         self.config.last_logfile = fname
-        # self.tb.EnableTool(ids.ID_SAVE_LOG, True)
         self.tb.Refresh()
-        self.QueueEvent(NBPageUnchanged(page=self, id=0))
-        # os.remove(self.config.temp_logfile)
+        self.mark_page_unchanged()
 
     @logger.log_it
-    def on_save_log(self, event):
+    def on_save(self, event):
         event.Skip()
         pth = self.config.last_logfile
         if pth:
@@ -121,7 +174,7 @@ class LogCtrl(wx.TextCtrl):
             wx.CallAfter(self.save_as)
 
     @logger.log_it
-    def on_save_log_as(self, event):
+    def on_save_as(self, event):
         event.Skip()
         wx.CallAfter(self.save_as)
 
@@ -130,6 +183,7 @@ class LogCtrl(wx.TextCtrl):
             parent=None,
             message='Ereignisspeicher speichern',
             defaultDir=self.config.last_path,
+            wildcard=WILDCARD,
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
         )
         rc = dlg.ShowModal()
@@ -161,6 +215,4 @@ class LogCtrl(wx.TextCtrl):
         rc = dlg.ShowModal()
         if rc == wx.ID_YES:
             self.save_as()
-        # if os.path.exists(self.config.temp_logfile):
-        #     os.remove(self.config.temp_logfile)
         return rc

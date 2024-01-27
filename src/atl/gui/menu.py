@@ -9,7 +9,6 @@ import logging
 import sys
 
 import wx
-from wx.lib.agw import aui
 
 from .. import ids
 from .. import logger
@@ -18,24 +17,6 @@ from ..images import get_bitmap
 
 
 def create_menu_file():
-    submenu = wx.Menu()
-    submenu.Append(
-        id=ids.ID_NEW_BOOK_EMPTY,
-        item='leere Tabelle',
-        helpString='Neue Leere Wartungstabelle'
-    )
-    submenu.Append(
-        id=ids.ID_NEW_BOOK_TEMPLATE,
-        item='von Vorlage\tCtrl-N',
-        helpString='Neue Wartungstabelle von Vorlage'
-    )
-    # submenu.Append(
-    #     id=ids.ID_NEW_BOOK_DEVICE,
-    #     item='aus Programmierung (NF300 - NF5000',
-    #     helpString='Neue Wartungstabelle auf Grundlage '
-    #                'einer Anlagenprogrammierung'
-    # )
-
     mnu = wx.Menu()
     item = wx.MenuItem(
         id=ids.ID_CLEAR_LOG,
@@ -71,12 +52,6 @@ def create_menu_file():
 
     mnu.AppendSeparator()
 
-    mnu.AppendSubMenu(
-        submenu=submenu,
-        text='&Neue Wartungstabelle',
-        help='Neue Wartungstabelle'
-    )
-
     item = wx.MenuItem(
         id=ids.ID_OPEN_SERVICE,
         text='&Wartungstabelle laden...\tCtrl-O',
@@ -109,29 +84,30 @@ def create_menu_file():
     item.SetBitmap(get_bitmap('fileclose.png'))
     mnu.Append(item)
 
-    mnu.AppendSeparator()
+    # mnu.AppendSeparator()
+    #
+    # item = wx.MenuItem(
+    #     id=wx.ID_PRINT,
+    #     text='&Drucken...\tCtrl-P',
+    #     helpString='Ereignisliste ausdrucken',
+    # )
+    # item.SetBitmap(get_bitmap(wx.ART_PRINT))
+    # mnu.Append(item)
+    #
+    # item = wx.MenuItem(
+    #     id=wx.ID_PREVIEW_PRINT,
+    #     text='Druck&vorschau',
+    #     helpString='Druckvorschau',
+    # )
+    # item.SetBitmap(get_bitmap(wx.ART_REPORT_VIEW))
+    # mnu.Append(item)
+    #
+    # mnu.Append(
+    #     id=wx.ID_PAGE_SETUP,
+    #     item='Seite einrichten',
+    #     helpString='Seite einrichten'
+    # )
 
-    item = wx.MenuItem(
-        id=wx.ID_PRINT,
-        text='&Drucken...\tCtrl-P',
-        helpString='Ereignisliste ausdrucken',
-    )
-    item.SetBitmap(get_bitmap(wx.ART_PRINT))
-    mnu.Append(item)
-
-    item = wx.MenuItem(
-        id=wx.ID_PREVIEW_PRINT,
-        text='Druck&vorschau',
-        helpString='Druckvorschau',
-    )
-    item.SetBitmap(get_bitmap(wx.ART_REPORT_VIEW))
-    mnu.Append(item)
-
-    mnu.Append(
-        id=wx.ID_PAGE_SETUP,
-        item='Seite einrichten',
-        helpString='Seite einrichten'
-    )
     mnu.AppendSeparator()
 
     item = wx.MenuItem(
