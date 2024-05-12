@@ -13,14 +13,27 @@ multiprocessing.freeze_support()
 # import sys
 # sys.frozen = True
 
+from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
+
 # import sentry_sdk
-# sentry_sdk.init("https://4c46c39536a545ddaba68338080f6df5@sentry.io/1545467")
+# sentry_sdk.init(
+#     dsn="https://4c46c39536a545ddaba68338080f6df5@o194806.ingest.sentry.io/1545467",
+#     release=__version__,
+#     send_default_pii=True,
+#     # enable_tracing=True,
+#     # Set traces_sample_rate to 1.0 to capture 100%
+#     # of transactions for performance monitoring.
+#     # We recommend adjusting this value in production.
+#     traces_sample_rate=1.0,
+# )
+# from sentry_sdk import capture_message
+# capture_message('Starting ATLogger')
 
 import wx
 
 from wx.lib.mixins.inspection import InspectableApp
 
-from atl import __app__, __copyright__, __vendor__, __vendor_full__
+
 from atl.gui.mainframe import MainFrame
 
 

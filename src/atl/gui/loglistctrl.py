@@ -4,13 +4,18 @@
 # Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
+import csv
+import datetime
 from typing import Dict
 from typing import List
 
+import odfdo
 import wx
 import wx.lib.agw.ultimatelistctrl as ulc
-from wx.adv import DatePickerCtrl
+from openpyxl import Workbook
 from wx.adv import DP_DROPDOWN
+from wx.adv import DatePickerCtrl
 from wx.adv import EVT_DATE_CHANGED
 from wx.lib.agw import aui
 from wx.lib.agw import persist
@@ -18,15 +23,14 @@ from wx.lib.agw.persist import AbstractHandler
 from wx.lib.masked import EVT_TIMEUPDATE
 from wx.lib.masked import TimeCtrl
 
+from .ObjectListView2 import ObjectListView
 from .dlg_loglist_columns import ColumnsDialog
-from .ObjectListView2 import ObjectListView, FastObjectListView
 from .statusbar import CustomStatusBar
 from .. import ids
 from .. import logger
 from ..atlevents import EVT_NEW_ENTRY
 from ..atlevents import NBPageChanged
 from ..atlevents import NBPageUnchanged
-
 
 # TODO: make MAX_COUNT configurable (respecting os max length)
 MAX_COUNT = 10000  # Maximum number printout_items in list before oldest will be removed
@@ -39,6 +43,13 @@ ID_COPY_ROW = wx.NewIdRef()
 ID_COPY_COL = wx.NewIdRef()
 ID_COPY_MARKED = wx.NewIdRef()
 ID_COPY_CELL = wx.NewIdRef()
+
+WILDCARD_SAVE = (
+    "Komma-getrennte Liste (*.csv)|*.csv;*.CSV"
+    "|Tab-getrennte Liste (*.tsv)|*.tsv;*.TSV"
+    "|Excel 2007-2019 (*.xlsx)|*.xlsx;*.XLSX"
+    "|ODF-Tabellendokument (*.ods)|*.ods;*.ODS"
+)
 
 
 class DropTarget(wx.FileDropTarget):
@@ -378,7 +389,7 @@ class LoglistCtrl(ObjectListView):
         mb: wx.MenuBar = self.GetTopLevelParent().GetMenuBar()
 
         # self.Bind(wx.EVT_IDLE, self.on_idle)
-        # mb.Bind(wx.EVT_MENU, self.save_loglist_as, id=ids.ID_SAVE_LOGLIST_AS)
+        mb.Bind(wx.EVT_MENU, self.on_save_as, id=ids.ID_SAVE_LOGLIST_AS)
         mb.Bind(wx.EVT_MENU, self.on_edit_columns, id=ids.ID_LOGLIST_COLUMNS)
         self.Bind(wx.EVT_MENU, self.on_edit_columns, id=ID_EDIT_COL)
         self.Bind(wx.EVT_MENU, self.on_copy_table, id=ID_COPY_TABLE)
@@ -544,7 +555,7 @@ class LoglistCtrl(ObjectListView):
         self.DeleteAllItems()
         self.dirty = False
         self.update_statusbar()
-        self.QueueEvent(NBPageUnchanged(page=self.parent, id=0))
+        self.mark_page_unchanged()
 
     def on_hide_column(self, column):
         self.HideColumn(column)
@@ -573,11 +584,103 @@ class LoglistCtrl(ObjectListView):
         self.update_statusbar()
         if not self.dirty:
             self.dirty = True
-            self.QueueEvent(NBPageChanged(page=self.parent, id=0))
+            self.mark_page_changed()
         event.Skip()
 
     def update_statusbar(self):
         self.statusbar.SetStatusText(f'{self.GetItemCount()} / {len(self.model_objects)}', 1)
+
+    def on_save_as(self, evt):
+        evt.Skip()
+        wx.CallAfter(self.save_as)
+
+    def save_as(self):
+        config = wx.GetTopLevelParent(self).config
+        dlg = wx.FileDialog(
+            parent=None,
+            message='Ereignisspeicher speichern',
+            defaultDir=config.last_path,
+            wildcard=WILDCARD_SAVE,
+            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
+        )
+        rc = dlg.ShowModal()
+        pth = dlg.GetPath()
+        config.last_path = dlg.GetDirectory()
+        dlg.Destroy()
+        if rc != wx.ID_OK:
+            return
+        wx.CallAfter(self.save, pth)
+
+    def save(self, filename):
+        ext = filename.rsplit('.', 1)[-1].lower()
+        match ext:
+            case 'csv':
+                self.save_csv(filename)
+            case 'tsv':
+                self.save_tsv(filename)
+            case 'xlsx':
+                self.save_xlsx(filename)
+            case 'ods':
+                self.save_ods(filename)
+            case _:
+                self.save_csv(filename)
+        self.mark_page_unchanged()
+
+    def save_csv(self, filename, sep=','):
+        with open(filename, 'w', newline='', encoding='utf-8') as csvfile:
+            csv_writer = csv.writer(
+                csvfile,
+                dialect='unix',
+                delimiter=sep
+            )
+            column_count = len(self.columns)
+            csv_writer.writerow([column.title for column in self.columns])
+            for obj in self.GetObjects():
+                csv_writer.writerow(
+                    [self.GetStringValueAt(obj, idx) for idx in range(column_count)]
+                )
+
+    def save_tsv(self, filename):
+        self.save_csv(filename, sep='\t')
+
+    def save_xlsx(self, filename):
+        wb = Workbook()
+        ws = wb.active
+        column_count = len(self.columns)
+        ws.append([column.title for column in self.columns])
+        for obj in self.GetObjects():
+            ws.append(
+                [self.GetStringValueAt(obj, idx) for idx in range(column_count)]
+            )
+        wb.save(filename)
+
+    def save_ods(self, filename):
+        document = odfdo.Document("spreadsheet")
+        meta = document.get_part('meta.xml')
+        from .. import __app__, __version__, __author__, __vendor_full__
+        meta.set_generator(f'{__app__}_{__version__}')
+        meta.set_creator(f'{__author__} & {__vendor_full__}')
+        meta.set_comments("https://www.ALARM-TEC.de\nhttps://www.atlogger.de\n")
+        meta.set_creation_date(datetime.datetime.now())
+
+        body = document.body
+        body.clear()
+        n_rows = len(self.GetObjects())
+        n_columns = len(self.columns)
+        table = odfdo.Table("Ereignisliste", width=n_columns, height=n_rows + 1)
+        body.append(table)
+        for column, value in enumerate([column.title for column in self.columns]):
+            table.set_value((column, 0), value)
+        for row_n, obj in enumerate(self.GetObjects()):
+            for col_n in range(n_columns):
+                table.set_value((col_n, row_n+1), self.GetStringValueAt(obj, col_n))
+        document.save(filename)
+
+    def mark_page_unchanged(self):
+        self.QueueEvent(NBPageUnchanged(page=self.parent, id=0))
+
+    def mark_page_changed(self):
+        self.QueueEvent(NBPageChanged(page=self.parent, id=0))
 
     # def ensure_visible_last_item(self):
     #     if self.GetItemCount() > 1:

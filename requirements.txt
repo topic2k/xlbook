@@ -10,7 +10,8 @@ lxml>=4.9.2
 # git+https://github.com/dateutil/dateutil.git
 #six>=1.15.0
 #setuptools>=54.2.0
-
+openpyxl>=3.2.0b1
 xlbook>=0.3.5
 pyodbc>=5.0.1
 python-dateutil>=2.8.3.dev40+g0586f4a
+odfdo

@@ -44,11 +44,11 @@ WILDCARD_OPEN = (
     "|Alle Dateien (*.*)|*.*"
 )
 
-WILDCARD_SAVE = dict(
-    xlsx="Excel 2007-2019 (*.xlsx)|*.xlsx;*.XLSX",
-    xls="Excel 97-2003 (*.xls)|*.xls;*.XLS",
-    # "ODF-Tabellendokument (*.ods)|*.ods;*.ODS"
-    # "CSV, TSV, SSV (*.csv, *.tsv, *.ssv)|*.csv;*.tsv;*.ssv;*.CSV;*.TSV;*.SSV"
+WILDCARD_SAVE = (
+    "Excel 2007-2019 (*.xlsx)|*.xlsx;*.XLSX"
+    "|Excel 97-2003 (*.xls)|*.xls;*.XLS"
+    # "|ODF-Tabellendokument (*.ods)|*.ods;*.ODS"
+    # "|CSV, TSV, SSV (*.csv, *.tsv, *.ssv)|*.csv;*.tsv;*.ssv;*.CSV;*.TSV;*.SSV"
 )
 
 DEFAULT_COLOUR_CHOICES = tuple(repr(item) for item in excel_default_palette_b8)
@@ -64,8 +64,8 @@ HEADER_REGEX = dict(
 
 EMPTY_COLUMN_IDX = dict(
     # key: [Spalten-Nr, Spalten-Titel]
-    MG=[-1, -1],
-    EM=[-1, -1],
+    mg=[-1, -1],
+    em=[-1, -1],
     Q1=[-1, -1],
     Q2=[-1, -1],
     Q3=[-1, -1],
@@ -126,8 +126,8 @@ class ServiceFileCtrl(wx.Window):
         aui_mgr.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown, ids.ID_NEW_SHEET)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
-        aui_mgr.Bind(wx.EVT_TOOL, self.on_save_servicefile, id=ids.ID_SAVE_SERVICE)
-        aui_mgr.Bind(wx.EVT_TOOL, self.on_save_servicefile_as, id=ids.ID_SAVE_SERVICE_AS)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_save, id=ids.ID_SAVE_SERVICE)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_save_as, id=ids.ID_SAVE_SERVICE_AS)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_fill_servicefile, id=ids.ID_FILL_SERVICE)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_reviewer_report, id=ids.ID_REVIEW)
@@ -233,19 +233,19 @@ class ServiceFileCtrl(wx.Window):
         row = book.GetGridCursorRow()
         col = book.GetGridCursorCol()
 
-        colour = repr(book.GetCellTextColour(row, col).Get()[:3])
-        choices = self.gui_txt_colour.GetItems()
-        if colour not in choices:
-            choices.append(colour)
-            self.gui_txt_colour.SetItems(choices)
-        self.gui_txt_colour.SetStringSelection(colour)
+        # colour = repr(book.GetCellTextColour(row, col).Get()[:3])
+        # choices = self.gui_txt_colour.GetItems()
+        # if colour not in choices:
+        #     choices.append(colour)
+        #     self.gui_txt_colour.SetItems(choices)
+        # self.gui_txt_colour.SetStringSelection(colour)
 
-        colour = repr(book.GetCellBackgroundColour(row, col).Get()[:3])
-        choices = self.gui_bg_colour.GetItems()
-        if colour not in choices:
-            choices.append(colour)
-            self.gui_bg_colour.SetItems(choices)
-        self.gui_bg_colour.SetStringSelection(colour)
+        # colour = repr(book.GetCellBackgroundColour(row, col).Get()[:3])
+        # choices = self.gui_bg_colour.GetItems()
+        # if colour not in choices:
+        #     choices.append(colour)
+        #     self.gui_bg_colour.SetItems(choices)
+        # self.gui_bg_colour.SetStringSelection(colour)
 
     def load_servicefile(self, filename: str) -> None:
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
@@ -305,18 +305,18 @@ class ServiceFileCtrl(wx.Window):
         self.QueueEvent(NBPageChanged(page=self, id=0))
         # self.set_default_service_page(0)
 
-    def on_save_servicefile(self, event):
+    def on_save(self, event):
         event.Skip()
-        wx.CallAfter(self.save_servicefile)
+        wx.CallAfter(self.save)
 
-    def save_servicefile(self):
+    def save(self):
         if self._book.is_loaded() and self._book.is_changed():
             if not self.config.last_servicefile:
-                self.save_servicefile_as()
+                self.save_as()
             else:
-                self.do_save_servicefile()
+                self.do_save()
 
-    def do_save_servicefile(self):
+    def do_save(self):
         try:
             self._book.save(self.config.last_servicefile)
             self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, True)
@@ -334,30 +334,27 @@ class ServiceFileCtrl(wx.Window):
         else:
             self.QueueEvent(NBPageUnchanged(page=self, id=0))
 
-    def on_save_servicefile_as(self, event):
+    def on_save_as(self, event):
         event.Skip()
-        wx.CallAfter(self.save_servicefile_as)
+        wx.CallAfter(self.save_as)
 
-    def save_servicefile_as(self):
+    def save_as(self):
         if not self._book.is_loaded():
             return
         dlg = wx.FileDialog(
             parent=self,
             message="Wartungstabelle speichern",
             defaultDir=self.config.last_path,
-            wildcard="|".join(WILDCARD_SAVE.values()),
+            wildcard=WILDCARD_SAVE,
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
         )
         rc = dlg.ShowModal()
         self.config.last_path = dlg.GetDirectory()
         self.config.last_servicefile = dlg.GetPath()
-        ext = '.' + list(WILDCARD_SAVE.keys())[dlg.GetFilterIndex()]
-        if not self.config.last_servicefile.endswith(ext):
-            self.config.last_servicefile += ext
         dlg.Destroy()
         if rc != wx.ID_OK:
             return
-        self.do_save_servicefile()
+        self.do_save()
 
     def if_unsaved_on_close(self):
         if self._book.is_loaded() and self._book.is_changed():
@@ -371,7 +368,7 @@ class ServiceFileCtrl(wx.Window):
             rc = dlg.ShowModal()
             dlg.Destroy()
             if rc == wx.ID_YES:
-                self.save_servicefile()
+                self.save()
             if rc in [wx.ID_NO, wx.ID_YES]:
                 self.close_servicefile()
             return rc
@@ -438,15 +435,16 @@ class ServiceFileCtrl(wx.Window):
         if old_val in colours:
             self.gui_mg_colour.SetStringSelection(old_val)
 
-        old_val = self.gui_txt_colour.GetStringSelection()
-        self.gui_txt_colour.SetItems(colours)
-        if old_val in colours:
-            self.gui_txt_colour.SetStringSelection(old_val)
+        # old_val = self.gui_txt_colour.GetStringSelection()
+        # self.gui_txt_colour.SetItems(colours)
+        # if old_val in colours:
+        #     self.gui_txt_colour.SetStringSelection(old_val)
 
-        old_val = self.gui_bg_colour.GetStringSelection()
-        self.gui_bg_colour.SetItems(colours)
-        if old_val in colours:
-            self.gui_bg_colour.SetStringSelection(old_val)
+        # old_val = self.gui_bg_colour.GetStringSelection()
+        # self.gui_bg_colour.SetItems(colours)
+        # if old_val in colours:
+        #     self.gui_bg_colour.SetStringSelection(old_val)
+
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, True)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
@@ -467,7 +465,7 @@ class ServiceFileCtrl(wx.Window):
         art_provider = tb_service.GetArtProvider()
 
         tb_popup = aui.AuiToolBar(self, wx.ID_ANY, agwStyle=aui.AUI_TB_OVERFLOW)
-        tb_popup.SetName('Popup')
+        tb_popup.SetName('Service_NewSheet_Popup')
         tb_popup.Hide()
 
         bmp = get_bitmap('empty.png')
@@ -676,15 +674,15 @@ class ServiceFileCtrl(wx.Window):
         rows = sheet.GetNumberRows()
         colorize = False
         try:
-            prev_row_mg = sheet.GetCellValue(1, colidx['event'][0])
-            prev_row_em = sheet.GetCellValue(1, colidx['event'][0])
+            prev_row_mg = sheet.GetCellValue(1, colidx['mg'][0])
+            prev_row_em = sheet.GetCellValue(1, colidx['em'][0])
         except (ValueError, IndexError):
             return
         sheet.Freeze()
         for row in range(2, rows):
             try:
-                this_row_mg = sheet.GetCellValue(row, colidx['event'][0])
-                this_row_em = sheet.GetCellValue(row, colidx['event'][0])
+                this_row_mg = sheet.GetCellValue(row, colidx['mg'][0])
+                this_row_em = sheet.GetCellValue(row, colidx['em'][0])
             except ValueError:
                 continue
             if not device.is_same_group(prev_row_mg, prev_row_em, this_row_mg, this_row_em, ):
@@ -703,8 +701,8 @@ class ServiceFileCtrl(wx.Window):
 
     def column_mapping_dialog(self, sheet_idx: int) -> None:
         labels = dict()
-        labels.update({'MG': "Meldergruppe (MG)"})
-        labels.update({'EM': "Melder (EM)"})
+        labels.update({'mg': "Meldergruppe (MG)"})
+        labels.update({'em': "Melder (EM)"})
         labels.update({'Q1': "1. Quartal"})
         labels.update({'Q2': "2. Quartal"})
         labels.update({'Q3': "3. Quartal"})
