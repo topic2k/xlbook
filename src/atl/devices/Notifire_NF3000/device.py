@@ -255,18 +255,18 @@ class Device(BaseDevice):
             gui_xlbook.add_sheet(label, len(sheet[0]) + 1, 15)
             row = 1
             year = wx.DateTime().GetCurrentYear()
-            gui_xlbook.SetCellValueAs(0, 0, 'event')
-            gui_xlbook.SetCellValueAs(0, 1, 'event')
-            gui_xlbook.SetCellValueAs(0, 2, 'Untergruppe')
-            gui_xlbook.SetCellValueAs(0, 3, 'Typ')
-            gui_xlbook.SetCellValueAs(0, 4, 'Ring')
-            gui_xlbook.SetCellValueAs(0, 5, 'Adresse')
-            gui_xlbook.SetCellValueAs(0, 6, 'Gruppentext')
-            gui_xlbook.SetCellValueAs(0, 7, 'Meldertext')
-            gui_xlbook.SetCellValueAs(0, 8, '1.Q %d' % year)
-            gui_xlbook.SetCellValueAs(0, 9, '2.Q %d' % year)
-            gui_xlbook.SetCellValueAs(0, 10, '3.Q %d' % year)
-            gui_xlbook.SetCellValueAs(0, 11, '4.Q %d' % year)
+            gui_xlbook.SetValueAutoType(0, 0, 'event')
+            gui_xlbook.SetValueAutoType(0, 1, 'event')
+            gui_xlbook.SetValueAutoType(0, 2, 'Untergruppe')
+            gui_xlbook.SetValueAutoType(0, 3, 'Typ')
+            gui_xlbook.SetValueAutoType(0, 4, 'Ring')
+            gui_xlbook.SetValueAutoType(0, 5, 'Adresse')
+            gui_xlbook.SetValueAutoType(0, 6, 'Gruppentext')
+            gui_xlbook.SetValueAutoType(0, 7, 'Meldertext')
+            gui_xlbook.SetValueAutoType(0, 8, '1.Q %d' % year)
+            gui_xlbook.SetValueAutoType(0, 9, '2.Q %d' % year)
+            gui_xlbook.SetValueAutoType(0, 10, '3.Q %d' % year)
+            gui_xlbook.SetValueAutoType(0, 11, '4.Q %d' % year)
             gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
@@ -278,19 +278,19 @@ class Device(BaseDevice):
             gui_xlbook.SetColAlignment(10, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(11, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             for item in sheet[0]:
-                gui_xlbook.SetCellValueAs(row, 0, item[MG])  # MG
-                gui_xlbook.SetCellValueAs(row, 1, item[EM])  # EM
-                gui_xlbook.SetCellValueAs(row, 2, item[UGRP])  # Untergruppe
-                gui_xlbook.SetCellValueAs(row, 3, item[TYP])  # Typ
-                gui_xlbook.SetCellValueAs(row, 4, item[LOOP])  # Ring
-                gui_xlbook.SetCellValueAs(row, 5, item[ADR])  # Adresse
+                gui_xlbook.SetValueAutoType(row, 0, item[MG])  # MG
+                gui_xlbook.SetValueAutoType(row, 1, item[EM])  # EM
+                gui_xlbook.SetValueAutoType(row, 2, item[UGRP])  # Untergruppe
+                gui_xlbook.SetValueAutoType(row, 3, item[TYP])  # Typ
+                gui_xlbook.SetValueAutoType(row, 4, item[LOOP])  # Ring
+                gui_xlbook.SetValueAutoType(row, 5, item[ADR])  # Adresse
                 try:
-                    gui_xlbook.SetCellValueAs(row, 6, sheet[1][item[MG]])  # Gruppentext
+                    gui_xlbook.SetValueAutoType(row, 6, sheet[1][item[MG]])  # Gruppentext
                 except KeyError:
                     # kein Gruppentext
                     pass
                 try:
-                    gui_xlbook.SetCellValueAs(row, 7, item[EM_TEXT])  # Meldertext
+                    gui_xlbook.SetValueAutoType(row, 7, item[EM_TEXT])  # Meldertext
                 except KeyError:
                     # kein Meldertext
                     pass
@@ -322,15 +322,15 @@ class Device(BaseDevice):
                 ncols=9
             )
 
-            gui_xlbook.SetCellValueAs(0, 0, 'event')
-            gui_xlbook.SetCellValueAs(0, 1, 'Anzahl Gesamt')
-            gui_xlbook.SetCellValueAs(0, 2, 'DKM')
-            gui_xlbook.SetCellValueAs(0, 3, 'ORM')
-            gui_xlbook.SetCellValueAs(0, 4, 'Thermo')
-            gui_xlbook.SetCellValueAs(0, 5, 'Multi')
-            gui_xlbook.SetCellValueAs(0, 6, 'Akustik')
-            gui_xlbook.SetCellValueAs(0, 7, 'Andere')
-            gui_xlbook.SetCellValueAs(0, 8, 'Gruppentext')
+            gui_xlbook.SetValueAutoType(0, 0, 'event')
+            gui_xlbook.SetValueAutoType(0, 1, 'Anzahl Gesamt')
+            gui_xlbook.SetValueAutoType(0, 2, 'DKM')
+            gui_xlbook.SetValueAutoType(0, 3, 'ORM')
+            gui_xlbook.SetValueAutoType(0, 4, 'Thermo')
+            gui_xlbook.SetValueAutoType(0, 5, 'Multi')
+            gui_xlbook.SetValueAutoType(0, 6, 'Akustik')
+            gui_xlbook.SetValueAutoType(0, 7, 'Andere')
+            gui_xlbook.SetValueAutoType(0, 8, 'Gruppentext')
             gui_xlbook.SetColAlignment(0, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(1, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
             gui_xlbook.SetColAlignment(2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
@@ -352,7 +352,7 @@ class Device(BaseDevice):
             dc = wx.MemoryDC()
 
             for grp, item in groups.items():
-                gui_xlbook.SetCellValueAs(row, 0, grp)
+                gui_xlbook.SetValueAutoType(row, 0, grp)
 
                 cnt_set = dkm.intersection(item)
                 cnt_dkm = count(cnt_set, item)
@@ -376,29 +376,29 @@ class Device(BaseDevice):
                 )
 
                 if cnt_all:
-                    gui_xlbook.SetCellValueAs(row, 1, cnt_all)
+                    gui_xlbook.SetValueAutoType(row, 1, cnt_all)
                 if cnt_dkm:
-                    gui_xlbook.SetCellValueAs(row, 2, cnt_dkm)
+                    gui_xlbook.SetValueAutoType(row, 2, cnt_dkm)
                 if cnt_opt:
-                    gui_xlbook.SetCellValueAs(row, 3, cnt_opt)
+                    gui_xlbook.SetValueAutoType(row, 3, cnt_opt)
                 if cnt_thermo:
-                    gui_xlbook.SetCellValueAs(row, 4, cnt_thermo)
+                    gui_xlbook.SetValueAutoType(row, 4, cnt_thermo)
                 if cnt_multi:
-                    gui_xlbook.SetCellValueAs(row, 5, cnt_multi)
+                    gui_xlbook.SetValueAutoType(row, 5, cnt_multi)
                 if cnt_ak:
-                    gui_xlbook.SetCellValueAs(row, 6, cnt_ak)
+                    gui_xlbook.SetValueAutoType(row, 6, cnt_ak)
                 if cnt_set:
                     txt = ''
                     for i in cnt_set:
                         txt += f'{item.count(i)} {i}\n'
-                    gui_xlbook.SetCellValueAs(row, 7, txt.strip())
+                    gui_xlbook.SetValueAutoType(row, 7, txt.strip())
                     gui_xlbook.SetRowSize(
                         row=row,
                         height=dc.GetMultiLineTextExtent(txt.strip()).GetHeight() + 2
                     )
                 try:
                     # Gruppentext
-                    gui_xlbook.SetCellValueAs(row, 8, sheet[1][grp])
+                    gui_xlbook.SetValueAutoType(row, 8, sheet[1][grp])
                 except KeyError:
                     # kein Gruppentext
                     pass
@@ -455,29 +455,29 @@ class Device(BaseDevice):
 
         row = 0
         gui_xlbook.SetColAlignment(3, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
-        gui_xlbook.SetCellValueAs(row, 0, 'Gesamt Anlage')
+        gui_xlbook.SetValueAutoType(row, 0, 'Gesamt Anlage')
         make_bold(row, 0)
         elements = sorted(statistic['Gesamt'], key=locale.strxfrm)
         for item in elements:
             row += 1
-            gui_xlbook.SetCellValueAs(row, 1, item)
-            gui_xlbook.SetCellValueAs(row, 2, statistic["Gesamt"][item])
+            gui_xlbook.SetValueAutoType(row, 1, item)
+            gui_xlbook.SetValueAutoType(row, 2, statistic["Gesamt"][item])
             gui_xlbook.SetCellAlignment(row, 2, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
         statistic.pop('Gesamt')
         nodes = sorted(statistic, key=locale.strxfrm)
 
         for node in nodes:
             row += 2
-            gui_xlbook.SetCellValueAs(row, 0, node)
+            gui_xlbook.SetValueAutoType(row, 0, node)
             make_bold(row, 0)
             for loop in range(len(statistic[node])):
                 row += 1
-                gui_xlbook.SetCellValueAs(row, 1, 'Gesamt Zentrale' if loop == 0 else f'\tRing {loop}')
+                gui_xlbook.SetValueAutoType(row, 1, 'Gesamt Zentrale' if loop == 0 else f'\tRing {loop}')
                 elements = sorted(statistic[node][loop], key=locale.strxfrm)
                 for item in elements:
                     row += 1
-                    gui_xlbook.SetCellValueAs(row, 2, item)
-                    gui_xlbook.SetCellValueAs(row, 3, statistic[node][loop][item])
+                    gui_xlbook.SetValueAutoType(row, 2, item)
+                    gui_xlbook.SetValueAutoType(row, 3, statistic[node][loop][item])
         wx.CallAfter(gui_xlbook.AutoSizeColumns)
 
 
