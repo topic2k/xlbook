@@ -19,8 +19,11 @@ from ...gui.ObjectListView2 import ColumnDefn
 # "*Alle Elemente in den Spezifiationen*  "
 # noinspection RegExpRedundantEscape
 pat_variante_1_zeile_1 = re.compile(
-    r"^(\s*?(?P<weekday>[A-Z]{3})?\s(?P<day>\d+)\/"
-    r"(?P<month>\d+)(.*)(?P<year>\d{4})\s*?(?P<system_time>\d{2}:\d{2}:\d{2}))$"
+r"""
+^(\s*?(?P<weekday>[A-Z]{3})?\s(?P<day>\d+)\/
+(?P<month>\d+)(.*)(?P<year>\d{4})\s*?(?P<system_time>\d{2}:\d{2}:\d{2}))$
+""",
+    flags=re.MULTILINE | re.IGNORECASE | re.VERBOSE | re.UNICODE
 )
 
 # Variante 2
@@ -40,8 +43,21 @@ pat_variante_2_zeile_1 = re.compile(
 # "EG Eingang                   R1 A168    "
 # noinspection RegExpRedundantEscape
 pat_variante_3_zeile_1 = re.compile(
-    r"^(?P<event>.*?)\s*?(?P<entry_no>\d+)\/"
-    r"(?P<entries_count>\d+)\s*?G(?P<mg>\d+)\s*?-\s*?(?P<evt_time>\d{2}:\d{2})$"
+r"""
+^
+(?P<event>.*?)
+\s*?
+(?P<entry_no>\d+)
+\/
+(?P<entries_count>\d+)
+\s*?
+G(?P<mg>\d+)
+\s*?
+(-|(?P<element_type>\w.?))
+\s*?
+(?P<evt_time>\d{2}:\d{2})
+$""",
+    flags=re.MULTILINE | re.IGNORECASE | re.VERBOSE | re.UNICODE
 )
 # noinspection RegExpRedundantEscape
 pat_variante_3_zeile_2 = re.compile(

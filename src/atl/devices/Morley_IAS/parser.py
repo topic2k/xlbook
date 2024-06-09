@@ -80,7 +80,12 @@ class Parser(ParserBase):
         try:
             evt_time = dt_time.fromisoformat(self.event_dict['evt_time'])
         except TypeError:
-            evt_time = "23:59:59"
+            logger.warning(f"TypeError Morley parse_line2 evt_time: {type(self.event_dict['evt_time'])}")
+            evt_time = dt_time(23, 59, 59)
+        except ValueError:
+            logger.warning(f"ValueError Morley parse_line2 evt_time: {self.event_dict['evt_time']}")
+            evt_time = dt_time(23, 59, 59)
+
         self.evententry.update({
             'evt_time': datetime.combine(date.today(), evt_time),
             'datum': date.today()
