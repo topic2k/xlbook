@@ -215,16 +215,16 @@ class Device(BaseDevice):
         item['event'] = item['Ereignis']
 
         try:
-            d, m, _ = item['datum'].split('.')
+            d, m, _ = item['Datum'].split('.')
             d = int(d)
             m = int(m)  # - 1
             y = self.relativ_to_date.GetYear()
             if m > self.relativ_to_date.GetMonth():
                 y -= 1
-            item['datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
+            item['Datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
         except ValueError:
             print("Datumsfehler:", repr(item))
-        item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
+        item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
         return item
 
     def create_servicefile(self, gui_xlbook: Book):

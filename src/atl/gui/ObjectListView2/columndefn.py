@@ -389,7 +389,14 @@ class ColumnDefn(object):
             return ""
 
         fmt = converter or "%s"
-        return fmt % value
+        try:
+            return fmt % value
+        except TypeError:
+            print(self.title)
+            print(self.value_getter),
+            print(value)
+            print(fmt)
+            raise
 
     def GetGroupKey(self, model_object):
         """
