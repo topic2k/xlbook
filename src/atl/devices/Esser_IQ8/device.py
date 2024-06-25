@@ -313,7 +313,7 @@ class Device(BaseDevice):
                     ncols=9
                 )
 
-            gui_xlbook.SetValueAutoType(0, 0, 'event')
+            gui_xlbook.SetValueAutoType(0, 0, 'MG')
             gui_xlbook.SetValueAutoType(0, 1, 'Anzahl Gesamt')
             gui_xlbook.SetValueAutoType(0, 2, 'DKM')
             gui_xlbook.SetValueAutoType(0, 3, 'Optisch')
@@ -402,8 +402,8 @@ class Device(BaseDevice):
                 cnt += len(groups[grp])
             gui_xlbook.add_sheet(label, cnt + 1, 12)
 
-            gui_xlbook.SetValueAutoType(0, 0, 'event')
-            gui_xlbook.SetValueAutoType(0, 1, 'event')
+            gui_xlbook.SetValueAutoType(0, 0, 'MG')
+            gui_xlbook.SetValueAutoType(0, 1, 'EM')
             gui_xlbook.SetValueAutoType(0, 2, 'Typ')
             gui_xlbook.SetValueAutoType(0, 3, 'Ein-/Ausgang von Element')
             gui_xlbook.SetValueAutoType(0, 4, 'Ring')
