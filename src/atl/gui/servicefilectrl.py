@@ -529,6 +529,9 @@ class ServiceFileCtrl(wx.Window):
                 self.sheet_from_device(self.devices.create_statistic)
 
     def sheet_from_device(self, func):
+        ok = func(self._book)
+        if not ok:
+            return
         new = not self._book.is_loaded()
         if new:
             if self.if_unsaved_on_close() == wx.ID_CANCEL:
@@ -536,11 +539,8 @@ class ServiceFileCtrl(wx.Window):
             self.config.last_servicefile = ''
             self._book.create()
         self._book.Freeze()
-        done = func(self._book)
         self.find_and_set_default_sheet()
         self._book.Thaw()
-        if new and not done:
-            self.close_servicefile()
         # self._book.Refresh()
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)

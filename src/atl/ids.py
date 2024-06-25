@@ -61,9 +61,9 @@ _all_ = [
     'ID_LOGLIST_COLUMNS',
     'ID_LOGLIST_PANEL',
     'ID_MG_COLOUR',
-    'ID_NEW_SHEET_DEVICE',     # -+
-    'ID_MG_LIST_FROM_CONFIG',  #  }- In Reihenfolge belassen für EVT_MENU
-    'ID_STATISTIC',            # -+
+    'ID_NEW_SHEET_DEVICE',     # +
+    'ID_MG_LIST_FROM_CONFIG',  # }- In Reihenfolge belassen für EVT_MENU
+    'ID_STATISTIC',            # +
     'ID_MN_CONFIG',
     'ID_MN_PDF',
     'ID_NEW_BOOK_DEVICE',

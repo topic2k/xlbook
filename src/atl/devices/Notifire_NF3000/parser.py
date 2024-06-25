@@ -105,11 +105,11 @@ class Parser(ParserBase):
                             f'Ausdruck: Meßwerte über ' \
                             f'{self.evententry["Value"]}%%'
                     elif event.startswith('TEST aktiviert: AE-Akustik'):
-                        self.evententry['mg'] = 'intern'
-                        self.evententry['em'] = f'AE {self.evententry.pop("Value")}'
+                        self.evententry['MG'] = 'intern'
+                        self.evententry['EM'] = f'AE {self.evententry.pop("Value")}'
                         self.evententry['Typ'] = 'Akustik'
                     else:
-                        self.evententry['mg'] = self.evententry.pop('Value')
+                        self.evententry['MG'] = self.evententry.pop('Value')
                 else:
                     self.evententry.pop('ValueEvent')
 
@@ -152,18 +152,18 @@ class Parser(ParserBase):
                         self.parsing_stage1(inputstr)
                 else:
                     if self.evententry['MeG']:
-                        self.evententry['mg'] = self.evententry['MeG']
+                        self.evententry['MG'] = self.evententry['MeG']
 
                     if self.evententry['Object']:
                         if 'Akustik' in event:
-                            self.evententry['mg'] = 'intern'
-                            self.evententry['em'] = f'AE {self.evententry.pop("Object")}'
+                            self.evententry['MG'] = 'intern'
+                            self.evententry['EM'] = f'AE {self.evententry.pop("Object")}'
                             self.evententry['Typ'] = 'Akustik'
                         elif 'Kanal' in event:
-                            self.evententry['mg'] = f'Kanal {self.evententry.pop("Object")}'
+                            self.evententry['MG'] = f'Kanal {self.evententry.pop("Object")}'
                             self.evententry['Typ'] = 'ID²net'
                             if self.evententry['NodeNr']:
-                                self.evententry['em'] = f'Node {self.evententry["NodeNr"]}'
+                                self.evententry['EM'] = f'Node {self.evententry["NodeNr"]}'
 
                     if DEVICE_EVENTS[event][1]:
                         self.parse = self.next_stage(event)
@@ -172,7 +172,7 @@ class Parser(ParserBase):
             elif not event and not self.evententry.get('event'):
                 # print("A:", self.evententry)
                 self.post_event()
-            elif not event and self.evententry['event'] and not self.evententry['mg']:
+            elif not event and self.evententry['event'] and not self.evententry['MG']:
                 self.post_event()
             else:
                 # print('B:', self.evententry)
@@ -255,8 +255,8 @@ class Parser(ParserBase):
         self.post_printout_event('** Ausdruck begonnen **')
 
     def clear_printout_entry(self):
-        self.evententry['mg'] = ''
-        self.evententry['em'] = ''
+        self.evententry['MG'] = ''
+        self.evententry['EM'] = ''
         self.evententry['Typ'] = ''
         self.evententry['Loop'] = ''
         self.evententry['Adr'] = ''

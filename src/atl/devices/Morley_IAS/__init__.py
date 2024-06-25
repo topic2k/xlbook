@@ -41,24 +41,22 @@ pat_variante_2_zeile_1 = re.compile(
 #
 # "STÖRUNG        09/78   G001   -    11:56"
 # "EG Eingang                   R1 A168    "
-# noinspection RegExpRedundantEscape
-pat_variante_3_zeile_1 = re.compile(
-r"""
-^
-(?P<event>.*?)
-\s*?
-(?P<entry_no>\d+)
-\/
-(?P<entries_count>\d+)
-\s*?
-G(?P<mg>\d+)
-\s*?
-(-|(?P<element_type>\w.?))
-\s*?
-(?P<evt_time>\d{2}:\d{2})
-$""",
-    flags=re.MULTILINE | re.IGNORECASE | re.VERBOSE | re.UNICODE
-)
+regex_str = r"""
+    ^
+    (?P<event>.*?)
+    \s*?
+    (?P<entry_no>\d+)
+    \/
+    (?P<entries_count>\d+)
+    \s*?
+    G(?P<mg>\d+)
+    \s*?
+    (-|(?P<element_type>\w*?))
+    \s*?
+    (?P<evt_time>\d{2}:\d{2})
+    $
+    """
+pat_variante_3_zeile_1 = re.compile(regex_str, re.MULTILINE | re.IGNORECASE | re.VERBOSE | re.UNICODE)
 # noinspection RegExpRedundantEscape
 pat_variante_3_zeile_2 = re.compile(
     r"^(?P<mg_text>.*?)\s*?R(?P<loop>\d+)\s*?A(?P<adr>\d+)\s*?$"
@@ -91,11 +89,15 @@ DEVICE_EVENTS = {
     'ABSCH. STÖR RELAIS': ("Störungsrelais abgeschaltet",),
     'AKUSTIK ABSCHALTEN': ("Akustik abgeschaltet",),
     'ALARM': ('ALARM',),
+    'BEDIENUNG': ('BEDIENUNG',),
     'Element abgeschaltet': ('Element abgeschaltet',),
     'ELEMENT K. ANTWORT': ('ELEMENT K. ANTWORT',),
+    'EVAKUIERUNG': ('EVAKUIERUNG',),
+    'FAULT': ('FAULT',),
     'GRUPPE ABSCHALTEN': ("Gruppe abgeschaltet",),
     'GRUPPENTEST': ('GRUPPENTEST',),
     'KURZSCHLUSS RING': ('KURZSCHLUSS RING',),
+    'L3 Change Passcode': ('L3 Change Passcode',),
     'START GRUPPENTEST': ('START GRUPPENTEST',),
     'STRG. ABSCHALTEN': ("Steuerungen abgeschaltet",),
     'STÖRUNG': ("STÖRUNG",),

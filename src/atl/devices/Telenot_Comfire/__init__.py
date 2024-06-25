@@ -59,8 +59,8 @@ PATTERN = (
         r'(?P<Loop>\d+)\s'
         r'(?P<Fault>..).*$|\s*?'
         r'(?P<event>.*?)\s*?G'
-        r'(?P<mg>\d+)(\s*M'
-        r'(?P<em>\d+)\s.'
+        r'(?P<MG>\d+)(\s*M'
+        r'(?P<EM>\d+)\s.'
         r'S(?P<S>\d+)\sA'
         r'(?P<A>\d+).)?)'
     ),
@@ -76,8 +76,8 @@ PATTERN = (
     re.compile(
         r'\s*'
         r'(?P<event>.*?)\s*: G0*'
-        r'(?P<mg>\d*)\s*M0*'
-        r'(?P<em>\d*)'
+        r'(?P<MG>\d*)\s*M0*'
+        r'(?P<EM>\d*)'
     ),
 )
 

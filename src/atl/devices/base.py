@@ -166,12 +166,12 @@ class BaseDevice:
     @staticmethod
     def get_mg_em_from_entry(entry):
         if 'event' in entry:
-            mg = entry.get('mg', None)
+            mg = entry.get('MG', None)
             if mg and isinstance(mg, str):
                 if isnumeric(mg):
                     mg = int(float(mg))
             if 'event' in entry:
-                em = entry['em']
+                em = entry['EM']
                 if em and isinstance(em, str):
                     if isnumeric(em):
                         em = int(float(em))
@@ -257,9 +257,10 @@ class CommonBase:
             return text
 
     @logger.log_it
-    def post_app_msg(self, app_msg):
+    def post_app_msg(self, app_msg, reset_parser=True):
         self.cmd_pipe.send(('on_app_message', app_msg))
-        self.reset_parser()
+        if reset_parser:
+            self.reset_parser()
 
     @logger.log_it
     def reset_parser(self):

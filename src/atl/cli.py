@@ -27,5 +27,5 @@ argparser.add_argument(
     action='store_true',
 )
 
-cli_args = argparser.parse_args(dict())
-# cli_args = argparser.parse_args(sys.argv[1:])
+# cli_args = argparser.parse_args(dict())
+cli_args = argparser.parse_args(sys.argv[1:])

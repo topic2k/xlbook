@@ -22,7 +22,7 @@ class Device(BaseDevice):
     columns = COLUMNS
     events = DEVICE_EVENTS
     column_for_event_filter = 2
-    codepage = "iso-8859-1"
+    codepage = "utf-8"  # "iso-8859-1"
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True
     _can_create_reviewer_report: bool = False
@@ -146,8 +146,8 @@ class Device(BaseDevice):
             ncols=11
         )
         year = wx.DateTime().GetCurrentYear()
-        gui_xlbook.SetValueAutoType(0, 0, 'event')
-        gui_xlbook.SetValueAutoType(0, 1, 'event')
+        gui_xlbook.SetValueAutoType(0, 0, 'MG')
+        gui_xlbook.SetValueAutoType(0, 1, 'EM')
         gui_xlbook.SetValueAutoType(0, 2, 'Typ')
         gui_xlbook.SetValueAutoType(0, 3, 'Meldertext')
         gui_xlbook.SetValueAutoType(0, 4, 'Gruppentext')

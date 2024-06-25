@@ -480,8 +480,8 @@ PATTERN = (
         (?P<HWTyp>(Meld\.)|(Mod\.))\s*
         (?P<Adr>\d*)(
         (?P<sep>\s-\sGruppe)\s*
-        (?P<mg>\d*).
-        (?P<em>\d*)?(\s*-\s)?)?\s*
+        (?P<MG>\d*).
+        (?P<EM>\d*)?(\s*-\s)?)?\s*
         (?P<Typ>.*))|(
         (?P<Grp>Gruppe\s)?(?(Grp)
         (?P<MeG>\d*)|)\s*
@@ -499,14 +499,14 @@ PATTERN = (
     ),
     # pattern 4: MG, EM etc aus Ausdruck extrahieren
     re.compile(
-        r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe (?P<mg>\d*)/(?P<em>\d*)'
+        r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe (?P<MG>\d*)/(?P<EM>\d*)'
         r' - (?P<Typ>\S*)\s*(Ort:\s*(?P<EMText>.*?)\s*)?'
         r'MW.:\s*(?P<MW>[0-9]*)%.*$'
     ),
     # pattern 5: MG, EM etc aus Ausdruck extrahieren
     re.compile(
         r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe '
-        r'(?P<mg>\d*)/(?P<em>\d*) - (?P<Typ>\S*)\s*'
+        r'(?P<MG>\d*)/(?P<EM>\d*) - (?P<Typ>\S*)\s*'
     ),
     # pattern 6: MW bei Ausdruck in zweiter Kopfzeile
     re.compile(r'Messwert.*?\s*(?P<MW>\d*)%'),
@@ -549,14 +549,14 @@ COLUMNS = (
     ),
     ColumnDefn(
         title='MG',
-        value_getter='mg',
+        value_getter='MG',
         width=40,
         minimum_width=40,
         align='center'
     ),
     ColumnDefn(
         title='EM',
-        value_getter='em',
+        value_getter='EM',
         width=40,
         minimum_width=40,
         align='center'
