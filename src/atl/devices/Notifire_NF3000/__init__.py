@@ -339,6 +339,7 @@ DEVICE_EVENTS = {
     'NEUSTART-AKUSTIK': ('Neustart Akustik', False),
     'Niedrige Spannung Akku': ('niedrige Akkuspannung', False),
     'Niedrige Spannung externes Netzteil': ('Niedrige Spannung externes Netzteil', False),
+    'OPAL: Fehler Konfiguration Element': ('OPAL: Fehler Konfiguration Element', True, 'parsing_stage4'),
     'PASSWORT-MISSBRAUCH': ('Passwort-Missbrauch', False),
     'PROZESSOR-NEUSTART': ('Prozessor-Neustart', False),
     'QUITTUNG/SUMMER AUS': ('Summer aus', False),

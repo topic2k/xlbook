@@ -585,7 +585,12 @@ class LoglistCtrl(ObjectListView):
         if not self.dirty:
             self.dirty = True
             self.mark_page_changed()
+        wx.CallAfter(self.scroll_to_end)
         event.Skip()
+
+    def scroll_to_end(self):
+        self.EnsureVisible(self.GetItemCount() - 1)
+        self.Update()
 
     def update_statusbar(self):
         self.statusbar.SetStatusText(f'{self.GetItemCount()} / {len(self.model_objects)}', 1)

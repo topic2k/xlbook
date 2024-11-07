@@ -255,8 +255,8 @@ class Device(BaseDevice):
             gui_xlbook.add_sheet(label, len(sheet[0]) + 1, 15)
             row = 1
             year = wx.DateTime().GetCurrentYear()
-            gui_xlbook.SetValueAutoType(0, 0, 'event')
-            gui_xlbook.SetValueAutoType(0, 1, 'event')
+            gui_xlbook.SetValueAutoType(0, 0, 'MG')
+            gui_xlbook.SetValueAutoType(0, 1, 'EM')
             gui_xlbook.SetValueAutoType(0, 2, 'Untergruppe')
             gui_xlbook.SetValueAutoType(0, 3, 'Typ')
             gui_xlbook.SetValueAutoType(0, 4, 'Ring')
@@ -322,7 +322,7 @@ class Device(BaseDevice):
                 ncols=9
             )
 
-            gui_xlbook.SetValueAutoType(0, 0, 'event')
+            gui_xlbook.SetValueAutoType(0, 0, 'MG')
             gui_xlbook.SetValueAutoType(0, 1, 'Anzahl Gesamt')
             gui_xlbook.SetValueAutoType(0, 2, 'DKM')
             gui_xlbook.SetValueAutoType(0, 3, 'ORM')

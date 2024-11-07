@@ -46,7 +46,7 @@ class Parser(ParserBase):
     @logger.log_it
     def parse_line(self, eventstring):
         """
-        Parse a received line. Depending of the stage of parsing,
+        Parse a received line. Depending on the stage of parsing,
         the corresponding method will be called (stored in self.parse)
         """
         eventstring = self.remove_control_chars(eventstring).strip()
