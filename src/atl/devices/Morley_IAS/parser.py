@@ -29,7 +29,7 @@ class Parser(ParserBase):
         self.parse = self.parse_line1
 
     @logger.log_it
-    def reset_parser(self, dummy=None):
+    def reset_parser(self, _=None):
         """
         Set some defaults for parsing.
         Needs to be called on start and when a new event begins
@@ -45,35 +45,56 @@ class Parser(ParserBase):
         eventstring = self.remove_control_chars(eventstring).strip()
         if not eventstring:
             return
+        # if self.parse == self.parse_line1:
+        #     self.parse_line1(eventstring)
+        # else:
+        #     self.parse_line2(eventstring)
         self.parse(eventstring)
 
     @logger.log_it
     def parse_line1(self, inputstr):
         self.zeile1 = inputstr
         matcher = re.match(pat_variante_1_zeile_1, inputstr)
+        if matcher:
+            self.parse = self.reset_parser
+            return
+
+        matcher = re.match(pat_variante_2_zeile_1, inputstr)
         if not matcher:
-            matcher = re.match(pat_variante_2_zeile_1, inputstr)
+            matcher = re.match(pat_variante_3_zeile_1, inputstr)
             if not matcher:
-                matcher = re.match(pat_variante_3_zeile_1, inputstr)
+                matcher = re.match(pat_variante_4_zeile_1, inputstr)
                 if not matcher:
-                    matcher = re.match(pat_variante_4_zeile_1, inputstr)
-                    if not matcher:
-                        self.post_app_msg(
-                            f"Kein passendes Pattern vorhanden für:\n"
-                            f"   '{inputstr}'\n"
-                        )
-                        self.reset_parser()
-                        return
+                    self.post_app_msg(
+                        f"Kein passendes Pattern vorhanden für:\n"
+                        f"   '{inputstr}'\n"
+                    )
+                    self.reset_parser()
+                    return
 
         self.event_dict = matcher.groupdict()
         self.parse = self.parse_line2
 
+    # def skip_line2(self, _):
+    #     self.reset_parser()
+    #     return
+
     def parse_line2(self, inputstr: str):
-        if "Alle Elemente in den Spezifiationen" in inputstr:
-            self.reset_parser()
-            return
+        self.zeile2 = inputstr
+        zeile_2a = inputstr[:20].strip()
+        zeile_2b = inputstr[20:].strip()
+
+        # if "Alle Elemente in den Spezifiationen" in inputstr:
+        #     self.reset_parser()
+        #     return
+
         if 'event' not in self.event_dict:
-            self.post_app_msg(f"missing event: {self.event_dict}\n")
+            self.post_app_msg(f"missing event: {self.event_dict}\n", False)
+            self.post_app_msg("------------------------------------", False)
+            self.post_app_msg(repr(self.event_dict.get('event', "key 'event' not in self.event_dict")), False)
+            self.post_app_msg(f"{self.zeile1=}", False)
+            self.post_app_msg(f"{self.zeile2=}", False)
+            self.post_app_msg("------------------------------------", False)
             self.reset_parser()
             return
 
@@ -90,10 +111,6 @@ class Parser(ParserBase):
             'evt_time': datetime.combine(date.today(), evt_time),
             'datum': date.today()
         })
-
-        self.zeile2 = inputstr
-        zeile_2a = inputstr[:20].strip()
-        zeile_2b = inputstr[20:].strip()
 
         if not self.event_dict:
             self.post_app_msg(
@@ -112,22 +129,24 @@ class Parser(ParserBase):
                             'event': f"{self.event_dict['event']}: {zeile_2a}",
                             'loop': self.event_dict['loop'],
                         })
-                    case 'ELEMENT K. ANTWORT':
-                        self.evententry.update({
-                            'event': f"{self.event_dict['event']}: {zeile_2a}",
-                            'mg': self.event_dict['mg'],
-                            'em': self.event_dict['em'],
-                            'em_text': zeile_2b,
-                        })
+                    # case 'ELEMENT K. ANTWORT':
+                    #     self.evententry.update({
+                    #         'event': f"{self.event_dict['event']}: {zeile_2a}",
+                    #         'mg': self.event_dict.get('mg', '0'),
+                    #         'em': self.event_dict.get('em', '0'),
+                    #         'em_text': zeile_2b,
+                    #         'loop': self.event_dict.get('loop'),
+                    #         'adr': self.event_dict.get('adr')
+                    #     })
                     case _:
                         mtch2 = re.match(pat_variante_3_zeile_2, inputstr)
                         if mtch2:
                             self.evententry.update({
-                                'event': f"{self.event_dict['event']}",
-                                'mg': self.event_dict['mg'],
-                                'mg_text': mtch2['mg_text'],
-                                'loop': mtch2['loop'],
-                                'adr': mtch2['adr'],
+                                'event': f"{self.event_dict.get('event')}",
+                                'mg': self.event_dict.get('mg'),
+                                'mg_text': mtch2.groupdict().get('mg_text'),
+                                'loop': mtch2.groupdict().get('loop'),
+                                'adr': mtch2.groupdict().get('adr'),
                             })
                         else:
                             if 'em' in self.event_dict:
@@ -214,12 +233,20 @@ class Parser(ParserBase):
                             'mg_text': zeile_2a,
                             'em_text': zeile_2b
                         })
+            case "BEDIENUNG" | "FAULT":
+                self.evententry.update({
+                    'event': self.event_dict.get('event'),
+                })
             case _:
                 self.post_app_msg(
-                    f"Unbekanntes event: {self.event_dict['event']}\n"
-                    f"   '{self.zeile1}'\n"
-                    f"   '{self.zeile2}'\n"
+                    f"Unbekanntes event: {self.event_dict.get('event', "key 'event' not in self.event_dict")}\n",
+                    False
                 )
+                self.post_app_msg(f"{self.zeile1=}", False)
+                self.post_app_msg(f"{self.zeile2=}", False)
+                self.post_app_msg(f"{zeile_2a=}", False)
+                self.post_app_msg(f"{zeile_2b=}", False)
+                self.post_app_msg("------------------------------------", False)
                 self.reset_parser()
                 return
 

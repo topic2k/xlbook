@@ -8,7 +8,7 @@ base = "Win32GUI"
 # fine tuning.
 sys.path.append('./src')
 build_options = {
-    'packages': ['atl', 'xlwt'],
+    'packages': ['atl', 'xlwt', 'odfdo'],
     'excludes': ['tkinter'],
     'no_compress': True,
     'silent_level': 1,
@@ -27,10 +27,12 @@ executables = [
     )
 ]
 
+with open(r"src\atl\__init__.py", 'r') as file:
+    exec(file.read(), globals(), locals())
 
 setup(
     name='ATLogger',
-    version='4.0',
+    version=f"{__version__}",
     description='',
     options={
         'build_exe': build_options

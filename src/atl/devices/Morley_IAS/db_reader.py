@@ -11,10 +11,13 @@
 
 
 import codecs
+from ...logger import debug, log_it, log_it_with_return
 
 
 class MorleyDXcConfig:
 
+    version = ''
+    sub_version = ''
     projekt = ''
     objekt = ''
     telefon = ''
@@ -102,6 +105,7 @@ class MorleyDXcConfig:
     OUTPUT_FLAG_PULS = 8
     OUTPUT_FLAG_UBW = 16
 
+    @log_it
     def __init__(self, cpo_file):
         try:
             with codecs.open(cpo_file, encoding='iso-8859-1') as self.fh:
@@ -119,10 +123,11 @@ class MorleyDXcConfig:
                 self.read_network_settings()
                 self.read_event_logic()
         except (
-            IOError, ValueError, KeyError, EOFError, OSError,
-            UnicodeDecodeError, UnicodeEncodeError, UnicodeError
+                IOError, ValueError, KeyError, EOFError, OSError, TypeError,
+                UnicodeDecodeError, UnicodeEncodeError, UnicodeError
         ):
             self._valid = False
+            raise
         else:
             self._valid = True
 
@@ -133,9 +138,11 @@ class MorleyDXcConfig:
             cnt += len(dvc['outputs'])
         return cnt
 
+    @log_it_with_return
     def is_valid(self):
         return self._valid
 
+    @log_it_with_return
     def get_device_list(self):
         items = []
         for dvc in self.devices:
@@ -153,7 +160,27 @@ class MorleyDXcConfig:
                 items.append(item)
         return sorted(items, key=lambda x: (x['group'], x['ref']))
 
-    def readstr(self):
+    def find_section(self, lbl, full_search=True):
+        fh = self.fh
+        c = fh.read(1)
+        while c != '[':
+            c = fh.read(1)
+        c = fh.read(len(lbl))
+        if not c:
+            if full_search:
+                full_search = False
+            else:
+                return 'not found'
+        if c != lbl:
+            return self.find_section(lbl, full_search)
+        fh.read(2)  # section closing
+        return lbl
+
+    def read_binary(self):
+        hdr = self.read_str()  # [section header]
+        debug(f"{hdr=}")
+
+    def read_str(self):
         fh = self.fh
         c = fh.read(1)
         t = ''
@@ -162,29 +189,67 @@ class MorleyDXcConfig:
             c = fh.read(1)
         return t
 
+    @staticmethod
+    def _read_label(elem, fh):
+        if elem['more']:
+            c = elem['more']
+            lbl = ''
+            while ord(c) != 0:
+                lbl += c
+                c = fh.read(1)
+            elem.update({'label': lbl.strip()})
+
+    @log_it
+    def read_and_discard(self, section_label):
+        fh = self.fh
+        # hdr = self.read_str()  # [section header]
+        hdr = self.find_section(section_label)
+        debug(f"{hdr=}")
+
+        while True:
+            x = ord(fh.read(1))
+            if x == 255:
+                break
+
+    @log_it
     def read_general(self):
-        self.readstr()  # [section header]
-        self.readstr()  # application
-        self.readstr()  # version
-        self.readstr()  # subversion
-        self.readstr()  # alphaversion
+        # hdr = self.read_str()  # [section header]
+        hdr = self.find_section('general')
+        debug(f"{hdr=}")
+        app = self.read_str()  # application
+        ver = self.read_str()  # version
+        sub_ver = self.read_str()  # subversion
+        alpha = self.read_str()  # alphaversion
+        self.version = f"{ver.split('=')[1]}.{sub_ver.split('=')[1]}"
+        debug(f"Version: {self.version}")
+        if self.version not in ["3.12", "3.21",]:
+            import wx
+            dlg = wx.MessageDialog(
+                parent=None,
+                message="Die Datei ist nicht vom geforderten Typ oder wurde mit einer\n"
+                        "nicht unterstützten Version der Konfigurations-Software erstellt!",
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            raise TypeError
 
-    def read_binary(self):
-        self.readstr()  # [section header]
-
+    @log_it
     def read_panelsettings(self):
         fh = self.fh
-        self.readstr()  # [section header]
+        # hdr = self.read_str()  # [section header]
+        hdr = self.find_section('panelsettings')
+        debug(f"{hdr=}")
         fh.read(1)
-        self.projekt = self.readstr()
-        self.objekt = self.readstr()
-        self.telefon = self.readstr()
-        self.ort = self.readstr()
-        int(fh.read(4))  # year
-        ord(fh.read(1))  # month
-        ord(fh.read(1))  # day
+        self.projekt = self.read_str()
+        self.objekt = self.read_str()
+        self.telefon = self.read_str()
+        self.ort = self.read_str()
+        y = int(fh.read(4))  # year
+        m = ord(fh.read(1))  # month
+        d = ord(fh.read(1))  # day
         fh.read(1)
-        self.readstr()  # firmware version
+        fw_ver = self.read_str()  # firmware version
+        debug(f"fw_ver: {fw_ver}")
         settings = ''
         while True:
             c = fh.read(1)
@@ -193,13 +258,24 @@ class MorleyDXcConfig:
             settings += c
         fh.read(1)
 
+    @log_it
     def read_loopdevices(self):
         fh = self.fh
-        self.readstr()  # [section header]
+        hdr = self.find_section("loopdevices")
+        # hdr = self.read_str()  # [section header]
+        debug(f"{hdr=}")
         fh.read(4)
         elements = []
+        cnt = 0
         while True:
-            d = ord(fh.read(1))
+            cnt += 1
+            debug(f"cnt: {cnt}")
+            c = fh.read(1)
+            debug(f"c: {repr(c)}")
+            if not c:
+                debug("NO CONETENT IN C")
+                break
+            d = ord(c)
             if d == 255:
                 fh.read(1)
                 break
@@ -216,35 +292,65 @@ class MorleyDXcConfig:
                 out_cnt=ord(fh.read(1)),
                 label=fh.read(lbl_cnt)
             )
+            debug(f"{lbl_cnt=}, {item=}")
             elements.append(item)
         self.devices = elements
+        debug(repr(elements))
 
+    @log_it
     def read_inputs(self):
         fh = self.fh
-        self.readstr()  # [section header]
+        # hdr = self.read_str()  # [section header]
+        hdr = self.find_section('inputs')
+        debug(f"{hdr=}")
 
         def read_inp():
-            elem = dict(
-                loop=ord(fh.read(1)),
-                adr=ord(fh.read(1)),
-                in_nr=ord(fh.read(1)),
-                group=ord(fh.read(1)),
-                action=ord(fh.read(1)),
-                di1=ord(fh.read(1)),
-                inp_grp=ord(fh.read(1)),
-                day_pre=ord(fh.read(1)),
-                day_al=ord(fh.read(1)),
-                night_pre=ord(fh.read(1)),
-                night_al=ord(fh.read(1)),
-                ref=ord(fh.read(1)),
-                di2=ord(fh.read(1)),
-                more=fh.read(1),
-            )
-            self._read_label(elem, fh)
-            return elem
+            raise NotImplementedError
+
+        if self.version == "3.12":
+            def read_inp():
+                elem = dict(
+                    loop=ord(fh.read(1)),
+                    adr=ord(fh.read(1)),
+                    in_nr=ord(fh.read(1)),
+                    group=ord(fh.read(1)),
+                    action=ord(fh.read(1)),
+                    di1=ord(fh.read(1)),
+                    inp_grp=ord(fh.read(1)),
+                    day_pre=ord(fh.read(1)),
+                    day_al=ord(fh.read(1)),
+                    night_pre=ord(fh.read(1)),
+                    night_al=ord(fh.read(1)),
+                    ref=ord(fh.read(1)),
+                    di2=ord(fh.read(1)),
+                    more=fh.read(1),
+                )
+                self._read_label(elem, fh)
+                return elem
+        elif self.version == "3.21":
+            def read_inp():
+                elem = dict(
+                    loop=ord(fh.read(1)),
+                    adr=ord(fh.read(1)),
+                    in_nr=ord(fh.read(1)),
+                    group=ord(fh.read(1)),
+                    action=ord(fh.read(1)),
+                    di1=ord(fh.read(1)),
+                    inp_grp=ord(fh.read(1)),
+                    day_pre=ord(fh.read(1)),
+                    day_al=ord(fh.read(1)),
+                    night_pre=ord(fh.read(1)),
+                    night_al=ord(fh.read(1)),
+                    ref=ord(fh.read(1)),
+                    di2=ord(fh.read(1)),
+                    unknown=fh.read(1),
+                    more=fh.read(1),
+                )
+                self._read_label(elem, fh)
+                return elem
 
         for i in range(16):
-            read_inp()
+            inp = read_inp()
 
         for dev in self.devices:
             dev['inputs'] = []
@@ -252,20 +358,14 @@ class MorleyDXcConfig:
                 item = read_inp()
                 dev['inputs'].append(item)
         fh.read(2)
+        pass
 
-    @staticmethod
-    def _read_label(elem, fh):
-        if elem['more']:
-            c = elem['more']
-            lbl = ''
-            while ord(c) != 0:
-                lbl += c
-                c = fh.read(1)
-            elem.update({'label': lbl.strip()})
-
+    @log_it
     def read_outputs(self):
         fh = self.fh
-        self.readstr()  # [section header]
+        # hdr = self.read_str()  # [section header]
+        hdr = self.find_section('outputs')
+        debug(f"{hdr=}")
 
         def read_outp():
             elem = dict(
@@ -295,12 +395,17 @@ class MorleyDXcConfig:
                 dev['outputs'].append(item)
         fh.read(2)
 
+    @log_it
     def read_zonetext(self):
         fh = self.fh
-        self.readstr()  # [section header]
+        # hdr = self.read_str()  # [section header]
+        hdr = self.find_section('zonetext')
+        debug(f"{hdr=}")
         elements = dict()
         while True:
-            cnt = ord(fh.read(1)) - 2
+            r = fh.read(1)
+            i = ord(r)
+            cnt = i - 2
             if cnt == 253:
                 break
             group = ord(fh.read(1))
@@ -308,28 +413,26 @@ class MorleyDXcConfig:
             elements[group] = label
         self.gruppentexte = elements
 
+    @log_it
     def read_type_b_settings(self):
-        self.read_and_discard()
+        self.read_and_discard("TypeBSettings")
 
+    @log_it
     def read_patterns(self):
-        self.read_and_discard()
+        self.read_and_discard("patterns")
 
+    @log_it
     def read_timers(self):
-        self.read_and_discard()
+        self.read_and_discard("timers")
 
+    @log_it
     def read_access(self):
-        self.read_and_discard()
+        self.read_and_discard("access")
 
+    @log_it
     def read_network_settings(self):
-        self.read_and_discard()
+        self.read_and_discard("Network Setting")
 
+    @log_it
     def read_event_logic(self):
-        self.read_and_discard()
-
-    def read_and_discard(self):
-        fh = self.fh
-        self.readstr()  # [section header]
-        while True:
-            x = ord(fh.read(1))
-            if x == 255:
-                break
+        self.read_and_discard("Event Logic")

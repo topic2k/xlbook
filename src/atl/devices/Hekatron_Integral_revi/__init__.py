@@ -27,9 +27,9 @@ DEVICE_EVENTS = {
 
 PATTERN = re.compile(
     r'.*<RevisionEntry '
-    r'ElementNumber="(?P<mg>.*?)" '
+    r'ElementNumber="(?P<MG>.*?)" '
     r'End="(?P<Datum>(.{10})?) ?(?P<uhrzeit>(.{8})?)" '
-    r'IndicatorNumber="(?P<em>.*?)".*'
+    r'IndicatorNumber="(?P<EM>.*?)".*'
     r'Slave="(?P<Typ>.*?)" '
     r'Start="(?P<Datum2>(.{10})?) ?(?P<Uhrzeit2>(.{8})?)" '
     r'State="(?P<checked>.*?)" .*'

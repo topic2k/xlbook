@@ -14,8 +14,9 @@ multiprocessing.freeze_support()
 # sys.frozen = True
 
 from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
-
 # import sentry_sdk
+#
+#
 # sentry_sdk.init(
 #     dsn="https://4c46c39536a545ddaba68338080f6df5@o194806.ingest.sentry.io/1545467",
 #     release=__version__,
@@ -30,12 +31,8 @@ from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
 # capture_message('Starting ATLogger')
 
 import wx
-
 from wx.lib.mixins.inspection import InspectableApp
-
-
 from atl.gui.mainframe import MainFrame
-
 
 try:
     import pyodbc

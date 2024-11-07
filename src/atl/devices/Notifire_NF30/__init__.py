@@ -82,7 +82,7 @@ PATTERN = (
         r"(?P<Wochentag>...)\s*"
         r"(?P<Datum>[0-9]{2}/[0-9]{2}/[0-9]{4})\s*"
         r"(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2})(\s*(B"
-        r"(?P<B>\d*)|(G(?P<mg>\d{2})(\s"
+        r"(?P<B>\d*)|(G(?P<MG>\d{2})(\s"
         r"(?P<HWTyp>.)"
         r"(?P<Adr>\d{2})\s"
         r"(?P<Typ>.*))?)|"
@@ -102,7 +102,7 @@ PATTERN = (
     ),
     #
     re.compile(
-        r'G(?P<mg>\d*)(\s*?'
+        r'G(?P<MG>\d*)(\s*?'
         r'(?P<HWTyp>[MS])'
         r'(?P<Adr>\d*)\s*?'
         r'(?P<Typ>.*))?'

@@ -1,0 +1,17 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="build with nuitka" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="python -m nuitka --standalone --follow-imports --product-name=ATLogger --product-version=4.0.0 --copyright=&quot;2009-2023 Torsten Pieper &amp; ALARM-TEC GmbH&quot; --windows-icon-from-ico=&quot;src\atl\images\Newsfire.ico&quot; --include-package=&quot;atl.devices&quot; --include-data-dir=&quot;src\atl\images=atl\images&quot; --output-dir=&quot;nuitka-out&quot; --report=&quot;nuitka-out\compilation-report.xml&quot; src\ATLogger.py" />
+    <option name="INDEPENDENT_SCRIPT_PATH" value="true" />
+    <option name="SCRIPT_PATH" value="" />
+    <option name="SCRIPT_OPTIONS" value="" />
+    <option name="INDEPENDENT_SCRIPT_WORKING_DIRECTORY" value="true" />
+    <option name="SCRIPT_WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INDEPENDENT_INTERPRETER_PATH" value="true" />
+    <option name="INTERPRETER_PATH" value="" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="EXECUTE_IN_TERMINAL" value="true" />
+    <option name="EXECUTE_SCRIPT_FILE" value="false" />
+    <envs />
+    <method v="2" />
+  </configuration>
+</component>
