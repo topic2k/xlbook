@@ -131,7 +131,6 @@ DEVICE_EVENTS = {
     #     Empfindlichkeit/Typ verändert
     #     Gestörte Messwerte
     #     Inkomp. für synchronisierten Puls
-    #     Modul Netzteil-Störung
     #     Name Ringelement geändert
     #     Neue Gruppenzuweisung
     #     Technischer Alarm
@@ -189,7 +188,7 @@ DEVICE_EVENTS = {
     # 'Störung: ALARM-RELAIS' : ('Störung: ALARM-RELAIS', False),
     # 'Störung: CPU.Watchdog war aktiv (COP)' : ('Störung: CPU.Watchdog war aktiv (COP)', False),
     # 'STÖRUNG: RINGENDE (B)' : ('STÖRUNG: RINGENDE (B)', False),
-    # 'Störung: RS232-Fremd' : ('Störung: RS232-Fremd', False),
+    'Störung: RS232-Fremd' : ('Störung: RS232-Fremd', False),
     # 'Störung: STÖRUNGS-RELAIS' : ('Störung: STÖRUNGS-RELAIS', False),
     # 'Störung: Watchdog-Timer' : ('Störung: Watchdog-Timer', False),
     # 'STÖRUNGEN KATEGORIE 2' : ('STÖRUNGEN KATEGORIE 2', False),
@@ -275,10 +274,15 @@ DEVICE_EVENTS = {
     'Alle Module Typ CTRL eingeschaltet, GRUPPE': ('Alle Module Typ CTRL aus Gruppe eingeschaltet', False),
     'AUSDRUCK NETZWERK-KONFIGURATION': ('Ausdruck: Netzwerk-Konfig', True, 'parsing_printout', False),
     'AUSDRUCK: ALLE ABGESCHALTETE MELDER': ('Ausdruck: Melderdaten (abgeschaltete MG)', True, 'parsing_printout', True),
+    'PRINTOUT OF ALL DISABLED SENSORS': ('Ausdruck: Melderdaten (abgeschaltete MG)', True, 'parsing_printout', True),
+    'AUSDRUCK: ALLE ABGESCHALTETE MODULE': ('Ausdruck: Moduldaten (abgeschaltete MG)', True, 'parsing_printout', True),
+    'PRINTOUT OF ALL DISABLED MODULES': ('Ausdruck: Moduldaten (abgeschaltete MG)', True, 'parsing_printout', True),
     'AUSDRUCK: ALLE MELDER  Messwert über': ('Ausdruck: Meßwerte über x%', True, 'parsing_printout', True),
     'AUSDRUCK: ALLE MELDER erfordert Wartung': ('Ausdruck: Wartung erforderlich', True, 'parsing_printout', True),
     'AUSDRUCK: ALLE MELDER': ('Ausdruck: Melderdaten', True, 'parsing_printout', True),
+    'PRINTOUT OF ALL SENSORS': ('Ausdruck: Melderdaten', True, 'parsing_printout', True),
     'AUSDRUCK: ALLE MODULE': ('Ausdruck: Moduldaten', True, 'parsing_printout', True),
+    'PRINTOUT OF ALL MODULES': ('Ausdruck: Moduldaten', True, 'parsing_printout', True),
     'AUSDRUCK: STEUERVERKNÜPFUNGEN': ('Ausdruck: Steuerverknüpfungen', True, 'parsing_printout', False),
     'AUSFALL RING': ('Ausfall Ring', False),
     'BMZ-Deckel entfernt': ('BMZ-Deckel entfernt', False),
@@ -333,6 +337,7 @@ DEVICE_EVENTS = {
     'Melderanzahl der Gruppe fehlerhaft': ('Melderanzahl einer Gruppe fehlerhaft', False),
     'Meldernummerzuweisung fehlerhaft': ('Meldernummerzuweisung fehlerhaft', False),
     'Meldertest über Zentrale: FEHLER': ('Meldertest Fehler', True, 'parsing_stage4'),
+    'Modul Netzteil-Störung': ('Modul Netzteil-Störung', True, 'parsing_stage4'),
     'MODUL NICHT ABGESCHLOSSEN/STÖRUNG': ('Störung Element', True, 'parsing_stage4'),
     'Neues Ringelement ENTFERNT': ('Neues Ringelement entfernt', True, 'parsing_stage4'),
     'Neues Ringelement HINZUGEFÜGT': ('Neues Ringelement hinzugefügt', True, 'parsing_stage4'),
@@ -340,6 +345,7 @@ DEVICE_EVENTS = {
     'Niedrige Spannung Akku': ('niedrige Akkuspannung', False),
     'Niedrige Spannung externes Netzteil': ('Niedrige Spannung externes Netzteil', False),
     'OPAL: Fehler Konfiguration Element': ('OPAL: Fehler Konfiguration Element', True, 'parsing_stage4'),
+    "OPAL STUCK RAL10's INTERRUPT": ("OPAL STUCK RAL10's INTERRUPT", False),
     'PASSWORT-MISSBRAUCH': ('Passwort-Missbrauch', False),
     'PROZESSOR-NEUSTART': ('Prozessor-Neustart', False),
     'QUITTUNG/SUMMER AUS': ('Summer aus', False),
@@ -403,6 +409,7 @@ DEVICE_EVENTS = {
     'Störung: Akustik 3': ('Störung Akustik 3', False),
     'Störung: Akustik 4': ('Störung Akustik 4', False),
     'Störung: Drucker': ('Störung Drucker', False),
+    'STÖRUNG: FIBS': ('Störung FIBS', False),
     'Störung: Hardware Baseboard/Expansion': ('Störung Hardware Baseboard/Expansion', False),
     'Störung: Hardware CPU/Display': ('Störung Hardware CPU/Display', False),
     'Störung: Netzversorgung/PSU': ('Störung Netzversorgung/PSU', False),

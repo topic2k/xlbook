@@ -4,6 +4,7 @@
 # Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+import re
 
 from . import DEVICE_EVENTS, PATTERN
 from ..base import ParserBase
@@ -55,8 +56,16 @@ class Parser(ParserBase):
         self.parse(eventstring)
 
     @logger.log_it
-    def parsing_stage1(self, inputstr):
-        if inputstr.startswith('***    VDU-'):
+    def parsing_stage1(self, inputstr: str):
+        mtch = PATTERN[0].match(inputstr)
+        if mtch:
+            logger.debug(
+                f'parsing_stage1: match pattern 0: '
+                f'{repr(mtch.groupdict())}'
+            )
+            self.evententry.update(mtch.groupdict())
+            self.parsing_stage2(inputstr)
+        elif inputstr.startswith('***    VDU-'):
             self.parse = self.vdu_menu
         elif inputstr.startswith('->'):
             self.parse = self.parsing_stage1
@@ -66,25 +75,34 @@ class Parser(ParserBase):
             inputstr.startswith('NOTIFIER NF3000          Version')
             or inputstr.startswith('3 = Ringelement:')
             or inputstr.startswith('7 = Zugriff auf Systemebene')
-        ):
+            ):
             self.reset_parser()
-            return
-        else:
-            mtch = PATTERN[0].match(inputstr)
-            if mtch:
-                logger.debug(
-                    f'parsing_stage1: match pattern 0: '
-                    f'{repr(mtch.groupdict())}'
-                )
-                self.evententry.update(mtch.groupdict())
-                self.parsing_stage2(inputstr)
+        elif inputstr.endswith("OPAL STUCK RAL10's INTERRUPT"):
+            self.evententry['event'] = "OPAL STUCK RAL10's INTERRUPT"
+            m = re.match(r"Ring (?P<Loop>\d*).*", inputstr)
+            if m:
+                self.evententry['Loop'] = m['Loop']
+                self.post_event()
+        elif inputstr.endswith("HAUPTZENTRALE"):
+            # HAUPTZENTRALE Hauptzentrale:Störung: RS232-Fremd
+            m = re.match(r"(?P<Node>.*) (?P<NodeText>.*?):(?P<event>.*)", inputstr)
+            if m:
+                self.evententry['event'] = m['event']
+                self.evententry['Node'] = m['Node']
+                self.evententry['NodeTxt'] = m['NodeTxt']
+                self.post_event()
             else:
                 self.post_app_msg(
-                    f'parsing_stage1: RegEx pattern 0 passt nicht: '
+                    f'parsing_stage1: RegEx pattern HAUPTZENTRALE passt nicht: '
                     f'{repr(inputstr)}'
                 )
                 self.reset_parser()
-                return
+        else:
+            self.post_app_msg(
+                f'parsing_stage1: RegEx pattern 0 passt nicht: '
+                f'{repr(inputstr)}'
+            )
+            self.reset_parser()
 
     @logger.log_it
     def parsing_stage2(self, inputstr):
