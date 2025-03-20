@@ -13,7 +13,8 @@ openpyxl>=3.1
 xlbook>=0.3.5
 pyodbc>=5.0.1
 # python-dateutil>=2.8.3.dev40+g0586f4a
-git+https://github.com/dateutil/dateutil.git
+# git+https://github.com/dateutil/dateutil.git
+python-dateutil
 odfdo
 sentry_sdk
 pywin32

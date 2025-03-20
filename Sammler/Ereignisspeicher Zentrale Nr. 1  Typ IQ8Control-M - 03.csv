@@ -1,0 +1,1001 @@
+﻿Nr.;Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter
+1;04.03.;10:32:43;ANSTEUERUNG-ENDE;Relais: 13;"";""
+2;04.03.;10:32:43;STÖRUNG;Gruppe: 1201;"";Kurzschluß
+3;04.03.;10:32:44;ANSTEUERUNG;Relais: 11;"";""
+4;04.03.;10:32:44;ANSTEUERUNG;Relais: 13;"";""
+5;06.03.;10:42:01;TASTATUR frei;Zentrale: 1;"";""
+6;06.03.;10:42:01;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+7;06.03.;10:42:01;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+8;06.03.;10:42:25;TASTATUR gesperrt;Zentrale: 1;"";""
+9;06.03.;10:42:25;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+10;06.03.;10:42:25;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+11;06.03.;10:48:24;DECKELKONTAKT offen;Zentrale: 1;"";""
+12;06.03.;10:48:25;ABSCHALTUNG;Leitung: 100;Kanal: 0;Deckelkontakt
+13;06.03.;10:48:25;ANSTEUERUNG-ENDE;Relais: 11;"";""
+14;06.03.;11:06:59;DECKELKONTAKT geschl.;Zentrale: 1;"";""
+15;06.03.;11:07:00;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Deckelkontakt
+16;06.03.;11:07:00;ANSTEUERUNG;Relais: 11;"";""
+17;06.03.;11:07:03;TASTATUR frei;Zentrale: 1;"";""
+18;06.03.;11:07:03;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+19;06.03.;11:07:03;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+20;06.03.;11:07:07;STÖRUNG-ENDE;Gruppe: 1201;"";Kurzschluß
+21;06.03.;11:07:07;ANSTEUERUNG-ENDE;Relais: 11;"";""
+22;06.03.;11:07:07;ANSTEUERUNG-ENDE;Relais: 13;"";""
+23;06.03.;11:07:07;STÖRUNG;Gruppe: 1201;"";Kurzschluß
+24;06.03.;11:07:08;ANSTEUERUNG;Relais: 11;"";""
+25;06.03.;11:07:08;ANSTEUERUNG;Relais: 13;"";""
+26;06.03.;11:07:33;STÖRUNG-ENDE;Gruppe: 1201;"";Kurzschluß
+27;06.03.;11:07:33;ANSTEUERUNG-ENDE;Relais: 11;"";""
+28;06.03.;11:07:33;ANSTEUERUNG-ENDE;Relais: 13;"";""
+29;06.03.;11:07:35;STÖRUNG;Gruppe: 1201;"";""
+30;06.03.;11:07:36;ANSTEUERUNG;Relais: 11;"";""
+31;06.03.;11:07:36;ANSTEUERUNG;Relais: 13;"";""
+32;06.03.;11:10:04;STÖRUNG-ENDE;Gruppe: 1201;"";""
+33;06.03.;11:10:04;STÖRUNG;Gruppe: 1201;"";Kurz./Unterbr.
+34;06.03.;11:10:04;ANSTEUERUNG-ENDE;Relais: 13;"";""
+35;06.03.;11:10:05;ANSTEUERUNG;Relais: 13;"";""
+36;06.03.;11:35:35;STÖRUNG-ENDE;Gruppe: 1201;"";Kurz./Unterbr.
+37;06.03.;11:35:35;ANSTEUERUNG-ENDE;Relais: 11;"";""
+38;06.03.;11:35:35;ANSTEUERUNG-ENDE;Relais: 13;"";""
+39;06.03.;11:40:17;STÖRUNG;Gruppe: 1201;"";Kurz./Unterbr.
+40;06.03.;11:40:18;ANSTEUERUNG;Relais: 11;"";""
+41;06.03.;11:40:18;ANSTEUERUNG;Relais: 13;"";""
+42;06.03.;11:50:46;STÖRUNG-ENDE;Gruppe: 1201;"";Kurz./Unterbr.
+43;06.03.;11:50:46;ANSTEUERUNG-ENDE;Relais: 11;"";""
+44;06.03.;11:50:46;ANSTEUERUNG-ENDE;Relais: 13;"";""
+45;06.03.;11:52:34;STÖRUNG;Gruppe: 1201;"";Kurzschluß
+46;06.03.;11:52:35;ANSTEUERUNG;Relais: 11;"";""
+47;06.03.;11:52:35;ANSTEUERUNG;Relais: 13;"";""
+48;06.03.;11:58:45;STÖRUNG-ENDE;Gruppe: 1201;"";Kurzschluß
+49;06.03.;11:58:45;ANSTEUERUNG-ENDE;Relais: 11;"";""
+50;06.03.;11:58:45;ANSTEUERUNG-ENDE;Relais: 13;"";""
+51;06.03.;12:00:40;TASTATUR gesperrt;Zentrale: 1;"";""
+52;06.03.;12:00:40;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+53;06.03.;12:00:40;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+54;06.03.;12:00:43;TASTATUR frei;Zentrale: 1;"";""
+55;06.03.;12:00:43;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+56;06.03.;12:00:43;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+57;06.03.;12:00:45;ABSCHALTUNG-ENDE;Relais: 1;"";""
+58;06.03.;12:00:45;ÜE eingeschaltet;Zentrale: 1;"";""
+59;06.03.;12:00:47;TASTATUR gesperrt;Zentrale: 1;"";""
+60;06.03.;12:00:47;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+61;06.03.;12:00:47;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+62;06.03.;12:00:55;TASTATUR frei;Zentrale: 1;"";""
+63;06.03.;12:00:55;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+64;06.03.;12:00:55;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+65;06.03.;12:01:02;ABSCHALTUNG;Relais: 16;"";""
+66;06.03.;12:01:02;Akustik abgeschaltet;Zentrale: 1;"";""
+67;06.03.;12:01:12;ABSCHALTUNG;Relais: 12;"";""
+68;06.03.;12:01:20;ABSCHALTUNG;Relais: 14;"";""
+69;06.03.;12:01:29;ABSCHALTUNG;Relais: 26;"";""
+70;06.03.;12:01:33;ABSCHALTUNG;Relais: 29;"";""
+71;06.03.;12:01:40;ABSCHALTUNG;Relais: 37;"";""
+72;06.03.;12:01:44;ABSCHALTUNG;Relais: 38;"";""
+73;06.03.;12:01:53;ABSCHALTUNG;Relais: 39;"";""
+74;06.03.;12:01:56;ABSCHALTUNG;Relais: 40;"";""
+75;06.03.;12:02:00;ABSCHALTUNG;Relais: 41;"";""
+76;06.03.;12:02:04;ABSCHALTUNG;Relais: 42;"";""
+77;06.03.;12:02:08;TASTATUR gesperrt;Zentrale: 1;"";""
+78;06.03.;12:02:08;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+79;06.03.;12:02:08;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+80;06.03.;12:05:17;FEUER;Gruppe: 3;Melder: 1;""
+81;06.03.;12:05:18;ANSTEUERUNG;Relais: 1;"";""
+82;06.03.;12:05:18;ANSTEUERUNG;Relais: 15;"";""
+83;06.03.;12:05:18;ANSTEUERUNG;Relais: 201;"";""
+84;06.03.;12:05:18;Warten auf ÜE Rückmeldung;Zentrale: 1;"";""
+85;06.03.;12:05:28;STÖRUNG;Gruppe: 1201;"";Kurzschluß
+86;06.03.;12:05:29;ANSTEUERUNG;Relais: 11;"";""
+87;06.03.;12:05:29;ANSTEUERUNG;Relais: 13;"";""
+88;06.03.;12:05:31;ÜE-Rückmeldung erkannt;Zentrale: 1;"";""
+89;06.03.;12:06:48;TASTATUR frei;Zentrale: 1;"";""
+90;06.03.;12:06:48;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+91;06.03.;12:06:48;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+92;06.03.;12:06:49;FEUER-ENDE;Gruppe: 3;"";""
+93;06.03.;12:06:49;Zentrale zurückges.;Zentrale: 1;"";""
+94;06.03.;12:06:50;ANSTEUERUNG-ENDE;Relais: 1;"";""
+95;06.03.;12:06:50;ANSTEUERUNG-ENDE;Relais: 15;"";""
+96;06.03.;12:06:50;ANSTEUERUNG-ENDE;Relais: 201;"";""
+97;06.03.;12:06:54;STÖRUNG-ENDE;Gruppe: 1201;"";Kurzschluß
+98;06.03.;12:06:55;ANSTEUERUNG-ENDE;Relais: 11;"";""
+99;06.03.;12:06:55;ANSTEUERUNG-ENDE;Relais: 13;"";""
+100;06.03.;12:07:06;TASTATUR gesperrt;Zentrale: 1;"";""
+101;06.03.;12:07:06;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+102;06.03.;12:07:06;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+103;06.03.;12:07:39;TASTATUR frei;Zentrale: 1;"";""
+104;06.03.;12:07:39;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+105;06.03.;12:07:39;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+106;06.03.;12:07:43;ABSCHALTUNG;Gruppe: 1201;"";""
+107;06.03.;12:07:50;TASTATUR gesperrt;Zentrale: 1;"";""
+108;06.03.;12:07:50;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+109;06.03.;12:07:50;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+110;06.03.;12:09:33;DECKELKONTAKT offen;Zentrale: 1;"";""
+111;06.03.;12:09:33;ABSCHALTUNG;Leitung: 100;Kanal: 0;Deckelkontakt
+112;06.03.;12:09:37;DECKELKONTAKT geschl.;Zentrale: 1;"";""
+113;06.03.;12:09:37;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Deckelkontakt
+114;06.03.;12:12:47;TASTATUR frei;Zentrale: 1;"";""
+115;06.03.;12:12:47;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+116;06.03.;12:12:47;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+117;06.03.;12:13:01;ABSCHALTUNG-ENDE;Relais: 16;"";""
+118;06.03.;12:13:06;ABSCHALTUNG-ENDE;Gruppe: 1201;"";""
+119;06.03.;12:13:15;ABSCHALTUNG-ENDE;Relais: 12;"";""
+120;06.03.;12:13:38;ABSCHALTUNG-ENDE;Relais: 14;"";""
+121;06.03.;12:13:53;ABSCHALTUNG-ENDE;Relais: 26;"";""
+122;06.03.;12:14:01;ABSCHALTUNG-ENDE;Relais: 29;"";""
+123;06.03.;12:14:06;ABSCHALTUNG-ENDE;Relais: 37;"";""
+124;06.03.;12:14:16;ABSCHALTUNG-ENDE;Relais: 38;"";""
+125;06.03.;12:14:16;Akustik eingeschaltet;Zentrale: 1;"";""
+126;06.03.;12:14:24;ABSCHALTUNG-ENDE;Relais: 39;"";""
+127;06.03.;12:14:31;ABSCHALTUNG-ENDE;Relais: 40;"";""
+128;06.03.;12:14:39;ABSCHALTUNG-ENDE;Relais: 41;"";""
+129;06.03.;12:14:50;ABSCHALTUNG-ENDE;Relais: 42;"";""
+130;06.03.;12:14:52;TASTATUR gesperrt;Zentrale: 1;"";""
+131;06.03.;12:14:52;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+132;06.03.;12:14:52;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+133;06.03.;12:15:53;TASTATUR frei;Zentrale: 1;"";""
+134;06.03.;12:15:53;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+135;06.03.;12:15:53;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+136;06.03.;12:16:11;ABSCHALTUNG;Gruppe: 2;"";""
+137;06.03.;12:16:14;TASTATUR gesperrt;Zentrale: 1;"";""
+138;06.03.;12:16:14;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+139;06.03.;12:16:14;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+140;06.03.;12:16:40;TASTATUR frei;Zentrale: 1;"";""
+141;06.03.;12:16:40;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+142;06.03.;12:16:40;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+143;06.03.;12:16:46;ABSCHALTUNG-ENDE;Gruppe: 2;"";""
+144;06.03.;12:16:51;TASTATUR gesperrt;Zentrale: 1;"";""
+145;06.03.;12:16:51;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+146;06.03.;12:16:51;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+147;06.03.;12:17:10;TASTATUR frei;Zentrale: 1;"";""
+148;06.03.;12:17:10;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+149;06.03.;12:17:10;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+150;06.03.;12:17:18;ABSCHALTUNG;Gruppe: 18;Melder: 1;""
+151;06.03.;12:17:18;ABSCHALTUNG;Gruppe: 18;"";""
+152;06.03.;12:17:54;TASTATUR gesperrt;Zentrale: 1;"";""
+153;06.03.;12:17:54;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+154;06.03.;12:17:54;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+155;06.03.;12:17:56;TASTATUR frei;Zentrale: 1;"";""
+156;06.03.;12:17:56;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+157;06.03.;12:17:56;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+158;06.03.;12:18:11;TASTATUR gesperrt;Zentrale: 1;"";""
+159;06.03.;12:18:11;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+160;06.03.;12:18:11;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+161;06.03.;12:18:13;TASTATUR frei;Zentrale: 1;"";""
+162;06.03.;12:18:13;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+163;06.03.;12:18:13;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+164;06.03.;12:18:17;ABSCHALTUNG-ENDE;Gruppe: 18;"";""
+165;06.03.;12:18:18;TASTATUR gesperrt;Zentrale: 1;"";""
+166;06.03.;12:18:18;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+167;06.03.;12:18:18;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+168;06.03.;12:18:20;TASTATUR frei;Zentrale: 1;"";""
+169;06.03.;12:18:20;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+170;06.03.;12:18:20;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+171;06.03.;12:18:30;ABSCHALTUNG;Gruppe: 18;Melder: 1;""
+172;06.03.;12:18:30;ABSCHALTUNG;Gruppe: 18;"";""
+173;06.03.;12:18:35;TASTATUR gesperrt;Zentrale: 1;"";""
+174;06.03.;12:18:35;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+175;06.03.;12:18:35;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+176;06.03.;12:18:37;TASTATUR frei;Zentrale: 1;"";""
+177;06.03.;12:18:37;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+178;06.03.;12:18:37;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+179;06.03.;12:18:50;TASTATUR gesperrt;Zentrale: 1;"";""
+180;06.03.;12:18:50;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+181;06.03.;12:18:50;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+182;06.03.;12:18:53;TASTATUR frei;Zentrale: 1;"";""
+183;06.03.;12:18:53;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+184;06.03.;12:18:53;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+185;06.03.;12:19:30;ABSCHALTUNG-ENDE;Gruppe: 18;"";""
+186;06.03.;12:19:38;ABSCHALTUNG;Gruppe: 1;Melder: 16;""
+187;06.03.;12:19:55;TASTATUR gesperrt;Zentrale: 1;"";""
+188;06.03.;12:19:55;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+189;06.03.;12:19:55;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+190;06.03.;12:19:59;TASTATUR frei;Zentrale: 1;"";""
+191;06.03.;12:19:59;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+192;06.03.;12:19:59;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+193;06.03.;12:20:10;ABSCHALTUNG-ENDE;Gruppe: 1;Melder: 16;""
+194;06.03.;12:20:10;ABSCHALTUNG-ENDE;Gruppe: 1;"";""
+195;06.03.;12:20:13;TASTATUR gesperrt;Zentrale: 1;"";""
+196;06.03.;12:20:13;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+197;06.03.;12:20:13;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+198;06.03.;12:20:33;TASTATUR frei;Zentrale: 1;"";""
+199;06.03.;12:20:33;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+200;06.03.;12:20:33;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+201;06.03.;12:20:38;TASTATUR gesperrt;Zentrale: 1;"";""
+202;06.03.;12:20:38;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+203;06.03.;12:20:38;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+204;06.03.;12:22:10;TASTATUR frei;Zentrale: 1;"";""
+205;06.03.;12:22:10;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+206;06.03.;12:22:10;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+207;06.03.;12:22:15;TASTATUR gesperrt;Zentrale: 1;"";""
+208;06.03.;12:22:15;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+209;06.03.;12:22:15;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+210;06.03.;14:03:33;STÖRUNG;Gruppe: 1201;"";Kurzschluß
+211;06.03.;14:03:34;ANSTEUERUNG;Relais: 11;"";""
+212;06.03.;14:03:34;ANSTEUERUNG;Relais: 13;"";""
+213;06.03.;14:04:27;TASTATUR frei;Zentrale: 1;"";""
+214;06.03.;14:04:27;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+215;06.03.;14:04:27;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+216;06.03.;14:24:01;TASTATUR gesperrt;Zentrale: 1;"";""
+217;06.03.;14:24:01;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+218;06.03.;14:24:02;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+219;06.03.;14:41:51;TASTATUR frei;Zentrale: 1;"";""
+220;06.03.;14:41:51;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+221;06.03.;14:41:51;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+222;06.03.;14:41:55;STÖRUNG-ENDE;Gruppe: 1201;"";Kurzschluß
+223;06.03.;14:41:55;Zentrale zurückges.;Zentrale: 1;"";""
+224;06.03.;14:41:56;ANSTEUERUNG-ENDE;Relais: 11;"";""
+225;06.03.;14:41:56;ANSTEUERUNG-ENDE;Relais: 13;"";""
+226;06.03.;14:42:02;TASTATUR gesperrt;Zentrale: 1;"";""
+227;06.03.;14:42:02;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+228;06.03.;14:42:02;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+229;07.03.;08:44:01;TASTATUR frei;Zentrale: 1;"";""
+230;07.03.;08:44:01;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+231;07.03.;08:44:01;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+232;07.03.;08:44:14;TASTATUR gesperrt;Zentrale: 1;"";""
+233;07.03.;08:44:14;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+234;07.03.;08:44:14;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+235;07.03.;08:44:18;TASTATUR frei;Zentrale: 1;"";""
+236;07.03.;08:44:18;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+237;07.03.;08:44:18;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+238;07.03.;08:44:35;ABSCHALTUNG;Gruppe: 2;"";""
+239;07.03.;08:44:43;TASTATUR gesperrt;Zentrale: 1;"";""
+240;07.03.;08:44:43;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+241;07.03.;08:44:43;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+242;07.03.;13:48:24;TASTATUR frei;Zentrale: 1;"";""
+243;07.03.;13:48:24;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+244;07.03.;13:48:24;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+245;07.03.;13:49:00;TASTATUR gesperrt;Zentrale: 1;"";""
+246;07.03.;13:49:00;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+247;07.03.;13:49:00;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+248;08.03.;12:57:11;TASTATUR frei;Zentrale: 1;"";""
+249;08.03.;12:57:11;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+250;08.03.;12:57:12;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+251;08.03.;12:57:17;ABSCHALTUNG-ENDE;Gruppe: 2;"";""
+252;08.03.;12:57:19;TASTATUR gesperrt;Zentrale: 1;"";""
+253;08.03.;12:57:19;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+254;08.03.;12:57:19;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+255;10.03.;16:47:09;STÖRUNG;Gruppe: 1201;"";Kurzschluß
+256;10.03.;16:47:10;ANSTEUERUNG;Relais: 11;"";""
+257;10.03.;16:47:10;ANSTEUERUNG;Relais: 13;"";""
+258;10.03.;16:47:41;TASTATUR frei;Zentrale: 1;"";""
+259;10.03.;16:47:41;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+260;10.03.;16:47:42;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+261;10.03.;16:47:47;TASTATUR gesperrt;Zentrale: 1;"";""
+262;10.03.;16:47:47;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+263;10.03.;16:47:47;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+264;11.03.;14:04:56;TASTATUR frei;Zentrale: 1;"";""
+265;11.03.;14:04:56;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+266;11.03.;14:04:56;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+267;11.03.;14:05:37;STÖRUNG-ENDE;Gruppe: 1201;"";Kurzschluß
+268;11.03.;14:05:37;Zentrale zurückges.;Zentrale: 1;"";""
+269;11.03.;14:05:38;ANSTEUERUNG-ENDE;Relais: 11;"";""
+270;11.03.;14:05:38;ANSTEUERUNG-ENDE;Relais: 13;"";""
+271;11.03.;14:05:41;TASTATUR gesperrt;Zentrale: 1;"";""
+272;11.03.;14:05:41;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+273;11.03.;14:05:41;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+274;13.03.;11:46:16;TASTATUR frei;Zentrale: 1;"";""
+275;13.03.;11:46:16;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+276;13.03.;11:46:16;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+277;13.03.;11:46:24;TASTATUR gesperrt;Zentrale: 1;"";""
+278;13.03.;11:46:24;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+279;13.03.;11:46:24;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+280;13.03.;11:46:25;TASTATUR frei;Zentrale: 1;"";""
+281;13.03.;11:46:25;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+282;13.03.;11:46:25;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+283;13.03.;11:46:28;TASTATUR gesperrt;Zentrale: 1;"";""
+284;13.03.;11:46:28;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+285;13.03.;11:46:28;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+286;13.03.;14:28:07;TASTATUR frei;Zentrale: 1;"";""
+287;13.03.;14:28:07;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+288;13.03.;14:28:07;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+289;13.03.;14:28:17;TASTATUR gesperrt;Zentrale: 1;"";""
+290;13.03.;14:28:17;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+291;13.03.;14:28:17;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+292;14.03.;07:12:20;TASTATUR frei;Zentrale: 1;"";""
+293;14.03.;07:12:20;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+294;14.03.;07:12:20;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+295;14.03.;07:15:54;ABSCHALTUNG;Gruppe: 2;"";""
+296;14.03.;07:15:58;TASTATUR gesperrt;Zentrale: 1;"";""
+297;14.03.;07:15:58;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+298;14.03.;07:15:58;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+299;14.03.;07:17:12;TASTATUR frei;Zentrale: 1;"";""
+300;14.03.;07:17:12;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+301;14.03.;07:17:12;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+302;14.03.;07:17:18;ABSCHALTUNG-ENDE;Gruppe: 2;"";""
+303;14.03.;07:17:27;TASTATUR gesperrt;Zentrale: 1;"";""
+304;14.03.;07:17:27;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+305;14.03.;07:17:27;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+306;14.03.;07:17:56;TASTATUR frei;Zentrale: 1;"";""
+307;14.03.;07:17:56;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+308;14.03.;07:17:56;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+309;14.03.;07:18:17;ABSCHALTUNG;Gruppe: 2;"";""
+310;14.03.;07:18:20;TASTATUR gesperrt;Zentrale: 1;"";""
+311;14.03.;07:18:20;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+312;14.03.;07:18:20;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+313;15.03.;13:06:07;TASTATUR frei;Zentrale: 1;"";""
+314;15.03.;13:06:07;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+315;15.03.;13:06:07;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+316;15.03.;13:06:13;ABSCHALTUNG-ENDE;Gruppe: 2;"";""
+317;15.03.;13:06:15;TASTATUR gesperrt;Zentrale: 1;"";""
+318;15.03.;13:06:15;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+319;15.03.;13:06:15;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+320;19.03.;07:30:00;DECKELKONTAKT offen;Zentrale: 1;"";""
+321;19.03.;07:30:00;ABSCHALTUNG;Leitung: 100;Kanal: 0;Deckelkontakt
+322;19.03.;07:30:51;TASTATUR frei;Zentrale: 1;"";""
+323;19.03.;07:30:51;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+324;19.03.;07:30:51;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+325;19.03.;07:33:13;SYST. STÖRUNG;Zentrale: 1;Erdschluss;""
+326;19.03.;07:33:29;TASTATUR gesperrt;Zentrale: 1;"";""
+327;19.03.;07:33:29;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+328;19.03.;07:33:29;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+329;19.03.;07:33:51;SYST. STÖRUNG-ENDE;Zentrale: 1;Erdschluss;""
+330;19.03.;07:34:51;TASTATUR frei;Zentrale: 1;"";""
+331;19.03.;07:34:51;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+332;19.03.;07:35:41;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+333;19.03.;08:09:48;ABSCHALTUNG;Relais: 11;"";""
+334;19.03.;08:10:12;BEDIENSTUFE geändert;Zentrale: 1;"";ERRICHTER
+335;19.03.;08:10:14;REVISION gesetzt;Zentrale: 1;"";""
+336;19.03.;08:10:14;ABSCHALTUNG;Leitung: 100;Kanal: 0;Revision
+337;19.03.;08:10:18;ABSCHALTUNG;Relais: 12;"";""
+338;19.03.;08:10:18;Akustik abgeschaltet;Zentrale: 1;"";""
+339;19.03.;08:10:18;ABSCHALTUNG;Relais: 16;"";""
+340;19.03.;08:10:18;ABSCHALTUNG;Relais: 37;"";""
+341;19.03.;08:10:18;ABSCHALTUNG;Relais: 38;"";""
+342;19.03.;08:10:18;ABSCHALTUNG;Relais: 201;"";""
+343;19.03.;08:10:39;ABSCHALTUNG;Relais: 1;"";""
+344;19.03.;08:10:39;ÜE abgeschaltet;Zentrale: 1;"";""
+345;19.03.;08:11:02;ABSCHALTUNG;Relais: 14;"";""
+346;19.03.;08:11:09;ABSCHALTUNG;Relais: 13;"";""
+347;19.03.;08:11:14;ABSCHALTUNG;Relais: 15;"";""
+348;19.03.;08:11:30;ABSCHALTUNG;Relais: 26;"";""
+349;19.03.;08:11:33;ABSCHALTUNG;Relais: 29;"";""
+350;19.03.;08:11:38;ABSCHALTUNG;Relais: 39;"";""
+351;19.03.;08:11:42;ABSCHALTUNG;Relais: 40;"";""
+352;19.03.;08:11:46;ABSCHALTUNG;Relais: 41;"";""
+353;19.03.;08:11:50;ABSCHALTUNG;Relais: 42;"";""
+354;19.03.;08:46:37;STÖRUNG;Gruppe: 1;Melder: 16;Kom.-Störung
+355;19.03.;08:47:06;LTG-STÖRUNG;Leitung: 132;Kanal: 0;SerienNr
+356;19.03.;08:47:22;LTG-STÖRUNG-ENDE;Leitung: 132;Kanal: 0;SerienNr
+357;19.03.;08:51:10;LTG-STÖRUNG;Leitung: 132;Kanal: 0;SerienNr
+358;19.03.;08:51:26;LTG-STÖRUNG-ENDE;Leitung: 132;Kanal: 0;SerienNr
+359;19.03.;08:53:30;STÖRUNG;Gruppe: 1;Melder: 17;Kom.-Störung
+360;19.03.;08:54:11;LTG-STÖRUNG;Leitung: 132;Kanal: 0;SerienNr
+361;19.03.;08:54:27;LTG-STÖRUNG-ENDE;Leitung: 132;Kanal: 0;SerienNr
+362;19.03.;08:54:35;STÖRUNG;Gruppe: 1;Melder: 9;St: 28
+363;19.03.;08:54:37;LTG-STÖRUNG;Leitung: 132;Kanal: 0;Kurz./Unterbr.
+364;19.03.;08:55:16;STÖRUNG-ENDE;Gruppe: 1;Melder: 9;St: 28
+365;19.03.;08:55:17;STÖRUNG;Gruppe: 1;Melder: 9;Kom.-Störung
+366;19.03.;08:55:26;LTG-STÖRUNG;Leitung: 132;Kanal: 0;SerienNr
+367;19.03.;08:55:52;STÖRUNG;Gruppe: 1;Melder: 8;Kom.-Störung
+368;19.03.;08:57:11;STÖRUNG;Gruppe: 1;Melder: 11;Kom.-Störung
+369;19.03.;08:58:29;STÖRUNG;Gruppe: 1;Melder: 10;Kom.-Störung
+370;19.03.;08:59:48;STÖRUNG;Gruppe: 1;Melder: 7;Kom.-Störung
+371;19.03.;09:01:06;STÖRUNG;Gruppe: 1;Melder: 3;Kom.-Störung
+372;19.03.;09:02:25;STÖRUNG;Gruppe: 1;Melder: 2;Kom.-Störung
+373;19.03.;09:03:44;STÖRUNG;Gruppe: 1;Melder: 1;Kom.-Störung
+374;19.03.;09:05:02;STÖRUNG;Gruppe: 1;Melder: 4;Kom.-Störung
+375;19.03.;09:06:21;STÖRUNG;Gruppe: 1;Melder: 5;Kom.-Störung
+376;19.03.;09:07:40;STÖRUNG;Gruppe: 1;Melder: 6;Kom.-Störung
+377;19.03.;09:08:58;STÖRUNG;Gruppe: 1;Melder: 15;Kom.-Störung
+378;19.03.;09:14:52;STÖRUNG;Gruppe: 1;Melder: 14;Kom.-Störung
+379;19.03.;09:17:07;STÖRUNG;Gruppe: 1;Melder: 13;Kom.-Störung
+380;19.03.;09:19:21;STÖRUNG;Gruppe: 1;Melder: 12;Kom.-Störung
+381;19.03.;09:23:25;STÖRUNG;Gruppe: 2;Melder: 1;Kom.-Störung
+382;19.03.;09:24:44;STÖRUNG;Gruppe: 2;Melder: 2;Kom.-Störung
+383;19.03.;09:26:03;STÖRUNG;Gruppe: 2;Melder: 6;Kom.-Störung
+384;19.03.;09:27:22;STÖRUNG;Gruppe: 2;Melder: 5;Kom.-Störung
+385;19.03.;09:28:41;STÖRUNG;Gruppe: 2;Melder: 4;Kom.-Störung
+386;19.03.;09:29:59;STÖRUNG;Gruppe: 2;Melder: 9;Kom.-Störung
+387;19.03.;09:31:18;STÖRUNG;Gruppe: 2;Melder: 8;Kom.-Störung
+388;19.03.;09:32:37;STÖRUNG;Gruppe: 2;Melder: 7;Kom.-Störung
+389;19.03.;09:33:55;STÖRUNG;Gruppe: 2;Melder: 12;Kom.-Störung
+390;19.03.;09:35:14;STÖRUNG;Gruppe: 2;Melder: 11;Kom.-Störung
+391;19.03.;09:36:33;STÖRUNG;Gruppe: 2;Melder: 10;Kom.-Störung
+392;19.03.;09:37:52;STÖRUNG;Gruppe: 2;Melder: 14;Kom.-Störung
+393;19.03.;09:37:52;STÖRUNG;Gruppe: 2;Melder: 13;Kom.-Störung
+394;19.03.;09:43:47;STÖRUNG;Gruppe: 2;Melder: 3;Kom.-Störung
+395;19.03.;09:49:40;STÖRUNG;Gruppe: 15;Melder: 2;Kom.-Störung
+396;19.03.;09:51:00;STÖRUNG;Gruppe: 15;Melder: 4;Kom.-Störung
+397;19.03.;09:53:14;STÖRUNG;Gruppe: 15;Melder: 6;Kom.-Störung
+398;19.03.;09:54:32;STÖRUNG;Gruppe: 15;Melder: 8;Kom.-Störung
+399;19.03.;09:55:51;STÖRUNG;Gruppe: 15;Melder: 10;Kom.-Störung
+400;19.03.;09:57:11;STÖRUNG;Gruppe: 15;Melder: 12;Kom.-Störung
+401;19.03.;10:04:54;STÖRUNG;Gruppe: 15;Melder: 11;Kom.-Störung
+402;19.03.;10:06:13;STÖRUNG;Gruppe: 15;Melder: 9;Kom.-Störung
+403;19.03.;10:07:32;STÖRUNG;Gruppe: 15;Melder: 7;Kom.-Störung
+404;19.03.;10:08:51;STÖRUNG;Gruppe: 15;Melder: 5;Kom.-Störung
+405;19.03.;10:10:09;STÖRUNG;Gruppe: 15;Melder: 3;Kom.-Störung
+406;19.03.;10:11:30;STÖRUNG;Gruppe: 15;Melder: 1;Kom.-Störung
+407;19.03.;10:20:41;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+408;19.03.;10:20:57;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+409;19.03.;10:21:48;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+410;19.03.;10:22:04;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+411;19.03.;10:23:07;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+412;19.03.;10:23:24;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+413;19.03.;10:24:19;STÖRUNG;Gruppe: 36;Melder: 1;Kom.-Störung
+414;19.03.;10:24:19;STÖRUNG;Gruppe: 17;Melder: 1;Kom.-Störung
+415;19.03.;10:24:19;STÖRUNG;Gruppe: 21;Melder: 1;Kom.-Störung
+416;19.03.;10:25:02;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+417;19.03.;10:25:18;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+418;19.03.;10:25:59;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+419;19.03.;10:26:17;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+420;19.03.;10:27:21;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+421;19.03.;10:27:37;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+422;19.03.;10:28:49;STÖRUNG;Gruppe: 17;Melder: 2;Kom.-Störung
+423;19.03.;10:28:50;STÖRUNG;Gruppe: 21;Melder: 2;Kom.-Störung
+424;19.03.;10:28:50;STÖRUNG;Gruppe: 20;Melder: 1;Kom.-Störung
+425;19.03.;10:29:29;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+426;19.03.;10:29:45;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+427;19.03.;10:30:22;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+428;19.03.;10:30:38;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+429;19.03.;10:31:38;STÖRUNG;Gruppe: 20;Melder: 3;Kom.-Störung
+430;19.03.;10:31:39;STÖRUNG;Gruppe: 20;Melder: 2;Kom.-Störung
+431;19.03.;10:31:57;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+432;19.03.;10:32:13;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;SerienNr
+433;19.03.;10:32:22;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+434;19.03.;10:32:23;LTG-STÖRUNG;Leitung: 131;Kanal: 0;Kurz./Unterbr.
+435;19.03.;10:34:00;STÖRUNG;Gruppe: 20;Melder: 5;Kom.-Störung
+436;19.03.;10:34:00;STÖRUNG;Gruppe: 20;Melder: 4;Kom.-Störung
+437;19.03.;10:39:55;STÖRUNG;Gruppe: 21;Melder: 3;Kom.-Störung
+438;19.03.;10:41:13;STÖRUNG;Gruppe: 17;Melder: 3;Kom.-Störung
+439;19.03.;11:21:22;STÖRUNG;Gruppe: 23;Melder: 1;St: 28
+440;19.03.;11:21:24;STÖRUNG;Gruppe: 23;Melder: 1;Kom.-Störung
+441;19.03.;11:22:26;STÖRUNG-ENDE;Gruppe: 23;Melder: 1;St: 28
+442;19.03.;11:35:13;STÖRUNG;Gruppe: 23;Melder: 2;Kom.-Störung
+443;19.03.;11:48:28;STÖRUNG;Gruppe: 23;Melder: 3;Kom.-Störung
+444;19.03.;11:52:32;STÖRUNG;Gruppe: 23;Melder: 4;Kom.-Störung
+445;19.03.;11:59:21;STÖRUNG;Gruppe: 20;Melder: 9;Kom.-Störung
+446;19.03.;12:00:40;STÖRUNG;Gruppe: 20;Melder: 8;Kom.-Störung
+447;19.03.;12:04:44;STÖRUNG;Gruppe: 20;Melder: 6;Kom.-Störung
+448;19.03.;12:10:37;STÖRUNG;Gruppe: 20;Melder: 7;Kom.-Störung
+449;19.03.;12:20:12;STÖRUNG;Gruppe: 24;Melder: 1;Kom.-Störung
+450;19.03.;12:24:16;STÖRUNG;Gruppe: 24;Melder: 2;Kom.-Störung
+451;19.03.;12:29:15;STÖRUNG;Gruppe: 24;Melder: 3;Kom.-Störung
+452;19.03.;12:36:28;STÖRUNG;Gruppe: 22;Melder: 1;Kom.-Störung
+453;19.03.;12:39:37;STÖRUNG;Gruppe: 22;Melder: 3;Kom.-Störung
+454;19.03.;12:39:37;STÖRUNG;Gruppe: 22;Melder: 2;Kom.-Störung
+455;19.03.;13:23:39;STÖRUNG;Gruppe: 12;Melder: 2;Kom.-Störung
+456;19.03.;13:27:42;STÖRUNG;Gruppe: 12;Melder: 3;Kom.-Störung
+457;19.03.;13:29:57;STÖRUNG;Gruppe: 13;Melder: 1;Kom.-Störung
+458;19.03.;13:32:10;STÖRUNG;Gruppe: 12;Melder: 4;Kom.-Störung
+459;19.03.;13:33:29;STÖRUNG;Gruppe: 13;Melder: 2;Kom.-Störung
+460;19.03.;13:39:24;STÖRUNG;Gruppe: 12;Melder: 1;Kom.-Störung
+461;19.03.;13:43:27;STÖRUNG;Gruppe: 4;Melder: 3;Kom.-Störung
+462;19.03.;13:45:41;STÖRUNG;Gruppe: 4;Melder: 1;Kom.-Störung
+463;19.03.;13:49:45;STÖRUNG;Gruppe: 4;Melder: 5;Kom.-Störung
+464;19.03.;13:52:54;STÖRUNG;Gruppe: 4;Melder: 7;Kom.-Störung
+465;19.03.;13:56:02;STÖRUNG;Gruppe: 5;Melder: 1;Kom.-Störung
+466;19.03.;13:58:16;STÖRUNG;Gruppe: 5;Melder: 2;Kom.-Störung
+467;19.03.;14:06:55;STÖRUNG;Gruppe: 5;Melder: 3;Kom.-Störung
+468;19.03.;14:11:54;STÖRUNG;Gruppe: 4;Melder: 8;Kom.-Störung
+469;19.03.;14:15:03;STÖRUNG;Gruppe: 4;Melder: 6;Kom.-Störung
+470;19.03.;14:18:12;STÖRUNG;Gruppe: 4;Melder: 4;Kom.-Störung
+471;19.03.;14:20:25;STÖRUNG;Gruppe: 4;Melder: 2;Kom.-Störung
+472;19.03.;14:33:46;STÖRUNG;Gruppe: 10;Melder: 1;Kom.-Störung
+473;19.03.;14:37:19;STÖRUNG;Gruppe: 10;Melder: 2;Kom.-Störung
+474;19.03.;14:41:55;STÖRUNG;Gruppe: 11;Melder: 5;Kom.-Störung
+475;19.03.;14:44:09;STÖRUNG;Gruppe: 11;Melder: 1;Kom.-Störung
+476;19.03.;14:44:09;STÖRUNG;Gruppe: 11;Melder: 2;Kom.-Störung
+477;19.03.;14:51:58;TESTBETRIEB;Leitung: 132;Kanal: 0;""
+478;19.03.;15:03:00;TESTBETRIEB;Leitung: 131;Kanal: 0;""
+479;19.03.;15:04:16;LTG-STÖRUNG;Leitung: 132;Kanal: 0;Kom.-Störung
+480;19.03.;15:04:16;STÖRUNG;Gruppe: 1;"";Kom.-Störung
+481;19.03.;15:04:16;STÖRUNG;Gruppe: 2;"";Kom.-Störung
+482;19.03.;15:04:16;STÖRUNG;Gruppe: 15;"";Kom.-Störung
+483;19.03.;15:04:17;STÖRUNG;Gruppe: 4;"";Kom.-Störung
+484;19.03.;15:04:17;STÖRUNG;Gruppe: 12;"";Kom.-Störung
+485;19.03.;15:04:17;STÖRUNG;Gruppe: 2101;"";Kom.-Störung
+486;19.03.;15:04:17;STÖRUNG;Gruppe: 5;"";Kom.-Störung
+487;19.03.;15:04:17;STÖRUNG;Gruppe: 11;"";Kom.-Störung
+488;19.03.;15:04:17;STÖRUNG;Gruppe: 6;"";Kom.-Störung
+489;19.03.;15:04:17;STÖRUNG;Gruppe: 13;"";Kom.-Störung
+490;19.03.;15:04:17;STÖRUNG;Gruppe: 34;"";Kom.-Störung
+491;19.03.;15:04:17;STÖRUNG;Gruppe: 3;"";Kom.-Störung
+492;19.03.;15:04:17;STÖRUNG;Gruppe: 16;"";Kom.-Störung
+493;19.03.;15:04:17;STÖRUNG;Gruppe: 18;"";Kom.-Störung
+494;19.03.;15:04:17;STÖRUNG;Gruppe: 19;"";Kom.-Störung
+495;19.03.;15:04:17;STÖRUNG;Gruppe: 33;"";Kom.-Störung
+496;19.03.;15:04:17;STÖRUNG;Gruppe: 35;"";Kom.-Störung
+497;19.03.;15:14:02;TASTATUR frei;Zentrale: 1;"";""
+498;19.03.;15:14:02;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+499;19.03.;15:14:14;EINSCHALTEN;Leitung: 131;Kanal: 0;""
+500;19.03.;15:14:14;EINSCHALTEN;Leitung: 132;Kanal: 0;""
+501;19.03.;15:14:17;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+502;19.03.;15:14:18;DECKELKONTAKT offen;Zentrale: 1;"";""
+503;19.03.;15:14:18;ABSCHALTUNG;Leitung: 100;Kanal: 0;Deckelkontakt
+504;19.03.;15:15:27;LTG-STÖRUNG;Leitung: 132;Kanal: 0;Melder <
+505;19.03.;15:15:30;BEDIENSTUFE geändert;Zentrale: 1;"";ERRICHTER
+506;19.03.;15:15:32;REVISION gesetzt;Zentrale: 1;"";""
+507;19.03.;15:15:32;ABSCHALTUNG;Leitung: 100;Kanal: 0;Revision
+508;19.03.;15:15:34;ABSCHALTUNG;Relais: 12;"";""
+509;19.03.;15:15:34;Akustik abgeschaltet;Zentrale: 1;"";""
+510;19.03.;15:15:34;ABSCHALTUNG;Relais: 16;"";""
+511;19.03.;15:15:35;ABSCHALTUNG;Relais: 37;"";""
+512;19.03.;15:15:35;ABSCHALTUNG;Relais: 38;"";""
+513;19.03.;15:15:35;ABSCHALTUNG;Relais: 201;"";""
+514;19.03.;15:15:52;EINSCHALTEN-ENDE;Leitung: 132;Kanal: 0;""
+515;19.03.;15:17:09;ABSCHALTUNG;Relais: 1;"";""
+516;19.03.;15:17:09;ÜE abgeschaltet;Zentrale: 1;"";""
+517;19.03.;15:17:16;ABSCHALTUNG;Relais: 11;"";""
+518;19.03.;15:17:32;LTG-STÖRUNG-ENDE;Leitung: 132;Kanal: 0;Melder <
+519;19.03.;15:18:00;EINSCHALTEN-ENDE;Leitung: 131;Kanal: 0;""
+520;19.03.;15:19:08;EINSCHALTEN;Leitung: 132;Kanal: 0;""
+521;19.03.;15:20:02;EINSCHALTEN-ENDE;Leitung: 132;Kanal: 0;""
+522;19.03.;15:20:16;EINSCHALTEN;Leitung: 131;Kanal: 0;""
+523;19.03.;15:24:54;EINSCHALTEN-ENDE;Leitung: 131;Kanal: 0;""
+524;19.03.;15:36:30;TASTATUR gesperrt;Zentrale: 1;"";""
+525;19.03.;15:36:30;REVISION zurückges.;Zentrale: 1;"";""
+526;19.03.;15:36:30;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+527;19.03.;15:36:30;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+528;19.03.;15:36:30;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Revision
+529;19.03.;15:37:11;TASTATUR frei;Zentrale: 1;"";""
+530;19.03.;15:37:11;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+531;19.03.;15:37:11;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+532;19.03.;15:39:22;DECKELKONTAKT geschl.;Zentrale: 1;"";""
+533;19.03.;15:39:22;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Deckelkontakt
+534;19.03.;15:39:28;BEDIENSTUFE geändert;Zentrale: 1;"";ERRICHTER
+535;19.03.;15:39:29;REVISION gesetzt;Zentrale: 1;"";""
+536;19.03.;15:39:29;ABSCHALTUNG;Leitung: 100;Kanal: 0;Revision
+537;19.03.;15:39:30;REVISION zurückges.;Zentrale: 1;"";""
+538;19.03.;15:39:30;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Revision
+539;19.03.;15:39:32;ABSCHALTUNG-ENDE;Relais: 12;"";""
+540;19.03.;15:39:32;ABSCHALTUNG-ENDE;Relais: 16;"";""
+541;19.03.;15:39:32;ABSCHALTUNG-ENDE;Relais: 37;"";""
+542;19.03.;15:39:32;ABSCHALTUNG-ENDE;Relais: 38;"";""
+543;19.03.;15:39:32;ABSCHALTUNG-ENDE;Relais: 201;"";""
+544;19.03.;15:39:32;Akustik eingeschaltet;Zentrale: 1;"";""
+545;19.03.;15:39:54;ABSCHALTUNG-ENDE;Relais: 1;"";""
+546;19.03.;15:39:54;ÜE eingeschaltet;Zentrale: 1;"";""
+547;19.03.;15:40:00;ABSCHALTUNG-ENDE;Relais: 11;"";""
+548;19.03.;15:40:02;TASTATUR gesperrt;Zentrale: 1;"";""
+549;19.03.;15:40:02;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+550;19.03.;15:40:02;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+551;20.03.;07:36:19;DECKELKONTAKT offen;Zentrale: 1;"";""
+552;20.03.;07:36:19;ABSCHALTUNG;Leitung: 100;Kanal: 0;Deckelkontakt
+553;20.03.;07:36:25;TASTATUR frei;Zentrale: 1;"";""
+554;20.03.;07:36:25;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+555;20.03.;07:36:25;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+556;20.03.;07:36:31;BEDIENSTUFE geändert;Zentrale: 1;"";ERRICHTER
+557;20.03.;07:36:32;REVISION gesetzt;Zentrale: 1;"";""
+558;20.03.;07:36:32;ABSCHALTUNG;Leitung: 100;Kanal: 0;Revision
+559;20.03.;07:36:35;ABSCHALTUNG;Relais: 12;"";""
+560;20.03.;07:36:35;Akustik abgeschaltet;Zentrale: 1;"";""
+561;20.03.;07:36:35;ABSCHALTUNG;Relais: 16;"";""
+562;20.03.;07:36:35;ABSCHALTUNG;Relais: 37;"";""
+563;20.03.;07:36:35;ABSCHALTUNG;Relais: 38;"";""
+564;20.03.;07:36:35;ABSCHALTUNG;Relais: 201;"";""
+565;20.03.;07:37:03;ABSCHALTUNG;Relais: 14;"";""
+566;20.03.;07:37:10;ABSCHALTUNG;Relais: 15;"";""
+567;20.03.;07:37:28;ABSCHALTUNG;Relais: 1;"";""
+568;20.03.;07:37:28;ÜE abgeschaltet;Zentrale: 1;"";""
+569;20.03.;07:37:32;ABSCHALTUNG;Relais: 11;"";""
+570;20.03.;07:47:00;STÖRUNG;Gruppe: 1;Melder: 18;Kom.-Störung
+571;20.03.;07:47:55;LTG-STÖRUNG;Leitung: 132;Kanal: 0;SerienNr
+572;20.03.;07:48:11;LTG-STÖRUNG-ENDE;Leitung: 132;Kanal: 0;SerienNr
+573;20.03.;07:51:08;STÖRUNG;Gruppe: 37;Melder: 1;Kom.-Störung
+574;20.03.;07:51:42;LTG-STÖRUNG;Leitung: 131;Kanal: 0;SerienNr
+575;20.03.;08:01:07;STÖRUNG;Gruppe: 10;Melder: 4;Kom.-Störung
+576;20.03.;08:01:32;LTG-STÖRUNG;Leitung: 131;Kanal: 0;Kurz./Unterbr.
+577;20.03.;08:19:35;TASTATUR gesperrt;Zentrale: 1;"";""
+578;20.03.;08:19:35;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+579;20.03.;08:19:35;REVISION zurückges.;Zentrale: 1;"";""
+580;20.03.;08:19:35;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Revision
+581;20.03.;08:19:35;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+582;20.03.;08:19:54;TASTATUR frei;Zentrale: 1;"";""
+583;20.03.;08:19:54;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+584;20.03.;08:19:54;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+585;20.03.;08:22:52;TESTBETRIEB;Leitung: 131;Kanal: 0;""
+586;20.03.;08:32:58;TESTBETRIEB;Leitung: 132;Kanal: 0;""
+587;20.03.;08:34:27;LTG-STÖRUNG;Leitung: 131;Kanal: 0;Kom.-Störung
+588;20.03.;08:34:27;STÖRUNG;Gruppe: 2100;"";Kom.-Störung
+589;20.03.;08:34:27;STÖRUNG;Gruppe: 20;"";Kom.-Störung
+590;20.03.;08:34:28;STÖRUNG;Gruppe: 10;"";Kom.-Störung
+591;20.03.;08:34:28;STÖRUNG;Gruppe: 23;"";Kom.-Störung
+592;20.03.;08:34:28;STÖRUNG;Gruppe: 41;"";Kom.-Störung
+593;20.03.;08:34:28;STÖRUNG;Gruppe: 17;"";Kom.-Störung
+594;20.03.;08:34:28;STÖRUNG;Gruppe: 21;"";Kom.-Störung
+595;20.03.;08:34:28;STÖRUNG;Gruppe: 22;"";Kom.-Störung
+596;20.03.;08:34:28;STÖRUNG;Gruppe: 24;"";Kom.-Störung
+597;20.03.;08:34:28;STÖRUNG;Gruppe: 44;"";Kom.-Störung
+598;20.03.;08:34:28;STÖRUNG;Gruppe: 45;"";Kom.-Störung
+599;20.03.;08:34:28;STÖRUNG;Gruppe: 42;"";Kom.-Störung
+600;20.03.;08:34:28;STÖRUNG;Gruppe: 14;"";Kom.-Störung
+601;20.03.;08:34:29;STÖRUNG;Gruppe: 25;"";Kom.-Störung
+602;20.03.;08:34:29;STÖRUNG;Gruppe: 26;"";Kom.-Störung
+603;20.03.;08:34:29;STÖRUNG;Gruppe: 27;"";Kom.-Störung
+604;20.03.;08:34:29;STÖRUNG;Gruppe: 28;"";Kom.-Störung
+605;20.03.;08:34:29;STÖRUNG;Gruppe: 31;"";Kom.-Störung
+606;20.03.;08:34:29;STÖRUNG;Gruppe: 36;"";Kom.-Störung
+607;20.03.;08:34:29;STÖRUNG;Gruppe: 37;"";Kom.-Störung
+608;20.03.;08:34:29;STÖRUNG;Gruppe: 43;"";Kom.-Störung
+609;20.03.;08:34:29;STÖRUNG;Gruppe: 80;"";Kom.-Störung
+610;20.03.;08:34:29;STÖRUNG;Gruppe: 81;"";Kom.-Störung
+611;20.03.;08:34:29;STÖRUNG;Gruppe: 82;"";Kom.-Störung
+612;20.03.;08:34:29;STÖRUNG;Gruppe: 83;"";Kom.-Störung
+613;20.03.;08:34:29;STÖRUNG;Gruppe: 84;"";Kom.-Störung
+614;20.03.;08:34:29;STÖRUNG;Gruppe: 85;"";Kom.-Störung
+615;20.03.;08:34:29;STÖRUNG;Gruppe: 86;"";Kom.-Störung
+616;20.03.;08:34:30;STÖRUNG;Gruppe: 102;"";Kom.-Störung
+617;20.03.;08:34:30;STÖRUNG;Gruppe: 2007;"";Kom.-Störung
+618;20.03.;08:34:30;STÖRUNG;Gruppe: 2008;"";Kom.-Störung
+619;20.03.;08:34:30;STÖRUNG;Gruppe: 2009;"";Kom.-Störung
+620;20.03.;08:34:30;STÖRUNG;Gruppe: 2055;"";Kom.-Störung
+621;20.03.;08:34:30;STÖRUNG;Gruppe: 7;"";Kom.-Störung
+622;20.03.;08:34:30;STÖRUNG;Gruppe: 8;"";Kom.-Störung
+623;20.03.;08:34:30;STÖRUNG;Gruppe: 9;"";Kom.-Störung
+624;20.03.;08:34:30;STÖRUNG;Gruppe: 51;"";Kom.-Störung
+625;20.03.;08:34:30;STÖRUNG;Gruppe: 52;"";Kom.-Störung
+626;20.03.;08:34:30;STÖRUNG;Gruppe: 53;"";Kom.-Störung
+627;20.03.;08:34:30;STÖRUNG;Gruppe: 54;"";Kom.-Störung
+628;20.03.;08:34:30;STÖRUNG;Gruppe: 55;"";Kom.-Störung
+629;20.03.;08:34:30;STÖRUNG;Gruppe: 103;"";Kom.-Störung
+630;20.03.;08:34:30;STÖRUNG;Gruppe: 1051;"";Kom.-Störung
+631;20.03.;08:34:30;STÖRUNG;Gruppe: 1052;"";Kom.-Störung
+632;20.03.;08:34:30;STÖRUNG;Gruppe: 1053;"";Kom.-Störung
+633;20.03.;08:34:31;STÖRUNG;Gruppe: 1054;"";Kom.-Störung
+634;20.03.;08:34:31;STÖRUNG;Gruppe: 1201;"";Kom.-Störung
+635;20.03.;08:34:31;STÖRUNG;Gruppe: 2092;"";Kom.-Störung
+636;20.03.;08:34:31;STÖRUNG;Gruppe: 2093;"";Kom.-Störung
+637;20.03.;08:34:31;STÖRUNG;Gruppe: 2095;"";Kom.-Störung
+638;20.03.;08:34:31;STÖRUNG;Gruppe: 2096;"";Kom.-Störung
+639;20.03.;08:34:31;ANSTEUERUNG;Relais: 13;"";""
+640;20.03.;08:45:09;LTG-STÖRUNG;Leitung: 132;Kanal: 0;Kom.-Störung
+641;20.03.;08:45:09;STÖRUNG;Gruppe: 1;"";Kom.-Störung
+642;20.03.;08:45:09;STÖRUNG;Gruppe: 2;"";Kom.-Störung
+643;20.03.;08:45:10;STÖRUNG;Gruppe: 15;"";Kom.-Störung
+644;20.03.;08:45:10;STÖRUNG;Gruppe: 4;"";Kom.-Störung
+645;20.03.;08:45:10;STÖRUNG;Gruppe: 12;"";Kom.-Störung
+646;20.03.;08:45:10;STÖRUNG;Gruppe: 2101;"";Kom.-Störung
+647;20.03.;08:45:10;STÖRUNG;Gruppe: 5;"";Kom.-Störung
+648;20.03.;08:45:10;STÖRUNG;Gruppe: 11;"";Kom.-Störung
+649;20.03.;08:45:10;STÖRUNG;Gruppe: 6;"";Kom.-Störung
+650;20.03.;08:45:10;STÖRUNG;Gruppe: 13;"";Kom.-Störung
+651;20.03.;08:45:10;STÖRUNG;Gruppe: 34;"";Kom.-Störung
+652;20.03.;08:45:10;STÖRUNG;Gruppe: 3;"";Kom.-Störung
+653;20.03.;08:45:10;STÖRUNG;Gruppe: 16;"";Kom.-Störung
+654;20.03.;08:45:11;STÖRUNG;Gruppe: 18;"";Kom.-Störung
+655;20.03.;08:45:11;STÖRUNG;Gruppe: 19;"";Kom.-Störung
+656;20.03.;08:45:11;STÖRUNG;Gruppe: 33;"";Kom.-Störung
+657;20.03.;08:45:11;STÖRUNG;Gruppe: 35;"";Kom.-Störung
+658;20.03.;08:56:17;TASTATUR frei;Zentrale: 1;"";""
+659;20.03.;08:56:17;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+660;20.03.;08:56:31;EINSCHALTEN;Leitung: 131;Kanal: 0;""
+661;20.03.;08:56:32;EINSCHALTEN;Leitung: 132;Kanal: 0;""
+662;20.03.;08:56:32;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+663;20.03.;08:56:33;DECKELKONTAKT offen;Zentrale: 1;"";""
+664;20.03.;08:56:33;ABSCHALTUNG;Leitung: 100;Kanal: 0;Deckelkontakt
+665;20.03.;08:57:27;EINSCHALTEN-ENDE;Leitung: 132;Kanal: 0;""
+666;20.03.;08:59:56;EINSCHALTEN;Leitung: 132;Kanal: 0;""
+667;20.03.;09:00:49;EINSCHALTEN-ENDE;Leitung: 132;Kanal: 0;""
+668;20.03.;09:02:12;LTG-STÖRUNG;Leitung: 131;Kanal: 0;Melder <
+669;20.03.;09:03:00;EINSCHALTEN-ENDE;Leitung: 131;Kanal: 0;""
+670;20.03.;09:03:01;LTG-STÖRUNG-ENDE;Leitung: 131;Kanal: 0;Melder <
+671;20.03.;09:06:18;EINSCHALTEN;Leitung: 131;Kanal: 0;""
+672;20.03.;09:10:39;EINSCHALTEN-ENDE;Leitung: 131;Kanal: 0;""
+673;20.03.;09:11:16;BEDIENSTUFE geändert;Zentrale: 1;"";ERRICHTER
+674;20.03.;09:11:19;REVISION gesetzt;Zentrale: 1;"";""
+675;20.03.;09:11:19;ABSCHALTUNG;Leitung: 100;Kanal: 0;Revision
+676;20.03.;09:11:24;ABSCHALTUNG;Relais: 12;"";""
+677;20.03.;09:11:24;Akustik abgeschaltet;Zentrale: 1;"";""
+678;20.03.;09:11:24;ABSCHALTUNG;Relais: 16;"";""
+679;20.03.;09:11:24;ABSCHALTUNG;Relais: 37;"";""
+680;20.03.;09:11:24;ABSCHALTUNG;Relais: 38;"";""
+681;20.03.;09:11:24;ABSCHALTUNG;Relais: 201;"";""
+682;20.03.;09:11:54;ABSCHALTUNG;Relais: 1;"";""
+683;20.03.;09:11:54;ÜE abgeschaltet;Zentrale: 1;"";""
+684;20.03.;09:11:57;ABSCHALTUNG;Relais: 11;"";""
+685;20.03.;09:12:02;ABSCHALTUNG;Relais: 14;"";""
+686;20.03.;09:12:04;ABSCHALTUNG;Relais: 15;"";""
+687;20.03.;09:12:28;TESTBETRIEB;Leitung: 132;Kanal: 0;""
+688;20.03.;09:12:28;TESTBETRIEB;Gruppe: 1;"";""
+689;20.03.;09:12:29;TESTBETRIEB;Gruppe: 2;"";""
+690;20.03.;09:12:29;TESTBETRIEB;Gruppe: 15;"";""
+691;20.03.;09:12:29;TESTBETRIEB;Gruppe: 4;"";""
+692;20.03.;09:12:29;TESTBETRIEB;Gruppe: 12;"";""
+693;20.03.;09:12:29;TESTBETRIEB;Gruppe: 2101;"";""
+694;20.03.;09:12:29;TESTBETRIEB;Gruppe: 5;"";""
+695;20.03.;09:12:29;TESTBETRIEB;Gruppe: 11;"";""
+696;20.03.;09:12:29;TESTBETRIEB;Gruppe: 6;"";""
+697;20.03.;09:12:29;TESTBETRIEB;Gruppe: 13;"";""
+698;20.03.;09:12:29;TESTBETRIEB;Gruppe: 34;"";""
+699;20.03.;09:12:29;TESTBETRIEB;Gruppe: 3;"";""
+700;20.03.;09:12:29;TESTBETRIEB;Gruppe: 16;"";""
+701;20.03.;09:12:29;TESTBETRIEB;Gruppe: 18;"";""
+702;20.03.;09:12:29;TESTBETRIEB;Gruppe: 19;"";""
+703;20.03.;09:12:29;TESTBETRIEB;Gruppe: 33;"";""
+704;20.03.;09:12:29;TESTBETRIEB;Gruppe: 35;"";""
+705;20.03.;09:16:59;TESTBETRIEB-ENDE;Leitung: 132;Kanal: 0;""
+706;20.03.;09:21:35;TESTBETRIEB;Leitung: 131;Kanal: 0;""
+707;20.03.;09:21:35;TESTBETRIEB;Gruppe: 2100;"";""
+708;20.03.;09:21:35;TESTBETRIEB;Gruppe: 20;"";""
+709;20.03.;09:21:35;TESTBETRIEB;Gruppe: 10;"";""
+710;20.03.;09:21:35;TESTBETRIEB;Gruppe: 23;"";""
+711;20.03.;09:21:35;TESTBETRIEB;Gruppe: 41;"";""
+712;20.03.;09:21:36;TESTBETRIEB;Gruppe: 17;"";""
+713;20.03.;09:21:36;TESTBETRIEB;Gruppe: 21;"";""
+714;20.03.;09:21:36;TESTBETRIEB;Gruppe: 22;"";""
+715;20.03.;09:21:36;TESTBETRIEB;Gruppe: 24;"";""
+716;20.03.;09:21:36;TESTBETRIEB;Gruppe: 44;"";""
+717;20.03.;09:21:36;TESTBETRIEB;Gruppe: 45;"";""
+718;20.03.;09:21:36;TESTBETRIEB;Gruppe: 42;"";""
+719;20.03.;09:21:36;TESTBETRIEB;Gruppe: 14;"";""
+720;20.03.;09:21:36;TESTBETRIEB;Gruppe: 25;"";""
+721;20.03.;09:21:36;TESTBETRIEB;Gruppe: 26;"";""
+722;20.03.;09:21:36;TESTBETRIEB;Gruppe: 27;"";""
+723;20.03.;09:21:37;TESTBETRIEB;Gruppe: 28;"";""
+724;20.03.;09:21:37;TESTBETRIEB;Gruppe: 31;"";""
+725;20.03.;09:21:37;TESTBETRIEB;Gruppe: 36;"";""
+726;20.03.;09:21:37;TESTBETRIEB;Gruppe: 37;"";""
+727;20.03.;09:21:37;TESTBETRIEB;Gruppe: 43;"";""
+728;20.03.;09:21:37;TESTBETRIEB;Gruppe: 80;"";""
+729;20.03.;09:21:37;TESTBETRIEB;Gruppe: 81;"";""
+730;20.03.;09:21:37;TESTBETRIEB;Gruppe: 82;"";""
+731;20.03.;09:21:37;TESTBETRIEB;Gruppe: 83;"";""
+732;20.03.;09:21:37;TESTBETRIEB;Gruppe: 84;"";""
+733;20.03.;09:21:37;TESTBETRIEB;Gruppe: 85;"";""
+734;20.03.;09:21:38;TESTBETRIEB;Gruppe: 86;"";""
+735;20.03.;09:21:38;TESTBETRIEB;Gruppe: 102;"";""
+736;20.03.;09:21:38;TESTBETRIEB;Gruppe: 2007;"";""
+737;20.03.;09:21:38;TESTBETRIEB;Gruppe: 2008;"";""
+738;20.03.;09:21:38;TESTBETRIEB;Gruppe: 2009;"";""
+739;20.03.;09:21:38;TESTBETRIEB;Gruppe: 2055;"";""
+740;20.03.;09:21:38;TESTBETRIEB;Gruppe: 7;"";""
+741;20.03.;09:21:38;TESTBETRIEB;Gruppe: 8;"";""
+742;20.03.;09:21:38;TESTBETRIEB;Gruppe: 9;"";""
+743;20.03.;09:21:38;TESTBETRIEB;Gruppe: 51;"";""
+744;20.03.;09:21:38;TESTBETRIEB;Gruppe: 52;"";""
+745;20.03.;09:21:39;TESTBETRIEB;Gruppe: 53;"";""
+746;20.03.;09:21:39;TESTBETRIEB;Gruppe: 54;"";""
+747;20.03.;09:21:39;TESTBETRIEB;Gruppe: 55;"";""
+748;20.03.;09:21:39;TESTBETRIEB;Gruppe: 103;"";""
+749;20.03.;09:21:39;TESTBETRIEB;Gruppe: 1051;"";""
+750;20.03.;09:21:39;TESTBETRIEB;Gruppe: 1052;"";""
+751;20.03.;09:21:39;TESTBETRIEB;Gruppe: 1053;"";""
+752;20.03.;09:21:39;TESTBETRIEB;Gruppe: 1054;"";""
+753;20.03.;09:21:39;TESTBETRIEB;Gruppe: 1201;"";""
+754;20.03.;09:21:39;TESTBETRIEB;Gruppe: 2092;"";""
+755;20.03.;09:21:39;TESTBETRIEB;Gruppe: 2093;"";""
+756;20.03.;09:21:40;TESTBETRIEB;Gruppe: 2095;"";""
+757;20.03.;09:21:40;TESTBETRIEB;Gruppe: 2096;"";""
+758;20.03.;09:25:42;TESTBETRIEB-ENDE;Leitung: 131;Kanal: 0;""
+759;20.03.;09:41:38;TEST-ALARM;Gruppe: 102;Melder: 1;00000
+760;20.03.;09:42:04;TEST-ALARM-ENDE;Gruppe: 102;Melder: 1;00000
+761;20.03.;09:42:04;TEST-ALARM-ENDE;Gruppe: 102;"";00000
+762;20.03.;09:42:15;STÖRUNG;Gruppe: 102;Melder: 1;Kom.-Störung
+763;20.03.;09:43:35;STÖRUNG;Gruppe: 27;Melder: 1;Kom.-Störung
+764;20.03.;09:47:13;TEST-ALARM;Gruppe: 1;Melder: 1;00000
+765;20.03.;09:47:39;TEST-ALARM-ENDE;Gruppe: 1;Melder: 1;00000
+766;20.03.;09:47:39;TEST-ALARM-ENDE;Gruppe: 1;"";00000
+767;20.03.;09:47:55;TEST-ALARM;Gruppe: 1;Melder: 2;00000
+768;20.03.;09:48:22;TEST-ALARM-ENDE;Gruppe: 1;Melder: 2;00000
+769;20.03.;09:48:22;TEST-ALARM-ENDE;Gruppe: 1;"";00000
+770;20.03.;09:49:13;TEST-ALARM;Gruppe: 1;Melder: 3;00000
+771;20.03.;09:49:39;TEST-ALARM-ENDE;Gruppe: 1;Melder: 3;00000
+772;20.03.;09:49:39;TEST-ALARM-ENDE;Gruppe: 1;"";00000
+773;20.03.;09:50:10;TEST-ALARM;Gruppe: 1;Melder: 4;00000
+774;20.03.;09:50:36;TEST-ALARM-ENDE;Gruppe: 1;Melder: 4;00000
+775;20.03.;09:50:36;TEST-ALARM-ENDE;Gruppe: 1;"";00000
+776;20.03.;09:50:52;TEST-ALARM;Gruppe: 1;Melder: 5;00000
+777;20.03.;09:51:18;TEST-ALARM-ENDE;Gruppe: 1;Melder: 5;00000
+778;20.03.;09:51:18;TEST-ALARM-ENDE;Gruppe: 1;"";00000
+779;20.03.;09:51:19;TEST-ALARM;Gruppe: 1;Melder: 6;00000
+780;20.03.;09:51:46;TEST-ALARM-ENDE;Gruppe: 1;Melder: 6;00000
+781;20.03.;09:51:46;TEST-ALARM-ENDE;Gruppe: 1;"";00000
+782;20.03.;09:52:01;TEST-ALARM;Gruppe: 2;Melder: 1;00000
+783;20.03.;09:52:27;TEST-ALARM-ENDE;Gruppe: 2;Melder: 1;00000
+784;20.03.;09:52:27;TEST-ALARM-ENDE;Gruppe: 2;"";00000
+785;20.03.;09:52:47;TEST-ALARM;Gruppe: 2;Melder: 2;00000
+786;20.03.;09:53:13;TEST-ALARM-ENDE;Gruppe: 2;Melder: 2;00000
+787;20.03.;09:53:13;TEST-ALARM-ENDE;Gruppe: 2;"";00000
+788;20.03.;09:54:04;TEST-ALARM;Gruppe: 2;Melder: 3;00000
+789;20.03.;09:54:30;TEST-ALARM-ENDE;Gruppe: 2;Melder: 3;00000
+790;20.03.;09:54:30;TEST-ALARM-ENDE;Gruppe: 2;"";00000
+791;20.03.;09:55:11;TEST-ALARM;Gruppe: 35;Melder: 1;00000
+792;20.03.;09:55:37;TEST-ALARM-ENDE;Gruppe: 35;Melder: 1;00000
+793;20.03.;09:55:37;TEST-ALARM-ENDE;Gruppe: 35;"";00000
+794;20.03.;09:55:48;TEST-ALARM;Gruppe: 34;Melder: 1;00000
+795;20.03.;09:56:15;TEST-ALARM-ENDE;Gruppe: 34;Melder: 1;00000
+796;20.03.;09:56:15;TEST-ALARM-ENDE;Gruppe: 34;"";00000
+797;20.03.;09:56:21;TEST-ALARM;Gruppe: 34;Melder: 2;00000
+798;20.03.;09:56:48;TEST-ALARM-ENDE;Gruppe: 34;Melder: 2;00000
+799;20.03.;09:56:48;TEST-ALARM-ENDE;Gruppe: 34;"";00000
+800;20.03.;09:56:59;TEST-ALARM;Gruppe: 26;Melder: 1;00000
+801;20.03.;09:57:27;TEST-ALARM-ENDE;Gruppe: 26;Melder: 1;00000
+802;20.03.;09:57:27;TEST-ALARM-ENDE;Gruppe: 26;"";00000
+803;20.03.;09:57:39;TEST-ALARM;Gruppe: 10;Melder: 1;00000
+804;20.03.;09:58:05;TEST-ALARM-ENDE;Gruppe: 10;Melder: 1;00000
+805;20.03.;09:58:05;TEST-ALARM-ENDE;Gruppe: 10;"";00000
+806;20.03.;09:58:50;TEST-ALARM;Gruppe: 19;Melder: 1;00000
+807;20.03.;09:59:17;TEST-ALARM-ENDE;Gruppe: 19;Melder: 1;00000
+808;20.03.;09:59:17;TEST-ALARM-ENDE;Gruppe: 19;"";00000
+809;20.03.;10:01:21;TEST-ALARM;Gruppe: 14;Melder: 1;00000
+810;20.03.;10:01:47;TEST-ALARM-ENDE;Gruppe: 14;Melder: 1;00000
+811;20.03.;10:01:47;TEST-ALARM-ENDE;Gruppe: 14;"";00000
+812;20.03.;10:02:35;TEST-ALARM;Gruppe: 37;Melder: 1;00000
+813;20.03.;10:03:25;TEST-ALARM-ENDE;Gruppe: 37;Melder: 1;00000
+814;20.03.;10:03:25;TEST-ALARM-ENDE;Gruppe: 37;"";00000
+815;20.03.;10:05:18;TEST-ALARM;Gruppe: 15;Melder: 1;00000
+816;20.03.;10:05:44;TEST-ALARM-ENDE;Gruppe: 15;Melder: 1;00000
+817;20.03.;10:05:44;TEST-ALARM-ENDE;Gruppe: 15;"";00000
+818;20.03.;10:05:56;TEST-ALARM;Gruppe: 15;Melder: 3;00000
+819;20.03.;10:06:22;TEST-ALARM-ENDE;Gruppe: 15;Melder: 3;00000
+820;20.03.;10:06:22;TEST-ALARM-ENDE;Gruppe: 15;"";00000
+821;20.03.;10:06:28;TEST-ALARM;Gruppe: 15;Melder: 5;00000
+822;20.03.;10:06:54;TEST-ALARM-ENDE;Gruppe: 15;Melder: 5;00000
+823;20.03.;10:06:54;TEST-ALARM-ENDE;Gruppe: 15;"";00000
+824;20.03.;10:07:08;TEST-ALARM;Gruppe: 15;Melder: 2;00000
+825;20.03.;10:07:35;TEST-ALARM-ENDE;Gruppe: 15;Melder: 2;00000
+826;20.03.;10:07:35;TEST-ALARM-ENDE;Gruppe: 15;"";00000
+827;20.03.;10:07:36;TEST-ALARM;Gruppe: 15;Melder: 4;00000
+828;20.03.;10:08:02;TEST-ALARM-ENDE;Gruppe: 15;Melder: 4;00000
+829;20.03.;10:08:02;TEST-ALARM-ENDE;Gruppe: 15;"";00000
+830;20.03.;10:08:10;TEST-ALARM;Gruppe: 15;Melder: 6;00000
+831;20.03.;10:08:36;TEST-ALARM-ENDE;Gruppe: 15;Melder: 6;00000
+832;20.03.;10:08:36;TEST-ALARM-ENDE;Gruppe: 15;"";00000
+833;20.03.;10:08:42;TEST-ALARM;Gruppe: 33;Melder: 1;00000
+834;20.03.;10:09:09;TEST-ALARM-ENDE;Gruppe: 33;Melder: 1;00000
+835;20.03.;10:09:09;TEST-ALARM-ENDE;Gruppe: 33;"";00000
+836;20.03.;10:10:12;TEST-ALARM;Gruppe: 12;Melder: 1;00000
+837;20.03.;10:10:38;TEST-ALARM-ENDE;Gruppe: 12;Melder: 1;00000
+838;20.03.;10:10:38;TEST-ALARM-ENDE;Gruppe: 12;"";00000
+839;20.03.;10:11:46;TEST-ALARM;Gruppe: 13;Melder: 1;00000
+840;20.03.;10:12:12;TEST-ALARM-ENDE;Gruppe: 13;Melder: 1;00000
+841;20.03.;10:12:12;TEST-ALARM-ENDE;Gruppe: 13;"";00000
+842;20.03.;10:13:32;TEST-ALARM;Gruppe: 4;Melder: 1;00000
+843;20.03.;10:13:58;TEST-ALARM-ENDE;Gruppe: 4;Melder: 1;00000
+844;20.03.;10:13:58;TEST-ALARM-ENDE;Gruppe: 4;"";00000
+845;20.03.;10:14:18;TEST-ALARM;Gruppe: 4;Melder: 2;00000
+846;20.03.;10:14:45;TEST-ALARM-ENDE;Gruppe: 4;Melder: 2;00000
+847;20.03.;10:14:45;TEST-ALARM-ENDE;Gruppe: 4;"";00000
+848;20.03.;10:15:04;TEST-ALARM;Gruppe: 4;Melder: 3;00000
+849;20.03.;10:15:31;TEST-ALARM-ENDE;Gruppe: 4;Melder: 3;00000
+850;20.03.;10:15:31;TEST-ALARM-ENDE;Gruppe: 4;"";00000
+851;20.03.;10:16:02;TEST-ALARM;Gruppe: 4;Melder: 4;00000
+852;20.03.;10:16:25;TEST-ALARM;Gruppe: 31;Melder: 1;00000
+853;20.03.;10:16:28;TEST-ALARM-ENDE;Gruppe: 4;Melder: 4;00000
+854;20.03.;10:16:28;TEST-ALARM-ENDE;Gruppe: 4;"";00000
+855;20.03.;10:16:52;TEST-ALARM-ENDE;Gruppe: 31;Melder: 1;00000
+856;20.03.;10:16:52;TEST-ALARM-ENDE;Gruppe: 31;"";00000
+857;20.03.;10:17:03;TEST-ALARM;Gruppe: 3;Melder: 1;00000
+858;20.03.;10:17:29;TEST-ALARM-ENDE;Gruppe: 3;Melder: 1;00000
+859;20.03.;10:17:29;TEST-ALARM-ENDE;Gruppe: 3;"";00000
+860;20.03.;10:17:54;TEST-ALARM;Gruppe: 16;Melder: 1;00000
+861;20.03.;10:18:20;TEST-ALARM-ENDE;Gruppe: 16;Melder: 1;00000
+862;20.03.;10:18:20;TEST-ALARM-ENDE;Gruppe: 16;"";00000
+863;20.03.;10:18:40;TEST-ALARM;Gruppe: 18;Melder: 1;00000
+864;20.03.;10:18:44;TEST-ALARM;Gruppe: 16;Melder: 1;00000
+865;20.03.;10:19:10;TEST-ALARM-ENDE;Gruppe: 16;Melder: 1;00000
+866;20.03.;10:19:10;TEST-ALARM-ENDE;Gruppe: 16;"";00000
+867;20.03.;10:19:52;TEST-ALARM;Gruppe: 5;Melder: 1;00000
+868;20.03.;10:20:18;TEST-ALARM-ENDE;Gruppe: 5;Melder: 1;00000
+869;20.03.;10:20:18;TEST-ALARM-ENDE;Gruppe: 5;"";00000
+870;20.03.;10:20:22;TEST-ALARM-ENDE;Gruppe: 18;Melder: 1;00000
+871;20.03.;10:20:22;TEST-ALARM-ENDE;Gruppe: 18;"";00000
+872;20.03.;10:21:26;TEST-ALARM;Gruppe: 6;Melder: 1;00000
+873;20.03.;10:21:52;TEST-ALARM-ENDE;Gruppe: 6;Melder: 1;00000
+874;20.03.;10:21:52;TEST-ALARM-ENDE;Gruppe: 6;"";00000
+875;20.03.;10:22:10;TEST-ALARM;Gruppe: 42;Melder: 1;00000
+876;20.03.;10:22:37;TEST-ALARM-ENDE;Gruppe: 42;Melder: 1;00000
+877;20.03.;10:22:37;TEST-ALARM-ENDE;Gruppe: 42;"";00000
+878;20.03.;10:22:49;TEST-ALARM;Gruppe: 42;Melder: 2;00000
+879;20.03.;10:23:15;TEST-ALARM-ENDE;Gruppe: 42;Melder: 2;00000
+880;20.03.;10:23:15;TEST-ALARM-ENDE;Gruppe: 42;"";00000
+881;20.03.;10:24:16;TEST-ALARM;Gruppe: 45;Melder: 1;00000
+882;20.03.;10:24:42;TEST-ALARM-ENDE;Gruppe: 45;Melder: 1;00000
+883;20.03.;10:24:42;TEST-ALARM-ENDE;Gruppe: 45;"";00000
+884;20.03.;10:25:03;TEST-ALARM;Gruppe: 44;Melder: 1;00000
+885;20.03.;10:25:30;TEST-ALARM-ENDE;Gruppe: 44;Melder: 1;00000
+886;20.03.;10:25:30;TEST-ALARM-ENDE;Gruppe: 44;"";00000
+887;20.03.;10:25:36;TEST-ALARM;Gruppe: 44;Melder: 2;00000
+888;20.03.;10:26:02;TEST-ALARM-ENDE;Gruppe: 44;Melder: 2;00000
+889;20.03.;10:26:02;TEST-ALARM-ENDE;Gruppe: 44;"";00000
+890;20.03.;10:26:03;TEST-ALARM;Gruppe: 44;Melder: 3;00000
+891;20.03.;10:26:30;TEST-ALARM-ENDE;Gruppe: 44;Melder: 3;00000
+892;20.03.;10:26:30;TEST-ALARM-ENDE;Gruppe: 44;"";00000
+893;20.03.;10:26:39;TEST-ALARM;Gruppe: 41;Melder: 3;00000
+894;20.03.;10:27:05;TEST-ALARM-ENDE;Gruppe: 41;Melder: 3;00000
+895;20.03.;10:27:05;TEST-ALARM-ENDE;Gruppe: 41;"";00000
+896;20.03.;10:27:09;TEST-ALARM;Gruppe: 43;Melder: 1;00000
+897;20.03.;10:27:36;TEST-ALARM-ENDE;Gruppe: 43;Melder: 1;00000
+898;20.03.;10:27:36;TEST-ALARM-ENDE;Gruppe: 43;"";00000
+899;20.03.;10:27:53;TEST-ALARM;Gruppe: 41;Melder: 2;00000
+900;20.03.;10:28:19;TEST-ALARM-ENDE;Gruppe: 41;Melder: 2;00000
+901;20.03.;10:28:19;TEST-ALARM-ENDE;Gruppe: 41;"";00000
+902;20.03.;10:28:25;TEST-ALARM;Gruppe: 41;Melder: 1;00000
+903;20.03.;10:28:51;TEST-ALARM-ENDE;Gruppe: 41;Melder: 1;00000
+904;20.03.;10:28:51;TEST-ALARM-ENDE;Gruppe: 41;"";00000
+905;20.03.;10:28:54;TEST-ALARM;Gruppe: 41;Melder: 4;00000
+906;20.03.;10:29:20;TEST-ALARM-ENDE;Gruppe: 41;Melder: 4;00000
+907;20.03.;10:29:20;TEST-ALARM-ENDE;Gruppe: 41;"";00000
+908;20.03.;10:29:25;TEST-ALARM;Gruppe: 28;Melder: 1;00000
+909;20.03.;10:29:51;TEST-ALARM-ENDE;Gruppe: 28;Melder: 1;00000
+910;20.03.;10:29:51;TEST-ALARM-ENDE;Gruppe: 28;"";00000
+911;20.03.;10:29:54;TEST-ALARM;Gruppe: 27;Melder: 1;00000
+912;20.03.;10:30:20;TEST-ALARM-ENDE;Gruppe: 27;Melder: 1;00000
+913;20.03.;10:30:20;TEST-ALARM-ENDE;Gruppe: 27;"";00000
+914;20.03.;10:30:20;TEST-ALARM;Gruppe: 26;Melder: 1;00000
+915;20.03.;10:30:46;TEST-ALARM-ENDE;Gruppe: 26;Melder: 1;00000
+916;20.03.;10:30:46;TEST-ALARM-ENDE;Gruppe: 26;"";00000
+917;20.03.;10:31:50;TEST-ALARM;Gruppe: 17;Melder: 1;00000
+918;20.03.;10:32:16;TEST-ALARM-ENDE;Gruppe: 17;Melder: 1;00000
+919;20.03.;10:32:16;TEST-ALARM-ENDE;Gruppe: 17;"";00000
+920;20.03.;10:35:06;TEST-ALARM;Gruppe: 24;Melder: 1;00000
+921;20.03.;10:35:33;TEST-ALARM-ENDE;Gruppe: 24;Melder: 1;00000
+922;20.03.;10:35:33;TEST-ALARM-ENDE;Gruppe: 24;"";00000
+923;20.03.;10:41:23;TEST-ALARM;Gruppe: 23;Melder: 2;00000
+924;20.03.;10:41:48;TEST-ALARM-ENDE;Gruppe: 23;Melder: 2;00000
+925;20.03.;10:41:48;TEST-ALARM-ENDE;Gruppe: 23;"";00000
+926;20.03.;10:43:54;TEST-ALARM;Gruppe: 20;Melder: 1;00000
+927;20.03.;10:44:19;TEST-ALARM-ENDE;Gruppe: 20;Melder: 1;00000
+928;20.03.;10:44:19;TEST-ALARM-ENDE;Gruppe: 20;"";00000
+929;20.03.;10:44:54;TEST-ALARM;Gruppe: 21;Melder: 1;00000
+930;20.03.;10:45:19;TEST-ALARM-ENDE;Gruppe: 21;Melder: 1;00000
+931;20.03.;10:45:19;TEST-ALARM-ENDE;Gruppe: 21;"";00000
+932;20.03.;10:45:33;TEST-ALARM;Gruppe: 36;Melder: 1;00000
+933;20.03.;10:46:48;TEST-ALARM-ENDE;Gruppe: 36;Melder: 1;00000
+934;20.03.;10:46:48;TEST-ALARM-ENDE;Gruppe: 36;"";00000
+935;20.03.;10:47:11;TEST-ALARM;Gruppe: 25;Melder: 1;00000
+936;20.03.;10:47:36;TEST-ALARM-ENDE;Gruppe: 25;Melder: 1;00000
+937;20.03.;10:47:36;TEST-ALARM-ENDE;Gruppe: 25;"";00000
+938;20.03.;11:48:18;TEST-ALARM;Gruppe: 54;"";00000
+939;20.03.;11:48:51;TEST-ALARM-ENDE;Gruppe: 54;"";00000
+940;20.03.;11:53:49;STÖRUNG;Gruppe: 2092;"";Kurz./Unterbr.
+941;20.03.;12:11:16;TEST-ALARM;Gruppe: 55;"";00000
+942;20.03.;12:11:54;TEST-ALARM-ENDE;Gruppe: 55;"";00000
+943;20.03.;12:14:45;TEST-ALARM;Gruppe: 51;"";00000
+944;20.03.;12:14:50;TEST-ALARM;Gruppe: 52;"";00000
+945;20.03.;12:15:23;TEST-ALARM-ENDE;Gruppe: 51;"";00000
+946;20.03.;12:15:28;TEST-ALARM;Gruppe: 1051;"";00000
+947;20.03.;12:15:29;TEST-ALARM;Gruppe: 1052;"";00000
+948;20.03.;12:15:57;TEST-ALARM-ENDE;Gruppe: 1051;"";00000
+949;20.03.;12:16:03;TEST-ALARM-ENDE;Gruppe: 52;"";00000
+950;20.03.;12:16:09;TEST-ALARM-ENDE;Gruppe: 1052;"";00000
+951;20.03.;12:31:04;TEST-ALARM;Gruppe: 53;"";00000
+952;20.03.;12:31:07;TEST-ALARM;Gruppe: 1053;"";00000
+953;20.03.;12:31:19;TEST-ALARM;Gruppe: 9;"";00000
+954;20.03.;12:31:41;TEST-ALARM-ENDE;Gruppe: 53;"";00000
+955;20.03.;12:31:48;TEST-ALARM-ENDE;Gruppe: 9;"";00000
+956;20.03.;12:35:03;STÖRUNG;Gruppe: 9;"";Kurz./Unterbr.
+957;20.03.;12:35:05;STÖRUNG;Gruppe: 2096;"";Kurz./Unterbr.
+958;20.03.;12:42:04;TEST-ALARM-ENDE;Gruppe: 1053;"";00000
+959;20.03.;12:46:25;TASTATUR gesperrt;Zentrale: 1;"";""
+960;20.03.;12:46:25;REVISION zurückges.;Zentrale: 1;"";""
+961;20.03.;12:46:25;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+962;20.03.;12:46:25;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+963;20.03.;12:46:25;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Revision
+964;20.03.;12:46:37;TASTATUR frei;Zentrale: 1;"";""
+965;20.03.;12:46:37;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+966;20.03.;12:46:37;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+967;20.03.;12:52:39;TEST-ALARM;Gruppe: 7;"";00000
+968;20.03.;12:52:40;TEST-ALARM;Gruppe: 8;"";00000
+969;20.03.;12:53:30;TEST-ALARM-ENDE;Gruppe: 8;"";00000
+970;20.03.;12:53:47;TEST-ALARM-ENDE;Gruppe: 7;"";00000
+971;20.03.;13:14:26;TASTATUR gesperrt;Zentrale: 1;"";""
+972;20.03.;13:14:26;BEDIENSTUFE geändert;Zentrale: 1;"";STANDARD
+973;20.03.;13:14:26;ABSCHALTUNG-ENDE;Leitung: 100;Kanal: 0;Tastatur
+974;20.03.;13:15:00;SYST. STÖRUNG;Zentrale: 1;Netz;kurz
+975;20.03.;13:17:22;TASTATUR frei;Zentrale: 1;"";""
+976;20.03.;13:17:22;BEDIENSTUFE geändert;Zentrale: 1;"";BETREIBER
+977;20.03.;13:17:23;ABSCHALTUNG;Leitung: 100;Kanal: 0;Tastatur
+978;20.03.;13:41:13;SYST. STÖRUNG-ENDE;Zentrale: 1;Netz;kurz
+979;20.03.;13:47:45;TEST-ALARM;Gruppe: 85;Melder: 1;00000
+980;20.03.;13:48:10;TEST-ALARM-ENDE;Gruppe: 85;Melder: 1;00000
+981;20.03.;13:48:10;TEST-ALARM-ENDE;Gruppe: 85;"";00000
+982;20.03.;13:48:11;TEST-ALARM;Gruppe: 84;Melder: 1;00000
+983;20.03.;13:48:36;TEST-ALARM-ENDE;Gruppe: 84;Melder: 1;00000
+984;20.03.;13:48:36;TEST-ALARM-ENDE;Gruppe: 84;"";00000
+985;20.03.;13:50:59;TEST-ALARM;Gruppe: 2095;"";00000
+986;20.03.;13:52:23;TEST-ALARM-ENDE;Gruppe: 2095;"";00000
+987;20.03.;13:53:27;TEST-ALARM;Gruppe: 2095;"";00000
+988;20.03.;13:58:53;TEST-ALARM-ENDE;Gruppe: 2095;"";00000
+989;20.03.;13:59:39;TEST-ALARM;Gruppe: 80;Melder: 1;00000
+990;20.03.;14:00:06;TEST-ALARM-ENDE;Gruppe: 80;Melder: 1;00000
+991;20.03.;14:00:06;TEST-ALARM-ENDE;Gruppe: 80;"";00000
+992;20.03.;14:00:43;TEST-ALARM;Gruppe: 81;Melder: 1;00000
+993;20.03.;14:01:10;TEST-ALARM-ENDE;Gruppe: 81;Melder: 1;00000
+994;20.03.;14:01:10;TEST-ALARM-ENDE;Gruppe: 81;"";00000
+995;20.03.;14:01:48;TEST-ALARM;Gruppe: 82;Melder: 1;00000
+996;20.03.;14:02:14;TEST-ALARM-ENDE;Gruppe: 82;Melder: 1;00000
+997;20.03.;14:02:14;TEST-ALARM-ENDE;Gruppe: 82;"";00000
+998;20.03.;14:03:17;TEST-ALARM;Gruppe: 83;Melder: 1;00000
+999;20.03.;14:03:43;TEST-ALARM-ENDE;Gruppe: 83;Melder: 1;00000
+1000;20.03.;14:03:43;TEST-ALARM-ENDE;Gruppe: 83;"";00000

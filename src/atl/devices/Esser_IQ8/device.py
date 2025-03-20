@@ -71,11 +71,11 @@ def get_panel_data(panel_data: etree.ElementTree, no_merge: bool) -> (dict, dict
             zone = element.find('DetectorZone')
             mg = int(zone.findtext('Number'))
             em = int(zone.findtext('DeviceNumber'))
+            typ = element.findtext('Type', '')
             try:
-                typ = DEVICE_TYPES[element.findtext('Type', '')]  # '<unbekannt>'
+                typ = DEVICE_TYPES[typ]  # '<unbekannt>'
             except KeyError:
-                print(mg, em, element.findtext('Type', ''))
-                typ = element.findtext('Type', '')
+                print(f"Unbekannter Elementtyp: {mg=}, {em}=, {typ=}")
             ring = int(panel_number + element.findtext('LoopNumber', 0))
             ka = int(element.findtext('PositionOnLoop', 0))
             em_txt = element.findtext('Label', '')  # '<kein Meldertext vorhanden>'

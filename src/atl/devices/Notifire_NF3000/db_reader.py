@@ -157,6 +157,7 @@ class NF3000Config:
         else:
             # Nur eine Anlage in der Datei vorhanden
             panel_headers = cursor.fetchone()
+            print(panel_headers)
             elements, zones = self.get_elements_from_panel(
                 cursor,
                 panel_headers.PanelId,

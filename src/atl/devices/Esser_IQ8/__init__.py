@@ -24,6 +24,7 @@ DEVICE_TYPES = {
     'T4G2R': 'eK 4G2R',
     'T4G2R_EOL': 'eK 4G2R EOL',
     'TAL': 'TAL',
+    'TFAAST_LT_EB': 'FAAST LT EB',
     'TFCT': 'eK FCT',
 }
 
