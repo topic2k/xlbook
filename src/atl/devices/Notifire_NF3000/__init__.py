@@ -309,6 +309,7 @@ DEVICE_EVENTS = {
     'FALSCHER MELDERTYP': ('Falscher Meldertyp', True, 'parsing_stage4'),
     'FEHLER: ADRESSE DOPPELT VERGEBEN': ('Doppelte Adresse', True, 'parsing_stage4'),
     'GRUPPENTEST BEENDEN': ('Gruppentest beendet', False),
+    'GRUPPENTEST BEENDEN, GRUPPE': ('Gruppentest beendet', False),
     'Gruppenzuweisung fehlerhaft': ('Gruppenzuweisung fehlerhaft', False),
     'HARDWARESTÖRUNG MELDER': ('Hardware Störung', True, 'parsing_stage4'),
     'HAUPTZENTRALE  AN': ('HAUPTZENTRALE  AN', False),
