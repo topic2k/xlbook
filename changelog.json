@@ -1,4 +1,7 @@
 {
+  "4.0.64": [
+    "Fix: Ensure version label in update dialog is always a string to prevent type errors"
+  ],
   "4.0.63": [],
   "4.0.62": [],
   "4.0.61": [
