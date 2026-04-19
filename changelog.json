@@ -1,4 +1,7 @@
 {
+  "4.0.61": [
+    "Improve version parsing and logging functionality"
+  ],
   "4.0.60": [
     "Add git commit functionality to `release.py`, integrating changelog and version updates before tagging"
   ],
