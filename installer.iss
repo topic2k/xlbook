@@ -15,6 +15,8 @@
 ; Do not use the same AppId value in installers for other applications.
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
 ;AppVerName={#MyAppName} {#MyAppVersion}
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
 AllowNoIcons=yes
 AppId={{64426127-EA9D-4DCB-B322-F8DDCE2AA198}
 AppName={#MyAppName}
