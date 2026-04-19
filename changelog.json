@@ -1,4 +1,7 @@
 {
+  "4.0.66": [
+    "Add initial ATLogger update management interface and archive handling"
+  ],
   "4.0.65": [
     "Improve debug logging and toolbar visibility logic",
     "Refactor configuration dialog to use `ScrolledPanel` for improved UI responsiveness and layout management."
