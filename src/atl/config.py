@@ -209,7 +209,7 @@ class Config(Section):
 
     def _write_kv(self, key: str, value: Any, cfg: wx.FileConfig) -> None:
         class_keys = []
-        if not value or value is None:
+        if value is None:
             return
         if isinstance(value, (defaultdict, dict)):
             cfg.SetPath(key)

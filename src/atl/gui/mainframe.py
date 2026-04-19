@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 #
 # Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
 # Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
@@ -15,6 +15,7 @@ import shutil
 import sys
 import requests
 import json
+import logging
 
 try:
     from tuf.api.exceptions import BadVersionNumberError, UnsignedMetadataError, RepositoryError, ExpiredMetadataError
@@ -68,7 +69,7 @@ from ..utils import get_data_dir
 # help_provider = wx.html.HtmlHelpController()
 # ret = help_provider.AddBook(r'.\doc\project.hhp')
 # if not ret:
-#     print("Failed adding book helpfiles/testing.hhp")
+#     log.debug("Failed adding book helpfiles/testing.hhp")
 #
 
 class SearchData(wx.FindReplaceData):
@@ -96,10 +97,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         self.config = config = Config()
         config.load()
-        if cli_args.debug:
-            config.debug = True
-        if cli_args.verbose:
-            config.verbose = True
+
+        # Session-Modus (CLI-Argumente haben Vorrang für diese Session)
+        self.debug_active = config.debug or cli_args.debug
+        self.verbose_active = config.verbose or cli_args.verbose
+
+        if self.debug_active:
+            log.set_loglevel(logging.DEBUG)
+        elif self.verbose_active:
+            log.set_loglevel(logging.INFO)
+        else:
+            log.set_loglevel(logging.WARNING)
+
         if cli_args.create_pdf:
             config.create_pdf = True
 
@@ -186,8 +195,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         self.update_device_choice_ctrl()
         self.update_comport_choice_ctrl()
-        if self.config.debug or self.config.verbose:
-            self.aui_mgr.GetPane('Pane_Debug').Show()
+
+        # Debug Toolbar Sichtbarkeit erzwingen (überschreibt geladene Perspektive)
+        debug_pane = self.aui_mgr.GetPane('Pane_Debug')
+        if debug_pane.IsOk():
+            debug_pane.Show(self.debug_active or self.verbose_active)
+        
         self.aui_mgr.Update()
 
         # self.pdfsaver = PdfSaver(config)
@@ -290,24 +303,24 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_help(self, event):
         if event.GetId() == wx.ID_HELP:
-            print("activate help")
+            log.debug("activate help")
             help = wx.ContextHelp(self)
             return
-        print('pos:', event.GetPosition())
-        print('mouse:', wx.GetMousePosition())
+        log.debug('pos:', event.GetPosition())
+        log.debug('mouse:', wx.GetMousePosition())
         try:
             obj = wx.FindWindowAtPoint(event.GetPosition())
             help_key = obj.GetName()
-            print('find obj:', obj.GetName())
+            log.debug('find obj:', obj.GetName())
             if isinstance(obj, wx.lib.agw.aui.AuiToolBar):
                 item: wx.lib.agw.aui.AuiToolBarItem = obj.HitTest(*event.GetPosition())
                 if item:
                     help_key += '_' + item.GetLabel().replace(' ', '_').rstrip('...')
-                    print('\tlabel:', item.GetLabel())
-                    print('\tkind', item.GetKind())
-                    print('\twindow:', item.GetWindow())
+                    log.debug('\tlabel:', item.GetLabel())
+                    log.debug('\tkind', item.GetKind())
+                    log.debug('\twindow:', item.GetWindow())
                 else:
-                    print('\tno item hit')
+                    log.debug('\tno item hit')
             elif isinstance(obj, wx.lib.agw.aui.AuiTabCtrl):
                 help_key = obj.GetParent().GetName()
                 if help_key == 'Mainbook':
@@ -320,54 +333,54 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             pass
         try:
             if event.GetOrigin() == wx.HelpEvent.Origin_Unknown:
-                print('Origin_Unknown')
+                log.debug('Origin_Unknown')
             elif event.GetOrigin() == wx.HelpEvent.Origin_HelpButton:
-                print('Origin_HelpButton')
+                log.debug('Origin_HelpButton')
             elif event.GetOrigin() == wx.HelpEvent.Origin_Keyboard:
-                print('Origin_Keyboard')
+                log.debug('Origin_Keyboard')
             else:
-                print('unknown Origin value')
+                log.debug('unknown Origin value')
         except:
             pass
         try:
-            print('event obj:', event.GetEventObject().GetName())
+            log.debug('event obj:', event.GetEventObject().GetName())
         except:
             pass
         try:
-            print('target win:', event.GetEventObject().TargetWindow.Name())
+            log.debug('target win:', event.GetEventObject().TargetWindow.Name())
         except:
             pass
         try:
-            print('evt obj parent:', event.GetEventObject().Parent.GetName(), event.GetEventObject().Parent)
+            log.debug('evt obj parent:', event.GetEventObject().Parent.GetName(), event.GetEventObject().Parent)
         except:
             pass
         try:
-            print('fnd obj parent:', obj.GetParent().GetName(), obj.GetParent())
+            log.debug('fnd obj parent:', obj.GetParent().GetName(), obj.GetParent())
         except:
             pass
         try:
-            print('evt obj grand parent:', event.GetEventObject().GrandParent.GetName(), event.GetEventObject().GrandParent)
+            log.debug('evt obj grand parent:', event.GetEventObject().GrandParent.GetName(), event.GetEventObject().GrandParent)
         except:
             pass
         try:
-            print('find obj grand parent:', obj.GetGrandParent().GetName(), obj.GetGrandParent())
+            log.debug('find obj grand parent:', obj.GetGrandParent().GetName(), obj.GetGrandParent())
         except:
             pass
-        print('------------------------------------------------------------------------------------------')
+        log.debug('------------------------------------------------------------------------------------------')
         try:
-            print('help key:', help_key)
+            log.debug('help key:', help_key)
         except UnboundLocalError:
-            print('F1 key on Menu pressed?')
-        print('------------------------------------------------------------------------------------------')
+            log.debug('F1 key on Menu pressed?')
+        log.debug('------------------------------------------------------------------------------------------')
         event.Skip()
 
     def on_activate_help(self, event):
-        print("activate help")
+        log.debug("activate help")
         help = wx.ContextHelp(self)
         # help.BeginContextHelp()
 
     def on_detailed_help(self, event):
-        print("detailed event:", event)
+        log.debug("detailed event:", event)
 
     @staticmethod
     def on_about(_):
@@ -409,14 +422,27 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if config_dlg.ShowModal() == wx.ID_OK:
             config_dlg.get_config()
             self.config.save()
+
+            # Session-Status aktualisieren
+            self.debug_active = self.config.debug or cli_args.debug
+            self.verbose_active = self.config.verbose or cli_args.verbose
+
+            if self.debug_active:
+                log.set_loglevel(logging.DEBUG)
+            elif self.verbose_active:
+                log.set_loglevel(logging.INFO)
+            else:
+                log.set_loglevel(logging.WARNING)
+
             self.gui_comport_choice_ctrl.SetStringSelection(self.config.serialcfg['port'])
             self.update_serial_port()
             # self.start_stop_pdf()
             wx.CallAfter(self.update_gui_event_filter)
             pane = self.aui_mgr.GetPane('Pane_Debug')
             if pane.IsOk():
-                pane.Show(self.config.debug or self.config.verbose)
+                pane.Show(self.debug_active or self.verbose_active)
                 self.aui_mgr.Update()
+                wx.CallAfter(self.update_view_menu)
         config_dlg.Destroy()
 
     # def on_device_menu(self, event):
@@ -741,10 +767,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             (ids.ID_TB_SEARCH, self.gui_tb_search),
             (ids.ID_TB_SERVICE, self.gui_tb_service),
             (ids.ID_TB_TOOLS, self.gui_tb_tools),
+            (ids.ID_TB_DEBUG, self.gui_tb_debug),
             (ids.ID_QUICKFILTER, self.gui_quickfilter),
         ]
-        if self.config.debug or self.config.verbose:
-            tb_ids.append((ids.ID_TB_DEBUG, self.gui_tb_debug))
 
         mb = self.gui_menubar
         gp = self.aui_mgr.GetPane
@@ -829,7 +854,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         searchfor = self.search_data.GetFindString()
 
         if not flags & wx.FR_MATCHCASE:
-            searchfor = searchfor.upper()  # Groß-/Kleinschreibung nicht beachten
+            searchfor = searchfor.upper()  # GroÃŸ-/Kleinschreibung nicht beachten
             self.search_data.last_searched_for = self.search_data.last_searched_for.upper()
 
         if self.search_data.last_searched_for == searchfor:
@@ -981,9 +1006,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         flags = self.search_data.GetFlags()
         searchfor = self.search_data.GetFindString()
 
-        searchtxt = source.GetValue()  # Groß-/Kleinschreibung beachten
+        searchtxt = source.GetValue()  # GroÃŸ-/Kleinschreibung beachten
         if not flags & wx.FR_MATCHCASE:
-            searchfor = searchfor.upper()  # Groß-/Kleinschreibung wird ignoriert
+            searchfor = searchfor.upper()  # GroÃŸ-/Kleinschreibung wird ignoriert
             searchtxt = searchtxt.upper()
 
         # wenn ein weiteres vorkommen gesucht werden soll
@@ -1134,7 +1159,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(self.devices.open_logfile, fname)
 
     def do_device_cmd(self, cmd, *args):
-        print("DEVICE COMMAND:", cmd, args)
+        log.debug("DEVICE COMMAND:", cmd, args)
         wx.CallAfter(self.devices.do_cmd, cmd, *args)
 
     def set_device(self, device):
@@ -1373,9 +1398,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             "<html><body>"
             "Mit dieser eMail unterstützen Sie die Weiterentwicklung des Programmes.<br/>"
             "<br/>"
-            "Während der Nutzung hat das Programm möglicherweise Meldungen im Ereignisspeicher "
+            "Während der Nutzung hat das Programm mÃ¶glicherweise Meldungen im Ereignisspeicher "
             "gefunden, die nicht ausgewertet werden konnten. Durch Zusendung dieser "
-            "eMail können diese in einem Programm-Update ergänzt werden.<br/>"
+            "eMail kÃ¶nnen diese in einem Programm-Update ergänzt werden.<br/>"
             "<br/>"
             "Im Anhang befinden sich folgende Dateien:"
             ""
@@ -1394,11 +1419,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             "Die Anhänge und Daten werden nur zur Untersuchung verwendet, um das Programm für die "
             "Erkennung der Meldungen zu ergänzen und Fehler zu beheben.<br/>"
             "<br/>"
-            "Sollten Sie mit der Übermittlung nicht einverstanden sein, so entfernen sie "
+            "Sollten Sie mit der Ãœbermittlung nicht einverstanden sein, so entfernen sie "
             "bitte die jeweilige Datei aus dem Anhang oder verwerfen diesen Mailentwurf."
             "<br/>"
             "<br/>"
-            "Mit freundlichen Grüßen,<br/>"
+            "Mit freundlichen GrüÃŸen,<br/>"
             "die Entwickler von ATLogger<br/>"
             "<br/>"
             "</body>"
@@ -1444,7 +1469,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         if self.config.update_interval == 'Täglich':
             return diff.days >= 1
-        elif self.config.update_interval == 'Wöchentlich':
+        elif self.config.update_interval == 'WÃ¶chentlich':
             return diff.days >= 7
         elif self.config.update_interval == 'Monatlich':
             return diff.days >= 30
@@ -1452,7 +1477,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         return False
 
     def _clear_metadata_cache(self, metadata_dir):
-        """Löscht alle Dateien im Metadaten-Verzeichnis außer root.json."""
+        """LÃ¶scht alle Dateien im Metadaten-Verzeichnis auÃŸer root.json."""
         log.info(f"Bereinige Metadaten-Cache in {metadata_dir}...")
         try:
             for filename in os.listdir(metadata_dir):
@@ -1465,7 +1490,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                     elif os.path.isdir(filepath):
                         shutil.rmtree(filepath)
                 except Exception as e:
-                    log.warning(f"Konnte {filepath} nicht löschen: {e}")
+                    log.warning(f"Konnte {filepath} nicht lÃ¶schen: {e}")
         except Exception as e:
             log.error(f"Fehler beim Zugriff auf Metadaten-Verzeichnis: {e}")
 
@@ -1500,7 +1525,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             embedded_root_path = os.path.join(os.path.dirname(__file__), '..', 'root.json')
         log.debug(f"Embedded root path: {embedded_root_path}")
 
-        # Kopiere root.json in das Metadaten-Verzeichnis, falls nötig
+        # Kopiere root.json in das Metadaten-Verzeichnis, falls nÃ¶tig
         local_root_path = os.path.join(metadata_dir, 'root.json')
         if os.path.exists(embedded_root_path):
             if not os.path.exists(local_root_path) or os.path.getmtime(embedded_root_path) > os.path.getmtime(local_root_path):
@@ -1593,7 +1618,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                         if relevant:
                             changelog_text = "\n".join(relevant)
                         else:
-                            changelog_text = "Keine detaillierten Änderungsinformationen verfügbar."
+                            changelog_text = "Keine detaillierten Ã„nderungsinformationen verfügbar."
                     else:
                         changelog_text = f"Changelog konnte nicht geladen werden (Status: {resp.status_code})."
                 except Exception as e:

@@ -204,11 +204,8 @@ def create_menu_view(config=None):
         [ids.ID_TB_EDITXL_ALIGN, 'Ausrichtung', 'Wartungstabelle: Zellen ausrichten'],
         [ids.ID_TB_EDITXL_FONT, 'Schrift', 'Schriftart, Farbe und Hindergrundfarbe'],
         [ids.ID_TB_TOOLS, 'Tools', 'Optionen und Werkzeuge'],
+        [ids.ID_TB_DEBUG, 'Entwicklertools', 'Entwicklertools'],
     ]
-    if (config and (config.debug or config.verbose)) or cli_args.debug or cli_args.verbose:
-        toolbars.append(
-            [ids.ID_TB_DEBUG, 'Entwicklertools', 'Entwicklertools']
-        )
     for item in toolbars:
         mn_item = wx.MenuItem(
             id=item[0],

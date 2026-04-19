@@ -21,7 +21,17 @@ if cli_args.debug:
 elif cli_args.verbose:
     LOGLEVEL = logging.INFO
 else:
-    LOGLEVEL = logging.NOTSET
+    LOGLEVEL = logging.WARNING
+
+
+def set_loglevel(level):
+    global LOGLEVEL
+    LOGLEVEL = level
+    logger = multiprocessing.get_logger()
+    logger.setLevel(LOGLEVEL)
+    # Logging für die GUI-App anpassen
+    # if level == logging.DEBUG:
+    #     logging.getLogger('tufup').setLevel(logging.DEBUG)
 
 
 def get_logger():
@@ -152,18 +162,13 @@ def log_it(func):
     """
     Logs the function call.
     """
-    if not cli_args.verbose and not cli_args.debug:
-        return func
-
-    if inspect.isgeneratorfunction(func) or inspect.isgenerator(func):
-        raise TypeError("Can't wrap generator function")
-
     def log_it_wrapper(*args, **kwargs):
-        func_name, arg_string = get_func_arg_string(func, args, kwargs)
-        if cli_args.verbose:
-            log.info(func_name + arg_string, stacklevel=2)
-        else:
-            log.debug(func_name + arg_string, stacklevel=2)
+        if LOGLEVEL <= logging.DEBUG or LOGLEVEL <= logging.INFO:
+            func_name, arg_string = get_func_arg_string(func, args, kwargs)
+            if LOGLEVEL <= logging.DEBUG:
+                log.debug(func_name + arg_string, stacklevel=2)
+            else:
+                log.info(func_name + arg_string, stacklevel=2)
         return func(*args, **kwargs)
     return update_wrapper(log_it_wrapper, func)
 
@@ -172,19 +177,21 @@ def log_it_with_return(func):
     """
     Logs the function call and return value.
     """
-    if not cli_args.verbose and not cli_args.debug:
-        return func
-
     def log_it_with_return_wrapper(*args, **kwargs):
-        func_name, arg_string = get_func_arg_string(func, args, kwargs)
-        if cli_args.verbose:
-            log.info(func_name + arg_string, stacklevel=2)
-        else:
-            log.debug(func_name + arg_string, stacklevel=2)
+        do_log = LOGLEVEL <= logging.DEBUG or LOGLEVEL <= logging.INFO
+        if do_log:
+            func_name, arg_string = get_func_arg_string(func, args, kwargs)
+            if LOGLEVEL <= logging.DEBUG:
+                log.debug(func_name + arg_string, stacklevel=2)
+            else:
+                log.info(func_name + arg_string, stacklevel=2)
+        
         result = func(*args, **kwargs)
-        if not cli_args.verbose:
-            log.info(f"{func_name} => {repr(result)}", stacklevel=2)
-        else:
-            log.debug(f"{func_name} => {repr(result)}", stacklevel=2)
+        
+        if do_log:
+            if LOGLEVEL <= logging.DEBUG:
+                log.debug(f"{func_name} => {repr(result)}", stacklevel=2)
+            else:
+                log.info(f"{func_name} => {repr(result)}", stacklevel=2)
         return result
     return update_wrapper(log_it_with_return_wrapper, func)
