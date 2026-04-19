@@ -82,20 +82,34 @@ def init_file_logging():
 log = get_logger()
 
 
-def debug(*args):
-    log.debug(*args)
+def debug(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    log.debug(*args, **kwargs)
 
 
-def info(*args):
-    log.info(*args)
+def info(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    log.info(*args, **kwargs)
 
 
-def warning(*args):
-    log.warning(*args)
+def warning(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    log.warning(*args, **kwargs)
 
 
-def error(*args):
-    log.error(*args)
+def error(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    log.error(*args, **kwargs)
+
+
+def critical(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    log.critical(*args, **kwargs)
+
+
+def exception(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    log.exception(*args, **kwargs)
 
 
 def get_my_representation(value):
@@ -147,9 +161,9 @@ def log_it(func):
     def log_it_wrapper(*args, **kwargs):
         func_name, arg_string = get_func_arg_string(func, args, kwargs)
         if cli_args.verbose:
-            log.info(func_name + arg_string)
+            log.info(func_name + arg_string, stacklevel=2)
         else:
-            log.debug(func_name + arg_string)
+            log.debug(func_name + arg_string, stacklevel=2)
         return func(*args, **kwargs)
     return update_wrapper(log_it_wrapper, func)
 
@@ -164,13 +178,13 @@ def log_it_with_return(func):
     def log_it_with_return_wrapper(*args, **kwargs):
         func_name, arg_string = get_func_arg_string(func, args, kwargs)
         if cli_args.verbose:
-            log.info(func_name + arg_string)
+            log.info(func_name + arg_string, stacklevel=2)
         else:
-            log.debug(func_name + arg_string)
+            log.debug(func_name + arg_string, stacklevel=2)
         result = func(*args, **kwargs)
         if not cli_args.verbose:
-            log.info(f"{func_name} => {repr(result)}")
+            log.info(f"{func_name} => {repr(result)}", stacklevel=2)
         else:
-            log.debug(f"{func_name} => {repr(result)}")
+            log.debug(f"{func_name} => {repr(result)}", stacklevel=2)
         return result
     return update_wrapper(log_it_with_return_wrapper, func)

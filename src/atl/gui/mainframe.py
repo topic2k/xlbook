@@ -604,7 +604,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 # Versionen sortieren (absteigend)
                 def parse_v(v):
                     try:
-                        return [int(x) for x in v.split('.')]
+                        return [int(x) for x in str(v).split('.')]
                     except:
                         return [0]
                 
@@ -1575,7 +1575,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                         relevant = []
                         
                         def parse_v(v):
-                            return [int(x) for x in v.split('.')]
+                            return [int(x) for x in str(v).split('.')]
 
                         curr_v = parse_v(__version__)
                         new_v = parse_v(new_version)
