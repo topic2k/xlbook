@@ -3,6 +3,7 @@ import wx
 import wx.lib.scrolledpanel as scrolled
 import sys
 import threading
+import json
 from pathlib import Path
 from release import (
     read_init, bump, perform_release, 
@@ -99,27 +100,34 @@ class ReleaseGui(wx.Frame):
         fgs = wx.FlexGridSizer(rows=6, cols=2, vgap=10, hgap=10)
         fgs.AddGrowableCol(1, 1)
 
-        fgs.Add(wx.StaticText(details_box, label="Keystore:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.keystore_label = wx.StaticText(details_box, label="Keystore:")
+        fgs.Add(self.keystore_label, 0, wx.ALIGN_CENTER_VERTICAL)
         self.keystore_ctrl = wx.TextCtrl(details_box, value="../ATLogger4-upd-repo/keystore")
+        self.keystore_ctrl.Bind(wx.EVT_TEXT, self.CheckKeystoreEncryption)
         fgs.Add(self.keystore_ctrl, 1, wx.EXPAND)
 
-        fgs.Add(wx.StaticText(details_box, label="Keystore Passwort:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.keystore_pw_label = wx.StaticText(details_box, label="Keystore Passwort:")
+        fgs.Add(self.keystore_pw_label, 0, wx.ALIGN_CENTER_VERTICAL)
         self.keystore_pw_ctrl = wx.TextCtrl(details_box, style=wx.TE_PASSWORD)
         fgs.Add(self.keystore_pw_ctrl, 1, wx.EXPAND)
 
-        fgs.Add(wx.StaticText(details_box, label="FTP Host:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.ftp_host_label = wx.StaticText(details_box, label="FTP Host:")
+        fgs.Add(self.ftp_host_label, 0, wx.ALIGN_CENTER_VERTICAL)
         self.ftp_host_ctrl = wx.TextCtrl(details_box, value=DEF_HOST)
         fgs.Add(self.ftp_host_ctrl, 1, wx.EXPAND)
 
-        fgs.Add(wx.StaticText(details_box, label="FTP User:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.ftp_user_label = wx.StaticText(details_box, label="FTP User:")
+        fgs.Add(self.ftp_user_label, 0, wx.ALIGN_CENTER_VERTICAL)
         self.ftp_user_ctrl = wx.TextCtrl(details_box, value=DEF_USER)
         fgs.Add(self.ftp_user_ctrl, 1, wx.EXPAND)
 
-        fgs.Add(wx.StaticText(details_box, label="FTP Pfad:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.ftp_path_label = wx.StaticText(details_box, label="FTP Pfad:")
+        fgs.Add(self.ftp_path_label, 0, wx.ALIGN_CENTER_VERTICAL)
         self.ftp_path_ctrl = wx.TextCtrl(details_box, value=DEF_PATH)
         fgs.Add(self.ftp_path_ctrl, 1, wx.EXPAND)
 
-        fgs.Add(wx.StaticText(details_box, label="FTP Passwort:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.ftp_pw_label = wx.StaticText(details_box, label="FTP Passwort:")
+        fgs.Add(self.ftp_pw_label, 0, wx.ALIGN_CENTER_VERTICAL)
         self.ftp_pw_ctrl = wx.TextCtrl(details_box, style=wx.TE_PASSWORD)
         fgs.Add(self.ftp_pw_ctrl, 1, wx.EXPAND)
 
@@ -162,8 +170,10 @@ class ReleaseGui(wx.Frame):
 
     def OnToggleTufup(self, event=None):
         enabled = self.tufup_cb.GetValue()
+        self.keystore_label.Enable(enabled)
         self.keystore_ctrl.Enable(enabled)
-        self.keystore_pw_ctrl.Enable(enabled)
+        # CheckKeystoreEncryption updates the enable state of the password field and label
+        self.CheckKeystoreEncryption()
         self.overwrite_cb.Enable(enabled)
         if not enabled:
             self.upload_cb.SetValue(False)
@@ -172,10 +182,61 @@ class ReleaseGui(wx.Frame):
 
     def OnToggleUpload(self, event=None):
         enabled = self.upload_cb.GetValue()
+        self.ftp_host_label.Enable(enabled)
         self.ftp_host_ctrl.Enable(enabled)
+        self.ftp_user_label.Enable(enabled)
         self.ftp_user_ctrl.Enable(enabled)
+        self.ftp_path_label.Enable(enabled)
         self.ftp_path_ctrl.Enable(enabled)
+        self.ftp_pw_label.Enable(enabled)
         self.ftp_pw_ctrl.Enable(enabled)
+
+    def CheckKeystoreEncryption(self, event=None):
+        keystore_val = self.keystore_ctrl.GetValue()
+        if not keystore_val:
+            return
+            
+        keystore_path = Path(keystore_val)
+        is_encrypted = False
+        
+        # 1. Versuche .tufup-repo-config im Parent-Verzeichnis zu finden
+        config_path = keystore_path.parent / '.tufup-repo-config'
+        if config_path.exists():
+            try:
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                    encrypted_keys = config.get('encrypted_keys', [])
+                    if encrypted_keys:
+                        is_encrypted = True
+            except:
+                pass
+        
+        # 2. Falls nicht gefunden oder leer, stichprobenartig in Schlüsseldatei schauen
+        if not is_encrypted:
+            # Prüfe 'targets', 'snapshot' oder 'timestamp' (private keys)
+            for key_name in ['targets', 'snapshot', 'timestamp']:
+                key_path = keystore_path / key_name
+                if key_path.exists():
+                    try:
+                        with open(key_path, 'r', encoding='utf-8') as f:
+                            data = json.load(f)
+                            private_key = data.get('keyval', {}).get('private', '')
+                            # Verschlüsselte Keys haben diesen Header
+                            if "-----BEGIN ENCRYPTED PRIVATE KEY-----" in str(private_key):
+                                is_encrypted = True
+                                break
+                    except:
+                        pass
+        
+        # UI aktualisieren (nur wenn tufup aktiviert ist)
+        if self.tufup_cb.GetValue():
+            self.keystore_pw_ctrl.Enable(is_encrypted)
+            self.keystore_pw_label.Enable(is_encrypted)
+            if not is_encrypted:
+                self.keystore_pw_ctrl.SetValue("")
+        else:
+            self.keystore_pw_ctrl.Enable(False)
+            self.keystore_pw_label.Enable(False)
 
     def OnStartRelease(self, event):
         part = self.bump_choice.GetStringSelection()
