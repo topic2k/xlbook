@@ -94,32 +94,50 @@ log = get_logger()
 
 def debug(*args, **kwargs):
     kwargs.setdefault('stacklevel', 2)
-    log.debug(*args, **kwargs)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.debug(' '.join(map(str, args)), **kwargs)
+    else:
+        log.debug(*args, **kwargs)
 
 
 def info(*args, **kwargs):
     kwargs.setdefault('stacklevel', 2)
-    log.info(*args, **kwargs)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.info(' '.join(map(str, args)), **kwargs)
+    else:
+        log.info(*args, **kwargs)
 
 
 def warning(*args, **kwargs):
     kwargs.setdefault('stacklevel', 2)
-    log.warning(*args, **kwargs)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.warning(' '.join(map(str, args)), **kwargs)
+    else:
+        log.warning(*args, **kwargs)
 
 
 def error(*args, **kwargs):
     kwargs.setdefault('stacklevel', 2)
-    log.error(*args, **kwargs)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.error(' '.join(map(str, args)), **kwargs)
+    else:
+        log.error(*args, **kwargs)
 
 
 def critical(*args, **kwargs):
     kwargs.setdefault('stacklevel', 2)
-    log.critical(*args, **kwargs)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.critical(' '.join(map(str, args)), **kwargs)
+    else:
+        log.critical(*args, **kwargs)
 
 
 def exception(*args, **kwargs):
     kwargs.setdefault('stacklevel', 2)
-    log.exception(*args, **kwargs)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.exception(' '.join(map(str, args)), **kwargs)
+    else:
+        log.exception(*args, **kwargs)
 
 
 def get_my_representation(value):

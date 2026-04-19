@@ -854,7 +854,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         searchfor = self.search_data.GetFindString()
 
         if not flags & wx.FR_MATCHCASE:
-            searchfor = searchfor.upper()  # GroÃŸ-/Kleinschreibung nicht beachten
+            searchfor = searchfor.upper()  # Groß-/Kleinschreibung nicht beachten
             self.search_data.last_searched_for = self.search_data.last_searched_for.upper()
 
         if self.search_data.last_searched_for == searchfor:
@@ -1006,9 +1006,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         flags = self.search_data.GetFlags()
         searchfor = self.search_data.GetFindString()
 
-        searchtxt = source.GetValue()  # GroÃŸ-/Kleinschreibung beachten
+        searchtxt = source.GetValue()  # Groß-/Kleinschreibung beachten
         if not flags & wx.FR_MATCHCASE:
-            searchfor = searchfor.upper()  # GroÃŸ-/Kleinschreibung wird ignoriert
+            searchfor = searchfor.upper()  # Groß-/Kleinschreibung wird ignoriert
             searchtxt = searchtxt.upper()
 
         # wenn ein weiteres vorkommen gesucht werden soll
@@ -1388,19 +1388,15 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         return True
 
     def send_support_email(self):
-        import sys
-        if sys.platform[:3] == 'win':
-            from ..simplemapi import send_mail, MAPIError
-        else:
-            from ..send_mail import send_mail, MAPIError
+        from ..send_mail import send_mail, MAPIError
 
         msg = (
             "<html><body>"
             "Mit dieser eMail unterstützen Sie die Weiterentwicklung des Programmes.<br/>"
             "<br/>"
-            "Während der Nutzung hat das Programm mÃ¶glicherweise Meldungen im Ereignisspeicher "
+            "Während der Nutzung hat das Programm möglicherweise Meldungen im Ereignisspeicher "
             "gefunden, die nicht ausgewertet werden konnten. Durch Zusendung dieser "
-            "eMail kÃ¶nnen diese in einem Programm-Update ergänzt werden.<br/>"
+            "eMail können diese in einem Programm-Update ergänzt werden.<br/>"
             "<br/>"
             "Im Anhang befinden sich folgende Dateien:"
             ""
@@ -1419,11 +1415,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             "Die Anhänge und Daten werden nur zur Untersuchung verwendet, um das Programm für die "
             "Erkennung der Meldungen zu ergänzen und Fehler zu beheben.<br/>"
             "<br/>"
-            "Sollten Sie mit der Ãœbermittlung nicht einverstanden sein, so entfernen sie "
+            "Sollten Sie mit der Übermittlung nicht einverstanden sein, so entfernen sie "
             "bitte die jeweilige Datei aus dem Anhang oder verwerfen diesen Mailentwurf."
             "<br/>"
             "<br/>"
-            "Mit freundlichen GrüÃŸen,<br/>"
+            "Mit freundlichen Grüßen,<br/>"
             "die Entwickler von ATLogger<br/>"
             "<br/>"
             "</body>"
@@ -1469,7 +1465,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         if self.config.update_interval == 'Täglich':
             return diff.days >= 1
-        elif self.config.update_interval == 'WÃ¶chentlich':
+        elif self.config.update_interval == 'Wöchentlich':
             return diff.days >= 7
         elif self.config.update_interval == 'Monatlich':
             return diff.days >= 30
@@ -1477,7 +1473,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         return False
 
     def _clear_metadata_cache(self, metadata_dir):
-        """LÃ¶scht alle Dateien im Metadaten-Verzeichnis auÃŸer root.json."""
+        """Löscht alle Dateien im Metadaten-Verzeichnis außer root.json."""
         log.info(f"Bereinige Metadaten-Cache in {metadata_dir}...")
         try:
             for filename in os.listdir(metadata_dir):
@@ -1490,7 +1486,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                     elif os.path.isdir(filepath):
                         shutil.rmtree(filepath)
                 except Exception as e:
-                    log.warning(f"Konnte {filepath} nicht lÃ¶schen: {e}")
+                    log.warning(f"Konnte {filepath} nicht löschen: {e}")
         except Exception as e:
             log.error(f"Fehler beim Zugriff auf Metadaten-Verzeichnis: {e}")
 
@@ -1525,7 +1521,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             embedded_root_path = os.path.join(os.path.dirname(__file__), '..', 'root.json')
         log.debug(f"Embedded root path: {embedded_root_path}")
 
-        # Kopiere root.json in das Metadaten-Verzeichnis, falls nÃ¶tig
+        # Kopiere root.json in das Metadaten-Verzeichnis, falls nötig
         local_root_path = os.path.join(metadata_dir, 'root.json')
         if os.path.exists(embedded_root_path):
             if not os.path.exists(local_root_path) or os.path.getmtime(embedded_root_path) > os.path.getmtime(local_root_path):
