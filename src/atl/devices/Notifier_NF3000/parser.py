@@ -4,7 +4,9 @@
 # Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+import os
 import re
+import sys
 
 from . import DEVICE_EVENTS, PATTERN
 from ..base import ParserBase
@@ -18,16 +20,54 @@ SEPARATOR = (
 
 
 class Parser(ParserBase):
+    _missing_events = None
+
+    @staticmethod
+    def _normalize(s):
+        if not s:
+            return ''
+        s = s.replace('Ö', 'O').replace('Ü', 'U').replace('Ä', 'A').replace('ö', 'o').replace('ü', 'u').replace('ä', 'a').replace('ß', 'ss').replace('ẞ', 'SS')
+        # Satzzeichen und Sonderzeichen entfernen für robusten Vergleich
+        # Wir entfernen alle Nicht-Alphanumerischen Zeichen
+        s = "".join(c for c in s if c.isalnum())
+        return s.upper()
+
+    @classmethod
+    def _load_missing_events(cls):
+        if cls._missing_events is not None:
+            return
+        cls._missing_events = set()
+        # Datei liegt im gleichen Verzeichnis wie dieses Skript
+        report_file = os.path.join(os.path.dirname(__file__), 'event_coverage_report.txt')
+        if os.path.exists(report_file):
+            try:
+                with open(report_file, 'r', encoding='utf-8') as f:
+                    lines = f.readlines()
+                    # Header überspringen (erste 5 Zeilen)
+                    for line in lines[5:]:
+                        if '| Fehlt' in line:
+                            parts = line.split('|')
+                            if len(parts) >= 2:
+                                event_key = parts[0].strip()
+                                # Wir nutzen die gleiche Normalisierung wie der Parser
+                                norm_key = cls._normalize(event_key)
+                                cls._missing_events.add(norm_key)
+            except Exception as e:
+                logger.error(f"Fehler beim Laden von event_coverage_report.txt: {e}")
+
     def __init__(self, mcp_cmd_pipe, event_queue):
         super().__init__(mcp_cmd_pipe, event_queue)
+        self._load_missing_events()
         self.buffer = ''
         self.evententry = None
+        self.raw_lines = []
         self.printout_items = []
         self.parse = self.parsing_stage1
         self.printout_mw = None
         self.special = False
         self.specialend = False
         self.reset_parser()
+        self._normalized_events = None
 
         self.addinfo = {
             '%': '',
@@ -35,13 +75,68 @@ class Parser(ParserBase):
             'A': 'Element ist abgeschaltet'
         }
 
+
+    def _prepare_normalized_events(self):
+        self._normalized_events = {self._normalize(k): k for k in DEVICE_EVENTS.keys()}
+
+    def find_device_event(self, event_name):
+        if not event_name:
+            return None, None
+        
+        event_name_orig = event_name.strip()
+        if event_name_orig in DEVICE_EVENTS:
+            return event_name_orig, DEVICE_EVENTS[event_name_orig]
+
+        # Normalisierung (Umlaute-Problematik + Case-Insensitivity + Satzzeichen)
+        if self._normalized_events is None:
+            self._prepare_normalized_events()
+
+        norm_name = self._normalize(event_name_orig)
+        if norm_name in self._normalized_events:
+            key = self._normalized_events[norm_name]
+            return key, DEVICE_EVENTS[key]
+
+        # Fallback: Manche Zeichen fehlen komplett (z.B. 'STRUNG' statt 'STÖRUNG')
+        fuzzy_name = event_name_orig.replace('STRUNG', 'STÖRUNG').replace('Strung', 'Störung')
+        if 'ber' in fuzzy_name and 'über' not in fuzzy_name:
+            fuzzy_name = fuzzy_name.replace('ber', 'über')
+
+        if fuzzy_name in DEVICE_EVENTS:
+            return fuzzy_name, DEVICE_EVENTS[fuzzy_name]
+
+        norm_fuzzy = self._normalize(fuzzy_name)
+        if norm_fuzzy in self._normalized_events:
+            key = self._normalized_events[norm_fuzzy]
+            return key, DEVICE_EVENTS[key]
+            
+        # Starts-with Check für längere Meldungen
+        # Wir suchen den längsten Match
+        best_match = None
+        best_match_len = 0
+        
+        for norm_key, orig_key in self._normalized_events.items():
+            if norm_name.startswith(norm_key):
+                if len(norm_key) > best_match_len:
+                    best_match = orig_key
+                    best_match_len = len(norm_key)
+        
+        if best_match:
+            return best_match, DEVICE_EVENTS[best_match]
+
+        return None, None
+
     @logger.log_it
     def reset_parser(self, dummy=None):
         """
         Set some defaults for parsing.
         Needs to be called on start and when a new event begins
         """
-        self.evententry = dict()
+        self.evententry = {
+            'event': None,
+            'event_key': None,
+            'ValueEvent': None,
+        }
+        self.raw_lines = []
         self.parse = self.parsing_stage1
 
     @logger.log_it
@@ -50,10 +145,22 @@ class Parser(ParserBase):
         Parse a received line. Depending on the stage of parsing,
         the corresponding method will be called (stored in self.parse)
         """
+        raw_string = eventstring
         eventstring = self.remove_control_chars(eventstring).strip()
         if not eventstring:
             return
-        self.parse(eventstring)
+
+        self.raw_lines.append(raw_string)
+
+        # Check if this line starts a new event (timestamp match)
+        m0 = PATTERN[0].match(eventstring)
+        if m0:
+            if self.parse != self.parsing_stage1:
+                self.reset_parser()
+            self.parsing_stage1(eventstring)
+        else:
+            # Continuation of current event
+            self.parse(eventstring)
 
     @logger.log_it
     def parsing_stage1(self, inputstr: str):
@@ -64,13 +171,17 @@ class Parser(ParserBase):
                 f'{repr(mtch.groupdict())}'
             )
             self.evententry.update(mtch.groupdict())
-            self.parsing_stage2(inputstr)
+            # If we already have an event or value event on this line, process it.
+            # Otherwise, wait for next line which should be processed starting from stage 2.
+            if self.evententry.get('event') or self.evententry.get('ValueEvent'):
+                self.parsing_stage2(inputstr)
+            else:
+                self.parse = self.parsing_stage2
         elif inputstr.startswith('***    VDU-'):
             self.parse = self.vdu_menu
         elif inputstr.startswith('->'):
-            self.parse = self.parsing_stage1
-            if inputstr[2:].strip():
-                self.parsing_stage1(inputstr[2:].strip())
+            # Just stay in stage1
+            pass
         elif (
             inputstr.startswith('NOTIFIER NF3000          Version')
             or inputstr.startswith('3 = Ringelement:')
@@ -83,123 +194,140 @@ class Parser(ParserBase):
             if m:
                 self.evententry['Loop'] = m['Loop']
                 self.post_event()
-        elif inputstr.endswith("HAUPTZENTRALE"):
-            # HAUPTZENTRALE Hauptzentrale:Störung: RS232-Fremd
-            m = re.match(r"(?P<Node>.*) (?P<NodeText>.*?):(?P<event>.*)", inputstr)
-            if m:
-                self.evententry['event'] = m['event']
-                self.evententry['Node'] = m['Node']
-                self.evententry['NodeTxt'] = m['NodeTxt']
-                self.post_event()
-            else:
-                self.post_app_msg(
-                    f'parsing_stage1: RegEx pattern HAUPTZENTRALE passt nicht: '
-                    f'{repr(inputstr)}'
-                )
-                self.reset_parser()
         else:
-            self.post_app_msg(
-                f'parsing_stage1: RegEx pattern 0 passt nicht: '
-                f'{repr(inputstr)}'
-            )
-            self.reset_parser()
+            self.parsing_stage2(inputstr)
 
     @logger.log_it
     def parsing_stage2(self, inputstr):
-        event = self.evententry['event'] or self.evententry['ValueEvent']
-        if event:
-            try:
-                self.evententry['event'] = DEVICE_EVENTS[event][0]
-            except KeyError:
-                self.post_app_msg(
-                    f'Unbekannte Meldung: {repr(event)} ||| {repr(inputstr)}'
-                )
+        event = self.evententry.get('event') or self.evententry.get('ValueEvent')
+        event_key, event_data = self.find_device_event(event)
+        if event_data:
+            self.evententry['event'] = event_data[0]
+            self.evententry['event_key'] = event_key
+            if self.evententry.get('ValueEvent'):
+                if event_key.startswith('AUSDRUCK:'):
+                    self.evententry['MW'] = self.printout_mw = \
+                        self.evententry['Value']
+                    self.evententry['ValueEvent'] = \
+                        f'Ausdruck: Meßwerte über ' \
+                        f'{self.evententry["Value"]}%%'
+                elif event_key.startswith('TEST aktiviert: AE-Akustik'):
+                    self.evententry['MG'] = 'intern'
+                    self.evententry['EM'] = f'AE {self.evententry.pop("Value")}'
+                    self.evententry['Typ'] = 'Akustik'
+                else:
+                    self.evententry['MG'] = self.evententry.pop('Value', None)
             else:
-                if self.evententry['ValueEvent']:
-                    if event.startswith('AUSDRUCK:'):
-                        self.evententry['MW'] = self.printout_mw = \
-                            self.evententry['Value']
-                        self.evententry['ValueEvent'] = \
-                            f'Ausdruck: Meßwerte über ' \
-                            f'{self.evententry["Value"]}%%'
-                    elif event.startswith('TEST aktiviert: AE-Akustik'):
-                        self.evententry['MG'] = 'intern'
-                        self.evententry['EM'] = f'AE {self.evententry.pop("Value")}'
-                        self.evententry['Typ'] = 'Akustik'
-                    else:
-                        self.evententry['MG'] = self.evententry.pop('Value')
-                else:
-                    self.evententry.pop('ValueEvent')
+                self.evententry.pop('ValueEvent', None)
 
-                if DEVICE_EVENTS[event][1]:
-                    self.parse = self.next_stage(event)
-                else:
-                    self.post_event()
+            if event_data[1]:
+                self.parse = self.next_stage(event_key)
+            else:
+                self.post_event()
         else:
-            self.evententry.pop('ValueEvent')
-            self.parse = self.parsing_stage3
+            self.evententry.pop('ValueEvent', None)
+            self.parse = self.parsing_stage4
+            self.parsing_stage4(inputstr)
 
     @logger.log_it
     def parsing_stage3(self, inputstr):
-        try:
-            self.evententry['event'] = DEVICE_EVENTS[inputstr][0]
-        except KeyError:
-            self.parsing_stage4(inputstr)
-        else:
-            if DEVICE_EVENTS[inputstr][1]:
-                self.parse = self.next_stage(inputstr)
+        event_key, event_data = self.find_device_event(inputstr)
+        if event_data:
+            self.evententry['event'] = event_data[0]
+            self.evententry['event_key'] = event_key
+            if event_data[1]:
+                self.parse = self.next_stage(event_key)
             else:
                 self.post_event()
+        else:
+            self.parse = self.parsing_stage4
+            self.parsing_stage4(inputstr)
 
     @logger.log_it
     def parsing_stage4(self, inputstr):
-        # TODO: Wenn in der zweiten Zeile nicht das erwartete ist,
-        #       nochmal auf Zeile 1 prüfen.
         mtch = PATTERN[1].match(inputstr)
         if mtch:
-            logger.debug(
-                f'parsing_stage4: match pattern 1: {repr(mtch.groupdict())}'
-            )
             self.evententry.update(mtch.groupdict())
             event = self.evententry['GrpEvent']
-            if event and not self.evententry['event']:
-                try:
-                    self.evententry['event'] = DEVICE_EVENTS[event][0]
-                except KeyError:
-                    if inputstr:
-                        self.parsing_stage1(inputstr)
+
+            # Special case: Node is 'Ring', mapping it to 'Loop'
+            if self.evententry['Node'] == 'Ring' and self.evententry['NodeNr']:
+                self.evententry['Loop'] = self.evententry['NodeNr']
+                # If NodeText is 'Störung', we might want to prefix it to event
+                if self.evententry['NodeText'] == 'Störung':
+                    event = f"Störung: {event}"
+
+                # Check if there is a more specific event including the Ring info
+                ring_event = f"Ring {self.evententry['Loop']} {event}".strip()
+                ek, ed = self.find_device_event(ring_event)
+                if ed and len(ek) > len(event):
+                    event = ring_event
+
+            # Check if GrpEvent + Object forms a more specific known event
+            if self.evententry.get('Object'):
+                full_event = f"{event} {self.evententry['Object']}".strip()
+                ek, ed = self.find_device_event(full_event)
+                _, ed_base = self.find_device_event(event)
+                if ed and (not ed_base or ed[0] != ed_base[0] or len(ek) > len(event)):
+                    event = full_event
+
+            event_key, event_data = self.find_device_event(event)
+            if event_data:
+                self.evententry['event'] = event_data[0]
+                self.evententry['event_key'] = event_key
+
+                if self.evententry['MeG']:
+                    self.evententry['MG'] = self.evententry['MeG']
+
+                if self.evententry.get('Object'):
+                    obj = self.evententry.pop("Object")
+                    if 'Akustik' in event_key:
+                        self.evententry['MG'] = 'intern'
+                        self.evententry['EM'] = f'AE {obj}'
+                        self.evententry['Typ'] = 'Akustik'
+                    elif 'Kanal' in event_key:
+                        self.evententry['MG'] = f'Kanal {obj}'
+                        self.evententry['Typ'] = 'ID²net'
+                        if self.evententry['NodeNr']:
+                            self.evententry['EM'] = f'Node {self.evententry["NodeNr"]}'
+                    elif 'ÜE-Ausgang' in event_key:
+                        self.evententry['MG'] = 'intern'
+                        self.evententry['EM'] = f'ÜE {obj}'
+                        self.evententry['Typ'] = 'Übertragung'
+                    else:
+                        # Restore Object if not handled
+                        self.evententry['Object'] = obj
+
+                if event_data[1]:
+                    self.parse = self.next_stage(event_key)
                 else:
-                    if self.evententry['MeG']:
-                        self.evententry['MG'] = self.evententry['MeG']
-
-                    if self.evententry['Object']:
-                        if 'Akustik' in event:
-                            self.evententry['MG'] = 'intern'
-                            self.evententry['EM'] = f'AE {self.evententry.pop("Object")}'
-                            self.evententry['Typ'] = 'Akustik'
-                        elif 'Kanal' in event:
-                            self.evententry['MG'] = f'Kanal {self.evententry.pop("Object")}'
-                            self.evententry['Typ'] = 'ID²net'
-                            if self.evententry['NodeNr']:
-                                self.evententry['EM'] = f'Node {self.evententry["NodeNr"]}'
-
-                    if DEVICE_EVENTS[event][1]:
-                        self.parse = self.next_stage(event)
+                    self.post_event()
+            elif not event_data and event and not self.evententry.get('event'):
+                # Second attempt: Maybe the event name is in inputstr itself
+                event_key, event_data = self.find_device_event(inputstr)
+                if event_data:
+                    self.evententry['event'] = event_data[0]
+                    # ... MG/EM etc are already in evententry from mtch
+                    if event_data[1]:
+                        self.parse = self.next_stage(event_key)
                     else:
                         self.post_event()
             elif not event and not self.evententry.get('event'):
-                # print("A:", self.evententry)
                 self.post_event()
             elif not event and self.evententry['event'] and not self.evententry['MG']:
                 self.post_event()
             else:
-                # print('B:', self.evententry)
                 self.parse = self.parsing_stage6
         else:
-            self.post_app_msg(
-                f'parsing_stage4: RegEx pattern 1 passt nicht: '
-                f'{repr(inputstr)}'
-            )
+            # Fallback: Maybe this line IS an event itself?
+            event_key, event_data = self.find_device_event(inputstr)
+            if event_data:
+                self.evententry['event'] = event_data[0]
+                self.evententry['event_key'] = event_key
+                if event_data[1]:
+                    self.parse = self.next_stage(event_key)
+                else:
+                    self.post_event()
 
     @logger.log_it
     def parsing_stage5(self, inputstr):
@@ -213,7 +341,7 @@ class Parser(ParserBase):
         else:
             self.post_app_msg(
                 f'parsing_stage5: RegEx pattern 1 passt nicht: '
-                f'{repr(inputstr)}'
+                f'{repr(inputstr)}\n'
             )
         self.post_event()
 
@@ -254,7 +382,7 @@ class Parser(ParserBase):
         else:
             self.post_app_msg(
                 f'parsing_stage7: RegEx pattern 3 passt nicht: '
-                f'{repr(inputstr)}'
+                f'{repr(inputstr)}\n'
             )
 
     def parsing_printout(self, inputstr):
@@ -296,6 +424,7 @@ class Parser(ParserBase):
             pass
         elif inputstr == SEPARATOR and self.special:
             logger.info(f'AusdruckAuswertung Ende: {repr(self.evententry)}')
+            self.check_and_notify_missing_event()
             self.clear_printout_entry()
             self.post_printout_event('** Ausdruck beendet **')
             if self.printout_items:
@@ -360,8 +489,69 @@ class Parser(ParserBase):
             if inputstr[2:].strip():
                 self.parsing_stage1(inputstr[2:].strip())
 
+    def check_and_notify_missing_event(self):
+        event_key = self.evententry.get('event_key')
+        realdaten = "\n".join(self.raw_lines).strip()
+
+        # Ignoriere leere oder rein dekorative Zeilen
+        if not realdaten or all(line.strip() == SEPARATOR or not line.strip() for line in self.raw_lines):
+            return
+
+        if event_key:
+            # Normalisierung für den Vergleich mit dem Report
+            norm_key = self._normalize(event_key)
+            if norm_key in self._missing_events:
+                msg = (
+                    f"HINWEIS: Ungetestetes Ereignis '{event_key}' aufgetreten.\n"
+                    f"Bitte senden Sie folgende Daten an den Entwickler (Hilfe-Menu -> Support-Email):\n"
+                    f"Ereignis-Bezeichnung: {event_key}\n"
+                    f"Realdaten:\n{realdaten}\n"
+                )
+                self.post_app_msg(msg, reset_parser=False)
+        else:
+            # Kein event_key gefunden -> Unbekanntes Ereignis
+            # Wir prüfen, ob wir inhaltliche Daten haben, die nicht erkannt wurden
+            unbekannt = self.evententry.get('event') or self.evententry.get('ValueEvent') or \
+                        self.evententry.get('GrpEvent') or self.evententry.get('Value')
+
+            # Falls gar kein Feld gematcht hat, aber wir raw_lines haben
+            if not unbekannt and len(self.raw_lines) >= 1:
+                # Wir nehmen den inhaltlichen Teil der ersten Zeile oder die zweite Zeile
+                if len(self.raw_lines) > 1:
+                    unbekannt = self.raw_lines[1].strip()
+                else:
+                    # Aus der ersten Zeile den Teil nach dem Timestamp extrahieren
+                    line = self.raw_lines[0].strip()
+                    if ':' in line:
+                        parts = line.split(':', 4)
+                        if len(parts) >= 5:
+                            unbekannt = parts[4].strip()
+
+            if unbekannt:
+                # Filter für bekannte nicht-Ereignis-Zeilen, die im Buffer landen könnten
+                # (Zusätzlich zu den Filtern in stage1)
+                if any(x in unbekannt for x in [
+                    'NOTIFIER NF3000', 'Version', 'Zugriff auf Systemebene', 'VDU-',
+                    'Ringelement:', 'Bedienfeld', 'ZENTRALE', 'HAUPTZENTRALE'
+                ]):
+                    return
+
+                msg = (
+                    f"HINWEIS: Unbekanntes Ereignis '{unbekannt}' aufgetreten.\n"
+                    f"Bitte senden Sie folgende Daten an den Entwickler (Hilfe-Menu -> Support-Email):\n"
+                    f"Ereignis-Bezeichnung: {unbekannt}\n"
+                    f"Realdaten:\n{realdaten}\n"
+                )
+                self.post_app_msg(msg, reset_parser=False)
+
     def post_event(self):
         self.prepare_evententry()
+        self.check_and_notify_missing_event()
+        # pop event_key, because it is not a standard field in the log entry
+        self.evententry.pop('event_key', None)
+        # remove redundant info for missing/unknown events
+        if self.evententry.get('event') and self.evententry.get('GrpEvent') == self.evententry.get('event'):
+             self.evententry['GrpEvent'] = ''
         self.post_new_entry(self.evententry)
         self.reset_parser()
 
