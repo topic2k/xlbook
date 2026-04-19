@@ -151,3 +151,29 @@ AddType application/zip .zip
 Starten Sie die App mit `--debug`, um die **Entwicklertools** (Zauberstab-Icon in der Toolbar) freizuschalten. Dort finden Sie einen detaillierten Verbindungstest.
 
 Prüfen Sie bei Problemen die Datei `ATLogger.log` (erreichbar über `Einstellungen -> Debug & Entwicklung`).
+
+---
+
+### Dateilisting im Archiv (/upd/)
+Wenn der Server kein Directory-Listing für den Archiv-Ordner erlaubt (z. B. weil eine `index.html` vorhanden ist), kann die `index.html` auf alternative Quellen zurückgreifen.
+Im Ordner `www/upd/` befinden sich zwei Hilfsskripte:
+-   `list.php` (für Server mit PHP-Unterstützung)
+-   `list.py` (für Server mit Python/CGI-Unterstützung)
+
+Kopieren Sie eines dieser Skripte in das Verzeichnis `/upd/` auf Ihrem Server. Die `index.html` erkennt das Skript automatisch und nutzt es, um die Liste der verfügbaren Setup-Dateien abzurufen, selbst wenn das Standard-Listing deaktiviert ist.
+
+---
+
+## 8. Suchmaschinen & Datenschutz
+
+Um zu verhindern, dass die Download-Seite (`index.html`) und das Update-Repository (`upd-repo/`) von Suchmaschinen (Google, Bing etc.) erfasst werden, wurden folgende Maßnahmen getroffen:
+
+1.  **Meta-Tag (index.html):** In der `index.html` ist ein `<meta name="robots" content="noindex, nofollow">` Tag enthalten. Dies weist Crawler an, die Seite nicht in ihren Index aufzunehmen.
+2.  **robots.txt:** Eine Datei `robots.txt` im Root-Verzeichnis Ihres Webservers sollte den Zugriff auf sensible Verzeichnisse verbieten:
+    ```text
+    User-agent: *
+    Disallow: /v4/
+    Disallow: /upd-repo/
+    ```
+    *Hinweis:* Kopieren Sie die `robots.txt` in das Hauptverzeichnis Ihrer Domain (z. B. `atlogger.de/robots.txt`), damit sie global wirkt.
+3.  **Verzeichnis-Listing:** Stellen Sie über die `.htaccess` (siehe Punkt 7) sicher, dass `Options -Indexes` aktiv ist. Dadurch können Suchmaschinen die Dateilisten nicht einfach "scannen".

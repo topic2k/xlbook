@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>ATLogger v4 Downloads</title>
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #007bff;
+        }
+        h1 {
+            color: #007bff;
+            margin-bottom: 10px;
+        }
+        .version-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            padding: 20px;
+            border-left: 5px solid #007bff;
+        }
+        .version-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .version-title {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .download-btn {
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        .download-btn:hover {
+            background-color: #0056b3;
+        }
+        .changelog {
+            margin-top: 10px;
+        }
+        .changelog h3 {
+            font-size: 1em;
+            margin-bottom: 5px;
+            color: #6c757d;
+        }
+        .changelog ul {
+            padding-left: 20px;
+            margin: 0;
+        }
+        .changelog li {
+            margin-bottom: 4px;
+        }
+        footer {
+            text-align: center;
+            margin-top: 50px;
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+        .badge-new {
+            background-color: #28a745;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7em;
+            vertical-align: middle;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>ATLogger v4</h1>
+    <p>Setup-Dateien</p>
+</header>
+
+<div id="versions-container">
+    <div style="text-align: center; padding: 40px; color: #6c757d;">
+        Lade Versionen...
+    </div>
+</div>
+
+<footer>
+    <p>&copy; 2026 <a href="mailto:info@atlogger.de" style="color: inherit; text-decoration: none;">Torsten Pieper</a>. Alle Rechte vorbehalten.</p>
+</footer>
+
+<script>
+    const INDEX_VERSION = "1.2.1-debug";
+    
+    async function loadVersions() {
+        console.log('--- ATLogger Index Debug ---');
+        console.log('Index Version:', INDEX_VERSION);
+        console.log('Current Location:', window.location.href);
+
+        const container = document.getElementById('versions-container');
+        
+        // Versuche changelog.json relativ zu finden
+        const CHANGELOG_URL = '../upd-repo/changelog.json';
+        
+        // Cache-Busting: Timestamp anhängen
+        const fetchUrl = CHANGELOG_URL + '?t=' + new Date().getTime();
+        const changelogFullUrl = new URL(fetchUrl, window.location.href).href;
+        console.log('Fetching changelog from:', changelogFullUrl);
+
+        try {
+            const response = await fetch(fetchUrl);
+            if (!response.ok) {
+                throw new Error(`Status: ${response.status} ${response.statusText}<br>URL: ${changelogFullUrl}`);
+            }
+            
+            let changelog;
+            try {
+                changelog = await response.json();
+            } catch (e) {
+                throw new Error(`JSON-Parsing fehlgeschlagen: ${e.message}<br>Die Datei ist eventuell kein gültiges JSON.`);
+            }
+            const versions = Object.keys(changelog);
+            console.log('Versions found in changelog:', versions);
+            
+            // Versionen sortieren (Absteigend)
+            versions.sort((a, b) => {
+                const partsA = a.split('.').map(Number);
+                const partsB = b.split('.').map(Number);
+                for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
+                    const numA = partsA[i] || 0;
+                    const numB = partsB[i] || 0;
+                    if (numA !== numB) return numB - numA;
+                }
+                return 0;
+            });
+
+            if (versions.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 40px;">Keine Versionen gefunden.</div>';
+                return;
+            }
+
+            // Verfügbarkeit der Setup-Dateien prüfen
+            console.log('Checking availability of setup files...');
+            container.innerHTML = '<div style="text-align: center; padding: 40px; color: #6c757d;">Prüfe verfügbare Downloads...</div>';
+            
+            const ts = new Date().getTime();
+            const existenceChecks = await Promise.all(versions.map(async (v) => {
+                const setupFilename = `ATLogger-${v}-Setup.exe`;
+                const setupUrl = setupFilename + '?t=' + ts;
+                const fullSetupUrl = new URL(setupUrl, window.location.href).href;
+                try {
+                    // HEAD request to check if file exists
+                    const resp = await fetch(setupUrl, { method: 'HEAD' });
+                    console.log(`Checking ${fullSetupUrl}: ${resp.status} ${resp.statusText}`);
+                    return resp.ok ? v : null;
+                } catch (e) {
+                    console.error(`Error checking ${fullSetupUrl}:`, e);
+                    return null;
+                }
+            }));
+            
+            const filteredVersions = existenceChecks.filter(v => v !== null);
+            console.log('Filtered versions (with setup file):', filteredVersions);
+
+            if (filteredVersions.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 40px;">Keine installierbaren Versionen gefunden.</div>';
+                return;
+            }
+
+            container.innerHTML = ''; // Lade-Text entfernen
+
+            filteredVersions.forEach((version, index) => {
+                const changes = changelog[version];
+                const card = document.createElement('div');
+                card.className = 'version-card';
+                
+                const isLatest = index === 0;
+                const badgeHtml = isLatest ? '<span class="badge-new">Latest</span>' : '';
+                
+                let changesHtml = '';
+                if (changes && Array.isArray(changes) && changes.length > 0) {
+                    changesHtml = `
+                        <div class="changelog">
+                            <h3>Änderungen:</h3>
+                            <ul>
+                                ${changes.map(change => `<li>${change}</li>`).join('')}
+                            </ul>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="version-header">
+                        <div class="version-title">Version ${version} ${badgeHtml}</div>
+                        <a href="ATLogger-${version}-Setup.exe" class="download-btn">Download Setup</a>
+                    </div>
+                    ${changesHtml}
+                `;
+                container.appendChild(card);
+            });
+
+        } catch (error) {
+            console.error('Fehler:', error);
+            let errorMessage = error.message;
+            
+            // Spezielle Behandlung für Netzwerkfehler (meist CORS oder Offline)
+            if (error instanceof TypeError && (errorMessage.includes('fetch') || errorMessage === 'Failed to fetch')) {
+                errorMessage = `Netzwerkfehler oder CORS-Problem.<br>
+                                1. Prüfen Sie, ob Sie die Seite über <code>http/https</code> aufrufen (nicht <code>file://</code>).<br>
+                                2. Prüfen Sie, ob der Server Cross-Origin Requests erlaubt.<br>
+                                3. Die URL war: ${new URL('../upd-repo/changelog.json', window.location.href).href}`;
+            }
+
+            container.innerHTML = `
+                <div style="text-align: center; padding: 40px; color: #dc3545; background: #f8d7da; border-radius: 8px; line-height: 1.4;">
+                    <strong>Fehler beim Laden des Changelogs:</strong><br><br>
+                    ${errorMessage}<br><br>
+                    <small>Tipp: Versuchen Sie ggf. einen absoluten Pfad vom Domain-Root (z.B. <code>/upd-repo/changelog.json</code>).</small>
+                </div>
+            `;
+        }
+    }
+
+    // Initiales Laden
+    document.addEventListener('DOMContentLoaded', loadVersions);
+</script>
+
+</body>
+</html>

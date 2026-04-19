@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>ATLogger Updates</title>
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #28a745;
+        }
+        h1 {
+            color: #28a745;
+            margin-bottom: 10px;
+        }
+        .version-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            padding: 20px;
+            border-left: 5px solid #28a745;
+        }
+        .version-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .version-title {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .download-btn {
+            background-color: #28a745;
+            color: white;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        .download-btn:hover {
+            background-color: #218838;
+        }
+        .changelog {
+            margin-top: 10px;
+        }
+        .changelog h3 {
+            font-size: 1em;
+            margin-bottom: 5px;
+            color: #6c757d;
+        }
+        .changelog pre {
+            background: #f1f3f5;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: inherit;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin: 0;
+            font-size: 0.95em;
+        }
+        footer {
+            text-align: center;
+            margin-top: 50px;
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+        .badge-new {
+            background-color: #007bff;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7em;
+            vertical-align: middle;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>ATLogger Archiv</h1>
+    <p>Frühere Versionen & Setups</p>
+</header>
+
+<div id="versions-container">
+    <div style="text-align: center; padding: 40px; color: #6c757d;">
+        Lade Historie...
+    </div>
+</div>
+
+<footer>
+    <p>&copy; 2026 <a href="mailto:info@atlogger.de" style="color: inherit; text-decoration: none;">Torsten Pieper</a>. Alle Rechte vorbehalten.</p>
+</footer>
+
+<script>
+    const INDEX_VERSION = "1.2.5-debug";
+    
+    function parseTextChangelog(text) {
+        const lines = text.split(/\r?\n/);
+        const changelog = {};
+        let currentVersion = null;
+        let currentChanges = [];
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const trimmedLine = line.trim();
+            
+            if (i + 1 < lines.length && lines[i + 1].trim().startsWith('====')) {
+                if (currentVersion) {
+                    changelog[currentVersion] = currentChanges.join('\n').trim();
+                }
+                currentVersion = trimmedLine;
+                currentChanges = [];
+                i++;
+                continue;
+            }
+
+            if (currentVersion) {
+                currentChanges.push(line);
+            }
+        }
+        if (currentVersion) {
+            changelog[currentVersion] = currentChanges.join('\n').trim();
+        }
+        return changelog;
+    }
+
+    async function loadVersions() {
+        console.log('--- ATLogger Upd Index Debug ---');
+        console.log('Index Version:', INDEX_VERSION);
+        const container = document.getElementById('versions-container');
+        const CHANGELOG_URL = './ChangeLog.txt';
+        
+        try {
+            // 0. Try JSON sources
+            let foundFiles = [];
+            for (const source of ['files.json', 'list.php', 'list.py']) {
+                try {
+                    const resp = await fetch(source, { cache: 'no-cache' });
+                    if (resp.ok && resp.headers.get('content-type')?.includes('application/json')) {
+                        const data = await resp.json();
+                        if (Array.isArray(data)) {
+                            const pattern = /ATLogger[-_]v?([\d\.]+)[-_]Setup\.exe/i;
+                            data.forEach(f => {
+                                const m = f.match(pattern);
+                                if (m && !foundFiles.find(x => x.version === m[1])) foundFiles.push({version: m[1], filename: f});
+                            });
+                            if (foundFiles.length > 0) { console.log(`Found files via ${source}`); break; }
+                        }
+                    }
+                } catch(e) {}
+            }
+
+            // 1. Try to get directory listing
+            if (foundFiles.length === 0) {
+                console.log('Fetching directory listing from:', window.location.href);
+                try {
+                    const dirResponse = await fetch('.', { cache: 'no-cache' });
+                console.log('Directory listing response status:', dirResponse.status);
+                
+                if (dirResponse.ok) {
+                    const html = await dirResponse.text();
+                    console.log('Directory listing received, length:', html.length);
+                    if (html.length > 0) {
+                        console.log('First 2000 chars of listing:', html.substring(0, 2000).replace(/\n/g, ' '));
+                    }
+
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+
+                    if (html.includes('INDEX_VERSION') || html.includes('ATLogger Archiv')) {
+                        console.log('Server served index.html instead of directory listing. Directory listing via fetch(".") is likely disabled or overridden by index.html.');
+                        // Force empty links to trigger fallback
+                        doc.querySelectorAll('a').forEach(a => a.remove());
+                    }
+                    
+                    const links = Array.from(doc.querySelectorAll('a'));
+                    console.log('Links found in HTML:', links.length);
+                    
+                    // Pattern for ATLogger-[version]-Setup.exe (allowing v prefix and underscore)
+                    const filePattern = /ATLogger[-_]v?([\d\.]+)[-_]Setup\.exe/i;
+                    
+                    links.forEach((link, idx) => {
+                        const href = link.getAttribute('href');
+                        const text = link.innerText.trim();
+                        const match = href ? href.match(filePattern) : null;
+                        
+                        if (idx < 10 || match) {
+                            console.log(`Link [${idx}]: href="${href}", text="${text}" ${match ? '-> MATCH!' : ''}`);
+                        }
+
+                        if (match) {
+                            // Avoid duplicates if same version appears multiple times
+                            if (!foundFiles.find(f => f.version === match[1])) {
+                                foundFiles.push({
+                                    version: match[1],
+                                    filename: href // Use the actual href from the link
+                                });
+                            }
+                        }
+                    });
+                    console.log('Filtered setup files via directory listing:', foundFiles.length);
+                }
+            } catch (e) {
+                console.warn('Could not fetch/parse directory listing:', e);
+            }
+            }
+
+            // 2. Load Changelog
+            console.log('Fetching changelog from:', CHANGELOG_URL);
+            const changelogResponse = await fetch(CHANGELOG_URL + '?t=' + new Date().getTime());
+            let changelog = {};
+            if (changelogResponse.ok) {
+                const text = await changelogResponse.text();
+                changelog = parseTextChangelog(text);
+                console.log('Changelog parsed, versions found:', Object.keys(changelog).length);
+            } else {
+                console.warn('Changelog not found, status:', changelogResponse.status);
+            }
+
+            // 3. Combine information
+            let finalVersions = [];
+            
+            if (foundFiles.length > 0) {
+                console.log('Using directory listing as primary source.');
+                foundFiles.forEach(file => {
+                    finalVersions.push({
+                        version: file.version,
+                        filename: file.filename,
+                        content: changelog[file.version] || 'Keine Details für diese Version im Changelog gefunden.'
+                    });
+                });
+            } else {
+                console.log('No setup files found in listing or listing disabled. Falling back to changelog-based detection...');
+                const changelogVersions = Object.keys(changelog);
+                
+                const existenceChecks = await Promise.all(changelogVersions.map(async (v) => {
+                    // Try common filename variants
+                    const variants = [
+                        `ATLogger-${v}-Setup.exe`,
+                        `ATLogger-v${v}-Setup.exe`,
+                        `ATLogger_${v}_Setup.exe`,
+                        `atlogger-${v}-setup.exe`,
+                        `ATLogger-${v}.exe`,
+                        `ATLogger v${v} Setup.exe`,
+                        `ATLogger ${v} Setup.exe`
+                    ];
+
+                    for (const setupFilename of variants) {
+                        try {
+                            // Use HEAD to check if file exists
+                            const resp = await fetch(setupFilename, { method: 'HEAD', cache: 'no-cache' });
+                            if (resp.ok) {
+                                console.log(`Fallback: Found setup for version ${v}: ${setupFilename}`);
+                                return {
+                                    version: v,
+                                    filename: setupFilename,
+                                    content: changelog[v]
+                                };
+                            }
+                        } catch (e) {
+                            // ignore individual variant errors
+                        }
+                    }
+                    
+                    // If no variant worked, log failure for the first few versions
+                    if (changelogVersions.indexOf(v) < 3) {
+                         console.log(`Fallback: No setup file found for version ${v} (tried variants like ${variants[0]})`);
+                    }
+                    return null;
+                }));
+                finalVersions = existenceChecks.filter(v => v !== null);
+                console.log('Fallback detection finished. Found versions:', finalVersions.length);
+            }
+
+            // Sort by version (semantic)
+            finalVersions.sort((a, b) => {
+                const partsA = a.version.split('.').map(Number);
+                const partsB = b.version.split('.').map(Number);
+                for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
+                    const numA = partsA[i] || 0;
+                    const numB = partsB[i] || 0;
+                    if (numA !== numB) return numB - numA;
+                }
+                return 0;
+            });
+
+            if (finalVersions.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 40px;">Keine installierbaren Versionen (ATLogger-*-Setup.exe) gefunden.</div>';
+                return;
+            }
+
+            container.innerHTML = ''; 
+
+            finalVersions.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'version-card';
+                
+                const isLatest = index === 0;
+                const badgeHtml = isLatest ? '<span class="badge-new">Latest in Archive</span>' : '';
+                
+                card.innerHTML = `
+                    <div class="version-header">
+                        <div class="version-title">Version ${item.version} ${badgeHtml}</div>
+                        <a href="${item.filename}" class="download-btn">Download Setup</a>
+                    </div>
+                    <div class="changelog">
+                        <pre>${item.content}</pre>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+        } catch (error) {
+            console.error('Error in loadVersions:', error);
+            container.innerHTML = `<div style="text-align: center; padding: 40px; color: #dc3545;">Fehler: ${error.message}</div>`;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadVersions);
+</script>
+
+</body>
+</html>
