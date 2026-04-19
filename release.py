@@ -351,18 +351,38 @@ def patch_tufup(password: str | None) -> None:
 
     # 1. Patch Roles.sign_role to use provided password
     def patched_sign_role(self, role_name, private_key_path):
+        # Wenn password ein leerer String ist, behandle es wie None (für securesystemslib)
+        active_password = password if password else None
+        
         try:
-            # Versuche mit Passwort, prompt=False
+            # Versuche mit Passwort (falls gesetzt), prompt=False
             ssl_key = import_ed25519_privatekey_from_file(
-                filepath=str(private_key_path), prompt=False, password=password
+                filepath=str(private_key_path), prompt=False, password=active_password
             )
-        except (CryptoError, Exception):
-            # Fallback falls kein Passwort oder Passwort falsch
+        except (CryptoError, Exception, ValueError):
+            # Fallback 1: Falls Passwort falsch war oder Datei unverschlüsselt (ValueError)
+            # Versuche es ohne Passwort, falls wir es gerade mit einem Passwort versucht hatten
+            if active_password is not None:
+                try:
+                    ssl_key = import_ed25519_privatekey_from_file(
+                        filepath=str(private_key_path), prompt=False, password=None
+                    )
+                except (CryptoError, Exception):
+                    # Wenn das auch nicht geht, weiter zum interaktiven Fallback
+                    pass
+                else:
+                    # Erfolg ohne Passwort
+                    signer = SSlibSigner(ssl_key)
+                    getattr(self, role_name).sign(signer, append=True)
+                    return
+
+            # Fallback 2: Interaktiv (nur wenn Terminal vorhanden)
             if sys.stdin.isatty():
                 ssl_key = import_ed25519_privatekey_from_file(
                     filepath=str(private_key_path), prompt=True
                 )
             else:
+                # In der GUI oder ohne Terminal haben wir keine Chance mehr
                 raise
         signer = SSlibSigner(ssl_key)
         getattr(self, role_name).sign(signer, append=True)
