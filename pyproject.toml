@@ -53,6 +53,11 @@ include-data-dir = ["src/atl/images=atl/images"]
 output-dir = "nuitka-out"
 report = "nuitka-out/compilation-report.xml"
 
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]
+
 [tool.cxfreeze.build_exe]
 packages = ["atl", "xlwt", "odfdo"]
 excludes = ["tkinter"]
