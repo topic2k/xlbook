@@ -34,9 +34,7 @@ from wx.lib.agw import aui
 
 from .ObjectListView2 import ListCtrlPrinter
 from .applogctrl import AppLogCtrl
-from .dialogs import AboutDialog
-from .dialogs import MessageDialog
-from .dialogs import UpdateInfoDialog
+from .dialogs import AboutDialog, MessageDialog, UpdateInfoDialog, UpdateDebugDialog
 from .dlg_config import ConfigDialog
 from .logctrl import LogCtrl
 from .loglistctrl import LoglistCtrl
@@ -566,6 +564,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         # Detaillierter Update-Test für Debug-Modus
         import requests
         results = ["=== Update-Funktionalität Test ==="]
+        changelog_data = None
         
         # 1. URLs prüfen
         base_url = self.config.update_url.rstrip('/')
@@ -593,6 +592,30 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 results.append(f"{name} Server ({test_url}): {status}")
             except Exception as e:
                 results.append(f"{name} Server: Verbindung fehlgeschlagen ({e})")
+
+        # 2b. Changelog prüfen
+        try:
+            cl_url = f"{base_url}/changelog.json"
+            resp = requests.get(cl_url, timeout=5)
+            if resp.status_code == 200:
+                changelog_data = resp.json()
+                results.append(f"Changelog Server ({cl_url}): OK")
+                
+                # Versionen sortieren (absteigend)
+                def parse_v(v):
+                    try:
+                        return [int(x) for x in v.split('.')]
+                    except:
+                        return [0]
+                
+                versions = sorted(changelog_data.keys(), key=parse_v, reverse=True)
+                top_3 = versions[:5]
+                if top_3:
+                    results.append(f"Verfügbare Versionen im Changelog: {', '.join(top_3)}")
+            else:
+                results.append(f"Changelog Server ({cl_url}): Fehler {resp.status_code}")
+        except Exception as e:
+            results.append(f"Changelog Server: Verbindung fehlgeschlagen ({e})")
 
         # 3. root.json Pfad prüfen
         if hasattr(sys, '_MEIPASS'):
@@ -656,7 +679,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 client, new_update = do_check()
             except Exception as te:
                 # Prüfe auf TUF-Spezifische Fehler für Retry
-                tuf_error = any(x in str(te) for x in ["BadVersionNumberError", "UnsignedMetadataError", "RepositoryError", "ExpiredMetadataError"])
+                t_err_str = str(te)
+                tuf_error = any(x in t_err_str for x in ["BadVersionNumberError", "UnsignedMetadataError", "RepositoryError", "ExpiredMetadataError"])
                 if tuf_error or (BadVersionNumberError and isinstance(te, BadVersionNumberError)):
                     results.append(f"Erster Versuch fehlgeschlagen ({type(te).__name__}), versuche Cache-Reset...")
                     client, new_update = do_check(clear_cache=True)
@@ -676,7 +700,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 all_archives.sort(key=lambda x: x.version, reverse=True)
                 top_versions = [str(tm.version) for tm in all_archives[:5]]
                 if top_versions:
-                    results.append(f"Verfügbare Versionen am Server (max die 5 letzten): {', '.join(top_versions)}")
+                    results.append(f"Verfügbare Versionen am Server (die 5 Letzten): {', '.join(top_versions)}")
             except Exception as ex:
                 log.debug(f"Fehler beim Abrufen der Versionsliste: {ex}")
         except Exception as e:
@@ -685,8 +709,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             results.append(traceback.format_exc())
 
         # Ergebnis anzeigen
-        msg = "\n".join(results)
-        wx.MessageBox(msg, "Update-Test Ergebnis", wx.OK | wx.ICON_INFORMATION)
+        dlg = UpdateDebugDialog(self, results, changelog_data)
+        dlg.ShowModal()
+        dlg.Destroy()
 
     def on_toggle_pane(self, event):
         if event.GetEventType() == aui.wxEVT_AUI_PANE_CLOSED:

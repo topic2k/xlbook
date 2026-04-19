@@ -905,20 +905,139 @@ class UpdateInfoDialog(BaseDialog):
         )
         # Override contentsizer to be vertical
         self.contentsizer = wx.BoxSizer(wx.VERTICAL)
-
         vbox = self.contentsizer
-        txt = wx.StaticText(self, label=f"Eine neue Version ({version}) ist verfügbar.\n\nÄnderungen:")
-        vbox.Add(txt, 0, wx.ALL, 10)
 
-        self.log_ctrl = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.HSCROLL)
-        self.log_ctrl.SetValue(changelog)
-        vbox.Add(self.log_ctrl, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        # Titelzeile mit Icon
+        header_szr = wx.BoxSizer(wx.HORIZONTAL)
+        icon = wx.ArtProvider.GetBitmap(wx.ART_INFORMATION, wx.ART_MESSAGE_BOX)
+        if icon.IsOk():
+            header_szr.Add(wx.StaticBitmap(self, bitmap=icon), 0, wx.ALL, 10)
+        
+        title_font = self.GetFont()
+        title_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        title_font.SetPointSize(title_font.GetPointSize() + 2)
+        
+        header_txt = wx.StaticText(self, label="Eine neue Version von ATLogger ist verfügbar!")
+        header_txt.SetFont(title_font)
+        header_szr.Add(header_txt, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 10)
+        vbox.Add(header_szr, 0, wx.EXPAND)
 
+        # Gitter für Versionsinformationen
+        fgs = wx.FlexGridSizer(2, 2, 10, 20)
+        
+        fgs.Add(wx.StaticText(self, label="Aktuell installiert:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        curr_ver = wx.StaticText(self, label=__version__)
+        fgs.Add(curr_ver, 0, wx.ALIGN_CENTER_VERTICAL)
+        
+        fgs.Add(wx.StaticText(self, label="Verfügbares Update:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        new_ver_txt = wx.StaticText(self, label=version)
+        new_ver_txt.SetForegroundColour(wx.Colour(0, 128, 0)) # Dunkelgrün
+        new_ver_font = new_ver_txt.GetFont()
+        new_ver_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        new_ver_txt.SetFont(new_ver_font)
+        fgs.Add(new_ver_txt, 0, wx.ALIGN_CENTER_VERTICAL)
+        
+        vbox.Add(fgs, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 20)
+
+        # Changelog (falls vorhanden) am Ende
+        if changelog:
+            vbox.Add(wx.StaticText(self, label="Änderungen:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+            self.log_ctrl = wx.TextCtrl(
+                self, 
+                style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL
+            )
+            self.log_ctrl.SetValue(changelog)
+            vbox.Add(self.log_ctrl, 1, wx.EXPAND | wx.ALL, 10)
+
+        # Abschluss-Frage
         ask_txt = wx.StaticText(self, label="Möchten Sie das Update jetzt herunterladen und installieren?")
-        vbox.Add(ask_txt, 0, wx.ALL, 10)
+        vbox.Add(ask_txt, 0, wx.ALL | wx.ALIGN_CENTER_HORIZONTAL, 15)
 
         self.create_dialog()
-        self.SetMinSize(wx.Size(400, 300))
-        self.SetSize(wx.Size(500, 450))
+        self.SetMinSize(wx.Size(450, 400))
+        self.SetSize(wx.Size(550, 500))
+        self.CenterOnParent()
+
+
+class UpdateDebugDialog(BaseDialog):
+    def __init__(self, parent, results, changelog_data=None):
+        super().__init__(
+            parent=parent,
+            caption="Update-Diagnose Ergebnis",
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.OK
+        )
+        # Override contentsizer to be vertical
+        self.contentsizer = wx.BoxSizer(wx.VERTICAL)
+        vbox = self.contentsizer
+
+        # Titelzeile
+        header_szr = wx.BoxSizer(wx.HORIZONTAL)
+        icon = wx.ArtProvider.GetBitmap(wx.ART_INFORMATION, wx.ART_MESSAGE_BOX)
+        if icon.IsOk():
+            header_szr.Add(wx.StaticBitmap(self, bitmap=icon), 0, wx.ALL, 10)
+        
+        title_font = self.GetFont()
+        title_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        
+        header_txt = wx.StaticText(self, label="Diagnose der Update-Funktionalität")
+        header_txt.SetFont(title_font)
+        header_szr.Add(header_txt, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 10)
+        vbox.Add(header_szr, 0, wx.EXPAND)
+
+        # Diagnose-Ergebnisse in einem FlexGridSizer
+        # Wir versuchen Key: Value zu trennen, wenn ein Doppelpunkt vorhanden ist
+        fgs = wx.FlexGridSizer(0, 2, 5, 15)
+        fgs.AddGrowableCol(1, 1)
+
+        for line in results:
+            if not line or line.startswith("==="):
+                continue
+            
+            if ": " in line:
+                key, val = line.split(": ", 1)
+                st_key = wx.StaticText(self, label=key.strip() + ":")
+                bold_font = st_key.GetFont()
+                bold_font.SetWeight(wx.FONTWEIGHT_BOLD)
+                st_key.SetFont(bold_font)
+                fgs.Add(st_key, 0, wx.ALIGN_LEFT)
+                
+                # Wenn der Wert sehr lang ist (z.B. Pfad), AutoWrap nutzen oder einfach StaticText
+                st_val = wx.StaticText(self, label=val.strip())
+                fgs.Add(st_val, 1, wx.EXPAND)
+            else:
+                # Zeile ohne Doppelpunkt
+                st_line = wx.StaticText(self, label=line.strip())
+                fgs.Add(st_line, 0, wx.ALIGN_LEFT)
+                fgs.Add((0, 0)) # Leere Zelle für die zweite Spalte
+
+        vbox.Add(fgs, 0, wx.EXPAND | wx.ALL, 15)
+
+        # Changelog (falls vorhanden) in Textfeld
+        if changelog_data:
+            vbox.Add(wx.StaticLine(self), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
+            vbox.Add(wx.StaticText(self, label="Verfügbares Changelog am Server:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+            
+            log_ctrl = wx.TextCtrl(
+                self, 
+                style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL
+            )
+            
+            # Formatierte Anzeige des Changelogs
+            log_text = ""
+            for v, entries in changelog_data.items():
+                log_text += f"Version {v}:\n"
+                if isinstance(entries, list):
+                    for entry in entries:
+                        log_text += f"  - {entry}\n"
+                else:
+                    log_text += f"  {entries}\n"
+                log_text += "\n"
+                
+            log_ctrl.SetValue(log_text.strip())
+            vbox.Add(log_ctrl, 1, wx.EXPAND | wx.ALL, 10)
+
+        self.create_dialog()
+        self.SetMinSize(wx.Size(600, 400))
+        self.SetSize(wx.Size(700, 600))
         self.CenterOnParent()
 

@@ -551,6 +551,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
                     
                     with cl_file.open('rb') as f:
                         ftp.storbinary(f"STOR {cl_file.name}", f)
+                        print(f">>> Uploading {cl_file} done!")
 
 
 def main() -> None:

@@ -1,4 +1,8 @@
 {
+  "4.0.56": [
+    "Enhanced `Roles.sign_role` fallback logic to handle empty passwords, incorrect passwords, and unencrypted keys more robustly, with additional GUI and terminal behavior adjustments.",
+    "Bump version to 4.0.55; enhance release GUI with keystore encryption detection and enable/disable logic adjustments. Update changelog."
+  ],
   "4.0.55": [
     "Added changelog generation and git tagging functionality to release scripts and GUI.",
     "Removed unused test files related to RS485 and legacy device detection in Morley directory.",
