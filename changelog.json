@@ -1,4 +1,8 @@
 {
+  "4.0.59": [],
+  "4.0.58": [
+    "Bump version to 4.0.56; improve update diagnostics with changelog parsing, version checks, and enhanced debug dialog. Refactor dialogs for better UI/UX and add additional logging in `release.py`."
+  ],
   "4.0.56": [
     "Enhanced `Roles.sign_role` fallback logic to handle empty passwords, incorrect passwords, and unencrypted keys more robustly, with additional GUI and terminal behavior adjustments.",
     "Bump version to 4.0.55; enhance release GUI with keystore encryption detection and enable/disable logic adjustments. Update changelog."
