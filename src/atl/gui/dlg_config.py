@@ -9,6 +9,7 @@ import os
 import serial
 import sys
 import wx
+import wx.lib.scrolledpanel as scrolled
 import wx.propgrid as pg
 from serial.tools.list_ports import comports as list_ports
 from wx.lib.agw import labelbook
@@ -151,6 +152,7 @@ class BasePage(wx.Panel):
     def __init__(self, parent):
         super().__init__(parent)
 
+        self.scroll_panel = scrolled.ScrolledPanel(self)
         self.infotext = wx.TextCtrl(
             self,
             wx.ID_ANY,
@@ -160,17 +162,16 @@ class BasePage(wx.Panel):
         self.infotext.SetMaxSize((-1, 60))
 
         self.prefsarea = wx.BoxSizer(wx.VERTICAL)
+        self.scroll_panel.SetSizer(self.prefsarea)
+
         page_sizer = wx.BoxSizer(wx.VERTICAL)
-        page_sizer.Add(
-            self.prefsarea, 1,
-            wx.EXPAND | wx.LEFT | wx.TOP | wx.RIGHT, 5
-        )
+        page_sizer.Add(self.scroll_panel, 1, wx.EXPAND)
         page_sizer.Add(self.infotext, 0, wx.EXPAND | wx.ALL, 10)
         self.SetSizer(page_sizer)
 
     def do_layout(self):
-        self.Layout()
-        self.Fit()
+        self.scroll_panel.Layout()
+        self.scroll_panel.SetupScrolling()
 
 
 class ItemsPage(BasePage):
@@ -184,12 +185,12 @@ class ItemsPage(BasePage):
 
         devs = devices.get_names()
 
-        btn_device = wx.Choice(self, wx.ID_ANY, choices=devs)
+        btn_device = wx.Choice(self.scroll_panel, wx.ID_ANY, choices=devs)
         btn_device.SetStringSelection(self.device)
         btn_device.Bind(wx.EVT_CHOICE, self._on_device_changed)
 
         self.itemspicker = ItemsPicker(
-            parent=self,
+            parent=self.scroll_panel,
             ip_style=IP_SORT_CHOICES
             | IP_SORT_SELECTED
             | IP_REMOVE_FROM_CHOICES,
@@ -233,7 +234,7 @@ class ComPortPage(BasePage):
             'Einstellungen für die serielle Schnittstelle, um'
             ' eine Verbindung mit der Anlage herzustellen.'
         )
-        self.serialConfig = SerialConfig(self, serialcfg=comport)
+        self.serialConfig = SerialConfig(self.scroll_panel, serialcfg=comport)
         self.prefsarea.Add(self.serialConfig, 1, wx.EXPAND)
         self.do_layout()
 
@@ -252,7 +253,7 @@ class GeneralPage(BasePage):
 
         self.infotext.SetValue("Ein paar allgemeine Einstellungen.")
 
-        box_pdf = wx.StaticBox(self, label="Ordner für PDF-Dateien")
+        box_pdf = wx.StaticBox(self.scroll_panel, label="Ordner für PDF-Dateien")
         self.create_pdf = wx.CheckBox(
             parent=box_pdf,
             label="Ereignisspeicher automatisch als PDF sichern \n"
@@ -261,7 +262,7 @@ class GeneralPage(BasePage):
         self.create_pdf.SetValue(config.create_pdf)
         self.pdf_dir = wx.DirPickerCtrl(parent=box_pdf, path=config.pdf_dir)
 
-        box_upd = wx.StaticBox(self, label="Programm-Updates")
+        box_upd = wx.StaticBox(self.scroll_panel, label="Programm-Updates")
         self.check_update = wx.CheckBox(
             parent=box_upd,
             label="Bei Programmstart auf neue Version prüfen.",
@@ -280,7 +281,7 @@ class GeneralPage(BasePage):
         self.upd_channel = wx.Choice(parent=box_upd, choices=['Stabil', 'Test'])
         self.upd_channel.SetStringSelection(config.update_channel)
 
-        box_dlg = wx.StaticBox(self, wx.ID_ANY, label='Dialoge an-/abschalten')
+        box_dlg = wx.StaticBox(self.scroll_panel, wx.ID_ANY, label='Dialoge an-/abschalten')
         self.checklist = UltimateChecklist(
             parent=box_dlg,
             wxid=wx.ID_ANY,
@@ -310,7 +311,7 @@ class GeneralPage(BasePage):
         box_dlg_szr = wx.StaticBoxSizer(box_dlg, wx.VERTICAL)
         box_dlg_szr.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
 
-        box_debug = wx.StaticBox(self, label="Debug & Entwicklung")
+        box_debug = wx.StaticBox(self.scroll_panel, label="Debug & Entwicklung")
         self.debug_mode = wx.CheckBox(
             parent=box_debug,
             label="Debug-Modus (zeigt Debugger-Toolbar)",
@@ -334,7 +335,7 @@ class GeneralPage(BasePage):
         self.prefsarea.Add(box_debug_szr, 0, wx.ALL | wx.EXPAND, 5)
         self.prefsarea.Add(box_dlg_szr, 1, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.AddStretchSpacer()
-        self.Fit()
+        self.do_layout()
 
     def on_open_log(self, event):
         from ..utils import get_data_dir
@@ -478,13 +479,13 @@ class DeviceSpecialSettingsPage(BasePage):
         self.selected_str = str(devices)
 
         devs = devices.get_names()
-        btn_device = wx.Choice(self, wx.ID_ANY, choices=devs)
+        btn_device = wx.Choice(self.scroll_panel, wx.ID_ANY, choices=devs)
         btn_device.SetStringSelection(self.selected_str)
         btn_device.Bind(wx.EVT_CHOICE, self._on_device_changed)
         self.infotext.SetValue("Geräteabhängige Einstellungen")
 
         self.dev_prefs = devices.get_options_panel(
-            parent=self,
+            parent=self.scroll_panel,
             config=config[self.selected_str]
         )
         self.prefsarea.Add(btn_device, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
@@ -500,14 +501,14 @@ class DeviceSpecialSettingsPage(BasePage):
         self.selected_str = str(self.selected_dev)
 
         self.Freeze()
-        self.RemoveChild(self.dev_prefs)
+        self.scroll_panel.RemoveChild(self.dev_prefs)
         self.dev_prefs.Destroy()
         self.dev_prefs = self.selected_dev.get_options_panel(
-            parent=self,
+            parent=self.scroll_panel,
             config=self.config[self.selected_str]
         )
         self.prefsarea.Add(self.dev_prefs, 1, wx.EXPAND)
-        self.Layout()
+        self.do_layout()
         self.Thaw()
         self.Refresh()
 
