@@ -77,6 +77,25 @@ def create_git_tag(version: str, dry_run: bool = False) -> None:
         print(f'!!! Failed to create git tag: {e}')
 
 
+def git_commit(version: str, files: list[Path], dry_run: bool = False) -> bool:
+    """Commit specified files to git repository."""
+    print(f'>>> Git Commit: Release {version}')
+    if dry_run:
+        return True
+    try:
+        # git add
+        subprocess.run(['git', 'add'] + [str(f) for f in files], check=True)
+        # git commit
+        subprocess.run(['git', 'commit', '-m', f'Release {version}'], check=True)
+        print(f'>>> Created commit for {version}')
+        return True
+    except subprocess.CalledProcessError as e:
+        # Check if there is anything to commit (it might be that there were no changes,
+        # though write_version should always change something)
+        print(f'!!! Failed to commit: {e}')
+        return False
+
+
 def update_changelog_json(version: str, commits: list[str], dry_run: bool = False) -> Path:
     cl_path = Path('changelog.json')
     data = {}
@@ -440,14 +459,24 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
     write_version(new)
     print(f'Updated __version__ in {INIT_FILE}')
 
+    files_to_commit = [INIT_FILE]
+
+    # Changelog
+    if changelog:
+        cl_file = update_changelog_json(new, commits, dry_run=dry_run)
+        if cl_file and cl_file.exists():
+            files_to_commit.append(cl_file)
+
+    # Git Commit (must happen before tagging to include the changes in the tag)
+    if git_tag or changelog:
+        if not git_commit(new, files_to_commit, dry_run=dry_run):
+            # If commit fails, we might still want to continue with the build, 
+            # but we should probably not tag if git_tag was requested.
+            git_tag = False
+
     # Git Tagging
     if git_tag:
         create_git_tag(new, dry_run=dry_run)
-
-    # Changelog
-    cl_file = None
-    if changelog:
-        cl_file = update_changelog_json(new, commits, dry_run=dry_run)
 
     # Build the bundle with PyInstaller
     run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', 'ATLogger.spec'])
