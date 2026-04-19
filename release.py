@@ -42,6 +42,67 @@ def _match(pattern: re.Pattern, text: str, label: str) -> str:
     return m.group(1)
 
 
+def get_git_tag() -> str | None:
+    """Return latest git tag or None."""
+    try:
+        res = subprocess.run(['git', 'describe', '--tags', '--abbrev=0'], capture_output=True, text=True, check=True)
+        return res.stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+
+
+def get_git_commits(since_tag: str | None = None) -> list[str]:
+    """Return list of commit messages since tag."""
+    cmd = ['git', 'log', '--oneline']
+    if since_tag:
+        cmd.append(f'{since_tag}..HEAD')
+    
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, check=True, encoding='utf-8')
+        lines = res.stdout.strip().split('\n')
+        return [l.split(' ', 1)[1] for l in lines if ' ' in l]
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return []
+
+
+def create_git_tag(version: str, dry_run: bool = False) -> None:
+    tag = f'v{version}'
+    print(f'>>> Git Tag: {tag}')
+    if dry_run:
+        return
+    try:
+        subprocess.run(['git', 'tag', '-a', tag, '-m', f'Release {version}'], check=True)
+        print(f'>>> Created tag {tag}')
+    except subprocess.CalledProcessError as e:
+        print(f'!!! Failed to create git tag: {e}')
+
+
+def update_changelog_json(version: str, commits: list[str], dry_run: bool = False) -> Path:
+    cl_path = Path('changelog.json')
+    data = {}
+    if cl_path.exists():
+        try:
+            import json
+            data = json.loads(cl_path.read_text(encoding='utf-8'))
+        except Exception:
+            data = {}
+    
+    # Only add if there are commits or version is new
+    if commits or version not in data:
+        data[version] = commits
+    
+    # Sort keys descending by version (rough sort, should be enough for simple versioning)
+    import json
+    sorted_keys = sorted(data.keys(), key=lambda v: [int(x) for x in v.split('.')], reverse=True)
+    sorted_data = {k: data[k] for k in sorted_keys}
+
+    print(f'>>> Updating {cl_path} for version {version}')
+    if not dry_run:
+        cl_path.write_text(json.dumps(sorted_data, indent=2, ensure_ascii=False), encoding='utf-8')
+    
+    return cl_path
+
+
 def read_init() -> tuple[str, str, str]:
     """Return (version, app_name, uri) from src/atl/__init__.py."""
     text = INIT_FILE.read_text(encoding='utf-8')
@@ -339,7 +400,8 @@ def patch_tufup(password: str | None) -> None:
 def perform_release(part: str, dry_run: bool = False, tufup: bool = False, upload: bool = False,
                     keystore: str = '../ATLogger4-upd-repo/keystore', ftp_host: str = DEF_HOST,
                     ftp_user: str = DEF_USER, ftp_path: str = DEF_PATH, ftp_password: str = None,
-                    keystore_password: str = None, overwrite: bool = False) -> None:
+                    keystore_password: str = None, overwrite: bool = False,
+                    git_tag: bool = False, changelog: bool = False) -> None:
     current, name, _ = read_init()
     new = bump(current, part)
     print(f'Version: {current}  →  {new}')
@@ -348,8 +410,24 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
         print('(dry-run, no changes made)')
         return
 
+    # Git info for changelog
+    commits = []
+    if changelog:
+        last_tag = get_git_tag()
+        commits = get_git_commits(last_tag)
+        print(f'>>> Found {len(commits)} commits since {last_tag or "beginning"}')
+
     write_version(new)
     print(f'Updated __version__ in {INIT_FILE}')
+
+    # Git Tagging
+    if git_tag:
+        create_git_tag(new, dry_run=dry_run)
+
+    # Changelog
+    cl_file = None
+    if changelog:
+        cl_file = update_changelog_json(new, commits, dry_run=dry_run)
 
     # Build the bundle with PyInstaller
     run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', 'ATLogger.spec'])
@@ -434,6 +512,26 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
                     ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
                 ftp_upload_dir(repo_dir, ftp_host, ftp_user, ftp_password, ftp_path)
 
+            # Additionally upload changelog.json to the base path if it exists
+            cl_file = Path('changelog.json')
+            if cl_file.exists():
+                print(f">>> Uploading {cl_file} to {ftp_host}:{ftp_path}")
+                if not ftp_password:
+                    ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
+                
+                with FTP(ftp_host) as ftp:
+                    ftp.login(user=ftp_user, passwd=ftp_password)
+                    # Navigiere zum Pfad
+                    for part in ftp_path.strip('/').split('/'):
+                        if not part: continue
+                        try:
+                            ftp.cwd(part)
+                        except error_perm:
+                            pass
+                    
+                    with cl_file.open('rb') as f:
+                        ftp.storbinary(f"STOR {cl_file.name}", f)
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description='Release script for ATLogger.')
@@ -449,6 +547,8 @@ def main() -> None:
     parser.add_argument('--ftp-path', type=str, default=DEF_PATH, help=f'FTP path (default: {DEF_PATH})')
     parser.add_argument('--keystore-password', type=str, help='Password for the tufup keystore')
     parser.add_argument('--overwrite', action='store_true', help='Overwrite existing archive in tufup repository')
+    parser.add_argument('--git-tag', action='store_true', help='Create a git tag for the new version')
+    parser.add_argument('--changelog', action='store_true', help='Generate/Update changelog.json from git commits')
 
     args = parser.parse_args()
     perform_release(
@@ -461,7 +561,9 @@ def main() -> None:
         ftp_user=args.ftp_user,
         ftp_path=args.ftp_path,
         keystore_password=args.keystore_password,
-        overwrite=args.overwrite
+        overwrite=args.overwrite,
+        git_tag=args.git_tag,
+        changelog=args.changelog
     )
 
 

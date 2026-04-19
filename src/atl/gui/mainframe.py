@@ -13,6 +13,8 @@ import pathlib
 import queue
 import shutil
 import sys
+import requests
+import json
 
 try:
     from tuf.api.exceptions import BadVersionNumberError, UnsignedMetadataError, RepositoryError, ExpiredMetadataError
@@ -34,6 +36,7 @@ from .ObjectListView2 import ListCtrlPrinter
 from .applogctrl import AppLogCtrl
 from .dialogs import AboutDialog
 from .dialogs import MessageDialog
+from .dialogs import UpdateInfoDialog
 from .dlg_config import ConfigDialog
 from .logctrl import LogCtrl
 from .loglistctrl import LoglistCtrl
@@ -1535,8 +1538,49 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             if new_update:
                 new_version = new_update.version
                 log.info(f"New update found: {new_version}")
-                msg = f"Eine neue Version ({new_version}) ist verfügbar.\n\nMöchten Sie das Update jetzt herunterladen und installieren?"
-                if wx.MessageBox(msg, "Programm-Update", wx.YES_NO | wx.ICON_INFORMATION) == wx.YES:
+
+                # Changelog laden
+                changelog_text = ""
+                try:
+                    cl_url = f"{base_url}/changelog.json"
+                    log.info(f"Loading changelog from {cl_url}...")
+                    resp = requests.get(cl_url, timeout=5)
+                    if resp.status_code == 200:
+                        cl_data = resp.json()
+                        relevant = []
+                        
+                        def parse_v(v):
+                            return [int(x) for x in v.split('.')]
+
+                        curr_v = parse_v(__version__)
+                        new_v = parse_v(new_version)
+                        
+                        for ver, changes in cl_data.items():
+                            try:
+                                v = parse_v(ver)
+                                if v > curr_v and v <= new_v:
+                                    relevant.append(f"Version {ver}:")
+                                    relevant.extend([f" - {c}" for c in changes])
+                                    relevant.append("")
+                            except:
+                                continue
+                        
+                        if relevant:
+                            changelog_text = "\n".join(relevant)
+                        else:
+                            changelog_text = "Keine detaillierten Änderungsinformationen verfügbar."
+                    else:
+                        changelog_text = f"Changelog konnte nicht geladen werden (Status: {resp.status_code})."
+                except Exception as e:
+                    log.warning(f"Fehler beim Laden des Changelogs: {e}")
+                    changelog_text = "Changelog konnte nicht geladen werden."
+
+                # Update-Info-Dialog anzeigen
+                dlg = UpdateInfoDialog(self, new_version, changelog_text)
+                res = dlg.ShowModal()
+                dlg.Destroy()
+
+                if res == wx.ID_YES:
                     log.info("User accepted update download.")
                     progress_dlg = wx.ProgressDialog(
                         "Update wird heruntergeladen",

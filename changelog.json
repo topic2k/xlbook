@@ -1,0 +1,11 @@
+{
+  "4.0.54": [
+    "Implementierung der automatischen Update-Funktionalität mit TUF (The Update Framework)",
+    "Unterstützung für verschiedene Update-Intervalle (Täglich, Wöchentlich, Monatlich, bei jedem Start)",
+    "Neues grafisches Release-Tool zur Automatisierung von Builds und Uploads",
+    "Changelog-Anzeige bei verfügbaren Updates",
+    "Automatischer Neustart nach erfolgreicher Aktualisierung",
+    "Unterstützung für Administrator-Berechtigungen (UAC) bei Installationen in geschützten Verzeichnissen",
+    "Detaillierte Update-Diagnose im Debug-Modus"
+  ]
+}

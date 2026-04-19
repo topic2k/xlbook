@@ -895,3 +895,30 @@ class UltimateCheckListDialog(wx.Dialog):
     def get_checked(self):
         return self.checklist.GetCheckedItemsData()
 
+
+class UpdateInfoDialog(BaseDialog):
+    def __init__(self, parent, version, changelog):
+        super().__init__(
+            parent=parent,
+            caption="Programm-Update verfügbar",
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.YES_NO | wx.NO_DEFAULT
+        )
+        # Override contentsizer to be vertical
+        self.contentsizer = wx.BoxSizer(wx.VERTICAL)
+
+        vbox = self.contentsizer
+        txt = wx.StaticText(self, label=f"Eine neue Version ({version}) ist verfügbar.\n\nÄnderungen:")
+        vbox.Add(txt, 0, wx.ALL, 10)
+
+        self.log_ctrl = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.HSCROLL)
+        self.log_ctrl.SetValue(changelog)
+        vbox.Add(self.log_ctrl, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        ask_txt = wx.StaticText(self, label="Möchten Sie das Update jetzt herunterladen und installieren?")
+        vbox.Add(ask_txt, 0, wx.ALL, 10)
+
+        self.create_dialog()
+        self.SetMinSize(wx.Size(400, 300))
+        self.SetSize(wx.Size(500, 450))
+        self.CenterOnParent()
+

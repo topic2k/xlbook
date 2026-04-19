@@ -81,6 +81,14 @@ class ReleaseGui(wx.Frame):
         self.overwrite_cb.SetValue(False)
         opt_sizer.Add(self.overwrite_cb, 0, wx.ALL, 5)
 
+        self.git_tag_cb = wx.CheckBox(opt_box, label="Git Tag erstellen")
+        self.git_tag_cb.SetValue(True)
+        opt_sizer.Add(self.git_tag_cb, 0, wx.ALL, 5)
+
+        self.changelog_cb = wx.CheckBox(opt_box, label="Changelog aus Git-Commits generieren")
+        self.changelog_cb.SetValue(True)
+        opt_sizer.Add(self.changelog_cb, 0, wx.ALL, 5)
+
         vbox.Add(opt_sizer, 0, wx.EXPAND | wx.ALL, 10)
 
         # Details
@@ -181,6 +189,8 @@ class ReleaseGui(wx.Frame):
         ftp_password = self.ftp_pw_ctrl.GetValue()
         keystore_password = self.keystore_pw_ctrl.GetValue()
         overwrite = self.overwrite_cb.GetValue()
+        git_tag = self.git_tag_cb.GetValue()
+        changelog = self.changelog_cb.GetValue()
 
         if upload and not ftp_password and not dry_run:
             wx.MessageBox("Bitte FTP-Passwort eingeben!", "Eingabe fehlt", wx.OK | wx.ICON_WARNING)
@@ -191,7 +201,8 @@ class ReleaseGui(wx.Frame):
         
         # Run in thread to keep GUI responsive
         thread = threading.Thread(target=self.RunRelease, args=(
-            part, dry_run, tufup, upload, keystore, ftp_host, ftp_user, ftp_path, ftp_password, keystore_password, overwrite
+            part, dry_run, tufup, upload, keystore, ftp_host, ftp_user, ftp_path, ftp_password,
+            keystore_password, overwrite, git_tag, changelog
         ))
         thread.daemon = True
         thread.start()

@@ -61,7 +61,9 @@ uv run python release_gui.py
 **Funktionen:**
 -   Auswahl des Version-Bumps (patch, minor, major) mit Live-Vorschau.
 -   Checkbox für `tufup`-Integration (fügt die Version zum Repo hinzu).
--   Checkbox für FTP-Upload (lädt geänderte Dateien hoch).
+-   Checkbox für "Git Tag erstellen" (erzeugt automatisch ein `vX.Y.Z` Tag im Git).
+-   Checkbox für "Changelog aus Git-Commits generieren" (extrahiert Commits seit dem letzten Tag).
+-   Checkbox für FTP-Upload (lädt geänderte Dateien und `changelog.json` hoch).
 -   Checkbox für "Vorhandene Version überschreiben" (verhindert Abfragen bei Re-Releases).
 -   Eingabefeld für FTP-Passwort und Keystore-Passwort.
 -   Echtzeit-Log des Build-Prozesses.
@@ -81,6 +83,8 @@ uv run python release.py minor --tufup
 **Wichtige Parameter:**
 -   `--tufup`: Integriert das Build-Ergebnis in das Update-Repository.
 -   `--upload`: Startet den FTP-Upload (fragt nach Passwort).
+-   `--git-tag`: Erstellt einen Git-Tag für die neue Version.
+-   `--changelog`: Generiert/aktualisiert die `changelog.json` basierend auf Git-Commits.
 -   `--overwrite`: Überschreibt eine bereits existierende Version im `tufup`-Repository.
 -   `--dry-run`: Zeigt nur die neue Version an, ohne Dateien zu ändern.
 
@@ -90,8 +94,9 @@ uv run python release.py minor --tufup
 
 ### Ablauf beim Benutzer
 1.  **Prüfung:** Die App prüft beim Start (oder manuell über `Hilfe -> Auf Updates prüfen`).
-2.  **Download:** Ein `wx.ProgressDialog` zeigt den Fortschritt.
-3.  **Installation:**
+2.  **Changelog:** Bei einem gefundenen Update wird die `changelog.json` vom Server geladen und die relevanten Änderungen im Update-Dialog angezeigt.
+3.  **Download:** Ein `wx.ProgressDialog` zeigt den Fortschritt.
+4.  **Installation:**
     -   Auf Windows erkennt die App, ob Admin-Rechte nötig sind (z. B. in `C:\Program Files`). Falls ja, erscheint ein UAC-Dialog.
     -   Die App beendet sich, wartet 3 Sekunden und ersetzt die Dateien via `robocopy`.
     -   **Automatischer Neustart:** Nach dem Update startet ATLogger automatisch neu.
