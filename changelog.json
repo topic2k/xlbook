@@ -1,4 +1,8 @@
 {
+  "4.0.65": [
+    "Improve debug logging and toolbar visibility logic",
+    "Refactor configuration dialog to use `ScrolledPanel` for improved UI responsiveness and layout management."
+  ],
   "4.0.64": [
     "Fix: Ensure version label in update dialog is always a string to prevent type errors"
   ],
