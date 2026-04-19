@@ -930,7 +930,7 @@ class UpdateInfoDialog(BaseDialog):
         fgs.Add(curr_ver, 0, wx.ALIGN_CENTER_VERTICAL)
         
         fgs.Add(wx.StaticText(self, label="Verfügbares Update:"), 0, wx.ALIGN_CENTER_VERTICAL)
-        new_ver_txt = wx.StaticText(self, label=version)
+        new_ver_txt = wx.StaticText(self, label=str(version))
         new_ver_txt.SetForegroundColour(wx.Colour(0, 128, 0)) # Dunkelgrün
         new_ver_font = new_ver_txt.GetFont()
         new_ver_font.SetWeight(wx.FONTWEIGHT_BOLD)
