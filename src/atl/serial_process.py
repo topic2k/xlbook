@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 import importlib
 import multiprocessing
+import sys
 import time
 
 import serial
@@ -19,7 +20,12 @@ class SerialProcess(multiprocessing.Process):
     # ----- methods for process -----
 
     @logger.log_it
-    def __init__(self, raw_queue, serial_queue, cmd_queue):
+    def __init__(self, raw_queue: multiprocessing.Queue, serial_queue: multiprocessing.Queue, cmd_queue) -> None:
+        """
+        :param raw_queue: Queue receiving raw (undecoded) bytes for the raw-log view.
+        :param serial_queue: Queue for forwarding decoded text to ParserProcess.
+        :param cmd_queue: Pipe end for receiving commands from the main process.
+        """
         super().__init__(name='SerialProcess')
         self.reader = None
         self.raw_queue = raw_queue
@@ -48,7 +54,8 @@ class SerialProcess(multiprocessing.Process):
         self.close()
         log.info('serial process ended')
 
-    def check_cmd_pipe(self):
+    def check_cmd_pipe(self) -> None:
+        """Process one pending command from the main process pipe, if any."""
         cmd_queue = self.cmd_queue
         try:
             if cmd_queue.poll():
@@ -81,7 +88,8 @@ class SerialProcess(multiprocessing.Process):
     def error(self):
         self.log.warning("Something is wrong")
 
-    def serial_read(self):
+    def serial_read(self) -> None:
+        """Read available bytes from the serial port, decode, and enqueue."""
         com = self.com
         try:
             text = self.readline(com)
@@ -90,8 +98,8 @@ class SerialProcess(multiprocessing.Process):
             return
 
         if text:
-            if com.inWaiting():
-                text += self.read(com, com.inWaiting())
+            if com.in_waiting:
+                text += self.read(com, com.in_waiting)
             try:
                 decoded = text.decode(self.codepage)
             except UnicodeDecodeError:
@@ -116,28 +124,27 @@ class SerialProcess(multiprocessing.Process):
 
     @logger.log_it
     def close(self):
-        if self.com and self.com.isOpen():
+        if self.com and self.com.is_open:
             self.com.close()
         self.cmd_queue.send(('on_comport_status', False))
 
     @logger.log_it
     def get_status(self):
         if self.com:
-            self.cmd_queue.send(('on_comport_status', self.com.isOpen()))
+            self.cmd_queue.send(('on_comport_status', self.com.is_open))
         else:
             self.cmd_queue.send(('on_comport_status', False))
 
     @logger.log_it
     def open(self):
         com = self.com
-        if com and com.isOpen():
+        if com and com.is_open:
             self.cmd_queue.send(('on_comport_status', True))
             return
-        elif com and not com.isOpen():
+        elif com and not com.is_open:
             try:
                 com.open()
             except serial.SerialException:
-                import sys
                 self.log.info(f'problem opening comport: {sys.exc_info()}')
                 self.cmd_queue.send('on_comport_error')
                 pass
@@ -151,7 +158,6 @@ class SerialProcess(multiprocessing.Process):
                 inter_byte_timeout=None,
             )
         except serial.SerialException:
-            import sys
             self.log.error(f'ERROR on comport open: {sys.exc_info()}')
             self.cmd_queue.send('on_comport_error')
             self.com = None
@@ -167,7 +173,7 @@ class SerialProcess(multiprocessing.Process):
         :param dict serialcfg:
         """
         self.com.apply_settings(serialcfg)
-        self.com.setPort(serialcfg['port'])
+        self.com.port = serialcfg['port']
 
     @logger.log_it
     def set_status(self, status: bool) -> None:
@@ -180,7 +186,8 @@ class SerialProcess(multiprocessing.Process):
         else:
             self.close()
 
-    def set_device(self, device_mod_name, codepage='cp850'):
+    def set_device(self, device_mod_name: str, codepage: str = 'cp850') -> None:
+        """Load the readline module for the given device package and set the codepage."""
         self.codepage = codepage
         try:
             self.reader = importlib.import_module(f'{device_mod_name}.readline')
@@ -192,6 +199,7 @@ class SerialProcess(multiprocessing.Process):
             self.readline = self.reader.readline
             self.read = self.reader.read_n
 
-    def clear_log(self):
+    def clear_log(self) -> None:
+        """Clear the readline history buffer in the active device reader."""
         if self.reader:
             self.reader.History.log = list()

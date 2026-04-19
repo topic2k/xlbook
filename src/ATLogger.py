@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -33,6 +33,7 @@ from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
 import wx
 from wx.lib.mixins.inspection import InspectableApp
 from atl.gui.mainframe import MainFrame
+from atl.logger import init_file_logging
 
 try:
     import pyodbc
@@ -53,6 +54,9 @@ class ATLogger(InspectableApp):
         self.SetAppName(__app__)
         self.SetVendorName(__vendor__)
         self.SetVendorDisplayName(__vendor_full__)
+
+        # Logging initialisieren, nachdem wx.App bereit ist
+        init_file_logging()
 
     def get_config(self):
         return self.GetTopWindow().get_config()

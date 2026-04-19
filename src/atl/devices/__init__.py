@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import importlib
+import importlib.util
 import locale
+import pkgutil
 import typing
 from multiprocessing import Queue
 
@@ -20,25 +22,27 @@ from ..ids import ID_NEW_SHEET_DEVICE
 DeviceList = typing.List[BaseDevice]
 
 
+def _discover_device_packages() -> list[str]:
+    """Return sorted names of all device sub-packages that contain a device module.
+
+    Uses pkgutil.iter_modules so this works both in a normal Python environment
+    and inside a frozen PyInstaller bundle.
+    """
+    from . import __path__ as _pkg_path
+    packages = []
+    for _importer, modname, ispkg in pkgutil.iter_modules(_pkg_path):
+        if ispkg and not modname.startswith('_'):
+            if importlib.util.find_spec(f'atl.devices.{modname}.device') is not None:
+                packages.append(modname)
+    return sorted(packages)
+
+
 class Devices(DeviceList):
     def __init__(self, serial_queue, raw_queue, config):
         super().__init__()
         self.serial_queue: Queue = serial_queue
         self.raw_queue: Queue = raw_queue
-        device_packages: list = [
-            'ABI',
-            'Esser_IQ8',
-            'Hekatron_Integral_b5evt_log',
-            'Hekatron_Integral_revi',
-            'Hekatron_Integral_v6',
-            'Morley_IAS',
-            'Notifire_NF30',
-            'Notifire_NF3000',
-            'Telenot_Comfire',
-            'Telenot_Complex',
-            'Telenot_hiplex',
-        ]
-        for device in device_packages:
+        for device in _discover_device_packages():
             device_module = importlib.import_module(f'.{device}.device', 'atl.devices')
             self.append(device_module.Device(serial_queue, raw_queue, config))
         self.current: typing.Type[BaseDevice] | None = None

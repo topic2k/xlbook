@@ -1,7 +1,7 @@
 ﻿# -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -185,7 +185,7 @@ def create_menu_edit():
     return mnu
 
 
-def create_menu_view():
+def create_menu_view(config=None):
     mnu = wx.Menu()
 
     lblitem = wx.MenuItem(
@@ -205,7 +205,7 @@ def create_menu_view():
         [ids.ID_TB_EDITXL_FONT, 'Schrift', 'Schriftart, Farbe und Hindergrundfarbe'],
         [ids.ID_TB_TOOLS, 'Tools', 'Optionen und Werkzeuge'],
     ]
-    if cli_args.debug or cli_args.verbose:
+    if (config and (config.debug or config.verbose)) or cli_args.debug or cli_args.verbose:
         toolbars.append(
             [ids.ID_TB_DEBUG, 'Entwicklertools', 'Entwicklertools']
         )
@@ -311,13 +311,11 @@ def create_menu_help():
 
 
 class UIMenubar:
-
-    @staticmethod
-    def create_menubar():
+    def create_menubar(self):
         menubar = wx.MenuBar()
         menubar.Append(create_menu_file(), '&Datei')
         menubar.Append(create_menu_edit(), '&Bearbeiten')
-        menubar.Append(create_menu_view(), '&Ansicht')
+        menubar.Append(create_menu_view(getattr(self, 'config', None)), '&Ansicht')
         menubar.Append(create_menu_tools(), '&Tools')
         menubar.Append(create_menu_help(), '&Hilfe')
         return menubar

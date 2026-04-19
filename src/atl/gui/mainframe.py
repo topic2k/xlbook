@@ -1,20 +1,33 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import atexit
+import datetime
 import multiprocessing
 import os
+import pathlib
 import queue
+import shutil
+import sys
+
+try:
+    from tuf.api.exceptions import BadVersionNumberError, UnsignedMetadataError, RepositoryError, ExpiredMetadataError
+except ImportError:
+    BadVersionNumberError = None
+    UnsignedMetadataError = None
+    RepositoryError = None
+    ExpiredMetadataError = None
 
 import wx
 import wx.html
 import wx.lib.agw.persist as persist
 import wx.py
 import wx.py
+from tufup.client import Client
 from wx.lib.agw import aui
 
 from .ObjectListView2 import ListCtrlPrinter
@@ -37,6 +50,7 @@ from .. import __app__
 from .. import __copyright__
 from .. import __version__
 from .. import ids
+from .. import logger as log
 from ..atlevents import ComportStatusEvent
 from ..atlevents import EVT_PORT_CHANGE
 from ..atlevents import NewEntryEvent
@@ -81,6 +95,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         self.config = config = Config()
         config.load()
+        if cli_args.debug:
+            config.debug = True
+        if cli_args.verbose:
+            config.verbose = True
+        if cli_args.create_pdf:
+            config.create_pdf = True
 
         self.aui_mgr = aui_mgr = aui.AuiManager_DCP(
             agwFlags=(
@@ -114,12 +134,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         # start the thread for device_parser event parsing
         self.parser_proc_cmd, parser2mcp_cmd_pipe = multiprocessing.Pipe()
         self.parser_proc = ParserProcess(self.serial_queue, self.event_queue, parser2mcp_cmd_pipe)
+        self.parser_proc.daemon = True
         self.parser_proc_cmd.send(['set_device', self.devices.get_module_name()])
         self.parser_proc.start()
 
         # start the serial receiver process
         self.serial_proc_cmd, serial_cmd = multiprocessing.Pipe()
         self.serial_proc = SerialProcess(raw_queue, self.serial_queue, serial_cmd)
+        self.serial_proc.daemon = True
         self.serial_proc.start()
 
         self.gui_logbook: LogCtrl = self.FindWindowByName('Logbook')
@@ -138,8 +160,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_tb_logbook: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Logbook').window
         self.gui_tb_search: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Search').window
         self.gui_quickfilter: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Quickfilter').window
-        if cli_args.debug or cli_args.verbose:
-            self.gui_tb_debug: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Debug').window
+        self.gui_tb_debug: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Debug').window
         self.gui_menubar: wx.MenuBar = self.GetMenuBar()
         self.gui_loglist: LoglistCtrl = self.FindWindowById(ids.ID_LOGLIST)
         self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
@@ -158,11 +179,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_user_filter.SetChecked(config.user_filter_active)
         self.gui_device_choice_ctrl.SetItems(self.devices.get_names())
         self.gui_device_choice_ctrl.SetStringSelection(last_device)
-        if config.serialcfg.get('port'):
-            self.gui_comport_choice_ctrl.SetStringSelection(config.serialcfg['port'])
+        saved_port = config.serialcfg.get('port')
+        if saved_port and saved_port in self.gui_comport_choice_ctrl.GetItems():
+            self.gui_comport_choice_ctrl.SetStringSelection(saved_port)
 
         self.update_device_choice_ctrl()
         self.update_comport_choice_ctrl()
+        if self.config.debug or self.config.verbose:
+            self.aui_mgr.GetPane('Pane_Debug').Show()
         self.aui_mgr.Update()
 
         # self.pdfsaver = PdfSaver(config)
@@ -220,7 +244,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
         self.Bind(wx.EVT_MENU, self.on_open_logfile, id=ids.ID_OPEN_LOG)
-        self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_TB_DEVICE, id2=ids.ID_TB_TOOLS)
+        self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_TB_COMPORT, id2=ids.ID_TB_TOOLS)
         self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
         self.Bind(wx.EVT_MENU, self.on_app_changelog, id=ids.ID_HISTORY)
         self.Bind(wx.EVT_MENU, self.on_email_app_msg, id=ids.ID_EMAIL_APP_MSG)
@@ -388,6 +412,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             self.update_serial_port()
             # self.start_stop_pdf()
             wx.CallAfter(self.update_gui_event_filter)
+            pane = self.aui_mgr.GetPane('Pane_Debug')
+            if pane.IsOk():
+                pane.Show(self.config.debug or self.config.verbose)
+                self.aui_mgr.Update()
         config_dlg.Destroy()
 
     # def on_device_menu(self, event):
@@ -532,13 +560,130 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(self.find_txt)
 
     def on_test(self, _):
-        dlg = MessageDialog(
-            parent=self,
-            message="this is a short message for testing",
-            caption="the caption",
-            wxid=ids.DLG_TEST
-        )
-        dlg.ShowModal()
+        # Detaillierter Update-Test für Debug-Modus
+        import requests
+        results = ["=== Update-Funktionalität Test ==="]
+        
+        # 1. URLs prüfen
+        base_url = self.config.update_url.rstrip('/')
+        metadata_url = f"{base_url}/metadata/"
+        targets_url = f"{base_url}/targets/"
+        results.append(f"Base URL: {base_url}")
+        
+        # 2. Server-Erreichbarkeit prüfen (HTTP HEAD)
+        for name, url in [("Metadata", metadata_url), ("Targets", targets_url)]:
+            try:
+                # Prüfe eine konkrete Datei für Metadaten, bei Targets ist 403 (No Index) oft normal
+                if name == "Metadata":
+                    test_url = f"{url}timestamp.json"
+                else:
+                    test_url = url
+                
+                resp = requests.head(test_url, timeout=5)
+                if resp.status_code < 400:
+                    status = "OK"
+                elif resp.status_code == 403 and name == "Targets":
+                    status = "OK (Verzeichniszugriff eingeschränkt, aber vermutlich erreichbar)"
+                else:
+                    status = f"Fehler {resp.status_code}"
+                
+                results.append(f"{name} Server ({test_url}): {status}")
+            except Exception as e:
+                results.append(f"{name} Server: Verbindung fehlgeschlagen ({e})")
+
+        # 3. root.json Pfad prüfen
+        if hasattr(sys, '_MEIPASS'):
+            embedded_root_path = os.path.join(sys._MEIPASS, 'atl', 'root.json')
+        else:
+            embedded_root_path = os.path.join(os.path.dirname(__file__), '..', 'root.json')
+        
+        results.append(f"Eingebettete root.json: {embedded_root_path}")
+        results.append(f"Vorhanden: {'Ja' if os.path.exists(embedded_root_path) else 'NEIN'}")
+
+        # 4. Tufup Client Test
+        try:
+            update_dir = os.path.join(get_data_dir(), 'update')
+            metadata_dir = os.path.join(update_dir, 'metadata')
+            target_dir = os.path.join(update_dir, 'targets')
+            os.makedirs(metadata_dir, exist_ok=True)
+            os.makedirs(target_dir, exist_ok=True)
+
+            local_root_path = os.path.join(metadata_dir, 'root.json')
+            if os.path.exists(embedded_root_path):
+                shutil.copy2(embedded_root_path, local_root_path)
+            
+            results.append(f"Lokale root.json: {local_root_path}")
+            results.append(f"Vorhanden: {'Ja' if os.path.exists(local_root_path) else 'NEIN'}")
+
+            install_dir = pathlib.Path(os.path.dirname(sys.executable)) if hasattr(sys, 'frozen') else pathlib.Path.cwd()
+            
+            # Schreibrechte prüfen
+            is_writable = os.access(install_dir, os.W_OK)
+            if is_writable:
+                try:
+                    test_file = os.path.join(install_dir, '.tufup_test')
+                    with open(test_file, 'w') as f:
+                        f.write('test')
+                    os.remove(test_file)
+                except:
+                    is_writable = False
+            
+            results.append(f"Installationsverzeichnis: {install_dir}")
+            results.append(f"Schreibrechte vorhanden: {'Ja' if is_writable else 'NEIN (Admin-Rechte erforderlich)'}")
+
+            def do_check(clear_cache=False):
+                if clear_cache:
+                    results.append("Bereinige Metadaten-Cache wegen Fehler...")
+                    self._clear_metadata_cache(metadata_dir)
+                    if os.path.exists(embedded_root_path):
+                        shutil.copy2(embedded_root_path, local_root_path)
+
+                client = Client(
+                    app_name=__app__,
+                    app_install_dir=install_dir,
+                    current_version=__version__,
+                    metadata_dir=pathlib.Path(metadata_dir),
+                    metadata_base_url=metadata_url,
+                    target_dir=pathlib.Path(target_dir),
+                    target_base_url=targets_url
+                )
+                return client, client.check_for_updates()
+
+            try:
+                client, new_update = do_check()
+            except Exception as te:
+                # Prüfe auf TUF-Spezifische Fehler für Retry
+                tuf_error = any(x in str(te) for x in ["BadVersionNumberError", "UnsignedMetadataError", "RepositoryError", "ExpiredMetadataError"])
+                if tuf_error or (BadVersionNumberError and isinstance(te, BadVersionNumberError)):
+                    results.append(f"Erster Versuch fehlgeschlagen ({type(te).__name__}), versuche Cache-Reset...")
+                    client, new_update = do_check(clear_cache=True)
+                else:
+                    raise te
+
+            results.append(f"Update verfügbar: {'Ja' if new_update else 'Nein'}")
+            if new_update:
+                results.append(f"Neue Version: {new_update.version}")
+            
+            # Anzeige der letzten verfügbaren Versionen aus den Metadaten
+            try:
+                all_archives = [
+                    tm for tm in client.trusted_target_metas 
+                    if tm.is_archive and tm.name == __app__
+                ]
+                all_archives.sort(key=lambda x: x.version, reverse=True)
+                top_versions = [str(tm.version) for tm in all_archives[:5]]
+                if top_versions:
+                    results.append(f"Verfügbare Versionen am Server (max die 5 letzten): {', '.join(top_versions)}")
+            except Exception as ex:
+                log.debug(f"Fehler beim Abrufen der Versionsliste: {ex}")
+        except Exception as e:
+            results.append(f"Client-Fehler: {e}")
+            import traceback
+            results.append(traceback.format_exc())
+
+        # Ergebnis anzeigen
+        msg = "\n".join(results)
+        wx.MessageBox(msg, "Update-Test Ergebnis", wx.OK | wx.ICON_INFORMATION)
 
     def on_toggle_pane(self, event):
         if event.GetEventType() == aui.wxEVT_AUI_PANE_CLOSED:
@@ -548,6 +693,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             status = event.IsChecked()
             widget = self.FindWindowById(event.GetId())
             self.aui_mgr.ShowPane(widget, status)
+            self.aui_mgr.Update()
 
     def on_update_check(self, _):
         wx.CallAfter(self.check_for_update, True)
@@ -569,8 +715,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             (ids.ID_TB_TOOLS, self.gui_tb_tools),
             (ids.ID_QUICKFILTER, self.gui_quickfilter),
         ]
-        if cli_args.debug or cli_args.verbose:
-            tb_ids.append([ids.ID_TB_DEBUG, self.gui_tb_debug])
+        if self.config.debug or self.config.verbose:
+            tb_ids.append((ids.ID_TB_DEBUG, self.gui_tb_debug))
 
         mb = self.gui_menubar
         gp = self.aui_mgr.GetPane
@@ -1152,11 +1298,15 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         self.serial_proc_cmd.send("stop")
         if self.serial_proc:
-            self.serial_proc.join()
+            self.serial_proc.join(timeout=5)
+            if self.serial_proc.is_alive():
+                self.serial_proc.terminate()
 
         self.parser_proc_cmd.send("stop")
         if self.parser_proc:
-            self.parser_proc.join()
+            self.parser_proc.join(timeout=5)
+            if self.parser_proc.is_alive():
+                self.parser_proc.terminate()
 
         self.event_queue.close()
         self.event_queue.join_thread()
@@ -1248,8 +1398,208 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         except MAPIError:
             pass  # TODO: show dialog with error
 
-    def check_for_update(self, doit=False):
-        return
+    def is_update_due(self):
+        if self.config.update_interval == 'Bei jedem Start':
+            return True
+
+        last_check_str = self.config.last_update_check
+        if not last_check_str:
+            return True
+
+        try:
+            last_check = datetime.datetime.fromisoformat(last_check_str)
+        except (ValueError, TypeError):
+            return True
+
+        now = datetime.datetime.now()
+        diff = now - last_check
+
+        if self.config.update_interval == 'Täglich':
+            return diff.days >= 1
+        elif self.config.update_interval == 'Wöchentlich':
+            return diff.days >= 7
+        elif self.config.update_interval == 'Monatlich':
+            return diff.days >= 30
+
+        return False
+
+    def _clear_metadata_cache(self, metadata_dir):
+        """Löscht alle Dateien im Metadaten-Verzeichnis außer root.json."""
+        log.info(f"Bereinige Metadaten-Cache in {metadata_dir}...")
+        try:
+            for filename in os.listdir(metadata_dir):
+                if filename == 'root.json':
+                    continue
+                filepath = os.path.join(metadata_dir, filename)
+                try:
+                    if os.path.isfile(filepath):
+                        os.unlink(filepath)
+                    elif os.path.isdir(filepath):
+                        shutil.rmtree(filepath)
+                except Exception as e:
+                    log.warning(f"Konnte {filepath} nicht löschen: {e}")
+        except Exception as e:
+            log.error(f"Fehler beim Zugriff auf Metadaten-Verzeichnis: {e}")
+
+    def check_for_update(self, forced=False):
+        log.info(f"Checking for updates (forced={forced})...")
+        if not self.config.update_check and not forced:
+            log.debug("Update check disabled in config.")
+            return
+
+        if not forced and not self.is_update_due():
+            log.debug("Update not due yet.")
+            return
+
+        # Update-URLs aus Config
+        base_url = self.config.update_url.rstrip('/')
+        metadata_url = f"{base_url}/metadata/"
+        targets_url = f"{base_url}/targets/"
+        log.info(f"Update URLs: metadata={metadata_url}, targets={targets_url}")
+
+        # Update-Verzeichnisse vorbereiten
+        update_dir = os.path.join(get_data_dir(), 'update')
+        metadata_dir = os.path.join(update_dir, 'metadata')
+        target_dir = os.path.join(update_dir, 'targets')
+        log.debug(f"Update directories: metadata={metadata_dir}, targets={target_dir}")
+        os.makedirs(metadata_dir, exist_ok=True)
+        os.makedirs(target_dir, exist_ok=True)
+
+        # Pfad zur eingebetteten root.json (TUF Vertrauensanker)
+        if hasattr(sys, '_MEIPASS'):
+            embedded_root_path = os.path.join(sys._MEIPASS, 'atl', 'root.json')
+        else:
+            embedded_root_path = os.path.join(os.path.dirname(__file__), '..', 'root.json')
+        log.debug(f"Embedded root path: {embedded_root_path}")
+
+        # Kopiere root.json in das Metadaten-Verzeichnis, falls nötig
+        local_root_path = os.path.join(metadata_dir, 'root.json')
+        if os.path.exists(embedded_root_path):
+            if not os.path.exists(local_root_path) or os.path.getmtime(embedded_root_path) > os.path.getmtime(local_root_path):
+                log.info(f"Copying root.json from {embedded_root_path} to {local_root_path}")
+                shutil.copy2(embedded_root_path, local_root_path)
+        else:
+            log.warning(f"Embedded root.json not found at {embedded_root_path}")
+
+        try:
+            install_dir = pathlib.Path(os.path.dirname(sys.executable)) if hasattr(sys, 'frozen') else pathlib.Path.cwd()
+            log.debug(f"Install dir for update: {install_dir}")
+            
+            # Schreibrechte prüfen für eventuelle Admin-Anforderung
+            is_writable = os.access(install_dir, os.W_OK)
+            if is_writable:
+                try:
+                    test_file = os.path.join(install_dir, '.tufup_test')
+                    with open(test_file, 'w') as f:
+                        f.write('test')
+                    os.remove(test_file)
+                except:
+                    is_writable = False
+            
+            needs_admin = not is_writable
+            if needs_admin:
+                log.info("Installation directory is not writable. Update will request admin privileges.")
+
+            def do_check(clear_cache=False):
+                if clear_cache:
+                    self._clear_metadata_cache(metadata_dir)
+                    if os.path.exists(embedded_root_path):
+                        shutil.copy2(embedded_root_path, local_root_path)
+
+                client = Client(
+                    app_name=__app__,
+                    app_install_dir=install_dir,
+                    current_version=__version__,
+                    metadata_dir=pathlib.Path(metadata_dir),
+                    metadata_base_url=metadata_url,
+                    target_dir=pathlib.Path(target_dir),
+                    target_base_url=targets_url
+                )
+                return client, client.check_for_updates()
+
+            try:
+                client, new_update = do_check()
+            except Exception as e:
+                # Prüfe auf TUF-Fehler (Inkonsistenz, Signatur, Rollback)
+                tuf_error = any(x in str(e) for x in ["BadVersionNumberError", "UnsignedMetadataError", "RepositoryError", "ExpiredMetadataError"])
+                if tuf_error or (BadVersionNumberError and isinstance(e, BadVersionNumberError)):
+                    log.warning(f"Update-Prüfung fehlgeschlagen ({type(e).__name__}), versuche Cache-Reset...")
+                    client, new_update = do_check(clear_cache=True)
+                else:
+                    raise e
+
+            # Zeitstempel der Prüfung speichern
+            self.config.last_update_check = datetime.datetime.now().isoformat()
+            self.config.save()
+
+            if new_update:
+                new_version = new_update.version
+                log.info(f"New update found: {new_version}")
+                msg = f"Eine neue Version ({new_version}) ist verfügbar.\n\nMöchten Sie das Update jetzt herunterladen und installieren?"
+                if wx.MessageBox(msg, "Programm-Update", wx.YES_NO | wx.ICON_INFORMATION) == wx.YES:
+                    log.info("User accepted update download.")
+                    progress_dlg = wx.ProgressDialog(
+                        "Update wird heruntergeladen",
+                        "Bitte warten...",
+                        parent=self,
+                        style=wx.PD_APP_MODAL | wx.PD_CAN_ABORT | wx.PD_AUTO_HIDE
+                    )
+
+                    def progress_hook(bytes_downloaded=0, bytes_expected=0, **_):
+                        if bytes_expected > 0:
+                            percent = int(bytes_downloaded / bytes_expected * 100)
+                            wx.CallAfter(progress_dlg.Update, percent)
+
+                    log.info(f"Calling client.download_and_apply_update(as_admin={needs_admin})...")
+                    # skip_confirmation=True ist essenziell für GUI-Apps, da sonst auf Konsolen-Input gewartet wird
+                    # as_admin=True fordert UAC-Elevation an, falls das Installationsverzeichnis geschützt ist
+                    
+                    # Automatischer Neustart nach Update (Windows)
+                    # Auf Mac ist der Neustart bereits in tufup implementiert.
+                    extra_kwargs = {}
+                    if sys.platform == 'win32' and hasattr(sys, 'frozen'):
+                        restart_template = """@echo off
+{log_lines}
+echo Waiting for app to exit...
+timeout /t 3 /nobreak > nul
+echo Moving app files...
+robocopy "{src_dir}" "{dst_dir}" {robocopy_options}
+echo Done.
+echo Restarting app...
+start "" "{app_exe}"
+{delete_self}
+"""
+                        extra_kwargs['batch_template'] = restart_template
+                        extra_kwargs['batch_template_extra_kwargs'] = {'app_exe': sys.executable}
+                        log.debug(f"Using restart template for Windows with app_exe: {sys.executable}")
+
+                    client.download_and_apply_update(
+                        progress_hook=progress_hook, 
+                        skip_confirmation=True, 
+                        as_admin=needs_admin,
+                        **extra_kwargs
+                    )
+                    
+                    # Falls download_and_apply_update zurückkehrt, wurde der Prozess nicht beendet (Fehler oder Abbruch)
+                    log.warning("client.download_and_apply_update returned unexpectedly.")
+                    progress_dlg.Destroy()
+            else:
+                log.info("No updates found.")
+        except Exception as e:
+            log.exception(f"Update check failed with exception: {e}")
+            if forced:
+                wx.MessageBox(
+                    f"Fehler bei der Update-Prüfung:\n{str(e)}",
+                    "Update-Fehler",
+                    wx.OK | wx.ICON_ERROR
+                )
+        else:
+            if forced and not new_update:
+                wx.MessageBox(
+                    "Es ist keine neue Programmversion verfügbar.",
+                    "Programm-Update",
+                    wx.OK | wx.ICON_INFORMATION
+                )
 
     def show_app_changelog(self):
         import requests

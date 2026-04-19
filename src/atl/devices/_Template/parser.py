@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -59,7 +59,7 @@ class Parser(ParserBase):
                 self.post_app_msg(f'Unbekannte Meldung: {repr(event)} ||| {repr(inputstr)}')
             self.post_event()
         else:
-            self.parse = self.stage3    @logger.log_it
+            self.parse = self.stage3
 
     @logger.log_it
     def stage3(self, inputstr):

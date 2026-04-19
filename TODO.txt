@@ -1,0 +1,3 @@
+- Anlagen-Menu
+- GUI-refresh (toolbar open button, OLV )
+- 'Eigene Filter' auf Spalte(n) beschränken

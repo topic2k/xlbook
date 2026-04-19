@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -17,7 +17,12 @@ class ParserProcess(multiprocessing.Process):
 
     # ----- methods for process -----
 
-    def __init__(self, serial_queue, event_queue, mcp_cmd_pipe):
+    def __init__(self, serial_queue: multiprocessing.Queue, event_queue: multiprocessing.Queue, mcp_cmd_pipe) -> None:
+        """
+        :param serial_queue: Queue receiving decoded text lines from SerialProcess.
+        :param event_queue: Queue for sending parsed events to the GUI process.
+        :param mcp_cmd_pipe: Pipe end for receiving commands from the main process.
+        """
         super().__init__(name='ParserProcess')
         self.serial_queue = serial_queue
         self.event_queue = event_queue
@@ -28,7 +33,8 @@ class ParserProcess(multiprocessing.Process):
         self.__stop_process__ = None
         self.log = None
 
-    def run(self):
+    def run(self) -> None:
+        """Main loop: alternately drains the command pipe and the serial text queue."""
         self.log = logger.get_logger()
 
         self.__stop_process__ = multiprocessing.Event()
@@ -40,7 +46,8 @@ class ParserProcess(multiprocessing.Process):
             check_cmd_pipe()
             check_serial_queue()
 
-    def check_cmd_pipe(self):
+    def check_cmd_pipe(self) -> None:
+        """Process one pending command from the main process pipe, if any."""
         try:
             if self.mcp_cmd_pipe.poll():
                 try:
@@ -71,12 +78,14 @@ class ParserProcess(multiprocessing.Process):
             return
 
     def error(self, *args, **kwargs):
-        self.log.warning(f"Parser says: Something is wrong (args={args}, kwargs={kwargs}")
+        self.log.warning(f"Parser says: Something is wrong (args={args}, kwargs={kwargs})")
 
-    def stop(self):
+    def stop(self) -> None:
+        """Signal the main loop to exit cleanly."""
         self.__stop_process__.set()
 
-    def check_serial_queue(self):
+    def check_serial_queue(self) -> None:
+        """Dequeue one text item from the serial queue and dispatch to the device parser."""
         try:
             text = self.serial_queue.get_nowait()
         except queue.Empty:
@@ -105,9 +114,11 @@ class ParserProcess(multiprocessing.Process):
 
     # ----- commands (executed through command pipe) -----
 
-    def set_device(self, device_mod_name):
+    def set_device(self, device_mod_name: str) -> None:
+        """Load and instantiate the parser module for the given device package."""
         parser = importlib.import_module(f'{device_mod_name}.parser')
         self.device_parser = parser.Parser(self.mcp_cmd_pipe, self.event_queue)
 
-    def clear_log(self):
+    def clear_log(self) -> None:
+        """Delegate log-clear to the active device parser."""
         self.device_parser.clear_log()

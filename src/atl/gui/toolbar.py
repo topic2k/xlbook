@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -13,7 +13,6 @@ from serial.tools.list_ports_windows import comports
 from .colourchoice import ColourChoice
 from .. import ids
 from ..atlevents import EVT_COMPORT_STATUS
-from ..cli import cli_args
 from ..images import get_bitmap
 
 
@@ -31,8 +30,9 @@ class UIToolbars:
         # self.create_toolbar_search()
         # self.create_toolbar_editxl_font()
         # self.create_toolbar_editxl_align()
-        if cli_args.debug or cli_args.verbose:
-            self.create_toolbar_debug()
+        self.create_toolbar_debug()
+        if not (self.config.debug or self.config.verbose):
+            self.aui_mgr.GetPane('Pane_Debug').Hide()
 
     def create_toolbar_debug(self):
         tb = aui.AuiToolBar(

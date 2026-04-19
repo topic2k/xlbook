@@ -40,7 +40,9 @@ VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoProductVersion={#MyAppVersionNumbersOnly}
 VersionInfoTextVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersionNumbersOnly}
-WizardSmallImageFile=Newsfire.bmp
+WizardImageFile=src\atl\images\Newsfire.png
+WizardImageStretch=no
+WizardSmallImageFile=src\atl\images\Newsfire_97px.png
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -50,7 +52,7 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "build\exe.win-amd64-3.12\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\ATLogger\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "src\Template.xls"; DestDir: "{app}"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 

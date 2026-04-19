@@ -1,0 +1,12 @@
+--standalone
+--disable-console
+--product-name=ATLogger
+--product-version=4.0.0
+--copyright=2009-2026 Torsten Pieper & ALARM-TEC GmbH
+--windows-icon-from-ico=src/atl/images/Newsfire.ico
+--follow-imports
+--follow-import-to=atl
+--include-package=atl.devices
+--include-data-dir=src/atl/images=atl/images
+--output-dir=nuitka-out
+--report=nuitka-out/compilation-report.xml

@@ -1,0 +1,148 @@
+# ATLogger: Release- und Update-Handbuch
+
+Dieses Handbuch beschreibt den vollständigen Prozess von der Erstellung einer neuen Version (Release) bis hin zur Bereitstellung und Wartung der automatischen Update-Funktionalität.
+
+---
+
+## 1. Übersicht
+Der Workflow besteht aus zwei Hauptkomponenten:
+1.  **Release-Prozess:** Erhöhen der Versionsnummer, Paketierung (PyInstaller/Nuitka), Erstellung des Installers (Inno Setup) und Vorbereitung des Update-Pakets.
+2.  **Update-Infrastruktur (tufup):** Sicherung der Updates mittels *The Update Framework* (TUF), Erstellung von differentiellen Patches und Upload auf den Webserver.
+
+---
+
+## 2. Voraussetzungen
+
+### Software & Tools
+-   **Python & uv:** Installiert und im PATH.
+-   **Inno Setup 6:** Standardpfad: `C:\Program Files (x86)\Inno Setup 6\iscc.exe`.
+-   **Abhängigkeiten:** Alle Entwicklungs-Tools müssen installiert sein:
+    ```bash
+    uv sync --extra dev
+    ```
+
+### Repository-Struktur (Lokal)
+Für die Updates sollte ein separates Verzeichnis (außerhalb des Codes) existieren (z. B. `../ATLogger4-upd-repo`).
+**Warum außerhalb?**
+-   **Sicherheit:** Das Verzeichnis enthält den `keystore/` mit Ihren privaten Schlüsseln. Diese dürfen **niemals** in das Git-Repository des Quellcodes gelangen.
+-   **Vermeidung von Datenmüll:** Das Update-Repository enthält große Binärdateien (ZIP-Pakete, Patches). Diese würden Ihr Quellcode-Git unnötig aufblähen.
+-   **Logische Trennung:** Der Quellcode ist das Produkt, das Repository ist die Infrastruktur für die Verteilung.
+
+Struktur des Repo-Verzeichnisses:
+-   `keystore/`: Private Schlüssel (GEHEIM!).
+-   `repository/`: Öffentliche Metadaten (`metadata/`) und Update-Pakete (`targets/`).
+
+---
+
+## 3. Einmalige Einrichtung (Initialisierung)
+
+Bevor das erste Update verteilt werden kann, muss das TUF-Repository initialisiert werden:
+
+1.  **Repository initialisieren:**
+    ```bash
+    uv run tufup init
+    ```
+    Geben Sie die Pfade für `repo_dir` (z. B. `../ATLogger4-upd-repo/repository`) und `keys_dir` (z. B. `../ATLogger4-upd-repo/keystore`) an. Legen Sie fest, ob Schlüssel verschlüsselt werden sollen.
+
+2.  **Root-Metadaten integrieren:**
+    Kopieren Sie die generierte `repository/metadata/root.json` nach `src/atl/root.json`. Dies ist der "Vertrauensanker" für die App.
+
+---
+
+## 4. Der Release-Prozess
+
+Sie haben die Wahl zwischen einer komfortablen grafischen Oberfläche oder der Automatisierung per Kommandozeile.
+
+### Methode A: Grafische Oberfläche (Empfohlen)
+Starten Sie das Release-Tool:
+```bash
+uv run python release_gui.py
+```
+**Funktionen:**
+-   Auswahl des Version-Bumps (patch, minor, major) mit Live-Vorschau.
+-   Checkbox für `tufup`-Integration (fügt die Version zum Repo hinzu).
+-   Checkbox für FTP-Upload (lädt geänderte Dateien hoch).
+-   Checkbox für "Vorhandene Version überschreiben" (verhindert Abfragen bei Re-Releases).
+-   Eingabefeld für FTP-Passwort und Keystore-Passwort.
+-   Echtzeit-Log des Build-Prozesses.
+
+### Methode B: Kommandozeile
+Das Skript `release.py` führt alle Schritte nacheinander aus:
+```bash
+# Standard: Patch-Version erhöhen & Programm bauen
+uv run python release.py
+
+# Version erhöhen, TUF-Update erstellen und hochladen
+uv run python release.py --tufup --upload
+
+# Minor-Version (4.0.x -> 4.1.0) ohne Upload
+uv run python release.py minor --tufup
+```
+**Wichtige Parameter:**
+-   `--tufup`: Integriert das Build-Ergebnis in das Update-Repository.
+-   `--upload`: Startet den FTP-Upload (fragt nach Passwort).
+-   `--overwrite`: Überschreibt eine bereits existierende Version im `tufup`-Repository.
+-   `--dry-run`: Zeigt nur die neue Version an, ohne Dateien zu ändern.
+
+---
+
+## 5. Update-Mechanismus in der App
+
+### Ablauf beim Benutzer
+1.  **Prüfung:** Die App prüft beim Start (oder manuell über `Hilfe -> Auf Updates prüfen`).
+2.  **Download:** Ein `wx.ProgressDialog` zeigt den Fortschritt.
+3.  **Installation:**
+    -   Auf Windows erkennt die App, ob Admin-Rechte nötig sind (z. B. in `C:\Program Files`). Falls ja, erscheint ein UAC-Dialog.
+    -   Die App beendet sich, wartet 3 Sekunden und ersetzt die Dateien via `robocopy`.
+    -   **Automatischer Neustart:** Nach dem Update startet ATLogger automatisch neu.
+
+---
+
+## 6. Wartung des Update-Repositories
+
+### Ablaufdaten erneuern (tufup sign)
+TUF-Metadaten laufen ab (z. B. `timestamp.json` nach 30 Tagen). Zur Verlängerung:
+```bash
+# In das Repo-Verzeichnis wechseln
+cd ../ATLogger4-upd-repo
+uv run --project ../ATLogger4 tufup sign timestamp keystore -e 30
+```
+
+### Passwort-Management
+Falls die Passwortabfrage nervt, können Schlüssel dauerhaft entschlüsselt werden (Sicherheitsrisiko beachten!):
+```bash
+uv run python decrypt_tuf_keys.py
+```
+
+Um Schlüssel wieder zu verschlüsseln:
+```bash
+uv run python encrypt_tuf_keys.py
+```
+
+### Updates entfernen
+```bash
+uv run --project ../ATLogger4 tufup targets remove-latest keystore
+```
+
+---
+
+## 7. Server-Konfiguration & Troubleshooting
+
+### FTP-Upload
+`release.py` optimiert den Upload: Es werden nur Dateien hochgeladen, deren Größe sich geändert hat (außer JSON-Metadaten, diese werden immer aktualisiert).
+
+### Webserver (.htaccess)
+Falls der Client keine Updates findet (403 Forbidden auf Verzeichnisebene ist normal!), stellen Sie sicher, dass der Zugriff auf die Dateien erlaubt ist:
+```apache
+Options -Indexes
+<FilesMatch "\.(json|zip|patch)$">
+    Require all granted
+</FilesMatch>
+AddType application/json .json
+AddType application/zip .zip
+```
+
+### Fehlerdiagnose
+Starten Sie die App mit `--debug`, um die **Entwicklertools** (Zauberstab-Icon in der Toolbar) freizuschalten. Dort finden Sie einen detaillierten Verbindungstest.
+
+Prüfen Sie bei Problemen die Datei `ATLogger.log` (erreichbar über `Einstellungen -> Debug & Entwicklung`).

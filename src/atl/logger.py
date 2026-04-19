@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import inspect
 import logging
+import logging.handlers
+import os
+import sys
 from functools import update_wrapper
 
 import multiprocessing
@@ -30,14 +33,50 @@ def get_logger():
         '%(asctime)s - '
         '%(levelname)s - '
         # f'PID:{os.getpid()} - '
-        # '%(filename)s:%(lineno)d - '
+        '%(filename)s:%(lineno)d - '
         # '%(processName)s:%(threadName)s - '
         '%(message)s'
     )
     formatter = logging.Formatter(fmt)
-    sh = logger.handlers[0]
-    sh.setFormatter(formatter)
+    if logger.handlers:
+        sh = logger.handlers[0]
+        sh.setFormatter(formatter)
+
     return logger
+
+
+def init_file_logging():
+    logger = multiprocessing.get_logger()
+    # Prüfen, ob bereits ein RotatingFileHandler vorhanden ist, um Dopplungen zu vermeiden
+    if any(isinstance(h, logging.handlers.RotatingFileHandler) for h in logger.handlers):
+        return
+
+    fmt = (
+        '%(asctime)s - '
+        '%(levelname)s - '
+        '%(filename)s:%(lineno)d - '
+        '%(message)s'
+    )
+    formatter = logging.Formatter(fmt)
+
+    try:
+        from .utils import get_data_dir
+        log_dir = get_data_dir()
+        log_file = os.path.join(log_dir, 'ATLogger.log')
+        # Maximal 5MB pro Datei, 3 Backups
+        fh = logging.handlers.RotatingFileHandler(
+            log_file, maxBytes=5*1024*1024, backupCount=3, encoding='utf-8'
+        )
+        fh.setFormatter(formatter)
+        fh.setLevel(logging.DEBUG)  # Immer alles in die Datei loggen
+        logger.addHandler(fh)
+        # Auch tufup logging abfangen, falls möglich
+        tufup_logger = logging.getLogger('tufup')
+        tufup_logger.setLevel(logging.DEBUG)
+        tufup_logger.addHandler(fh)
+    except Exception as e:
+        # Falls etwas schief geht, zumindest auf stderr loggen
+        logger.error(f"Could not initialize file logging: {e}")
 
 
 log = get_logger()
@@ -53,6 +92,10 @@ def info(*args):
 
 def warning(*args):
     log.warning(*args)
+
+
+def error(*args):
+    log.error(*args)
 
 
 def get_my_representation(value):

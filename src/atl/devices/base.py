@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -87,7 +87,7 @@ class BaseDevice:
         return self.columns
 
     def get_list_of_events(self):
-        return sorted([self.events[evt][0] for evt in self.events], key=locale.strxfrm)
+        return sorted(dict.fromkeys(self.events[evt][0] for evt in self.events), key=locale.strxfrm)
 
     def get_column_for_event_filter(self) -> int:
         return self.column_for_event_filter
@@ -147,9 +147,8 @@ class BaseDevice:
         bffr = ''
         for cp in self.openlog_codepage:
             try:
-                fh = open(logfile, 'rt', encoding=cp, buffering=1)
-                bffr = fh.readlines()
-                fh.close()
+                with open(logfile, 'rt', encoding=cp, buffering=1) as fh:
+                    bffr = fh.readlines()
             except (UnicodeError, UnicodeDecodeError):
                 continue
             else:
@@ -284,10 +283,12 @@ class ParserBase(CommonBase):
         """ This will be called by the parser process for a list of events. """
         self._cache = []
         self.use_cache = True
-        for item in eventlist:
-            # TODO: worker pool ?
-            self.parse_line(item)
-        self.use_cache = False
+        try:
+            for item in eventlist:
+                # TODO: worker pool ?
+                self.parse_line(item)
+        finally:
+            self.use_cache = False
         self.post_new_entry(self._cache)
         self._cache = []
 
@@ -300,7 +301,7 @@ class ParserBase(CommonBase):
         if self.use_cache:
             self._cache.append(new_entry)
         else:
-            self.event_queue.put_nowait(new_entry)
+            self.event_queue.put(new_entry)
 
     @logger.log_it
     def prepare_evententry(self):

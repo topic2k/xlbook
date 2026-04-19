@@ -1,0 +1,145 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+
+import csv
+
+from . import DEVICE_EVENTS, PATTERN
+from ..base import ParserBase
+from ... import logger
+
+
+HWTyp = {
+    None: u'',
+    'S': u'Sensor',
+    'M': u'Modul'
+}
+
+'''
+csv head
+    Variante 1:
+        Index,Date/Time,Identity,Zone Text,Device Text,Event Description
+     
+    Variante 2
+        Index, Datum/Uhrzeit, Typ, Gruppentext,Elementtext, Beschreibung
+'''
+
+
+class Parser(ParserBase):
+    @logger.log_it
+    def __init__(self, mcp_cmd_pipe, event_queue):
+        super().__init__(mcp_cmd_pipe, event_queue)
+        self.evententry = None
+        self.reset_parser()
+        self.do_eval = self.line1
+
+    @logger.log_it
+    def reset_parser(self, dummy=None):
+        """
+        Set some defaults for parsing.
+        Needs to be called on start and when a new event begins
+        """
+        self.evententry = dict()
+        self.do_eval = self.line1
+
+    def parse_list(self, eventlist: list):
+        eventlist[0] = self.remove_control_chars(eventlist[0]).strip()
+        reader = csv.DictReader(eventlist, dialect='excel')
+        if len(reader.fieldnames) == 6 and 'Index' in reader.fieldnames:
+            self.parse_csv(reader)
+        else:
+            # probably not a .csv file. Try parsing is as direct input
+            super().parse_list(eventlist)
+        print("Inhalt der Datei entspricht keinem geforderten Muster.")
+
+    def parse_csv(self, reader: csv.DictReader) -> None:
+        events = []
+        for item in reader:
+            evnt = item[reader.fieldnames[5]]
+            if evnt not in DEVICE_EVENTS:
+                if item.get(reader.fieldnames[5], ''):
+                    print(f"Unbekanntes Ereignis: {evnt} ({item})")
+                    continue
+            entry = {
+                'event': DEVICE_EVENTS[item[reader.fieldnames[5]]][0],
+                'MGText': item[reader.fieldnames[3]],
+                'EMText': item[reader.fieldnames[4]],
+                'Wochentag': item[reader.fieldnames[1]].split()[0],
+                'datum': item[reader.fieldnames[1]].split()[1],
+                'uhrzeit': item[reader.fieldnames[1]].split()[2]
+            }
+            mtch = PATTERN[3].match(item[reader.fieldnames[2]])
+            if mtch:
+                entry.update(mtch.groupdict())
+
+            entry = self.finalize_entry(entry)
+            events.append(entry)
+        self.post_new_entry(events)
+
+    def parse_line(self, eventstring):
+        """ Parse a received line. """
+        eventstring = self.remove_control_chars(eventstring).strip()
+        eventstring = eventstring.strip()
+        if not eventstring:
+            return
+        self.do_eval(eventstring)
+
+    def line1(self, eventstring):
+        mtch = PATTERN[1].match(eventstring)
+        if mtch:
+            self.evententry.update(mtch.groupdict())
+            self.do_eval = self.line2
+
+    def line2(self, eventstring):
+        # if eventstring match("01/01/2000 -> 31/12/2063") : Ausdruck-Ereignis
+        # else:
+        try:
+            self.evententry['event'] = DEVICE_EVENTS[eventstring][0]
+        except KeyError:
+            print(f'line2 >>> unknown event: > {eventstring}')
+            self.evententry['event'] = eventstring
+            self.do_eval = self.line1
+        else:
+            if DEVICE_EVENTS[eventstring][1]:
+                self.do_eval = self.line3
+            else:
+                self.post_event()
+
+    def line3(self, eventstring):
+        mtch = PATTERN[0].match(eventstring)
+        if mtch:
+            self.evententry.update(mtch.groupdict())
+        self.post_event()
+
+    @logger.log_it
+    def post_event(self):
+        self.post_new_entry(
+            self.finalize_entry(self.evententry)
+        )
+        self.reset_parser()
+
+    @staticmethod
+    def finalize_entry(entry: dict) -> dict:
+        # NF 30 hat keine Einzelmeldernummer,
+        # deshalb EM auf Element-Adresse setzen
+        if 'Adr' in entry:
+            if entry['Adr']:
+                em = str(int(entry['Adr']))
+                entry.update({
+                    'event': em,
+                    'Adr': em
+                })
+
+        # MG ohne führende Nullen
+        try:
+            entry['event'] = entry.get('event', '').lstrip('0')
+        except AttributeError:
+            entry['event'] = ''
+
+        if 'HWTyp' in entry:
+            entry['HWTyp'] = HWTyp[entry['HWTyp']]
+
+        return entry

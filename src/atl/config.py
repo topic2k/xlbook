@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -47,6 +47,8 @@ class Section:
 class Config(Section):
 
     autoscroll = True
+    debug = False
+    verbose = False
     create_pdf = False
     device_cfg = defaultdict(dict)
     dialog_show_again = defaultdict(lambda: [True, None])
@@ -60,8 +62,10 @@ class Config(Section):
     event_filter = defaultdict(list)
     service_filter = defaultdict(list)
     update_check = True
-    update_intervall = 14
+    update_interval = 'Täglich'
     update_channel = 'Stable'
+    last_update_check = ''
+    update_url = 'https://atlogger.de/upd-repo'
     user_filter_active = list()
     user_filter_inactive = list()
 

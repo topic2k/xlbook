@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
+import os
 import serial
+import sys
 import wx
 import wx.propgrid as pg
 from serial.tools.list_ports import comports as list_ports
@@ -256,7 +258,7 @@ class GeneralPage(BasePage):
             label="Ereignisspeicher automatisch als PDF sichern \n"
                   "(tägliche und monatliche Sicherung)"
         )
-        self.create_pdf.SetValue(config.create_pdf or cli_args.create_pdf)
+        self.create_pdf.SetValue(config.create_pdf)
         self.pdf_dir = wx.DirPickerCtrl(parent=box_pdf, path=config.pdf_dir)
 
         box_upd = wx.StaticBox(self, label="Programm-Updates")
@@ -267,17 +269,15 @@ class GeneralPage(BasePage):
             name='CheckForUpdate'
         )
         self.check_update.SetValue(config.update_check)
-        txt_freq = wx.StaticText(box_upd, label="Abstand der Prüfung in Tagen:")
-        self.upd_intervall = wx.SpinCtrl(
+        txt_freq = wx.StaticText(box_upd, label="Abstand der Prüfung:")
+        self.upd_interval = wx.Choice(
             parent=box_upd,
-            min=1,
-            max=999,
-            initial=config.update_intervall,
-            name='UpdateIntervall',
-            style=wx.SP_ARROW_KEYS | wx.SP_WRAP
+            choices=['Bei jedem Start', 'Täglich', 'Wöchentlich', 'Monatlich'],
+            name='UpdateInterval'
         )
+        self.upd_interval.SetStringSelection(config.update_interval)
         txt_chnnl = wx.StaticText(box_upd, label="Update-Kanal:")
-        self.upd_channel = wx.Choice(parent=box_upd, choices=['Stable', 'Beta', 'Alpha'])
+        self.upd_channel = wx.Choice(parent=box_upd, choices=['Stabil', 'Test'])
         self.upd_channel.SetStringSelection(config.update_channel)
 
         box_dlg = wx.StaticBox(self, wx.ID_ANY, label='Dialoge an-/abschalten')
@@ -302,7 +302,7 @@ class GeneralPage(BasePage):
         box_upd_szr.Add(self.check_update, 0, wx.ALL, 5)
         box_upd_szr.AddSpacer(5)
         box_upd_szr.Add(txt_freq, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
-        box_upd_szr.Add(self.upd_intervall, 0, wx.ALL, 5)
+        box_upd_szr.Add(self.upd_interval, 0, wx.ALL, 5)
         box_upd_szr.AddSpacer(5)
         box_upd_szr.Add(txt_chnnl, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
         box_upd_szr.Add(self.upd_channel, 0, wx.ALL, 5)
@@ -310,18 +310,53 @@ class GeneralPage(BasePage):
         box_dlg_szr = wx.StaticBoxSizer(box_dlg, wx.VERTICAL)
         box_dlg_szr.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
 
+        box_debug = wx.StaticBox(self, label="Debug & Entwicklung")
+        self.debug_mode = wx.CheckBox(
+            parent=box_debug,
+            label="Debug-Modus (zeigt Debugger-Toolbar)",
+        )
+        self.debug_mode.SetValue(config.debug)
+        self.verbose_mode = wx.CheckBox(
+            parent=box_debug,
+            label="Ausführliches Logging (Verbose)",
+        )
+        self.verbose_mode.SetValue(config.verbose)
+        self.btn_open_log = wx.Button(box_debug, label="Log-Verzeichnis öffnen")
+        self.btn_open_log.Bind(wx.EVT_BUTTON, self.on_open_log)
+
+        box_debug_szr = wx.StaticBoxSizer(box_debug, wx.VERTICAL)
+        box_debug_szr.Add(self.debug_mode, 0, wx.ALL, 5)
+        box_debug_szr.Add(self.verbose_mode, 0, wx.ALL, 5)
+        box_debug_szr.Add(self.btn_open_log, 0, wx.ALL, 5)
+
         self.prefsarea.Add(box_pdf_szr, 0, wx.ALL | wx.EXPAND, 5)
         self.prefsarea.Add(box_upd_szr, 0, wx.ALL, 5)
+        self.prefsarea.Add(box_debug_szr, 0, wx.ALL | wx.EXPAND, 5)
         self.prefsarea.Add(box_dlg_szr, 1, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.AddStretchSpacer()
         self.Fit()
 
+    def on_open_log(self, event):
+        from ..utils import get_data_dir
+        log_dir = get_data_dir()
+        if os.path.exists(log_dir):
+            if sys.platform == 'win32':
+                os.startfile(log_dir)
+            else:
+                import subprocess
+                if sys.platform == 'darwin':
+                    subprocess.Popen(['open', log_dir])
+                else:
+                    subprocess.Popen(['xdg-open', log_dir])
+
     def get_config(self, config):
         config.create_pdf = self.create_pdf.IsChecked()
         config.pdf_dir = self.pdf_dir.GetPath()
-        config.update_intervall = self.upd_intervall.GetValue()
+        config.update_interval = self.upd_interval.GetStringSelection()
         config.update_check = self.check_update.IsChecked()
         config.update_channel = self.upd_channel.GetStringSelection()
+        config.debug = self.debug_mode.IsChecked()
+        config.verbose = self.verbose_mode.IsChecked()
 
         # _config = wx.GetApp()._config
         # for idx in range(self.checklist.GetItemCount()):
