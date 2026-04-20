@@ -111,7 +111,8 @@ class Parser(ParserBase):
     def line3(self, eventstring):
         mtch = PATTERN[0].match(eventstring)
         if mtch:
-            self.evententry.update(mtch.groupdict())
+            data = {k: v.strip() for k, v in mtch.groupdict().items()}
+            self.evententry.update(data)
         self.post_event()
 
     @logger.log_it
@@ -123,23 +124,27 @@ class Parser(ParserBase):
 
     @staticmethod
     def finalize_entry(entry: dict) -> dict:
+        # Datum Feld korrigieren (aus Regex 'Datum' wird 'datum')
+        if 'Datum' in entry:
+            entry['datum'] = entry.pop('Datum')
+
+        # MG ohne führende Nullen
+        try:
+            entry['MG'] = entry.get('MG', '').lstrip('0')
+        except AttributeError:
+            entry['MG'] = ''
+
         # NF 30 hat keine Einzelmeldernummer,
         # deshalb EM auf Element-Adresse setzen
         if 'Adr' in entry:
             if entry['Adr']:
                 em = str(int(entry['Adr']))
                 entry.update({
-                    'event': em,
+                    'EM': em,
                     'Adr': em
                 })
 
-        # MG ohne führende Nullen
-        try:
-            entry['event'] = entry.get('event', '').lstrip('0')
-        except AttributeError:
-            entry['event'] = ''
-
         if 'HWTyp' in entry:
-            entry['HWTyp'] = HWTyp[entry['HWTyp']]
+            entry['HWTyp'] = HWTyp.get(entry['HWTyp'], entry['HWTyp'])
 
         return entry
