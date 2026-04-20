@@ -1,4 +1,7 @@
 {
+  "4.0.70": [
+    "Add support for FTP setup file uploads with customizable path"
+  ],
   "4.0.69": [
     "Update Windows restart script to modify registry with new version info",
     "Add debug mode shortcut to installer configuration",
