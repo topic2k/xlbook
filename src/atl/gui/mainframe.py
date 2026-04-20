@@ -98,6 +98,24 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.config = config = Config()
         config.load()
 
+        # Bereinige ignorierte Versionen (entferne Versionen <= aktuelle Version)
+        if config.ignored_versions:
+            try:
+                def parse_v(v):
+                    return [int(x) for x in str(v).split('.')]
+                
+                curr_v = parse_v(__version__)
+                original_count = len(config.ignored_versions)
+                config.ignored_versions = [
+                    v for v in config.ignored_versions 
+                    if parse_v(v) > curr_v
+                ]
+                if len(config.ignored_versions) != original_count:
+                    log.info(f"Cleaned up {original_count - len(config.ignored_versions)} old ignored versions.")
+                    config.save()
+            except Exception as e:
+                log.warning(f"Could not clean up ignored_versions: {e}")
+
         # Session-Modus (CLI-Argumente haben Vorrang für diese Session)
         self.debug_active = config.debug or cli_args.debug
         self.verbose_active = config.verbose or cli_args.verbose
@@ -1585,6 +1603,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 new_version = new_update.version
                 log.info(f"New update found: {new_version}")
 
+                # Überprüfen, ob diese Version ignoriert werden soll (nur bei automatischer Prüfung)
+                if not forced and str(new_version) in self.config.ignored_versions:
+                    log.info(f"Update version {new_version} is ignored. Skipping notification.")
+                    return
+
                 # Changelog laden
                 changelog_text = ""
                 try:
@@ -1693,6 +1716,11 @@ start "" "{app_exe}"
                     # Falls download_and_apply_update zurückkehrt, wurde der Prozess nicht beendet (Fehler oder Abbruch)
                     log.warning("client.download_and_apply_update returned unexpectedly.")
                     progress_dlg.Destroy()
+                elif res == wx.ID_IGNORE:
+                    log.info(f"User decided to ignore version {new_version}")
+                    if str(new_version) not in self.config.ignored_versions:
+                        self.config.ignored_versions.append(str(new_version))
+                        self.config.save()
             else:
                 log.info("No updates found.")
         except Exception as e:

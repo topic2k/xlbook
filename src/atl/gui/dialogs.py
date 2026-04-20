@@ -901,7 +901,7 @@ class UpdateInfoDialog(BaseDialog):
         super().__init__(
             parent=parent,
             caption="Programm-Update verfügbar",
-            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.YES_NO | wx.NO_DEFAULT
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
         )
         # Override contentsizer to be vertical
         self.contentsizer = wx.BoxSizer(wx.VERTICAL)
@@ -957,6 +957,30 @@ class UpdateInfoDialog(BaseDialog):
         self.SetMinSize(wx.Size(450, 400))
         self.SetSize(wx.Size(550, 500))
         self.CenterOnParent()
+
+    def create_std_button_sizer(self):
+        stdbtnbox = wx.BoxSizer(wx.HORIZONTAL)
+        
+        # "Nicht wieder zeigen" Checkbox hier nicht sinnvoll/gewünscht
+        stdbtnbox.AddStretchSpacer()
+
+        # Ja Button (Installieren)
+        btn_yes = wx.Button(self, id=wx.ID_YES, label='&Jetzt installieren')
+        btn_yes.SetDefault()
+        btn_yes.Bind(wx.EVT_BUTTON, self.on_button)
+        stdbtnbox.Add(btn_yes, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 10)
+
+        # Ignorieren Button (Diese Version überspringen)
+        btn_ignore = wx.Button(self, id=wx.ID_IGNORE, label='&Version überspringen')
+        btn_ignore.Bind(wx.EVT_BUTTON, self.on_button)
+        stdbtnbox.Add(btn_ignore, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 10)
+
+        # Nein Button (Später erinnern)
+        btn_no = wx.Button(self, id=wx.ID_NO, label='&Später')
+        btn_no.Bind(wx.EVT_BUTTON, self.on_button)
+        stdbtnbox.Add(btn_no, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 10)
+
+        return stdbtnbox
 
 
 class UpdateDebugDialog(BaseDialog):

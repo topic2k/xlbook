@@ -65,6 +65,7 @@ class Config(Section):
     update_interval = 'Täglich'
     update_channel = 'Stable'
     last_update_check = ''
+    ignored_versions = list()
     update_url = 'https://atlogger.de/upd-repo'
     user_filter_active = list()
     user_filter_inactive = list()
