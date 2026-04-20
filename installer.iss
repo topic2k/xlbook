@@ -60,6 +60,7 @@ Source: "src\Template.xls"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}  4"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\{#MyAppName}  4 (Debug)"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--debug"
 Name: "{group}\{cm:ProgramOnTheWeb,{#MyAppName}}"; Filename: "{#MyAppURL}"
 Name: "{group}\{cm:ProgramOnTheWeb,{#MyCompany}}"; Filename: "{#MyCompanyURL}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
