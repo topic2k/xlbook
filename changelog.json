@@ -1,4 +1,7 @@
 {
+  "4.0.72": [
+    "Add nf30 event parsing tests and enhance Notifier_NF30 parser functionality"
+  ],
   "4.0.71": [
     "Add version ignore functionality and improve update dialog",
     "Update Windows restart script to enhance registry updates"
