@@ -1,4 +1,8 @@
 {
+  "4.0.71": [
+    "Add version ignore functionality and improve update dialog",
+    "Update Windows restart script to enhance registry updates"
+  ],
   "4.0.70": [
     "Add support for FTP setup file uploads with customizable path"
   ],
