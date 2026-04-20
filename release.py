@@ -31,6 +31,7 @@ ISCC = r'c:\Program Files (x86)\Inno Setup 6\iscc.exe'
 DEF_HOST = 'host249.alfahosting-server.de'
 DEF_USER = 'web1010'
 DEF_PATH = '/html/atlogger/upd-repo/'
+DEF_SETUP_PATH = '/html/atlogger/v4/'
 DEF_PORT = 21
 PATCHED_TUFUP_VERSION = "0.10.0"
 
@@ -438,7 +439,9 @@ def patch_tufup(password: str | None) -> None:
 
 def perform_release(part: str, dry_run: bool = False, tufup: bool = False, upload: bool = False,
                     keystore: str = '../ATLogger4-upd-repo/keystore', ftp_host: str = DEF_HOST,
-                    ftp_user: str = DEF_USER, ftp_path: str = DEF_PATH, ftp_password: str = None,
+                    ftp_user: str = DEF_USER, ftp_path: str = DEF_PATH,
+                    ftp_setup_path: str = DEF_SETUP_PATH,
+                    ftp_password: str = None,
                     keystore_password: str = None, overwrite: bool = False,
                     git_tag: bool = False, changelog: bool = False) -> None:
     current, name, _ = read_init()
@@ -551,36 +554,62 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
         finally:
             os.chdir(old_cwd)
 
-        # Optionally upload via FTP
-        if upload:
-            repo_dir = repo_root / "tufup-repo"
-            if not repo_dir.exists():
-                print(f"WARNUNG: Repository-Verzeichnis {repo_dir} nicht gefunden!")
-            else:
-                if not ftp_password:
-                    ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
-                ftp_upload_dir(repo_dir, ftp_host, ftp_user, ftp_password, ftp_path)
+    # Optionally upload via FTP
+    if upload:
+        # 1. Repository upload
+        repo_dir = repo_root / "tufup-repo"
+        if not repo_dir.exists():
+            print(f"WARNUNG: Repository-Verzeichnis {repo_dir} nicht gefunden!")
+        else:
+            if not ftp_password:
+                ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
+            ftp_upload_dir(repo_dir, ftp_host, ftp_user, ftp_password, ftp_path)
 
-            # Additionally upload changelog.json to the base path if it exists
-            cl_file = Path('changelog.json')
-            if cl_file.exists():
-                print(f">>> Uploading {cl_file} to {ftp_host}:{ftp_path}")
-                if not ftp_password:
-                    ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
+        # 2. Setup upload (requested by user)
+        setup_file = Path('dist') / f'{name}-{new}-Setup.exe'
+        if setup_file.exists():
+            print(f">>> Uploading setup {setup_file.name} to {ftp_host}:{ftp_setup_path}")
+            if not ftp_password:
+                ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
+            
+            with FTP(ftp_host) as ftp:
+                ftp.login(user=ftp_user, passwd=ftp_password)
+                # Navigiere zum Pfad
+                for part in ftp_setup_path.strip('/').split('/'):
+                    if not part: continue
+                    try:
+                        ftp.cwd(part)
+                    except error_perm:
+                        print(f"Erstelle Verzeichnis: {part}")
+                        ftp.mkd(part)
+                        ftp.cwd(part)
                 
-                with FTP(ftp_host) as ftp:
-                    ftp.login(user=ftp_user, passwd=ftp_password)
-                    # Navigiere zum Pfad
-                    for part in ftp_path.strip('/').split('/'):
-                        if not part: continue
-                        try:
-                            ftp.cwd(part)
-                        except error_perm:
-                            pass
-                    
-                    with cl_file.open('rb') as f:
-                        ftp.storbinary(f"STOR {cl_file.name}", f)
-                        print(f">>> Uploading {cl_file} done!")
+                with setup_file.open('rb') as f:
+                    ftp.storbinary(f"STOR {setup_file.name}", f)
+                    print(f">>> Uploading {setup_file.name} done!")
+        else:
+            print(f"WARNUNG: Setup-Datei {setup_file} nicht gefunden, Upload übersprungen.")
+
+        # 3. Changelog upload
+        cl_file = Path('changelog.json')
+        if cl_file.exists():
+            print(f">>> Uploading {cl_file} to {ftp_host}:{ftp_path}")
+            if not ftp_password:
+                ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
+            
+            with FTP(ftp_host) as ftp:
+                ftp.login(user=ftp_user, passwd=ftp_password)
+                # Navigiere zum Pfad
+                for part in ftp_path.strip('/').split('/'):
+                    if not part: continue
+                    try:
+                        ftp.cwd(part)
+                    except error_perm:
+                        pass
+                
+                with cl_file.open('rb') as f:
+                    ftp.storbinary(f"STOR {cl_file.name}", f)
+                    print(f">>> Uploading {cl_file} done!")
 
 
 def main() -> None:
@@ -594,7 +623,8 @@ def main() -> None:
                         help='Path to the tufup keystore (default: ../ATLogger4-upd-repo/keystore)')
     parser.add_argument('--ftp-host', type=str, default=DEF_HOST, help=f'FTP host (default: {DEF_HOST})')
     parser.add_argument('--ftp-user', type=str, default=DEF_USER, help=f'FTP user (default: {DEF_USER})')
-    parser.add_argument('--ftp-path', type=str, default=DEF_PATH, help=f'FTP path (default: {DEF_PATH})')
+    parser.add_argument('--ftp-path', type=str, default=DEF_PATH, help=f'FTP path for repo (default: {DEF_PATH})')
+    parser.add_argument('--ftp-setup-path', type=str, default=DEF_SETUP_PATH, help=f'FTP path for setup (default: {DEF_SETUP_PATH})')
     parser.add_argument('--keystore-password', type=str, help='Password for the tufup keystore')
     parser.add_argument('--overwrite', action='store_true', help='Overwrite existing archive in tufup repository')
     parser.add_argument('--git-tag', action='store_true', help='Create a git tag for the new version')
@@ -610,6 +640,7 @@ def main() -> None:
         ftp_host=args.ftp_host,
         ftp_user=args.ftp_user,
         ftp_path=args.ftp_path,
+        ftp_setup_path=args.ftp_setup_path,
         keystore_password=args.keystore_password,
         overwrite=args.overwrite,
         git_tag=args.git_tag,

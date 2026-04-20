@@ -135,6 +135,7 @@ uv run --project ../ATLogger4 tufup targets remove-latest keystore
 
 ### FTP-Upload
 `release.py` optimiert den Upload: Es werden nur Dateien hochgeladen, deren Größe sich geändert hat (außer JSON-Metadaten, diese werden immer aktualisiert).
+Zusätzlich wird die Inno Setup Datei (`*-Setup.exe`) automatisch in den Ordner `/v4/` hochgeladen, sofern die Option `--upload` aktiv ist.
 
 ### Webserver (.htaccess)
 Falls der Client keine Updates findet (403 Forbidden auf Verzeichnisebene ist normal!), stellen Sie sicher, dass der Zugriff auf die Dateien erlaubt ist:

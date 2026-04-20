@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from release import (
     read_init, bump, perform_release, 
-    DEF_HOST, DEF_USER, DEF_PATH
+    DEF_HOST, DEF_USER, DEF_PATH, DEF_SETUP_PATH
 )
 
 class RedirectText:
@@ -97,7 +97,7 @@ class ReleaseGui(wx.Frame):
         self.details_sizer = wx.StaticBoxSizer(details_box, wx.VERTICAL)
         
         # Use FlexGridSizer for better alignment of labels and inputs
-        fgs = wx.FlexGridSizer(rows=6, cols=2, vgap=10, hgap=10)
+        fgs = wx.FlexGridSizer(rows=0, cols=2, vgap=10, hgap=10)
         fgs.AddGrowableCol(1, 1)
 
         self.keystore_label = wx.StaticText(details_box, label="Keystore:")
@@ -121,10 +121,15 @@ class ReleaseGui(wx.Frame):
         self.ftp_user_ctrl = wx.TextCtrl(details_box, value=DEF_USER)
         fgs.Add(self.ftp_user_ctrl, 1, wx.EXPAND)
 
-        self.ftp_path_label = wx.StaticText(details_box, label="FTP Pfad:")
+        self.ftp_path_label = wx.StaticText(details_box, label="FTP Pfad (Repo):")
         fgs.Add(self.ftp_path_label, 0, wx.ALIGN_CENTER_VERTICAL)
         self.ftp_path_ctrl = wx.TextCtrl(details_box, value=DEF_PATH)
         fgs.Add(self.ftp_path_ctrl, 1, wx.EXPAND)
+
+        self.ftp_setup_label = wx.StaticText(details_box, label="FTP Pfad (Setup):")
+        fgs.Add(self.ftp_setup_label, 0, wx.ALIGN_CENTER_VERTICAL)
+        self.ftp_setup_ctrl = wx.TextCtrl(details_box, value=DEF_SETUP_PATH)
+        fgs.Add(self.ftp_setup_ctrl, 1, wx.EXPAND)
 
         self.ftp_pw_label = wx.StaticText(details_box, label="FTP Passwort:")
         fgs.Add(self.ftp_pw_label, 0, wx.ALIGN_CENTER_VERTICAL)
@@ -188,6 +193,8 @@ class ReleaseGui(wx.Frame):
         self.ftp_user_ctrl.Enable(enabled)
         self.ftp_path_label.Enable(enabled)
         self.ftp_path_ctrl.Enable(enabled)
+        self.ftp_setup_label.Enable(enabled)
+        self.ftp_setup_ctrl.Enable(enabled)
         self.ftp_pw_label.Enable(enabled)
         self.ftp_pw_ctrl.Enable(enabled)
 
@@ -247,6 +254,7 @@ class ReleaseGui(wx.Frame):
         ftp_host = self.ftp_host_ctrl.GetValue()
         ftp_user = self.ftp_user_ctrl.GetValue()
         ftp_path = self.ftp_path_ctrl.GetValue()
+        ftp_setup_path = self.ftp_setup_ctrl.GetValue()
         ftp_password = self.ftp_pw_ctrl.GetValue()
         keystore_password = self.keystore_pw_ctrl.GetValue()
         overwrite = self.overwrite_cb.GetValue()
@@ -262,8 +270,8 @@ class ReleaseGui(wx.Frame):
         
         # Run in thread to keep GUI responsive
         thread = threading.Thread(target=self.RunRelease, args=(
-            part, dry_run, tufup, upload, keystore, ftp_host, ftp_user, ftp_path, ftp_password,
-            keystore_password, overwrite, git_tag, changelog
+            part, dry_run, tufup, upload, keystore, ftp_host, ftp_user, ftp_path, 
+            ftp_setup_path, ftp_password, keystore_password, overwrite, git_tag, changelog
         ))
         thread.daemon = True
         thread.start()
