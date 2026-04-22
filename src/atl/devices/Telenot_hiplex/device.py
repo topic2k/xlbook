@@ -37,7 +37,19 @@ class Device(BaseDevice):
         if 'datum' in item:
             item['datum'] = self.datestring_to_wx_date(item['datum'])
         if 'uhrzeit' in item:
-            item['uhrzeit'] = wx.DateTime().SetHMS(*map(int, item['uhrzeit'].split('h')))
+            try:
+                parts = list(map(int, item['uhrzeit'].split('h')))
+                # Fallback für Formate ohne Sekunden
+                h = parts[0]
+                m = parts[1] if len(parts) > 1 else 0
+                s = parts[2] if len(parts) > 2 else 0
+                
+                if 0 <= h <= 23 and 0 <= m <= 59 and 0 <= s <= 59:
+                    item['uhrzeit'] = wx.DateTime().SetHMS(h, m, s)
+                else:
+                    item['uhrzeit'] = wx.DateTime()
+            except (ValueError, IndexError, wx.wxAssertionError):
+                item['uhrzeit'] = wx.DateTime()
 
         if item['event'] == "Ethernet":
             item['allg_text1'] = f"{item.get('lbl_ipv4')} {item.get('ipv4_adr')}"
@@ -56,15 +68,16 @@ class Device(BaseDevice):
         return item
 
     def datestring_to_wx_date(self, datestr):
-        d, m = datestr.split('.')
-        d = int(d)
-        m = int(m) - 1
-        y = self.relativ_to_date.GetYear()
-        if m > self.relativ_to_date.GetMonth():
-            y -= 1
-        dt = wx.DateTime()
         try:
-            dt.Set(d, m, y)
-        except AssertionError:
+            d, m = datestr.split('.')
+            d = int(d)
+            m = int(m) - 1
+            y = self.relativ_to_date.GetYear()
+            if m > self.relativ_to_date.GetMonth():
+                y -= 1
+            
+            if 0 <= m <= 11 and 1 <= d <= wx.DateTime.GetNumberOfDays(m, y):
+                return wx.DateTime().Set(d, m, y)
+        except (ValueError, IndexError):
             pass
-        return dt
+        return wx.DateTime()

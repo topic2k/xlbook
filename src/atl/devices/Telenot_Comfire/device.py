@@ -33,11 +33,17 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        d, m, y = map(int, item['datum'].split('-'))
-        m -= 1
-        cy = wx.DateTime.GetCurrentYear()
-        y += 2000 if y+2000 < cy else 1900
-        item['datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
+        try:
+            d, m, y = map(int, item['datum'].split('-'))
+            m -= 1
+            cy = wx.DateTime.GetCurrentYear()
+            y += 2000 if y+2000 < cy else 1900
+            if 0 <= m <= 11 and 1 <= d <= wx.DateTime.GetNumberOfDays(m, y):
+                item['datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
+            else:
+                item['datum'] = wx.DateTime()
+        except (ValueError, IndexError):
+            item['datum'] = wx.DateTime()
 
         item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
 
