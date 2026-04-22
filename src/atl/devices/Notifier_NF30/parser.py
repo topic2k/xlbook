@@ -35,6 +35,7 @@ class Parser(ParserBase):
         self.evententry = None
         self.reset_parser()
         self.do_eval = self.line1
+        self.fieldnames = None
 
     @logger.log_it
     def reset_parser(self, dummy=None):
@@ -45,39 +46,44 @@ class Parser(ParserBase):
         self.evententry = dict()
         self.do_eval = self.line1
 
-    def parse_list(self, eventlist: list):
-        eventlist[0] = self.remove_control_chars(eventlist[0]).strip()
-        reader = csv.DictReader(eventlist, dialect='excel')
-        if len(reader.fieldnames) == 6 and 'Index' in reader.fieldnames:
-            self.parse_csv(reader)
+    def parse_list(self, eventlist: list, total=None, start_index=0):
+        if start_index == 0 or not self.fieldnames:
+            eventlist[0] = self.remove_control_chars(eventlist[0]).strip()
+            reader = csv.DictReader(eventlist, dialect='excel', restval='')
+            self.fieldnames = reader.fieldnames
+        else:
+            reader = csv.DictReader(eventlist, fieldnames=self.fieldnames, dialect='excel', restval='')
+
+        if self.fieldnames and len(self.fieldnames) == 6 and 'Index' in self.fieldnames:
+            if total is None:
+                total = len(eventlist) - (1 if start_index == 0 else 0)
+
+            def callback(item):
+                evnt = item[self.fieldnames[5]]
+                if evnt not in DEVICE_EVENTS:
+                    if item.get(self.fieldnames[5], ''):
+                        print(f"Unbekanntes Ereignis: {evnt} ({item})")
+                        return
+                entry = {
+                    'event': DEVICE_EVENTS[item[self.fieldnames[5]]][0],
+                    'MGText': item[self.fieldnames[3]],
+                    'EMText': item[self.fieldnames[4]],
+                    'Wochentag': item[self.fieldnames[1]].split()[0],
+                    'datum': item[self.fieldnames[1]].split()[1],
+                    'uhrzeit': item[self.fieldnames[1]].split()[2]
+                }
+                mtch = PATTERN[3].match(item[self.fieldnames[2]])
+                if mtch:
+                    entry.update(mtch.groupdict())
+
+                entry = self.finalize_entry(entry)
+                self.post_new_entry(entry)
+
+            self.process_iterable(reader, callback, total=total, start_index=start_index)
         else:
             # probably not a .csv file. Try parsing is as direct input
-            super().parse_list(eventlist)
-        print("Inhalt der Datei entspricht keinem geforderten Muster.")
-
-    def parse_csv(self, reader: csv.DictReader) -> None:
-        events = []
-        for item in reader:
-            evnt = item[reader.fieldnames[5]]
-            if evnt not in DEVICE_EVENTS:
-                if item.get(reader.fieldnames[5], ''):
-                    print(f"Unbekanntes Ereignis: {evnt} ({item})")
-                    continue
-            entry = {
-                'event': DEVICE_EVENTS[item[reader.fieldnames[5]]][0],
-                'MGText': item[reader.fieldnames[3]],
-                'EMText': item[reader.fieldnames[4]],
-                'Wochentag': item[reader.fieldnames[1]].split()[0],
-                'datum': item[reader.fieldnames[1]].split()[1],
-                'uhrzeit': item[reader.fieldnames[1]].split()[2]
-            }
-            mtch = PATTERN[3].match(item[reader.fieldnames[2]])
-            if mtch:
-                entry.update(mtch.groupdict())
-
-            entry = self.finalize_entry(entry)
-            events.append(entry)
-        self.post_new_entry(events)
+            self.fieldnames = None
+            super().parse_list(eventlist, total=total, start_index=start_index)
 
     def parse_line(self, eventstring):
         """ Parse a received line. """
