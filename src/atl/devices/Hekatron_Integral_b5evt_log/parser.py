@@ -596,12 +596,12 @@ def parse_internal_state(log):
 
 
 class Parser(ParserBase):
-    def parse_list(self, eventlist):
+    def parse_list(self, eventlist, total=None, start_index=0):
         tree = ElementTree.fromstringlist(eventlist)
-        events = []
-        for item in tree.iter():
+        
+        def callback(item):
             if item.tag.lower() == 'eventbuffercontentlist':
-                continue
+                return
             typ = item.attrib['EntryInformationType']
             if typ == '1':
                 entry = parse_internal_state(item)
@@ -613,11 +613,16 @@ class Parser(ParserBase):
                 logger.debug ('ATLogger: unknown EntryInformationType %s' % typ)
                 print(
                     'ATLogger: unknown EntryInformationType %s >>>\n>>>%s\n>>>%s' % (typ, repr(item), repr(item.attrib)))
-                continue
+                return
 
             if entry:
                 entry['event'] = entry.pop('Zustand')
-                events.append(entry)
-        if events:
-            events.reverse()
-            self.post_new_entry(events)
+                self.post_new_entry(entry)
+
+        # Reverse tree entries to get newest first in loglist
+        items = list(tree.iter())
+        
+        if total is None:
+            total = len(items)
+
+        self.process_iterable(reversed(items), callback, total=total, start_index=start_index)

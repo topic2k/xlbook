@@ -27,18 +27,12 @@ class Parser(ParserBase):
         self.evententry = dict()
         self.post_msg = ''
 
-    def parse_list(self, eventlist):
+    def parse_list(self, eventlist, total=None, start_index=0):
         """ This will be called by the parser process for a list of events. """
-        self._cache = []
-        self.use_cache = True
-        for item in eventlist:
-            line = item.strip()
-            if line:
-                self.parse_line(line)
-        self.use_cache = False
-        self._cache.reverse()
-        self.post_new_entry(self._cache)
-        self._cache = []
+        if total is None:
+            total = len(eventlist)
+
+        self.process_iterable(reversed(eventlist), self.parse_line, total=total, start_index=start_index)
 
     def parse_line(self, eventstring):
         """ Parse a received line. """

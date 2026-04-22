@@ -11,17 +11,17 @@ from ..base import ParserBase
 
 
 class Parser(ParserBase):
-    def parse_list(self, eventlist):
+    def parse_list(self, eventlist, total=None, start_index=0):
         tree = ElementTree.fromstringlist(eventlist)
-        events = []
-        for item in tree.iter():
+        
+        def callback(item):
             entry = dict()
             if item.tag in ['Revision', 'ArrRevisionEntry']:
-                continue
+                return
             if item.tag == 'RevisionEntry':
                 if item.attrib['Typ'] not in ['Meldergruppe', 'Eingang']:
                     print('unbekannte Art:', repr(item))
-                    continue
+                    return
                 entry.update(
                     {
                         'TopAdresse': item.attrib['TopAdresse'],
@@ -47,9 +47,14 @@ class Parser(ParserBase):
                     )
             else:
                 print('unbekannte Art:', repr(item))
-                continue
+                return
 
             if entry:
-                events.append(entry)
-        if events:
-            self.post_new_entry(events)
+                self.post_new_entry(entry)
+
+        items = list(tree.iter())
+        
+        if total is None:
+            total = len(items)
+
+        self.process_iterable(items, callback, total=total, start_index=start_index)
