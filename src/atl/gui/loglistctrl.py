@@ -589,7 +589,9 @@ class LoglistCtrl(ObjectListView):
         event.Skip()
 
     def scroll_to_end(self):
-        self.EnsureVisible(self.GetItemCount() - 1)
+        count = self.GetItemCount()
+        if count > 0:
+            self.EnsureVisible(count - 1)
         self.Update()
 
     def update_statusbar(self):
