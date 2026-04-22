@@ -8,6 +8,7 @@
 import wx
 
 from .. import ids
+from ..images import get_bitmap
 
 
 class Fields:
@@ -91,20 +92,30 @@ class CustomStatusBar(wx.StatusBar):
         self.gauge.Hide()
 
     def set_gauge_value(self, size):
+        if not self.gauge.IsShown():
+            self.gauge.Show()
+            self.reposition()
         self.gauge.SetValue(size)
 
     def set_gauge_range(self, gauge_range):
         if not self.gauge.IsShown():
             self.gauge.Show()
         self.gauge.SetRange(gauge_range)
+        self.reposition()
+
+    def hide_gauge(self):
+        self.gauge.Hide()
+        self.reposition()
 
     def reposition(self):
-        if self.dirty:
-            # reposition and resize gauge widget
-            rect = self.GetFieldRect(self.GetFieldsCount() - 1)
-            self.gauge.SetPosition((rect.x, rect.y))
-            self.gauge.SetSize((rect.width, rect.height))
-            self.dirty = False
+        # reposition and resize widgets
+        if self.GetFieldsCount() < 4:
+            return
+        
+        rect = self.GetFieldRect(3)
+        self.gauge.SetPosition((rect.x + 2, rect.y + 2))
+        self.gauge.SetSize((rect.width - 4, rect.height - 4))
+        self.dirty = False
 
     # def __del__(self):
     #     self.stop_pulse()
