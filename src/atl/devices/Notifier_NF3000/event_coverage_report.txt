@@ -30,7 +30,7 @@ Akustische Signale AB, GRUPPE                                | Vorhanden       |
 Akustische Signale AN                                        | Vorhanden       | -
 Akustische Signale AN (FBF)                                  | Vorhanden       | -
 Akustische Signale AN, GRUPPE                                | Vorhanden       | -
-Alle Melder 'VIEW' ersetzt auf Ring                          | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Alle Melder 'VIEW' ersetzt auf Ring                          | Vorhanden       | -
 Alle Module Typ CTRL abgeschaltet                            | Vorhanden       | -
 Alle Module Typ CTRL abgeschaltet, GRUPPE                    | Vorhanden       | -
 Alle Module Typ CTRL eingeschaltet                           | Vorhanden       | -
@@ -40,10 +40,10 @@ BMZ-Deckel wieder vorhanden                                  | Vorhanden       |
 Doppelte Netzwerkgruppe                                      | Vorhanden       | -
 Drahtbruch ÜE-Ausgang                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
 Drahtbruch: Akustik                                          | Vorhanden       | -
-Drahtbruch: Akustik 1                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Drahtbruch: Akustik 2                                        | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
-Drahtbruch: Akustik 3                                        | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
-Drahtbruch: Akustik 4                                        | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
+Drahtbruch: Akustik 1                                        | Vorhanden       | -
+Drahtbruch: Akustik 2                                        | Vorhanden       | -
+Drahtbruch: Akustik 3                                        | Vorhanden       | -
+Drahtbruch: Akustik 4                                        | Vorhanden       | -
 Drahtbruch: ÜE-Ausgang                                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
 Drahtbruch: ÜE-Ausgang 1                                     | Vorhanden       | -
 Drahtbruch: ÜE-Ausgang 2                                     | Vorhanden       | -
@@ -146,19 +146,19 @@ Ring 8 Adresse #0 vorhanden                                  | Vorhanden       |
 Ring 8 Kurzschluß                                            | Vorhanden       | -
 Ring 8 Ringelem. & LIB-Soft inkompatibel                     | Vorhanden       | -
 Ring 8 Störung: Übertragungspegel                            | Vorhanden       | -
-Ringelem. & LIB-Soft inkompatibel                            | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Ringelem. & LIB-Soft inkompatibel                            | Vorhanden       | -
 STEUERMATRIX: EINTRAG AUFGEHOBEN                             | Vorhanden       | -
 STEUERMATRIX: EINTRAG HINZUGEFÜGT                            | Vorhanden       | -
-STEUERVERKNÜPFUNG: GRUPPE AUFGEHOBEN                         | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-STEUERVERKNÜPFUNG: GRUPPE HINZUGEFÜGT                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+STEUERVERKNÜPFUNG: GRUPPE AUFGEHOBEN                         | Vorhanden       | -
+STEUERVERKNÜPFUNG: GRUPPE HINZUGEFÜGT                        | Vorhanden       | -
 STÖRUNG AKKU                                                 | Vorhanden       | -
 STÖRUNG ELEMENT                                              | Vorhanden       | -
 STÖRUNG LADEGERÄT                                            | Vorhanden       | -
 STÖRUNG NETZTEIL                                             | Vorhanden       | -
-STÖRUNG, GRUPPE                                              | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+STÖRUNG, GRUPPE                                              | Vorhanden       | -
 STÖRUNG: FIBS                                                | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
 SYSTEM-STÖRUNG                                               | Fehlt           | Seltener Systemfehler (Trat in den 101 Realdaten-Logs nicht auf).
-SYSTEM-STÖRUNG 1 - Ring 1 LIB-CPU Störung                    | Fehlt           | Seltener Systemfehler (Trat in den 101 Realdaten-Logs nicht auf).
+SYSTEM-STÖRUNG 1 - Ring 1 LIB-CPU Störung                    | Vorhanden       | -
 SYSTEM-STÖRUNG 1 - Ring 2 LIB-CPU Störung                    | Fehlt           | Seltener Systemfehler (Trat in den 101 Realdaten-Logs nicht auf).
 SYSTEM-STÖRUNG 1 - Ring 3 LIB-CPU Störung                    | Fehlt           | Geringe Anlagengröße (Ringe 3-8 in Testobjekten nicht aktiv).
 SYSTEM-STÖRUNG 1 - Ring 4 LIB-CPU Störung                    | Fehlt           | Geringe Anlagengröße (Ringe 3-8 in Testobjekten nicht aktiv).
@@ -166,91 +166,91 @@ SYSTEM-STÖRUNG 1 - Ring 5 LIB-CPU Störung                    | Fehlt          
 SYSTEM-STÖRUNG 1 - Ring 6 LIB-CPU Störung                    | Fehlt           | Geringe Anlagengröße (Ringe 3-8 in Testobjekten nicht aktiv).
 SYSTEM-STÖRUNG 1 - Ring 7 LIB-CPU Störung                    | Fehlt           | Geringe Anlagengröße (Ringe 3-8 in Testobjekten nicht aktiv).
 SYSTEM-STÖRUNG 1 - Ring 8 LIB-CPU Störung                    | Fehlt           | Geringe Anlagengröße (Ringe 3-8 in Testobjekten nicht aktiv).
-SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler                  | Fehlt           | Seltener Systemfehler (Trat in den 101 Realdaten-Logs nicht auf).
-SYSTEM-STÖRUNG 40 - Störung: CPU.Watchdog war aktiv          | Fehlt           | Seltener Systemfehler (Trat in den 101 Realdaten-Logs nicht auf).
-SYSTEM-STÖRUNG 46 - Fehler: Software                         | Fehlt           | Seltener Systemfehler (Trat in den 101 Realdaten-Logs nicht auf).
-SYSTEM-STÖRUNG 66 - Störung Überwachung Prozessortakt        | Fehlt           | Seltener Systemfehler (Trat in den 101 Realdaten-Logs nicht auf).
+SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler                  | Vorhanden       | -
+SYSTEM-STÖRUNG 40 - Störung: CPU.Watchdog war aktiv          | Vorhanden       | -
+SYSTEM-STÖRUNG 46 - Fehler: Software                         | Vorhanden       | -
+SYSTEM-STÖRUNG 66 - Störung Überwachung Prozessortakt        | Vorhanden       | -
 SYSTEM-STÖRUNG 79 - Ring 3/4 Störung E-LIB oder nicht vorhanden | Fehlt           | Geringe Anlagengröße (Ringe 3-8 in Testobjekten nicht aktiv).
-SYSTEM-UHR EINGESTELLT                                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Sammelfeuerrelais abgeschaltet                               | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Sammelfeuerrelais eingeschaltet                              | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Sammelstörungsrelais abgeschaltet                            | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Sammelstörungsrelais eingeschaltet                           | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Schnittst.-Platine entfernt im Betrieb                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Schnittstelle Löschen AB                                     | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Schnittstelle Löschen AN                                     | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+SYSTEM-UHR EINGESTELLT                                       | Vorhanden       | -
+Sammelfeuerrelais abgeschaltet                               | Vorhanden       | -
+Sammelfeuerrelais eingeschaltet                              | Vorhanden       | -
+Sammelstörungsrelais abgeschaltet                            | Vorhanden       | -
+Sammelstörungsrelais eingeschaltet                           | Vorhanden       | -
+Schnittst.-Platine entfernt im Betrieb                       | Vorhanden       | -
+Schnittstelle Löschen AB                                     | Vorhanden       | -
+Schnittstelle Löschen AN                                     | Vorhanden       | -
 Spannung Netzteil zu hoch                                    | Vorhanden       | -
-Störung Akku                                                 | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Störung Akku                                                 | Vorhanden       | -
 Störung Akustik                                              | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung Ausgang Aux. 1                                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung Ausgang Aux. 2                                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Störung Ausgang Aux. 1                                       | Vorhanden       | -
+Störung Ausgang Aux. 2                                       | Vorhanden       | -
 Störung Leitung                                              | Vorhanden       | -
-Störung Leitung Löschanlage                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung Löschanlage                                          | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung Netzteil: AUX-Spannung zu hoch                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung Ringleitungstreibermodul                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung Steuer-Element                                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Störung Leitung Löschanlage                                  | Vorhanden       | -
+Störung Löschanlage                                          | Vorhanden       | -
+Störung Netzteil: AUX-Spannung zu hoch                       | Vorhanden       | -
+Störung Ringleitungstreibermodul                             | Vorhanden       | -
+Störung Steuer-Element                                       | Vorhanden       | -
 Störung ÜE-Ausgang                                           | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
 Störung Übertragungspegel                                    | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung Übertragungsweg zum Netzteil                         | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Störung Übertragungsweg zum Netzteil                         | Vorhanden       | -
 Störung: Akustik                                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung: Akustik 1                                           | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung: Akustik 2                                           | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
+Störung: Akustik 1                                           | Vorhanden       | -
+Störung: Akustik 2                                           | Vorhanden       | -
 Störung: Akustik 3                                           | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
 Störung: Akustik 4                                           | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
-Störung: Drucker                                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung: Hardware Baseboard/Expansion                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung: Hardware CPU/Display                                | Fehlt           | Seltener Systemfehler (Trat in den 101 Realdaten-Logs nicht auf).
-Störung: Netzversorgung/PSU                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung: Notstromversorgung                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Störung: Drucker                                             | Vorhanden       | -
+Störung: Hardware Baseboard/Expansion                        | Vorhanden       | -
+Störung: Hardware CPU/Display                                | Vorhanden       | -
+Störung: Netzversorgung/PSU                                  | Vorhanden       | -
+Störung: Notstromversorgung                                  | Vorhanden       | -
 Störung: ÜE-Ausgang                                          | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung: ÜE-Ausgang 1                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störung: ÜE-Ausgang 2                                        | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
+Störung: ÜE-Ausgang 1                                        | Vorhanden       | -
+Störung: ÜE-Ausgang 2                                        | Vorhanden       | -
 Störung: ÜE-Ausgang 3                                        | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
 Störung: ÜE-Ausgang 4                                        | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
 Störung: Übertragungspegel                                   | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Störungssteuerung Element                                    | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-System im Nacht-Betrieb                                      | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-System im Tag-Betrieb                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Störungssteuerung Element                                    | Vorhanden       | -
+System im Nacht-Betrieb                                      | Vorhanden       | -
+System im Tag-Betrieb                                        | Vorhanden       | -
 System-Fehler                                                | Vorhanden       | -
-TA-AN                                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-TA-AUS                                                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+TA-AN                                                        | Vorhanden       | -
+TA-AUS                                                       | Vorhanden       | -
 TAG-BETRIEB                                                  | Vorhanden       | -
-TEILAUSFALL RING                                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-TEST aktiviert: AE-Akustik                                   | Fehlt           | Wartungs-Ereignis (Nicht in Realdaten gefunden).
-TEST aktiviert: Modul                                        | Fehlt           | Wartungs-Ereignis (Nicht in Realdaten gefunden).
-TEST aktiviert: Relais                                       | Fehlt           | Wartungs-Ereignis (Nicht in Realdaten gefunden).
-TEST aktiviert: ÜE                                           | Fehlt           | Wartungs-Ereignis (Nicht in Realdaten gefunden).
-TEST: FEUERALARM                                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-TEST: GRUPPE                                                 | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Taste blockiert                                              | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Test gesamte Alarmgeber, Ring                                | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Tiefentladeschutz aktiviert                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-UNTERBRECHUNG: RING                                          | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-VORALARM                                                     | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+TEILAUSFALL RING                                             | Vorhanden       | -
+TEST aktiviert: AE-Akustik                                   | Vorhanden       | -
+TEST aktiviert: Modul                                        | Vorhanden       | -
+TEST aktiviert: Relais                                       | Vorhanden       | -
+TEST aktiviert: ÜE                                           | Vorhanden       | -
+TEST: FEUERALARM                                             | Vorhanden       | -
+TEST: GRUPPE                                                 | Vorhanden       | -
+Taste blockiert                                              | Vorhanden       | -
+Test gesamte Alarmgeber, Ring                                | Vorhanden       | -
+Tiefentladeschutz aktiviert                                  | Vorhanden       | -
+UNTERBRECHUNG: RING                                          | Vorhanden       | -
+VORALARM                                                     | Vorhanden       | -
 Verzögerung AB                                               | Vorhanden       | -
-WARTUNG                                                      | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Wieder Vorhanden                                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+WARTUNG                                                      | Vorhanden       | -
+Wieder Vorhanden                                             | Vorhanden       | -
 ZENTRALE ZURÜCKSETZEN                                        | Vorhanden       | -
-ZENTRALE ZURÜCKSETZEN (FBF)                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+ZENTRALE ZURÜCKSETZEN (FBF)                                  | Vorhanden       | -
 ZENTRALEN-TEST                                               | Vorhanden       | -
 Zugriffsebene                                                | Vorhanden       | -
-absch.Element/Test: MELDER/MODUL FEHLT                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+absch.Element/Test: MELDER/MODUL FEHLT                       | Vorhanden       | -
 absch.Element/Test: STÖRUNG                                  | Vorhanden       | -
-absch.Element/Test: VORALARM                                 | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-absch.Element/Test: WARTUNG                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-absch.Element/Test:Übertragungsfehler                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÄNDERUNGEN GESPEICHERT                                       | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÄNDERUNGEN VERWORFEN                                         | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+absch.Element/Test: VORALARM                                 | Vorhanden       | -
+absch.Element/Test: WARTUNG                                  | Vorhanden       | -
+absch.Element/Test:Übertragungsfehler                        | Vorhanden       | -
+ÄNDERUNGEN GESPEICHERT                                       | Vorhanden       | -
+ÄNDERUNGEN VERWORFEN                                         | Vorhanden       | -
 ÜBERTRAGUNGS-STÖRUNG                                         | Vorhanden       | -
-ÜBERTRAGUNGSSTÖRUNG                                          | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÜE AB                                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÜE AB (FBF)                                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÜE AN                                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÜE AN (FBF)                                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÜE Prüfen (FBF)                                              | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÜE ausgelöst                                                 | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-ÜE ausgelöst beendet                                         | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+ÜBERTRAGUNGSSTÖRUNG                                          | Vorhanden       | -
+ÜE AB                                                        | Vorhanden       | -
+ÜE AB (FBF)                                                  | Vorhanden       | -
+ÜE AN                                                        | Vorhanden       | -
+ÜE AN (FBF)                                                  | Vorhanden       | -
+ÜE Prüfen (FBF)                                              | Vorhanden       | -
+ÜE ausgelöst                                                 | Vorhanden       | -
+ÜE ausgelöst beendet                                         | Vorhanden       | -
 ÜE gelöscht                                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
 ÜE-Auslösung                                                 | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
-Übertragungsfehler: Ring-Element                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+Übertragungsfehler: Ring-Element                             | Vorhanden       | -

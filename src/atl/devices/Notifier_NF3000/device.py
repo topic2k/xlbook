@@ -135,7 +135,11 @@ class Device(BaseDevice):
         dt = wx.DateTime().Now()
         dt.ParseTime(timestr)
 
-        d, m, y = datestr.split('-')
+        parts = datestr.split('-')
+        if len(parts) != 3:
+            return dt
+
+        d, m, y = parts
         y = int(y)
         cy = dt.GetCurrentYear()
         cy2 = int(str(cy)[2:4])
@@ -144,9 +148,14 @@ class Device(BaseDevice):
         else:
             y += 2000
 
-        dt.SetYear(y)
-        dt.SetMonth(MONTH_ABBR.index(m))
-        dt.SetDay(int(d))
+        try:
+            day = int(d)
+            month = MONTH_ABBR.index(m)
+            # Use Set(day, month, year) to avoid intermediate invalid dates
+            if 0 <= month <= 11 and 1 <= day <= wx.DateTime.GetNumberOfDays(month, y):
+                dt.Set(day, month, y)
+        except (ValueError, IndexError):
+            pass
 
         return dt
 

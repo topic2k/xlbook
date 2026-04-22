@@ -147,7 +147,23 @@ class Parser(ParserBase):
         """
         raw_string = eventstring
         eventstring = self.remove_control_chars(eventstring).strip()
+        # Remove potential BOM at start of line
+        if eventstring and eventstring[0] == '\ufeff':
+            eventstring = eventstring.lstrip('\ufeff')
         if not eventstring:
+            return
+
+        # Prefilter: ignore obvious header/garbage lines sometimes present in exported logs
+        # These can break GUI formatting (e.g. 'Datum' or '%d.%m.%Y') if they slip through as values.
+        if re.match(r'^%[a-zA-Z](\.%[a-zA-Z])*$', eventstring):
+            return
+
+        garbage_tokens = {
+            'datum', 'uhrzeit', 'ereignis', 'meldungsart', 'lognr', 'wochentag',
+            'mg', 'em', 'hwtyp', 'ring', 'adresse', 'gruppentext', 'meldertext',
+            'meßwert', 'hz/uz', 'hz/uz-nr', 'hz/uz-text', 'zusätzliche infos'
+        }
+        if eventstring.lower() in garbage_tokens:
             return
 
         self.raw_lines.append(raw_string)
@@ -199,7 +215,24 @@ class Parser(ParserBase):
 
     @logger.log_it
     def parsing_stage2(self, inputstr):
-        event = self.evententry.get('event') or self.evententry.get('ValueEvent')
+        event = self.evententry.get('event') or self.evententry.get('ValueEvent') or inputstr
+
+        # Check if the event string itself contains node information (e.g. "HZ 1:EVENT")
+        if event and ':' in event:
+            if any(event.strip().startswith(x) for x in ['ZENTRALE', 'HAUPTZENTRALE', 'UNTERZENTRALE', 'FERNBEDIENFELD', 'HZ', 'UZ']):
+                mtch = PATTERN[1].match(event)
+                if mtch:
+                    # Update evententry with extracted node info
+                    node_data = {k: v for k, v in mtch.groupdict().items() if v}
+                    self.evententry.update(node_data)
+                    # Use the event part (GrpEvent) for further matching
+                    if node_data.get('GrpEvent'):
+                        event = node_data['GrpEvent']
+                    elif node_data.get('Typ') and node_data.get('HWTyp'):
+                        # Match for hardware type if Node match found but GrpEvent is empty
+                        # and we have hardware indicators like R1 Meld.
+                        event = node_data['Typ']
+
         event_key, event_data = self.find_device_event(event)
         if event_data:
             self.evententry['event'] = event_data[0]
@@ -219,6 +252,12 @@ class Parser(ParserBase):
                     self.evententry['MG'] = self.evententry.pop('Value', None)
             else:
                 self.evententry.pop('ValueEvent', None)
+
+            # If the event is meant for a later stage, delegate now
+            target_stage = event_data[2]
+            if target_stage != 'parsing_stage2':
+                self.parse = getattr(self, target_stage, self.parsing_stage4)
+                return
 
             if event_data[1]:
                 self.parse = self.next_stage(event_key)
@@ -278,25 +317,6 @@ class Parser(ParserBase):
 
                 if self.evententry['MeG']:
                     self.evententry['MG'] = self.evententry['MeG']
-
-                if self.evententry.get('Object'):
-                    obj = self.evententry.pop("Object")
-                    if 'Akustik' in event_key:
-                        self.evententry['MG'] = 'intern'
-                        self.evententry['EM'] = f'AE {obj}'
-                        self.evententry['Typ'] = 'Akustik'
-                    elif 'Kanal' in event_key:
-                        self.evententry['MG'] = f'Kanal {obj}'
-                        self.evententry['Typ'] = 'ID²net'
-                        if self.evententry['NodeNr']:
-                            self.evententry['EM'] = f'Node {self.evententry["NodeNr"]}'
-                    elif 'ÜE-Ausgang' in event_key:
-                        self.evententry['MG'] = 'intern'
-                        self.evententry['EM'] = f'ÜE {obj}'
-                        self.evententry['Typ'] = 'Übertragung'
-                    else:
-                        # Restore Object if not handled
-                        self.evententry['Object'] = obj
 
                 if event_data[1]:
                     self.parse = self.next_stage(event_key)
@@ -552,16 +572,57 @@ class Parser(ParserBase):
         # remove redundant info for missing/unknown events
         if self.evententry.get('event') and self.evententry.get('GrpEvent') == self.evententry.get('event'):
              self.evententry['GrpEvent'] = ''
-        self.post_new_entry(self.evententry)
+        
+        # Security: only post if at least Datum/Uhrzeit or an event description is present
+        # to avoid posting garbage lines that bypassed the filter.
+        if (self.evententry.get('Datum') and self.evententry.get('Uhrzeit')) or \
+           (self.evententry.get('event') and not self.evententry['event'].lower() in ['datum', 'uhrzeit']):
+            self.post_new_entry(self.evententry)
+        
         self.reset_parser()
 
-    # def prepare_evententry(self):
-    #     if self.evententry.get('event', '').startswith('0'):
-    #         print(self.evententry.get('event'))
-        # try:
-        #     self.evententry['event'] = self.evententry.get('event').lstrip('0')
-        # except AttributeError:
-        #     self.evententry['event'] = ''
+    def prepare_evententry(self):
+        event = self.evententry.get('event', '')
+        event_key = self.evententry.get('event_key', '')
+        obj = self.evententry.get('Object')
+
+        if not event:
+            return
+
+        if obj:
+            if 'Akustik' in event_key:
+                self.evententry.pop('Object')
+                self.evententry['MG'] = 'intern'
+                self.evententry['EM'] = f'AE {obj}'
+                self.evententry['Typ'] = 'Akustik'
+            elif 'Kanal' in event_key or event_key == 'ID²net: Fehler Verbindung Kanal':
+                self.evententry.pop('Object')
+                self.evententry['MG'] = f'Kanal {obj}'
+                self.evententry['Typ'] = 'ID²net'
+                node_nr = self.evententry.get('NodeNr')
+                if node_nr:
+                    self.evententry['EM'] = f'Node {node_nr}'
+            elif 'ÜE-Ausgang' in event_key:
+                self.evententry.pop('Object')
+                self.evententry['MG'] = 'intern'
+                self.evententry['EM'] = f'ÜE {obj}'
+                self.evententry['Typ'] = 'Übertragung'
+        else:
+            # Check if event name itself has a number at the end (for specific events)
+            if isinstance(event, str):
+                m = re.search(r'(\d+)$', event)
+                if m:
+                    num = m.group(1)
+                    if 'Akustik' in event_key:
+                        self.evententry['MG'] = 'intern'
+                        self.evententry['EM'] = f'AE {num}'
+                        self.evententry['Typ'] = 'Akustik'
+                    elif 'Relais' in event_key:
+                        self.evententry['MG'] = num
+                    elif 'ÜE-Ausgang' in event_key:
+                        self.evententry['MG'] = 'intern'
+                        self.evententry['EM'] = f'ÜE {num}'
+                        self.evententry['Typ'] = 'Übertragung'
 
     def next_stage(self, event):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)
