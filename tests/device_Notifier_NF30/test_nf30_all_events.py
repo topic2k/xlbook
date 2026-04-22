@@ -2,6 +2,7 @@
 import pytest
 from atl.devices.Notifier_NF30 import DEVICE_EVENTS, parser as nf30_parser
 
+
 class NotifierTestParser(nf30_parser.Parser):
     def __init__(self):
         super().__init__(None, None)
@@ -13,9 +14,11 @@ class NotifierTestParser(nf30_parser.Parser):
         else:
             self.posted_entries.append(entry)
 
+
 @pytest.fixture
 def parser():
     return NotifierTestParser()
+
 
 @pytest.mark.parametrize("event_key, lines, expected_data", [
     ("AKKUS FEHLEN", ["Mon 01/01/2026 12:00:00 G01 S05 Typ", "AKKUS FEHLEN"], {"event": "Akkus fehlen", "MG": "1", "EM": "5"}),
