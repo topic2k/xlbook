@@ -12,21 +12,34 @@ from ..base import ParserBase
 
 
 class Parser(ParserBase):
-    def parse_list(self, eventlist):
-        reader = csv.DictReader(eventlist, dialect='excel', delimiter=';')
-        events = []
-        for item in reader:
+    def __init__(self, mcp_cmd_pipe, event_queue):
+        super().__init__(mcp_cmd_pipe, event_queue)
+        self.fieldnames = None
+
+    def parse_list(self, eventlist, total=None, start_index=0):
+        if start_index == 0 or not self.fieldnames:
+            reader = csv.DictReader(eventlist, dialect='excel', delimiter=';', restval='')
+            self.fieldnames = reader.fieldnames
+        else:
+            reader = csv.DictReader(eventlist, fieldnames=self.fieldnames, dialect='excel', delimiter=';', restval='')
+        
+        def callback(item):
             entry = dict(item)
-            if entry["Meldungsart"] not in DEVICE_EVENTS:
-                if entry["Meldungsart"][0:3] == "IMT":
-                    evnt, imt_nr, imt_name = entry["Meldungsart"].split(' ', 2)
+            if entry.get("Meldungsart") not in DEVICE_EVENTS:
+                meldungsart = entry.get("Meldungsart", "")
+                if meldungsart and meldungsart[0:3] == "IMT":
+                    evnt, imt_nr, imt_name = meldungsart.split(' ', 2)
                     entry.update({
                         'Meldungsart': 'IMT',
                         'IMT-Nr': imt_nr,
                         'Besitzer': imt_name
                     })
                 else:
-                    if entry['Meldungsart'].strip():
-                        print(f"Unbekanntes Ereignis: {entry['Meldungsart']}")
-            events.append(entry)
-        self.post_new_entry(events)
+                    if meldungsart.strip():
+                        print(f"Unbekanntes Ereignis: {meldungsart}")
+            self.post_new_entry(entry)
+
+        if total is None:
+            total = len(eventlist) - (1 if start_index == 0 else 0)
+
+        self.process_iterable(reader, callback, total=total, start_index=start_index)
