@@ -508,7 +508,7 @@ def parser():
          'FERNBEDIENFELD 2 Sozialtrakt Halle 8:PROZESSOR-NEUSTART'
      ],
      {
-         'event': 'Prozessor-Neustart',
+         'event': 'Prozessor-NEUSTART',
          'LogNr': '09306',
          'Wochentag': 'Mit',
          'Datum': '25-Mrz-09',
@@ -1205,7 +1205,7 @@ def parser():
          'HAUPTZENTRALE Hauptzentrale:ZENTRALE ZURÜCKSETZEN'
      ],
      {
-         'event': 'Reset',
+         'event': 'Zentrale zurückgesetzt',
          'LogNr': '09118',
          'Wochentag': 'Mit',
          'Datum': '25-Mrz-09',
@@ -1238,7 +1238,398 @@ def parser():
          'Wochentag': 'Mon',
          'Datum': '19-Apr-26',
          'Uhrzeit': '12:00:00'
-     }, True)
+     }, True),
+    ('Störung Akku',
+     [
+         '64962: Don 26-Okt-06 00:07:42:',
+         'Störung Akku'
+     ],
+     {
+         'event': 'Akkustörung',
+         'LogNr': '64962',
+         'Wochentag': 'Don',
+         'Datum': '26-Okt-06',
+         'Uhrzeit': '00:07:42'
+     }, False),
+    ('Störung: Hardware CPU/Display',
+     [
+         '64979: Don 26-Okt-06 00:00:00:',
+         'Störung: Hardware CPU/Display'
+     ],
+     {
+         'event': 'Störung Hardware CPU/Display',
+         'LogNr': '64979',
+         'Wochentag': 'Don',
+         'Datum': '26-Okt-06',
+         'Uhrzeit': '00:00:00'
+     }, False),
+    ('Drahtbruch: Akustik 2',
+     [
+         '64997: Mon 30-Okt-06 00:00:04:',
+         'Drahtbruch: Akustik 2'
+     ],
+     {
+         'event': 'Drahtbruch: Akustik 2',
+         'LogNr': '64997',
+         'Wochentag': 'Mon',
+         'Datum': '30-Okt-06',
+         'Uhrzeit': '00:00:04'
+     }, False),
+    ('Störung: Netzversorgung/PSU',
+     [
+         '65091: Mon 30-Okt-06 00:00:46:',
+         'Störung: Netzversorgung/PSU'
+     ],
+     {
+         'event': 'Störung Netzversorgung/PSU',
+         'LogNr': '65091',
+         'Wochentag': 'Mon',
+         'Datum': '30-Okt-06',
+         'Uhrzeit': '00:00:46'
+     }, False),
+    ('Tiefentladeschutz aktiviert',
+     [
+         '65095: Mon 30-Okt-06 00:00:52:',
+         'Tiefentladeschutz aktiviert'
+     ],
+     {
+         'event': 'Tiefentladeschutz aktiviert',
+         'LogNr': '65095',
+         'Wochentag': 'Mon',
+         'Datum': '30-Okt-06',
+         'Uhrzeit': '00:00:52'
+     }, False),
+    ('SYSTEM-STÖRUNG 66',
+     [
+         '65099: Mon 30-Okt-06 00:00:56:',
+         'SYSTEM-STÖRUNG 66 - Störung Überwachung Prozessortakt'
+     ],
+     {
+         'event': 'System-Störung 66: Überwachung Prozessortakt',
+         'LogNr': '65099',
+         'Wochentag': 'Mon',
+         'Datum': '30-Okt-06',
+         'Uhrzeit': '00:00:56'
+     }, False),
+    ('System im Tag-Betrieb',
+     [
+         '09081: Die 24-Mrz-09 16:22:02:',
+         'UNTERZENTRALE 1 Tennishalle:System im Tag-Betrieb'
+     ],
+     {
+         'event': 'System im Tag-Betrieb',
+         'LogNr': '09081',
+         'Wochentag': 'Die',
+         'Datum': '24-Mrz-09',
+         'Uhrzeit': '16:22:02',
+         'Node': 'UNTERZENTRALE',
+         'NodeNr': '1',
+         'NodeText': 'Tennishalle'
+     }, False),
+    ('SYSTEM-STÖRUNG 46',
+     [
+         '09312: Mit 25-Mrz-09 13:13:32:',
+         'HAUPTZENTRALE Hauptzentrale:SYSTEM-STÖRUNG 46 - Fehler: Software'
+     ],
+     {
+         'event': 'System-Störung 46: Fehler Software',
+         'LogNr': '09312',
+         'Wochentag': 'Mit',
+         'Datum': '25-Mrz-09',
+         'Uhrzeit': '13:13:32',
+         'Node': 'HAUPTZENTRALE',
+         'NodeText': 'Hauptzentrale'
+     }, False),
+    ('ÄNDERUNGEN GESPEICHERT (mit Node)',
+     [
+         '00694: Mit 16-Apr-08 12:35:50:',
+         'ZENTRALE 2 BMZ Schalthaus Ost:ÄNDERUNGEN GESPEICHERT'
+     ],
+     {
+         'event': 'Änderungen gespeichert',
+         'LogNr': '00694',
+         'Wochentag': 'Mit',
+         'Datum': '16-Apr-08',
+         'Uhrzeit': '12:35:50',
+         'Node': 'ZENTRALE',
+         'NodeNr': '2',
+         'NodeText': 'BMZ Schalthaus Ost'
+     }, False),
+    ('ÜE AN (mit Node)',
+     [
+         '09082: Die 24-Mrz-09 16:22:06:',
+         'UNTERZENTRALE 1 Tennishalle:ÜE AN'
+     ],
+     {
+         'event': 'ÜE an',
+         'LogNr': '09082',
+         'Wochentag': 'Die',
+         'Datum': '24-Mrz-09',
+         'Uhrzeit': '16:22:06',
+         'Node': 'UNTERZENTRALE',
+         'NodeNr': '1',
+         'NodeText': 'Tennishalle'
+     }, False),
+    ('ÜE AB (mit Node)',
+     [
+         '09084: Die 24-Mrz-09 23:46:14:',
+         'HAUPTZENTRALE Hauptzentrale:ÜE AB'
+     ],
+     {
+         'event': 'ÜE ab',
+         'LogNr': '09084',
+         'Wochentag': 'Die',
+         'Datum': '24-Mrz-09',
+         'Uhrzeit': '23:46:14',
+         'Node': 'HAUPTZENTRALE',
+         'NodeText': 'Hauptzentrale'
+     }, False),
+    ('Taste blockiert',
+     [
+         '00647: Fre 15-Jan-10 16:24:18:',
+         'Taste blockiert'
+     ],
+     {
+         'event': 'Taste blockiert',
+         'LogNr': '00647',
+         'Wochentag': 'Fre',
+         'Datum': '15-Jan-10',
+         'Uhrzeit': '16:24:18'
+     }, False),
+    ('Schnittstelle Löschen AN',
+     [
+         '03595: Don 28-Nov-13 08:12:14:',
+         'UNTERZENTRALE 1 Hölzmer Polsterwelt:Schnittstelle Löschen AN'
+     ],
+     {
+         'event': 'Schnittstelle Löschen AN',
+         'LogNr': '03595',
+         'Wochentag': 'Don',
+         'Datum': '28-Nov-13',
+         'Uhrzeit': '08:12:14',
+         'Node': 'UNTERZENTRALE',
+         'NodeNr': '1',
+         'NodeText': 'Hölzmer Polsterwelt'
+     }, False),
+    ('Störung: Drucker',
+     [
+         '00932: Mon 07-Nov-16 14:19:40:   ',
+         '      Störung: Drucker'
+     ],
+     {
+         'event': 'Störung Drucker',
+         'LogNr': '00932',
+         'Wochentag': 'Mon',
+         'Datum': '07-Nov-16',
+         'Uhrzeit': '14:19:40'
+     }, False),
+    ('Schnittst.-Platine entfernt im Betrieb',
+     [
+         '00935: Die 08-Nov-16 15:27:08:   ',
+         '      Schnittst.-Platine entfernt im Betrieb'
+     ],
+     {
+         'event': 'Schnittst.-Platine entfernt im Betrieb',
+         'LogNr': '00935',
+         'Wochentag': 'Die',
+         'Datum': '08-Nov-16',
+         'Uhrzeit': '15:27:08'
+     }, False),
+    ('Störung Ausgang Aux. 1',
+     [
+         '01599: Fre 11-Apr-14 12:32:46:   ',
+         '      Störung Ausgang Aux. 1'
+     ],
+     {
+         'event': 'Störung Ausgang Aux. 1',
+         'LogNr': '01599',
+         'Wochentag': 'Fre',
+         'Datum': '11-Apr-14',
+         'Uhrzeit': '12:32:46'
+     }, False),
+    ('Störung: Hardware Baseboard/Expansion',
+     [
+         '65031: Fre 12-Dez-14 08:07:38:   ',
+         '      Störung: Hardware Baseboard/Expansion'
+     ],
+     {
+         'event': 'Störung Hardware Baseboard/Expansion',
+         'LogNr': '65031',
+         'Wochentag': 'Fre',
+         'Datum': '12-Dez-14',
+         'Uhrzeit': '08:07:38'
+     }, False),
+    ('Störung Ausgang Aux. 2',
+     [
+         '65039: Fre 12-Dez-14 08:07:44:   ',
+         '      Störung Ausgang Aux. 2'
+     ],
+     {
+         'event': 'Störung Ausgang Aux. 2',
+         'LogNr': '65039',
+         'Wochentag': 'Fre',
+         'Datum': '12-Dez-14',
+         'Uhrzeit': '08:07:44'
+     }, False),
+    ('Störung Ausgang Aux. 1 (Neu)',
+     [
+         '65040: Fre 12-Dez-14 08:07:44:   ',
+         '      Störung Ausgang Aux. 1'
+     ],
+     {
+         'event': 'Störung Ausgang Aux. 1',
+         'LogNr': '65040',
+         'Wochentag': 'Fre',
+         'Datum': '12-Dez-14',
+         'Uhrzeit': '08:07:44'
+     }, False),
+    ('Störung Netzteil: AUX-Spannung zu hoch',
+     [
+         '65041: Fre 12-Dez-14 08:07:44:   ',
+         '      Störung Netzteil: AUX-Spannung zu hoch'
+     ],
+     {
+         'event': 'Störung Netzteil: AUX-Spannung zu hoch',
+         'LogNr': '65041',
+         'Wochentag': 'Fre',
+         'Datum': '12-Dez-14',
+         'Uhrzeit': '08:07:44'
+     }, False),
+    ('Schnittstelle Löschen AB',
+     [
+         '00000: Die 31-Mrz-15 10:14:38:   ',
+         'ZENTRALE 2 Alkohollager LB 2:Schnittstelle Löschen AB'
+     ],
+     {
+         'event': 'Schnittstelle Löschen AB',
+         'LogNr': '00000',
+         'Wochentag': 'Die',
+         'Datum': '31-Mrz-15',
+         'Uhrzeit': '10:14:38',
+         'Node': 'ZENTRALE',
+         'NodeNr': '2',
+         'NodeText': 'Alkohollager LB 2'
+     }, False),
+    ('Störung Löschanlage',
+     [
+         '00166: Die 05-Mai-15 14:00:30:   ',
+         'ZENTRALE 3 Materiallager LB 3:Störung Löschanlage'
+     ],
+     {
+         'event': 'Störung Löschanlage',
+         'LogNr': '00166',
+         'Wochentag': 'Die',
+         'Datum': '05-Mai-15',
+         'Uhrzeit': '14:00:30',
+         'Node': 'ZENTRALE',
+         'NodeNr': '3',
+         'NodeText': 'Materiallager LB 3'
+     }, False),
+    ('Störung Leitung Löschanlage',
+     [
+         '65162: Mon 23-Mrz-15 15:49:20:   ',
+         '     ZENTRALE 1 Produktion LB 1:Störung Leitung Löschanlage'
+     ],
+     {
+         'event': 'Störung Leitung Löschanlage',
+         'LogNr': '65162',
+         'Wochentag': 'Mon',
+         'Datum': '23-Mrz-15',
+         'Uhrzeit': '15:49:20',
+         'Node': 'ZENTRALE',
+         'NodeNr': '1',
+         'NodeText': 'Produktion LB 1'
+     }, False),
+    ('Störung: ÜE-Ausgang 1',
+     [
+         '65487: Fre 01-Jun-12 00:00:04:   ',
+         '       Störung: ÜE-Ausgang 1'
+     ],
+     {
+         'event': 'Störung: ÜE-Ausgang 1',
+         'LogNr': '65487',
+         'Wochentag': 'Fre',
+         'Datum': '01-Jun-12',
+         'Uhrzeit': '00:00:04',
+         'MG': 'intern',
+         'EM': 'ÜE 1',
+         'Typ': 'Übertragung'
+     }, False),
+    ('Störung: ÜE-Ausgang 2',
+     [
+         '65488: Fre 01-Jun-12 00:00:04:   ',
+         '       Störung: ÜE-Ausgang 2'
+     ],
+     {
+         'event': 'Störung: ÜE-Ausgang 2',
+         'LogNr': '65488',
+         'Wochentag': 'Fre',
+         'Datum': '01-Jun-12',
+         'Uhrzeit': '00:00:04',
+         'MG': 'intern',
+         'EM': 'ÜE 2',
+         'Typ': 'Übertragung'
+     }, False),
+    ('Störung Übertragungsweg zum Netzteil',
+     [
+         '65033: Mit 07-Jan-15 10:51:58:   ',
+         '      Störung Übertragungsweg zum Netzteil'
+     ],
+     {
+         'event': 'Störung Übertragungsweg zum Netzteil',
+         'LogNr': '65033',
+         'Wochentag': 'Mit',
+         'Datum': '07-Jan-15',
+         'Uhrzeit': '10:51:58',
+     }, False),
+    ('Störung: Akustik 1',
+     [
+         '65048: Mit 07-Jan-15 11:01:50:   ',
+         '      Störung: Akustik 1'
+     ],
+     {
+         'event': 'Störung: Akustik 1',
+         'LogNr': '65048',
+         'Wochentag': 'Mit',
+         'Datum': '07-Jan-15',
+         'Uhrzeit': '11:01:50',
+     }, False),
+    ('Störung: Akustik 2',
+     [
+         '65049: Mit 07-Jan-15 11:01:52:   ',
+         '      Störung: Akustik 2'
+     ],
+     {
+         'event': 'Störung: Akustik 2',
+         'LogNr': '65049',
+         'Wochentag': 'Mit',
+         'Datum': '07-Jan-15',
+         'Uhrzeit': '11:01:52',
+     }, False),
+    ('Störung: Notstromversorgung',
+     [
+         '65066: Mit 07-Jan-15 11:02:04:   ',
+         '      Störung: Notstromversorgung'
+     ],
+     {
+         'event': 'Störung Notstromversorgung',
+         'LogNr': '65066',
+         'Wochentag': 'Mit',
+         'Datum': '07-Jan-15',
+         'Uhrzeit': '11:02:04',
+     }, False),
+    ('SYSTEM-STÖRUNG 40 - Störung: CPU.Watchdog war aktiv',
+     [
+         '65139: Mit 07-Jan-15 11:02:40:   ',
+         '      SYSTEM-STÖRUNG 40 - Störung: CPU.Watchdog war aktiv'
+     ],
+     {
+         'event': 'System-Störung 40: Störung: CPU.Watchdog war aktiv',
+         'LogNr': '65139',
+         'Wochentag': 'Mit',
+         'Datum': '07-Jan-15',
+         'Uhrzeit': '11:02:40',
+     }, False),
 ])
 def test_event_parsing(parser, event_key, lines, expected_data, is_synthetic):
     for line in lines:
@@ -1267,3 +1658,11 @@ def test_event_parsing(parser, event_key, lines, expected_data, is_synthetic):
         msg += f"Last parsed entry was: {last_entry}\n"
         msg += f"All posted entries: {parser.posted_entries}"
         assert found, msg
+
+
+def test_garbage_header_lines_are_ignored(parser):
+    garbage = ['Datum', 'Datum', '%d.%m.%Y']
+    for g in garbage:
+        parser.parse_line(g)
+    # Es dürfen keine Einträge erzeugt werden
+    assert len(parser.posted_entries) == 0

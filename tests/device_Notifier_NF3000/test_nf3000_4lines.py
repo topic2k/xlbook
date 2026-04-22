@@ -375,6 +375,29 @@ def parser():
      {
          'event': 'Störung Element'
      }, False),
+    ('VORALARM',
+     [
+         '65349: Fre 13-Jun-14 03:36:34:   VORALARM',
+         'R8 Meld. 14 - Gruppe 0054/14 - MULT',
+         'Grup.:Rauchmelder Halle 9',
+         'Ort: Halle 9 Messw.: 78%'
+     ],
+     {
+         'event': 'VORALARM',
+         'LogNr': '65349',
+         'Wochentag': 'Fre',
+         'Datum': '13-Jun-14',
+         'Uhrzeit': '03:36:34',
+         'Loop': '8',
+         'HWTyp': 'Meld.',
+         'Adr': '14',
+         'MG': '0054',
+         'EM': '14',
+         'Typ': 'MULT',
+         'MGText': 'Rauchmelder Halle 9',
+         'EMText': 'Halle 9',
+         'MW': '78'
+     }, False),
     ('Voralarm',
      [
          '02518: Son 08-Aug-10 14:02:14:   Voralarm',
@@ -449,7 +472,380 @@ def parser():
          'Typ': 'ÜBW',
          'MGText': 'RAS Halle 3, Decke östIich',
          'EMText': 'Alarm RAS 717-1'
-     }, False)
+     }, False),
+    ('Übertragungsfehler: Ring-Element',
+     [
+         '64964: Don 26-Okt-06 00:07:52:   Übertragungsfehler: Ring-Element',
+         'R2 Meld.  3 - Gruppe 0001/01 - ????',
+         '',
+         'Messw.:  0%'
+     ],
+     {
+         'event': 'Übertragungsfehler',
+         'LogNr': '64964',
+         'Wochentag': 'Don',
+         'Datum': '26-Okt-06',
+         'Uhrzeit': '00:07:52',
+         'Loop': '2',
+         'HWTyp': 'Meld.',
+         'Adr': '3',
+         'MG': '0001',
+         'EM': '01',
+         'MW': '0'
+     }, False),
+    ('Wieder Vorhanden',
+     [
+         '65337: Don 05-Mrz-09 00:03:44:   Wieder Vorhanden',
+         'R1 Meld. 11 - Gruppe 0001/01 - ????',
+         '',
+         'Messw.: 40%'
+     ],
+     {
+         'event': 'Element wieder vorhanden',
+         'LogNr': '65337',
+         'Wochentag': 'Don',
+         'Datum': '05-Mrz-09',
+         'Uhrzeit': '00:03:44',
+         'Loop': '1',
+         'HWTyp': 'Meld.',
+         'Adr': '11',
+         'MG': '0001',
+         'EM': '01',
+         'MW': '40'
+     }, False),
+    ('TEST: FEUERALARM',
+     [
+         '65373: Fre 06-Mrz-09 06:50:22:   TEST: FEUERALARM',
+         'R1 Meld. 31 - Gruppe 0001/01 - MULT',
+         'Ort: Mein Rauchmelder Messw.:108%'
+     ],
+     {
+         'event': 'Test: Feuer',
+         'LogNr': '65373',
+         'Wochentag': 'Fre',
+         'Datum': '06-Mrz-09',
+         'Uhrzeit': '06:50:22',
+         'Loop': '1',
+         'HWTyp': 'Meld.',
+         'Adr': '31',
+         'MG': '0001',
+         'EM': '01',
+         'Typ': 'MULT',
+         'EMText': 'Mein Rauchmelder',
+         'MW': '108'
+     }, False),
+    ('TEST aktiviert: Modul',
+     [
+         '65377: Fre 06-Mrz-09 06:50:48:   TEST aktiviert: Modul',
+         'R1 Mod.  24 - Gruppe 0002/03 - CTRL',
+         'Ort: Modulausgang Messw.:  0%'
+     ],
+     {
+         'event': 'Test aktiviert: Modul',
+         'LogNr': '65377',
+         'Wochentag': 'Fre',
+         'Datum': '06-Mrz-09',
+         'Uhrzeit': '06:50:48',
+         'Loop': '1',
+         'HWTyp': 'Mod.',
+         'Adr': '24',
+         'MG': '0002',
+         'EM': '03',
+         'Typ': 'CTRL',
+         'EMText': 'Modulausgang',
+         'MW': '0'
+     }, False),
+    ('absch.Element/Test: MELDER/MODUL FEHLT',
+     [
+         '65396: Fre 06-Mrz-09 06:53:02:   absch.Element/Test: MELDER/MODUL FEHLT',
+         'R1 Meld. 31 - Gruppe 0001/01 - MULT',
+         'Ort: Mein Rauchmelder Messw.:  0%'
+     ],
+     {
+         'event': 'Abgeschaltetes Element fehlt',
+         'LogNr': '65396',
+         'Wochentag': 'Fre',
+         'Datum': '06-Mrz-09',
+         'Uhrzeit': '06:53:02',
+         'Loop': '1',
+         'HWTyp': 'Meld.',
+         'Adr': '31',
+         'MG': '0001',
+         'EM': '01',
+         'Typ': 'MULT',
+         'EMText': 'Mein Rauchmelder',
+         'MW': '0'
+     }, False),
+    ('Störung Steuer-Element',
+     [
+         '00640: Mit 16-Apr-08 11:02:38:   Störung Steuer-Element',
+         'ZENTRALE 2 BMZ Schalthaus Ost:R1 Mod. 28 - Gruppe0719/05 CTRL',
+         'Grup.:RAS Halle 3, Decke östlich',
+         'Ort: Spannung RAS 19-1'
+     ],
+     {
+         'event': 'Störung Steuer-Element',
+         'LogNr': '00640',
+         'Wochentag': 'Mit',
+         'Datum': '16-Apr-08',
+         'Uhrzeit': '11:02:38',
+         'NodeNr': '2',
+         'NodeText': 'BMZ Schalthaus Ost',
+         'Loop': '1',
+         'Adr': '28',
+         'MG': '0719',
+         'EM': '05',
+         'MGText': 'RAS Halle 3, Decke östlich',
+         'EMText': 'Spannung RAS 19-1'
+     }, False),
+    ('TA-AN',
+     [
+         '09319: Mit 25-Mrz-09 13:33:52:   TA-AN',
+         'HAUPTZENTRALE Hauptzentrale:R5 Mod.   5 - Gruppe 0104/01 - ÜBW',
+         'Grup.:EDV Wassermelder',
+         'Ort: Wassermelder Messw.:  0%'
+     ],
+     {
+         'event': 'TA an',
+         'LogNr': '09319',
+         'Wochentag': 'Mit',
+         'Datum': '25-Mrz-09',
+         'Uhrzeit': '13:33:52',
+         'Node': 'HAUPTZENTRALE',
+         'NodeText': 'Hauptzentrale',
+         'Loop': '5',
+         'Adr': '5',
+         'MG': '0104',
+         'EM': '01',
+         'MGText': 'EDV Wassermelder',
+         'EMText': 'Wassermelder',
+         'MW': '0'
+     }, False),
+    ('TA-AUS',
+     [
+         '09321: Mit 25-Mrz-09 13:34:24:   TA-AUS',
+         'HAUPTZENTRALE Hauptzentrale:R5 Mod.   5 - Gruppe 0104/01 - ÜBW',
+         'Grup.:EDV Wassermelder',
+         'Ort: Wassermelder Messw.: 82%'
+     ],
+     {
+         'event': 'TA aus',
+         'LogNr': '09321',
+         'Wochentag': 'Mit',
+         'Datum': '25-Mrz-09',
+         'Uhrzeit': '13:34:24',
+         'Node': 'HAUPTZENTRALE',
+         'NodeText': 'Hauptzentrale',
+         'Loop': '5',
+         'Adr': '5',
+         'MG': '0104',
+         'EM': '01',
+         'MGText': 'EDV Wassermelder',
+         'EMText': 'Wassermelder',
+         'MW': '82'
+     }, False),
+    ('absch.Element/Test: VORALARM',
+     [
+         '65221: Son 08-Jun-14 19:34:08:   absch.Element/Test: VORALARM',
+         'R2 Meld. 89 - Gruppe 0050/05 - OPT',
+         'Grup.:Rauchmelder kl. Halle 5',
+         'Ort: ER-WE-PA-Anlage kleine Halle 5 Messw.: 84%'
+     ],
+     {
+         'event': 'Voralarm abgeschalteter Melder',
+         'LogNr': '65221',
+         'Wochentag': 'Son',
+         'Datum': '08-Jun-14',
+         'Uhrzeit': '19:34:08',
+         'Loop': '2',
+         'HWTyp': 'Meld.',
+         'Adr': '89',
+         'MG': '0050',
+         'EM': '05',
+         'Typ': 'OPT',
+         'MGText': 'Rauchmelder kl. Halle 5',
+         'EMText': 'ER-WE-PA-Anlage kleine Halle 5',
+         'MW': '84'
+     }, False),
+    ('absch.Element/Test: WARTUNG',
+     [
+         '11106: Die 23-Jun-09 14:15:52:   absch.Element/Test: WARTUNG',
+         'HAUPTZENTRALE Hauptzentrale:R8 Meld.  6 - Gruppe 0054/06 - MULT',
+         'Grup.:Rauchmelder Halle 9',
+         'Ort: Halle 9 Messw.: 64%'
+     ],
+     {
+         'event': 'Wartung abgeschalteter Melder',
+         'LogNr': '11106',
+         'Wochentag': 'Die',
+         'Datum': '23-Jun-09',
+         'Uhrzeit': '14:15:52',
+         'Node': 'HAUPTZENTRALE',
+         'NodeText': 'Hauptzentrale',
+         'Loop': '8',
+         'Adr': '6',
+         'MG': '0054',
+         'EM': '06',
+         'MGText': 'Rauchmelder Halle 9',
+         'EMText': 'Halle 9',
+         'MW': '64'
+     }, False),
+    ('absch.Element/Test:Übertragungsfehler',
+     [
+         '08122: Don 26-Mrz-15 10:57:14:   absch.Element/Test:Übertragungsfehler',
+         'R4 Meld. 64 - Gruppe 0034/01 - OPT ',
+         'Grup.:Rauchmelder Lagerhalle 2',
+         'Ort: Halle 2 Messw.:  0%'
+     ],
+     {
+         'event': 'Übertragungsfehler Melder',
+         'LogNr': '08122',
+         'Wochentag': 'Don',
+         'Datum': '26-Mrz-15',
+         'Uhrzeit': '10:57:14',
+         'Loop': '4',
+         'HWTyp': 'Meld.',
+         'Adr': '64',
+         'MG': '0034',
+         'EM': '01',
+         'Typ': 'OPT',
+         'MGText': 'Rauchmelder Lagerhalle 2',
+         'EMText': 'Halle 2',
+         'MW': '0'
+     }, False),
+    ('Störung Ringleitungstreibermodul',
+     [
+         '00835: Mon 08-Feb-10 06:29:20:   Störung Ringleitungstreibermodul',
+         '     R4 Mod.  20 - Gruppe 0253/01 - RBM ',
+         '      Grup.:Booster Ring 4',
+         '       Ort: EG Lager b Holländer Messw.:157%'
+     ],
+     {
+         'event': 'Störung Ringleitungstreibermodul',
+         'LogNr': '00835',
+         'Wochentag': 'Mon',
+         'Datum': '08-Feb-10',
+         'Uhrzeit': '06:29:20',
+         'Loop': '4',
+         'HWTyp': 'Mod.',
+         'Adr': '20',
+         'MG': '0253',
+         'EM': '01',
+         'Typ': 'RBM',
+         'MGText': 'Booster Ring 4',
+         'EMText': 'EG Lager b Holländer',
+         'MW': '157'
+     }, False),
+    ('WARTUNG',
+     [
+         '02247: Die 06-Apr-10 14:57:54:   WARTUNG',
+         '     R1 Meld. 17 - Gruppe 0032/01 - OPT ',
+         '      Grup.:Lichtschranke Lager Hallendecke',
+         '       Ort: Lichtschranke Lager Hallendecke Messw.: 81%'
+     ],
+     {
+         'event': 'Wartung Melder',
+         'LogNr': '02247',
+         'Wochentag': 'Die',
+         'Datum': '06-Apr-10',
+         'Uhrzeit': '14:57:54',
+         'Loop': '1',
+         'HWTyp': 'Meld.',
+         'Adr': '17',
+         'MG': '0032',
+         'EM': '01',
+         'Typ': 'OPT',
+         'MGText': 'Lichtschranke Lager Hallendecke',
+         'EMText': 'Lichtschranke Lager Hallendecke',
+         'MW': '81'
+    }, False),
+    # Realdaten: Drahtbruch: Akustik 1
+    ('Drahtbruch: Akustik 1',
+     [
+         '65306: Don 22-Jan-15 00:00:04:   ',
+         '      Drahtbruch: Akustik 1'
+     ],
+     {
+         'event': 'Drahtbruch: Akustik 1',
+         'LogNr': '65306',
+         'Wochentag': 'Don',
+         'Datum': '22-Jan-15',
+         'Uhrzeit': '00:00:04',
+         'MG': 'intern',
+         'EM': 'AE 1',
+         'Typ': 'Akustik'
+     }, False),
+    # Realdaten: SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler
+    ('SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler',
+     [
+         '65331: Don 22-Jan-15 00:02:30:   ',
+         '      SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler'
+     ],
+     {
+         'event': 'System-Störung 105: ID²net Laufzeitfehler',
+         'LogNr': '65331',
+         'Wochentag': 'Don',
+         'Datum': '22-Jan-15',
+         'Uhrzeit': '00:02:30'
+     }, False),
+    # Realdaten (Variante 1.3 mit ZENTRALE): SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler
+    ('SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler',
+     [
+         '00670: Mit 29-Apr-15 15:32:32:   ',
+         '     ZENTRALE 2 BMZ Verwaltung, Halle 1+2:SYSTEM-STÖRUNG 105 - ID²net: Laufzeitfehler'
+     ],
+     {
+         'event': 'System-Störung 105: ID²net Laufzeitfehler',
+         'LogNr': '00670',
+         'Wochentag': 'Mit',
+         'Datum': '29-Apr-15',
+         'Uhrzeit': '15:32:32',
+         'Node': 'ZENTRALE',
+         'NodeNr': '2',
+         'NodeText': 'BMZ Verwaltung, Halle 1+2'
+     }, False),
+    # Realdaten (Variante 1.2): Ringelem. & LIB-Soft inkompatibel
+    ('Ringelem. & LIB-Soft inkompatibel',
+     [
+         '00003: Die 16-Sep-14 00:00:00:   ',
+         '      Ringelem. & LIB-Soft inkompatibel'
+     ],
+     {
+         'event': 'Ringelem. & LIB-Soft inkompatibel',
+         'LogNr': '00003',
+         'Wochentag': 'Die',
+         'Datum': '16-Sep-14',
+         'Uhrzeit': '00:00:00'
+     }, False),
+    # Realdaten (Variante 1.2): SYSTEM-STÖRUNG 1 - Ring 1 LIB-CPU Störung
+    ('SYSTEM-STÖRUNG 1 - Ring 1 LIB-CPU Störung',
+     [
+         '00004: Die 16-Sep-14 00:00:00:   ',
+         '      SYSTEM-STÖRUNG 1 - Ring 1 LIB-CPU Störung'
+     ],
+     {
+         'event': 'System-Störung 1: Ring 1 LIB-CPU Störung',
+         'LogNr': '00004',
+         'Wochentag': 'Die',
+         'Datum': '16-Sep-14',
+         'Uhrzeit': '00:00:00'
+     }, False),
+    # Realdaten: ÄNDERUNGEN VERWORFEN (mit Fernbedienfeld)
+    ('ÄNDERUNGEN VERWORFEN',
+     [
+         '65445: Don 22-Jan-15 01:02:10:   ',
+         '     FERNBEDIENFELD 3 Halle 3 :ÄNDERUNGEN VERWORFEN'
+     ],
+     {
+         'event': 'Änderungen verworfen',
+         'LogNr': '65445',
+         'Wochentag': 'Don',
+         'Datum': '22-Jan-15',
+         'Uhrzeit': '01:02:10',
+         'Node': 'FERNBEDIENFELD',
+         'NodeNr': '3',
+         'NodeText': 'Halle 3 '
+     }, False),
 ])
 def test_event_parsing(parser, event_key, lines, expected_data, is_synthetic):
     for line in lines:

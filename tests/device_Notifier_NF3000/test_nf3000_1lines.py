@@ -45,6 +45,18 @@ def parser():
          'Datum': '29-Aug-09',
          'Uhrzeit': '18:30:04'
      }, False),
+    ("Alle Melder 'VIEW' ersetzt auf Ring",
+     [
+         "65193: Fre 28-Aug-09 11:36:12:   Alle Melder 'VIEW' ersetzt auf Ring 1"
+     ],
+     {
+         'event': "Alle Melder 'VIEW' ersetzt auf Ring",
+         'LogNr': '65193',
+         'Wochentag': 'Fre',
+         'Datum': '28-Aug-09',
+         'Uhrzeit': '11:36:12',
+         'MG': '1'
+     }, False),
     ('AUSFALL RING',
      [
          '65021: Mon 30-Okt-06 00:00:28:   AUSFALL RING 2'
@@ -343,7 +355,233 @@ def parser():
      ],
      {
          'event': 'ÜE-Auslösung'
-     }, False)
+     }, False),
+    ('ÜE AB',
+     [
+         '64968: Don 26-Okt-06 00:09:24:   ÜE AB'
+     ],
+     {
+         'event': 'ÜE ab',
+         'LogNr': '64968',
+         'Wochentag': 'Don',
+         'Datum': '26-Okt-06',
+         'Uhrzeit': '00:09:24'
+     }, False),
+    ('ÜE AN',
+     [
+         '64990: Mon 30-Okt-06 11:52:44:   ÜE AN'
+     ],
+     {
+         'event': 'ÜE an',
+         'LogNr': '64990',
+         'Wochentag': 'Mon',
+         'Datum': '30-Okt-06',
+         'Uhrzeit': '11:52:44'
+     }, False),
+    ('SYSTEM-UHR EINGESTELLT',
+     [
+         '64987: Don 26-Okt-06 14:39:14:   SYSTEM-UHR EINGESTELLT'
+     ],
+     {
+         'event': 'Uhr gestellt',
+         'LogNr': '64987',
+         'Wochentag': 'Don',
+         'Datum': '26-Okt-06',
+         'Uhrzeit': '14:39:14'
+     }, False),
+    ('ÄNDERUNGEN GESPEICHERT',
+     [
+         '65043: Mon 30-Okt-06 00:03:38:   ÄNDERUNGEN GESPEICHERT'
+     ],
+     {
+         'event': 'Änderungen gespeichert',
+         'LogNr': '65043',
+         'Wochentag': 'Mon',
+         'Datum': '30-Okt-06',
+         'Uhrzeit': '00:03:38'
+     }, False),
+    ('UNTERBRECHUNG: RING 1',
+     [
+         '65001: Mon 30-Okt-06 00:00:24:   UNTERBRECHUNG: RING 1'
+     ],
+     {
+         'event': 'Unterbrechung Ring',
+         'LogNr': '65001',
+         'Wochentag': 'Mon',
+         'Datum': '30-Okt-06',
+         'Uhrzeit': '00:00:24',
+         'MG': '1'
+     }, False),
+    ('TEILAUSFALL RING 1',
+     [
+         '65340: Don 05-Mrz-09 00:11:40:   TEILAUSFALL RING 1'
+     ],
+     {
+         'event': 'Teilausfall Ring',
+         'LogNr': '65340',
+         'Wochentag': 'Don',
+         'Datum': '05-Mrz-09',
+         'Uhrzeit': '00:11:40',
+         'MG': '1'
+     }, False),
+    ('TEST: GRUPPE 1',
+     [
+         '65372: Fre 06-Mrz-09 06:50:16:   TEST: GRUPPE 1'
+     ],
+     {
+         'event': 'Test: Gruppe',
+         'LogNr': '65372',
+         'Wochentag': 'Fre',
+         'Datum': '06-Mrz-09',
+         'Uhrzeit': '06:50:16',
+         'MG': '1'
+     }, False),
+    ('STÖRUNG, GRUPPE 56',
+     [
+         '11222: Die 23-Jun-09 14:35:30:   STÖRUNG, GRUPPE 56'
+     ],
+     {
+         'event': 'Störung Gruppe',
+         'LogNr': '11222',
+         'Wochentag': 'Die',
+         'Datum': '23-Jun-09',
+         'Uhrzeit': '14:35:30',
+         'MG': '56'
+     }, False),
+    ('ÜE ausgelöst',
+     [
+         '09531: Mit 25-Mrz-09 15:32:38:   ÜE ausgelöst'
+     ],
+     {
+         'event': 'ÜE ausgelöst',
+         'LogNr': '09531',
+         'Wochentag': 'Mit',
+         'Datum': '25-Mrz-09',
+         'Uhrzeit': '15:32:38'
+     }, False),
+    ('Sammelfeuerrelais abgeschaltet',
+     [
+         '00142: Mit 18-Jun-14 11:09:18:   Sammelfeuerrelais abgeschaltet'
+     ],
+     {
+         'event': 'Sammelfeuerrelais abgeschaltet',
+         'LogNr': '00142',
+         'Wochentag': 'Mit',
+         'Datum': '18-Jun-14',
+         'Uhrzeit': '11:09:18'
+     }, False),
+    ('Sammelfeuerrelais eingeschaltet',
+     [
+         '00535: Mit 18-Jun-14 15:01:08:   Sammelfeuerrelais eingeschaltet'
+     ],
+     {
+         'event': 'Sammelfeuerrelais eingeschaltet',
+         'LogNr': '00535',
+         'Wochentag': 'Mit',
+         'Datum': '18-Jun-14',
+         'Uhrzeit': '15:01:08'
+     }, False),
+    ('Sammelstörungsrelais abgeschaltet',
+     [
+         '65388: Fre 06-Mrz-09 06:52:00:   Sammelstörungsrelais abgeschaltet'
+     ],
+     {
+         'event': 'Sammelstörungsrelais abgeschaltet',
+         'LogNr': '65388',
+         'Wochentag': 'Fre',
+         'Datum': '06-Mrz-09',
+         'Uhrzeit': '06:52:00'
+     }, False),
+    ('Sammelstörungsrelais eingeschaltet',
+     [
+         '65389: Fre 06-Mrz-09 06:52:06:   Sammelstörungsrelais eingeschaltet'
+     ],
+     {
+         'event': 'Sammelstörungsrelais eingeschaltet',
+         'LogNr': '65389',
+         'Wochentag': 'Fre',
+         'Datum': '06-Mrz-09',
+         'Uhrzeit': '06:52:06'
+     }, False),
+    ('STEUERVERKNÜPFUNG: GRUPPE HINZUGEFÜGT',
+     [
+         '00031: Mit 24-Jun-09 15:41:24:   STEUERVERKNÜPFUNG: GRUPPE HINZUGEFÜGT'
+     ],
+     {
+         'event': 'Steuerverknüpfung: Gruppe hinzugefügt',
+         'LogNr': '00031',
+         'Wochentag': 'Mit',
+         'Datum': '24-Jun-09',
+         'Uhrzeit': '15:41:24'
+     }, False),
+    ('STEUERVERKNÜPFUNG: GRUPPE AUFGEHOBEN',
+     [
+         '00034: Mit 24-Jun-09 15:46:16:   STEUERVERKNÜPFUNG: GRUPPE AUFGEHOBEN'
+     ],
+     {
+         'event': 'Steuerverknüpfung: Gruppe aufgehoben',
+         'LogNr': '00034',
+         'Wochentag': 'Mit',
+         'Datum': '24-Jun-09',
+         'Uhrzeit': '15:46:16'
+     }, False),
+    ('System im Nacht-Betrieb',
+     [
+         '00833: Mit 03-Feb-10 15:16:54:   System im Nacht-Betrieb'
+     ],
+     {
+         'event': 'System im Nacht-Betrieb',
+         'LogNr': '00833',
+         'Wochentag': 'Mit',
+         'Datum': '03-Feb-10',
+         'Uhrzeit': '15:16:54'
+     }, False),
+    ('Test gesamte Alarmgeber, Ring',
+     [
+         '00186: Mon 29-Sep-14 08:12:06:   Test gesamte Alarmgeber, Ring 1'
+     ],
+     {
+         'event': 'Test gesamte Alarmgeber Ring',
+         'LogNr': '00186',
+         'Wochentag': 'Mon',
+         'Datum': '29-Sep-14',
+         'Uhrzeit': '08:12:06',
+         'MG': '1'
+     }, False),
+    ('ÜE Prüfen (FBF)'.replace('Ü','Ü'),
+     [
+         '01157: Fre 26-Apr-13 12:35:10:   ÜE Prüfen (FBF)'
+     ],
+     {
+         'event': 'ÜE Prüfen (FBF)',
+         'LogNr': '01157',
+         'Wochentag': 'Fre',
+         'Datum': '26-Apr-13',
+         'Uhrzeit': '12:35:10'
+     }, False),
+    ('ÜE ausgelöst beendet',
+     [
+         '00334: Fre 06-Sep-13 13:31:44:   ÜE ausgelöst beendet'
+     ],
+     {
+         'event': 'ÜE ausgelöst beendet',
+         'LogNr': '00334',
+         'Wochentag': 'Fre',
+         'Datum': '06-Sep-13',
+         'Uhrzeit': '13:31:44'
+     }, False),
+    ('TEST aktiviert: Relais',
+     [
+         '00003: Don 02-Aug-12 00:06:56:   TEST aktiviert: Relais 4'
+     ],
+     {
+         'event': 'Test aktiviert: Relais',
+         'LogNr': '00003',
+         'Wochentag': 'Don',
+         'Datum': '02-Aug-12',
+         'Uhrzeit': '00:06:56',
+         'MG': '4'
+     }, False),
 ])
 def test_event_parsing(parser, event_key, lines, expected_data, is_synthetic):
     for line in lines:
