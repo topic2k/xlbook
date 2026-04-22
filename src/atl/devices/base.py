@@ -142,22 +142,32 @@ class BaseDevice:
 
     @logger.log_it
     def open_logfile(self, logfile):
-        relativ_to_date, _ = self.get_file_info(logfile)
-        self.relativ_to_date = relativ_to_date
-        bffr = ''
-        for cp in self.openlog_codepage:
-            try:
-                with open(logfile, 'rt', encoding=cp, buffering=1) as fh:
-                    bffr = fh.readlines()
-            except (UnicodeError, UnicodeDecodeError):
-                continue
-            else:
-                break
-        if not bffr:
-            raise BufferError
+        import threading
 
-        self.serial_queue.put_nowait(bffr)
-        self.raw_queue.put_nowait(bffr)
+        if self.parent:
+            wx.CallAfter(self.parent.set_status_text, f'Lade Datei: {os.path.basename(logfile)}')
+
+        def _thread_target():
+            relativ_to_date, _ = self.get_file_info(logfile)
+            self.relativ_to_date = relativ_to_date
+            bffr = []
+            for cp in self.openlog_codepage:
+                try:
+                    with open(logfile, 'rt', encoding=cp) as fh:
+                        bffr = fh.readlines()
+                        if bffr:
+                            break
+                        elif os.path.getsize(logfile) == 0:
+                            break
+                except (UnicodeError, UnicodeDecodeError):
+                    bffr = []
+                    continue
+            bffr = [line.strip('\n') for line in bffr]
+            self.serial_queue.put(bffr)
+            self.raw_queue.put(bffr)
+
+        thread = threading.Thread(target=_thread_target, daemon=True)
+        thread.start()
 
     def get_extra_items(self):
         return self.extra_info_items
@@ -189,22 +199,29 @@ class BaseDevice:
     @staticmethod
     def timestring_to_wx_date(timestr):
         t = wx.DateTime()
+        if not timestr:
+            return t
         try:
-            t.ParseTime(timestr)
-        except TypeError:
+            t.ParseTime(str(timestr))
+        except (TypeError, ValueError, wx.wxAssertionError):
             pass
         return t
 
     @staticmethod
     def datestring_to_wx_date(datestr):
         t = wx.DateTime()
+        if not datestr:
+            return t
         try:
-            t.ParseDate(datestr)
-        except TypeError:
-            try:
-                t = wx.DateTime(datestr)
-            except TypeError:
-                pass
+            res = t.ParseDate(str(datestr))
+            if res == -1:
+                # Fallback für andere Formate
+                try:
+                    t = wx.DateTime(str(datestr))
+                except (TypeError, ValueError, wx.wxAssertionError):
+                    t = wx.DateTime()
+        except (TypeError, ValueError, wx.wxAssertionError):
+            t = wx.DateTime()
         return t
 
     def create_mg_list(self, gui_xlbook: Book):
@@ -257,7 +274,8 @@ class CommonBase:
 
     @logger.log_it
     def post_app_msg(self, app_msg, reset_parser=True):
-        self.cmd_pipe.send(('on_app_message', app_msg))
+        if self.cmd_pipe:
+            self.cmd_pipe.send(('on_app_message', app_msg))
         if reset_parser:
             self.reset_parser()
 
@@ -274,23 +292,52 @@ class ParserBase(CommonBase):
         self.evententry = dict()
         self.parse = None
         self._cache = []
-        self.use_cache = False
 
     def post_init(self, cmd_pipe, event_queue):
         pass
 
-    def parse_list(self, eventlist):
+    def parse_list(self, eventlist, total=None, start_index=0):
         """ This will be called by the parser process for a list of events. """
+        self.process_iterable(eventlist, self.parse_line, total=total, start_index=start_index)
+
+    def process_iterable(self, iterable, callback, total=None, start_index=0, stop_at_end=True):
+        """ Processes an iterable in chunks, updating progress and flushing cache. """
         self._cache = []
-        self.use_cache = True
+        original_post = self.post_new_entry
+        self.post_new_entry = self._internal_cache_post
+
+        if total is None:
+            try:
+                total = len(iterable)
+            except (TypeError, AttributeError):
+                total = 0
+        
+        show_progress = total > 500 if total else False
+        if show_progress and self.cmd_pipe:
+            self.cmd_pipe.send(('set_gauge_range', total))
+        
         try:
-            for item in eventlist:
-                # TODO: worker pool ?
-                self.parse_line(item)
+            for i, item in enumerate(iterable):
+                callback(item)
+                last_idx = i + start_index
+                if show_progress and last_idx % 100 == 0 and self.cmd_pipe:
+                    self.cmd_pipe.send(('set_gauge_value', last_idx))
+
+                if len(self._cache) >= 500:
+                    # self.post_new_entry(self._cache)
+                    self.event_queue.put(self._cache)
+                    self._cache = []
         finally:
-            self.use_cache = False
-        self.post_new_entry(self._cache)
+            self.post_new_entry = original_post
+            if stop_at_end and self.cmd_pipe:
+                self.cmd_pipe.send('stop_gauge')
+        
+        if self._cache:
+            self.post_new_entry(self._cache)
         self._cache = []
+
+    def _internal_cache_post(self, new_entry):
+        self._cache.append(new_entry)
 
     def parse_line(self, eventstring):
         """ This will be called by the parser process for single events. """
@@ -298,10 +345,7 @@ class ParserBase(CommonBase):
 
     @logger.log_it
     def post_new_entry(self, new_entry):
-        if self.use_cache:
-            self._cache.append(new_entry)
-        else:
-            self.event_queue.put(new_entry)
+        self.event_queue.put(new_entry)
 
     @logger.log_it
     def prepare_evententry(self):

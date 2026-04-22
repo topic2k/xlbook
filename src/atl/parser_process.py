@@ -39,12 +39,18 @@ class ParserProcess(multiprocessing.Process):
 
         self.__stop_process__ = multiprocessing.Event()
         __stop_process__ = self.__stop_process__
-        check_cmd_pipe = self.check_cmd_pipe
-        check_serial_queue = self.check_serial_queue
 
         while not __stop_process__.is_set():
-            check_cmd_pipe()
-            check_serial_queue()
+            try:
+                self.check_cmd_pipe()
+                self.check_serial_queue()
+                # Brief sleep to avoid 100% CPU when idle
+                time.sleep(0.01)
+            except Exception as e:
+                self.log.exception(f"Exception in ParserProcess: {e}")
+                # Optional: Decide if we want to continue or stop
+                # For now, let's continue to be resilient
+                time.sleep(1)
 
     def check_cmd_pipe(self) -> None:
         """Process one pending command from the main process pipe, if any."""

@@ -38,13 +38,16 @@ def _discover_device_packages() -> list[str]:
 
 
 class Devices(DeviceList):
-    def __init__(self, serial_queue, raw_queue, config):
+    def __init__(self, serial_queue, raw_queue, config, parent=None):
         super().__init__()
         self.serial_queue: Queue = serial_queue
         self.raw_queue: Queue = raw_queue
+        self.parent = parent
         for device in _discover_device_packages():
             device_module = importlib.import_module(f'.{device}.device', 'atl.devices')
-            self.append(device_module.Device(serial_queue, raw_queue, config))
+            dev_inst = device_module.Device(serial_queue, raw_queue, config)
+            dev_inst.parent = parent
+            self.append(dev_inst)
         self.current: typing.Type[BaseDevice] | None = None
 
     def __getitem__(self, item):
