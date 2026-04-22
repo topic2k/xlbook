@@ -151,7 +151,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.serial_queue = multiprocessing.Queue()
         self.event_queue = multiprocessing.Queue()
 
-        self.devices: Devices = Devices(self.serial_queue, self.raw_queue, config)
+        self.devices: Devices = Devices(self.serial_queue, self.raw_queue, config, parent=self)
         last_device = config.get('last_device', self.devices.get_names()[0])
         try:
             self.devices.set_device(last_device)
@@ -494,11 +494,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_idle(self, event):
         """ will be called on idle """
+        if not self: return
         self.check_cmd_pipe(self.serial_proc_cmd)
         self.check_cmd_pipe(self.parser_proc_cmd)
         self.check_event_queue()
         self.check_raw_queue()
-        event.RequestMore()
         event.Skip()
 
     def on_logging_switch(self, event):
@@ -1092,23 +1092,42 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         #       self.device.open_log(self.config.temp_logfile)
 
     def check_cmd_pipe(self, cmd_pipe):
-        if cmd_pipe.poll():
+        while cmd_pipe.poll():
             func = None
             args = []
-            cmd = cmd_pipe.recv()
+            try:
+                cmd = cmd_pipe.recv()
+            except EOFError:
+                break
             if isinstance(cmd, (list, tuple)):
                 cmd, args = cmd[0], cmd[1:]
             if callable(cmd):
-                if type(cmd) == type:
-                    # cmd is a class
-                    pass
-                else:
-                    # cmd is a function
+                if not isinstance(cmd, type):
+                    # cmd is a function/callable instance
                     func = cmd
             else:
-                func = getattr(self, cmd)
+                try:
+                    func = getattr(self, cmd)
+                except AttributeError:
+                    log.warning(f"MainFrame has no method '{cmd}'")
             if func:
-                wx.CallAfter(func, *args)
+                func(*args)
+
+    def set_gauge_range(self, range_val):
+        self.gui_statusbar.set_gauge_range(range_val)
+
+    def set_gauge_value(self, value):
+        self.gui_statusbar.set_gauge_value(value)
+
+    def set_status_text(self, text, i=0):
+        self.gui_statusbar.SetStatusText(text, i)
+
+    def stop_gauge(self):
+        self.gui_statusbar.stop_pulse()
+        self.gui_statusbar.hide_gauge()
+        # Leere permanenten Status (Feld 0)
+        self.set_status_text('')
+        self.gui_statusbar.set_timed_status_text("Fertig.", 3000)
 
     def check_event_queue(self):
         try:
@@ -1118,9 +1137,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if not obj:
             return
         if isinstance(obj, list):
-            wx.CallAfter(self.process_new_items, obj)
+            self.process_new_items(obj)
         else:
-            wx.CallAfter(self.process_single_new_item, obj)
+            self.process_single_new_item(obj)
 
     def check_raw_queue(self):
         try:
@@ -1138,7 +1157,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 pass
             # if self.config.create_pdf or cli_args.create_pdf:
             #     self.pdfsaver.append_text(decoded)
-            wx.CallAfter(self.gui_logbook.append_text, item)
+            self.gui_logbook.append_text(item)
 
     def process_single_new_item(self, item):
         item = self.devices.prepare_for_loglist(item)
@@ -1161,6 +1180,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.QueueEvent(self.gui_loglist, evt)
 
     def open_logfile(self):
+        log_dir = self.config.get('last_log_dir', os.path.dirname(__file__))
         dlg = wx.FileDialog(
             parent=None,
             message='Ereignisspeicher laden',
@@ -1171,9 +1191,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         rc = dlg.ShowModal()
         fname = dlg.GetPath()  # fname with path
         self.config.last_path = dlg.GetDirectory()
+        self._current_logfile = fname
         dlg.Destroy()
+        
         if rc != wx.ID_OK:
             return
+
         wx.CallAfter(self.devices.open_logfile, fname)
 
     def do_device_cmd(self, cmd, *args):
