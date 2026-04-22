@@ -209,22 +209,47 @@ class Device(BaseDevice):
         ]
 
     def prepare_for_loglist(self, item: dict) -> dict:
+        item = item.copy()
         for k, v in item.items():
             if v is None:
                 item[k] = ''
-        item['event'] = item['Ereignis']
 
-        try:
-            d, m, _ = item['Datum'].split('.')
-            d = int(d)
-            m = int(m)  # - 1
-            y = self.relativ_to_date.GetYear()
-            if m > self.relativ_to_date.GetMonth():
-                y -= 1
-            item['Datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
-        except ValueError:
-            print("Datumsfehler:", repr(item))
-        item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        # Ensure 'Ereignis' and 'event' exist to avoid KeyErrors in ObjectListView
+        if 'Ereignis' not in item:
+            item['Ereignis'] = ''
+        if 'event' not in item:
+            item['event'] = ''
+
+        if 'Datum' in item and item['Datum']:
+            try:
+                parts = item['Datum'].split('.')
+                d = int(parts[0])
+                m = int(parts[1]) - 1
+                if len(parts) > 2 and parts[2] and len(parts[2]) >= 2:
+                    y = int(parts[2])
+                    if y < 100:
+                        y += 2000
+                else:
+                    y = self.relativ_to_date.GetYear()
+                    if m > self.relativ_to_date.GetMonth():
+                        y -= 1
+
+                if 0 <= m <= 11 and 1 <= d <= wx.DateTime.GetNumberOfDays(m, y):
+                    item['Datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
+                else:
+                    item['Datum'] = wx.DateTime()  # Invalid date
+                    print(f"Ungültiges Datum in Esser_IQ8: {item['Datum']}")
+            except (ValueError, IndexError):
+                print("Datumsfehler:", repr(item))
+                item['Datum'] = wx.DateTime()
+        else:
+            item['Datum'] = wx.DateTime()
+
+        if 'Uhrzeit' in item:
+            item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        else:
+            item['Uhrzeit'] = wx.DateTime()
+
         return item
 
     def create_servicefile(self, gui_xlbook: Book):
