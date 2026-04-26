@@ -1,4 +1,7 @@
 {
+  "4.0.75": [
+    "Add ntfy.sh push notification support with configuration UI"
+  ],
   "4.0.74": [
     "Add column width persistence for PDF export and extend UI width handling"
   ],
