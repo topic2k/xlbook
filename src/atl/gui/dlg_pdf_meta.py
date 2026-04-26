@@ -19,7 +19,7 @@ from .dlg_loglist_columns import ColumnsDialog
 class PdfMetaDialog(wx.Dialog):
     """Dialog zur Eingabe von PDF-Metadaten und Spaltenauswahl vor dem PDF-Export."""
 
-    def __init__(self, parent, loglist_ctrl, title='', subject='', author='', device_key='', hidden_map=None):
+    def __init__(self, parent, loglist_ctrl, title='', subject='', author='', device_key='', hidden_map=None, ui_widths=None):
         super().__init__(
             parent, wx.ID_ANY, 'PDF-Export',
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
@@ -29,6 +29,12 @@ class PdfMetaDialog(wx.Dialog):
         self._loglist_ctrl = loglist_ctrl
         # Eigene Kopie der Spalten – wird nur für den PDF-Export verwendet
         self.pdf_columns = copy.deepcopy(loglist_ctrl.columns)
+        # Aktuelle UI-Breiten in die Kopie übertragen (vor gespeicherter Reihenfolge)
+        if ui_widths and isinstance(ui_widths, dict):
+            for col in self.pdf_columns:
+                name = getattr(col, 'name', None)
+                if name and name in ui_widths:
+                    col.width = ui_widths[name]
         # Gespeicherte Reihenfolge und Hidden-Flags aus Config anwenden
         if hidden_map and isinstance(hidden_map, list):
             # Neue geordnete Liste: [{name, hidden}, ...]
@@ -39,6 +45,8 @@ class PdfMetaDialog(wx.Dialog):
                 if name and name in name_to_col:
                     col = name_to_col.pop(name)
                     col.hidden = entry.get('hidden', False)
+                    if 'width' in entry and entry['width'] is not None:
+                        col.width = entry['width']
                     ordered.append(col)
             # Spalten die neu hinzugekommen sind (nicht in gespeicherter Reihenfolge) anhängen
             ordered.extend(name_to_col.values())

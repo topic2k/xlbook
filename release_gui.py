@@ -24,7 +24,7 @@ class RedirectText:
 
 class ReleaseGui(wx.Frame):
     def __init__(self, parent, title):
-        super(ReleaseGui, self).__init__(parent, title=title, size=wx.Size(800, 900))
+        super(ReleaseGui, self).__init__(parent, title=title, size=wx.Size(800, 1000))
 
         self.InitUI()
         self.Centre()

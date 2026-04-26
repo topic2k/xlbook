@@ -428,8 +428,6 @@ class LoglistPanel(wx.Panel):
         return cmp_dt.IsBetween(from_dt, to_dt)
 
 
-
-
 class LoglistDV(dv.DataViewListCtrl):
     @logger.log_it
     def __init__(self, parent):
@@ -792,6 +790,31 @@ class LoglistDV(dv.DataViewListCtrl):
             pass
 
     # Entfernt: SetEmptyListMsg (OLV-Kompatibilität)
+
+    def _save_column_widths(self):
+        """Liest die aktuellen Spaltenbreiten aus dem DataView-Header und speichert
+        sie in den AtlColumn-Definitionen. Gibt geänderte Breiten per Debug aus."""
+        for c in self.columns:
+            if getattr(c, 'hidden', False):
+                continue
+            li = getattr(c, 'list_index', None)
+            if li is None:
+                continue
+            try:
+                if li >= super(LoglistDV, self).GetColumnCount():
+                    continue
+                dv_col = super(LoglistDV, self).GetColumn(li)
+                if dv_col is None:
+                    continue
+                new_width = dv_col.GetWidth()
+                old_width = getattr(c, 'width', None)
+                if new_width != old_width:
+                    self._log.debug('_save_column_widths: Spalte %r Breite %s -> %s',
+                                    getattr(c, 'title', c.name), old_width, new_width)
+                    c.width = new_width
+            except Exception as e:
+                self._log.debug('_save_column_widths: Fehler bei Spalte %r: %r',
+                                getattr(c, 'title', getattr(c, 'name', '?')), e)
 
     def RepopulateList(self):
         # Alle Items entfernen
@@ -1636,18 +1659,30 @@ class LoglistDV(dv.DataViewListCtrl):
             path += chosen_ext
         return path, chosen_idx
 
+    def _read_ui_col_widths(self):
+        """Sichert die aktuellen UI-Spaltenbreiten ins Model und gibt ein
+        Dict {col_name: width_px} für alle sichtbaren Spalten zurück."""
+        self._save_column_widths()
+        return {
+            getattr(c, 'name', ''): c.width
+            for c in self.columns
+            if not getattr(c, 'hidden', False) and getattr(c, 'name', '') and getattr(c, 'width', None)
+        }
+
     def _ask_pdf_meta(self):
         """Zeigt PdfMetaDialog und gibt meta-Dict zurück oder None bei Abbruch."""
         cfg = wx.GetApp().GetTopWindow().config
         author = getattr(cfg, 'pdf_author', '') or get_default_author()
         title = getattr(cfg, 'pdf_title', '')
         subject = getattr(cfg, 'pdf_subject', '')
+        # Aktuelle UI-Spaltenbreiten lesen (vor dem Dialog)
+        ui_widths = self._read_ui_col_widths()
         # Device-Key und gespeicherte Hidden-Flags laden
         devices = wx.GetApp().GetTopWindow().devices
         device_key = devices.get_name() or ''
         col_order = getattr(cfg, 'pdf_columns_hidden', {}).get(device_key, None)
         dlg = PdfMetaDialog(self, self, title=title, subject=subject, author=author,
-                            device_key=device_key, hidden_map=col_order)
+                            device_key=device_key, hidden_map=col_order, ui_widths=ui_widths)
         rc = dlg.ShowModal()
         if rc == wx.ID_OK:
             meta = {
@@ -1658,9 +1693,11 @@ class LoglistDV(dv.DataViewListCtrl):
             }
             cfg.pdf_author = meta['author']
             # Spaltenreihenfolge und Hidden-Flags pro Device speichern
+            # Breite: UI-Breite bevorzugen (aktuelle Loglist-Spaltenbreite), Fallback auf AtlColumn.width
             if device_key:
                 col_order = [
-                    {'name': getattr(c, 'name', ''), 'hidden': getattr(c, 'hidden', False)}
+                    {'name': getattr(c, 'name', ''), 'hidden': getattr(c, 'hidden', False),
+                     'width': ui_widths.get(getattr(c, 'name', ''), getattr(c, 'width', None))}
                     for c in dlg.pdf_columns
                     if getattr(c, 'name', '')
                 ]
