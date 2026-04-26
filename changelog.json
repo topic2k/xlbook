@@ -1,4 +1,7 @@
 {
+  "4.0.74": [
+    "Add column width persistence for PDF export and extend UI width handling"
+  ],
   "4.0.73": [
     "Add developer documentation and refactor GUI columns for PDF export",
     "Expand Notifier_NF3000 event parsing tests with varied real-world data",
