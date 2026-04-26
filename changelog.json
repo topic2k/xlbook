@@ -1,4 +1,21 @@
 {
+  "4.0.73": [
+    "Add developer documentation and refactor GUI columns for PDF export",
+    "Expand Notifier_NF3000 event parsing tests with varied real-world data",
+    "Expand Notifier_NF3000 event parsing tests with varied real-world data",
+    "Refine status bar gauge handling and repositioning logic",
+    "Improve main GUI responsiveness and log queue handling",
+    "Fix potential crash in `scroll_to_end` for empty log lists",
+    "Ensure appended log entries end with newline to improve readability in `Ereignisspeicher`.",
+    "Add parent handling, threading for log processing, and iterative event parsing",
+    "ABI: Parser auf Streaming/Batches umgestellt, robustere CSV-Verarbeitung und IMT-Erkennung",
+    "Improve date and time parsing in Telenot devices",
+    "Enhance Notifier_NF3000 parsers and update event coverage report",
+    "Add Esser IQ8 event coverage report",
+    "Enhance `Notifier_NF30.parser` with iterative parsing and dynamic fieldname handling",
+    "Refactor parsers to streamline event processing and add support for progress tracking",
+    "Add parameterized tests for Esser IQ8 event parsing and enhance parser functionality"
+  ],
   "4.0.72": [
     "Add nf30 event parsing tests and enhance Notifier_NF30 parser functionality"
   ],
