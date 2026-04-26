@@ -53,6 +53,7 @@ _DEFAULTDICT_FACTORIES = {
     'event_filter':        list,
     'service_filter':      list,
     'pdf_columns_hidden':  dict,
+    'ntfy_filter':         list,
 }
 
 
@@ -83,6 +84,14 @@ class Config(Section):
     user_filter_inactive = list()
     pdf_author = ''
     pdf_columns_hidden = defaultdict(dict)
+    ntfy_enabled = False
+    ntfy_server = 'https://ntfy.sh'
+    ntfy_topic = ''
+    ntfy_priority = 'default'
+    ntfy_token = ''
+    ntfy_username = ''
+    ntfy_password = ''
+    ntfy_filter = defaultdict(list)
 
     def __init__(self):
         Section.__init__(self)

@@ -125,6 +125,11 @@ class ParserProcess(multiprocessing.Process):
         parser = importlib.import_module(f'{device_mod_name}.parser')
         self.device_parser = parser.Parser(self.mcp_cmd_pipe, self.event_queue)
 
+    def set_ntfy_config(self, config) -> None:
+        """Übergibt die ntfy-Config an den aktiven Parser."""
+        if self.device_parser:
+            self.device_parser.set_ntfy_config(config)
+
     def clear_log(self) -> None:
         """Delegate log-clear to the active device parser."""
         self.device_parser.clear_log()

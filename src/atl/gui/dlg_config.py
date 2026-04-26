@@ -35,7 +35,7 @@ class ConfigDialog(wx.Dialog):
             title='Einstellungen',
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
             name='ConfigDialog',
-            size=(800, 600),
+            size=wx.Size(600, 650),
         )
         self.config = config
         self.device = devices
@@ -111,6 +111,27 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
+        self.page_ntfy = NtfyPage(book, config)
+        self.book.AddPage(
+            page=self.page_ntfy,
+            text='Push (ntfy)',
+            select=False,
+            imageId=-1
+        )
+
+        self.page_ntfy_filter = NtfyFilterPage(
+            parent=book,
+            devices=devices,
+            config=config,
+            selections=config.ntfy_filter,
+        )
+        self.book.AddPage(
+            page=self.page_ntfy_filter,
+            text='Push-Ereignisse',
+            select=False,
+            imageId=-1
+        )
+
         # std dialog buttons
         btn_cancel = wx.Button(self, id=wx.ID_CANCEL, label='&Abbruch')
         # self.Bind(wx.EVT_BUTTON, self.OnLeaveDialog, btn_cancel)
@@ -136,8 +157,8 @@ class ConfigDialog(wx.Dialog):
 
         # Layout
         self.SetSizerAndFit(szr_main)
-        self.SetMinSize((650, 460))
-        self.SetSize((650, 460))
+        self.SetMinSize(wx.Size(600, 650))
+        self.SetSize(wx.Size(600, 650))
         self.CenterOnParent()
 
     def get_config(self):
@@ -146,6 +167,8 @@ class ConfigDialog(wx.Dialog):
         self.config.event_filter = self.page_loglist_items.get_config()
         self.config.service_filter = self.page_servicefile_items.get_config()
         self.config.device_cfg = self.device_options.get_config()
+        self.page_ntfy.get_config(self.config)
+        self.config.ntfy_filter = self.page_ntfy_filter.get_config()
 
 
 class BasePage(wx.Panel):
@@ -516,3 +539,274 @@ class DeviceSpecialSettingsPage(BasePage):
         # letzte Änderungen übernehmen
         self.config[self.selected_str] = self.dev_prefs.get_config()
         return self.config
+
+
+class NtfyPage(BasePage):
+    """Einstellungsseite für ntfy.sh Push-Benachrichtigungen."""
+
+    def __init__(self, parent, config):
+        super().__init__(parent)
+        from ..ntfy import PRIORITIES, PRIORITY_LABELS, send_notification
+        self._send_notification = send_notification
+
+        self.infotext.SetValue(
+            "Push-Benachrichtigungen via ntfy.sh auf das Smartphone senden.\n"
+            "Kanal-Name (Topic) frei wählen – je länger, desto sicherer.\n"
+            "QR-Code scannen → URL kopieren → in der ntfy-App unter 'Subscribe' "
+            "den Kanal-Namen eintragen.\n"
+        )
+
+        # --- Aktivieren ---
+        box_main = wx.StaticBox(self.scroll_panel, label="ntfy Push-Benachrichtigungen")
+
+        self.chk_enabled = wx.CheckBox(box_main, label="Push-Benachrichtigungen aktivieren")
+        self.chk_enabled.SetValue(config.ntfy_enabled)
+        self.chk_enabled.Bind(wx.EVT_CHECKBOX, self._on_toggle)
+
+        # --- Server ---
+        lbl_server = wx.StaticText(box_main, label="Server-URL:")
+        self.txt_server = wx.TextCtrl(box_main, value=config.ntfy_server)
+        self.txt_server.SetToolTip(
+            "ntfy.sh Cloud: https://ntfy.sh\n"
+            "Eigener Server: z. B. https://push.meinserver.de"
+        )
+
+        # --- Topic mit Zufalls-Button ---
+        lbl_topic = wx.StaticText(box_main, label="Kanal (Topic):")
+        self.txt_topic = wx.TextCtrl(box_main, value=config.ntfy_topic)
+        self.txt_topic.SetToolTip(
+            "Frei wählbarer Kanal-Name, z. B. 'atlogger-feuerwehr-xyz42'.\n"
+            "Denselben Namen in der ntfy-App auf dem iPhone abonnieren."
+        )
+        self.txt_topic.Bind(wx.EVT_TEXT, self._on_topic_changed)
+        self.btn_random = wx.Button(box_main, label="🎲 Zufällig", style=wx.BU_EXACTFIT)
+        self.btn_random.SetToolTip("Zufälligen, sicheren Kanal-Namen generieren")
+        self.btn_random.Bind(wx.EVT_BUTTON, self._on_random_topic)
+
+        # --- Priorität ---
+        lbl_prio = wx.StaticText(box_main, label="Priorität:")
+        self.cho_priority = wx.Choice(box_main, choices=PRIORITY_LABELS)
+        try:
+            idx = PRIORITIES.index(config.ntfy_priority)
+        except ValueError:
+            idx = 2  # 'default'
+        self.cho_priority.SetSelection(idx)
+
+        # --- Hinweis TTS ---
+        lbl_tts_info = wx.StaticText(
+            box_main,
+            label="ℹ️  Vorlesen: Die ntfy iOS-App (v1.4.1) unterstützt kein automatisches"
+                  " Vorlesen. Diese Funktion ist nur in der Android-App verfügbar."
+                  " Alternativ: iOS-Fokus-Modus mit Siri-Ankündigungen nutzen."
+        )
+        lbl_tts_info.Wrap(400)
+
+        # --- QR-Codes ---
+        self.qr_bitmap = wx.StaticBitmap(box_main, size=(160, 160))
+        lbl_qr = wx.StaticText(box_main, label="QR-Code\n(Kanal-URL,\nöffnet Browser):")
+        self.qr_bitmap2 = wx.StaticBitmap(box_main, size=(160, 160))
+        lbl_qr2 = wx.StaticText(box_main, label="QR-Code\n(nur Kanal-Name):")
+
+        # --- Test-Button ---
+        self.btn_test = wx.Button(box_main, label="Test-Benachrichtigung senden")
+        self.btn_test.Bind(wx.EVT_BUTTON, self._on_test)
+
+        # Layout: Eingabefelder links, QR-Code rechts
+        topic_row = wx.BoxSizer(wx.HORIZONTAL)
+        topic_row.Add(self.txt_topic, 1, wx.EXPAND | wx.RIGHT, 4)
+        topic_row.Add(self.btn_random, 0, wx.ALIGN_CENTER_VERTICAL)
+
+        fgs = wx.FlexGridSizer(cols=2, vgap=8, hgap=10)
+        fgs.AddGrowableCol(1)
+        fgs.Add(lbl_server, 0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(self.txt_server, 1, wx.EXPAND)
+        fgs.Add(lbl_topic, 0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(topic_row, 1, wx.EXPAND)
+        fgs.Add(lbl_prio, 0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(self.cho_priority, 0)
+
+        qr_szr = wx.FlexGridSizer(rows=2, cols=2, vgap=4, hgap=40)
+        qr_szr.Add(lbl_qr, 0, wx.ALIGN_LEFT | wx.ALIGN_BOTTOM)
+        qr_szr.Add(lbl_qr2, 0, wx.ALIGN_LEFT | wx.ALIGN_BOTTOM)
+        qr_szr.Add(self.qr_bitmap, 0, wx.ALIGN_LEFT)
+        qr_szr.Add(self.qr_bitmap2, 0, wx.ALIGN_LEFT)
+
+        content_szr = wx.BoxSizer(wx.VERTICAL)
+        content_szr.Add(fgs, 0, wx.EXPAND | wx.BOTTOM, 8)
+        content_szr.Add(qr_szr, 0)
+
+        box_szr = wx.StaticBoxSizer(box_main, wx.VERTICAL)
+        box_szr.Add(self.chk_enabled, 0, wx.ALL, 5)
+        box_szr.Add(wx.StaticLine(box_main), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+        box_szr.Add(content_szr, 0, wx.EXPAND | wx.ALL, 8)
+        box_szr.Add(lbl_tts_info, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        box_szr.Add(self.btn_test, 0, wx.LEFT | wx.BOTTOM, 8)
+
+        self.prefsarea.Add(box_szr, 0, wx.ALL | wx.EXPAND, 5)
+        self.do_layout()
+        self._on_toggle(None)
+        self._update_qr()
+
+    def _on_toggle(self, event):
+        enabled = self.chk_enabled.IsChecked()
+        for ctrl in (self.txt_server, self.txt_topic,
+                     self.cho_priority, self.btn_test, self.btn_random):
+            ctrl.Enable(enabled)
+
+    def _on_random_topic(self, event):
+        import secrets
+        import string
+        # 64 Zeichen: "atlogger" (8 Zeichen) wird an zufälligen Positionen verteilt
+        alphabet = string.ascii_lowercase + string.digits
+        word = 'atlogger'
+        total = 64
+        filler_len = total - len(word)
+        # Zufällige Füllzeichen
+        filler = [secrets.choice(alphabet) for _ in range(filler_len)]
+        # 8 zufällige Positionen (0..63) für die Buchstaben von "atlogger"
+        positions = sorted(secrets.SystemRandom().sample(range(total), len(word)))
+        chars = [''] * total
+        for i, pos in enumerate(positions):
+            chars[pos] = word[i]
+        filler_iter = iter(filler)
+        for i in range(total):
+            if chars[i] == '':
+                chars[i] = next(filler_iter)
+        topic = ''.join(chars)
+        self.txt_topic.SetValue(topic)
+        self._update_qr()
+
+    def _on_topic_changed(self, event):
+        self._update_qr()
+
+    def _make_qr_bitmap(self, data: str, size: int = 160):
+        """Erzeugt ein wx.Bitmap aus einem QR-Code-String."""
+        import qrcode
+        import io
+        qr = qrcode.QRCode(
+            version=None,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+            box_size=4,
+            border=2,
+        )
+        qr.add_data(data)
+        qr.make(fit=True)
+        img = qr.make_image(fill_color='black', back_color='white')
+        buf = io.BytesIO()
+        img.save(buf, format='PNG')
+        buf.seek(0)
+        wx_img = wx.Image(buf, wx.BITMAP_TYPE_PNG)
+        wx_img = wx_img.Scale(size, size, wx.IMAGE_QUALITY_NEAREST)
+        return wx.Bitmap(wx_img)
+
+    def _update_qr(self):
+        """QR-Codes für den aktuellen ntfy-Kanal generieren und anzeigen."""
+        try:
+            server = self.txt_server.GetValue().strip() or 'https://ntfy.sh'
+            topic = self.txt_topic.GetValue().strip()
+            if not topic:
+                self.qr_bitmap.SetBitmap(wx.NullBitmap)
+                self.qr_bitmap2.SetBitmap(wx.NullBitmap)
+                return
+            server_clean = server.rstrip('/')
+            ntfy_url = f'{server_clean}/{topic}'
+            # QR 1: vollständige Kanal-URL
+            self.qr_bitmap.SetBitmap(self._make_qr_bitmap(ntfy_url))
+            self.qr_bitmap.SetToolTip(f'Kanal-URL: {ntfy_url}')
+            # QR 2: nur Kanal-Name (Topic)
+            self.qr_bitmap2.SetBitmap(self._make_qr_bitmap(topic))
+            self.qr_bitmap2.SetToolTip(f'Kanal-Name: {topic}')
+        except Exception:
+            self.qr_bitmap.SetBitmap(wx.NullBitmap)
+            self.qr_bitmap2.SetBitmap(wx.NullBitmap)
+
+    def _on_test(self, event):
+        from ..ntfy import PRIORITIES, PRIORITY_LABELS
+        server = self.txt_server.GetValue().strip() or 'https://ntfy.sh'
+        topic = self.txt_topic.GetValue().strip()
+        idx = self.cho_priority.GetSelection()
+        priority = PRIORITIES[idx] if idx >= 0 else 'default'
+
+        if not topic:
+            wx.MessageBox(
+                "Bitte zuerst einen Kanal-Namen (Topic) eingeben.",
+                "Kein Topic angegeben",
+                wx.OK | wx.ICON_WARNING,
+                self
+            )
+            return
+
+        # Sende synchron für sofortiges Feedback
+        server_url = server.rstrip('/')
+        url = f'{server_url}/{topic}'
+        import urllib.request, urllib.error
+        hdrs = {
+            'Priority': priority,
+            'Content-Type': 'text/plain; charset=utf-8',
+        }
+        try:
+            data = 'MG-EM'.encode('utf-8')
+            req = urllib.request.Request(url, data=data, headers=hdrs, method='POST')
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                if resp.status in (200, 201):
+                    wx.MessageBox(
+                        f"Test-Benachrichtigung erfolgreich gesendet!\n\n"
+                        f"Server: {server}\nKanal: {topic}",
+                        "Erfolg",
+                        wx.OK | wx.ICON_INFORMATION,
+                        self
+                    )
+                else:
+                    wx.MessageBox(
+                        f"Unerwartete Antwort: HTTP {resp.status}",
+                        "Fehler",
+                        wx.OK | wx.ICON_ERROR,
+                        self
+                    )
+        except urllib.error.HTTPError as e:
+            wx.MessageBox(
+                f"HTTP-Fehler {e.code}: {e.reason}\n\n"
+                f"Bitte Server-URL und Topic prüfen.",
+                "Fehler",
+                wx.OK | wx.ICON_ERROR,
+                self
+            )
+        except urllib.error.URLError as e:
+            wx.MessageBox(
+                f"Verbindungsfehler: {e.reason}\n\n"
+                f"Bitte Internetverbindung und Server-URL prüfen.",
+                "Verbindungsfehler",
+                wx.OK | wx.ICON_ERROR,
+                self
+            )
+        except Exception as e:
+            wx.MessageBox(
+                f"Fehler: {e}",
+                "Fehler",
+                wx.OK | wx.ICON_ERROR,
+                self
+            )
+
+    def get_config(self, config):
+        from ..ntfy import PRIORITIES
+        config.ntfy_enabled = self.chk_enabled.IsChecked()
+        config.ntfy_server = self.txt_server.GetValue().strip() or 'https://ntfy.sh'
+        config.ntfy_topic = self.txt_topic.GetValue().strip()
+        idx = self.cho_priority.GetSelection()
+        config.ntfy_priority = PRIORITIES[idx] if idx >= 0 else 'default'
+
+
+class NtfyFilterPage(ItemsPage):
+    """Einstellungsseite für die Auswahl der Ereignisse, die per Push gesendet werden."""
+
+    def __init__(self, parent, devices, config, selections):
+        super().__init__(
+            parent=parent,
+            devices=devices,
+            config=config,
+            selections=selections,
+            infotext=(
+                "Nur die ausgewählten Ereignisse werden als Push-Benachrichtigung "
+                "an das Smartphone gesendet. Ist die Liste leer, werden alle Ereignisse gesendet."
+            ),
+        )

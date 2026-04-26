@@ -474,6 +474,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             self.gui_comport_choice_ctrl.SetStringSelection(self.config.serialcfg['port'])
             self.update_serial_port()
             # self.start_stop_pdf()
+            self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
             wx.CallAfter(self.update_gui_event_filter)
             pane = self.aui_mgr.GetPane('Pane_Debug')
             if pane.IsOk():
@@ -1231,6 +1232,22 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         log.debug("DEVICE COMMAND:", cmd, args)
         wx.CallAfter(self.devices.do_cmd, cmd, *args)
 
+    def _ntfy_config_dict(self) -> dict:
+        """Gibt ein picklefähiges Dict mit den ntfy-Einstellungen zurück."""
+        raw_filter = getattr(self.config, 'ntfy_filter', {})
+        device_key = str(self.devices) if self.devices else ''
+        ntfy_filter = list(raw_filter.get(device_key, [])) if isinstance(raw_filter, dict) else []
+        return {
+            'ntfy_enabled':  getattr(self.config, 'ntfy_enabled', False),
+            'ntfy_server':   getattr(self.config, 'ntfy_server', 'https://ntfy.sh'),
+            'ntfy_topic':    getattr(self.config, 'ntfy_topic', ''),
+            'ntfy_priority': getattr(self.config, 'ntfy_priority', 'default'),
+            'ntfy_token':    getattr(self.config, 'ntfy_token', ''),
+            'ntfy_username': getattr(self.config, 'ntfy_username', ''),
+            'ntfy_password': getattr(self.config, 'ntfy_password', ''),
+            'ntfy_filter':   ntfy_filter,
+        }
+
     def set_device(self, device):
         self.serial_proc_cmd.send(('set_status', False))
         self.persist_mgr.SaveAndUnregister(self.gui_loglist)
@@ -1257,6 +1274,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         self.gui_filter.set_column_for_event_filter(self.devices.get_column_for_event_filter())
         self.parser_proc_cmd.send(('set_device', self.devices.get_module_name()))
+        self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
         self.serial_proc_cmd.send(('set_device', self.devices.get_module_name(), self.devices.current.codepage))
         self.update_gui_event_filter()
 

@@ -292,6 +292,11 @@ class ParserBase(CommonBase):
         self.evententry = dict()
         self.parse = None
         self._cache = []
+        self._ntfy_config = None
+
+    def set_ntfy_config(self, config) -> None:
+        """Übergibt die ATLogger-Config für ntfy-Benachrichtigungen."""
+        self._ntfy_config = config
 
     def post_init(self, cmd_pipe, event_queue):
         pass
@@ -346,6 +351,16 @@ class ParserBase(CommonBase):
     # @logger.log_it
     def post_new_entry(self, new_entry):
         self.event_queue.put(new_entry)
+        if self._ntfy_config is not None:
+            entries = new_entry if isinstance(new_entry, list) else [new_entry]
+            try:
+                from ..ntfy import notify_event
+                for entry in entries:
+                    if isinstance(entry, dict):
+                        logger.debug(f'ntfy: post_new_entry -> notify_event, entry keys: {list(entry.keys())}, event={entry.get("event", "?")}')
+                        notify_event(self._ntfy_config, entry)
+            except Exception as e:
+                logger.warning(f'ntfy: Fehler in post_new_entry: {e}')
 
     # @logger.log_it
     def prepare_evententry(self):
