@@ -135,6 +135,11 @@ class Device(BaseDevice):
         dt = wx.DateTime().Now()
         dt.ParseTime(timestr)
 
+        # Zeit-Komponenten vor Set() sichern, da Set() die Zeit auf 00:00:00 zurücksetzt
+        hour = dt.GetHour()
+        minute = dt.GetMinute()
+        second = dt.GetSecond()
+
         parts = datestr.split('-')
         if len(parts) != 3:
             return dt
@@ -151,9 +156,9 @@ class Device(BaseDevice):
         try:
             day = int(d)
             month = MONTH_ABBR.index(m)
-            # Use Set(day, month, year) to avoid intermediate invalid dates
+            # Set() setzt die Zeit auf 00:00:00 zurück, daher Zeit-Komponenten mitübergeben
             if 0 <= month <= 11 and 1 <= day <= wx.DateTime.GetNumberOfDays(month, y):
-                dt.Set(day, month, y)
+                dt.Set(day, month, y, hour, minute, second)
         except (ValueError, IndexError):
             pass
 

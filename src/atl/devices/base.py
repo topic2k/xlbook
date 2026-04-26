@@ -250,7 +250,7 @@ class BaseDevice:
 
 
 class CommonBase:
-    @logger.log_it
+    # @logger.log_it
     def __init__(self, cmd_pipe, event_queue):
         self.event_queue = event_queue
         self.cmd_pipe = cmd_pipe
@@ -272,20 +272,20 @@ class CommonBase:
         except AttributeError:
             return text
 
-    @logger.log_it
+    # @logger.log_it
     def post_app_msg(self, app_msg, reset_parser=True):
         if self.cmd_pipe:
             self.cmd_pipe.send(('on_app_message', app_msg))
         if reset_parser:
             self.reset_parser()
 
-    @logger.log_it
+    # @logger.log_it
     def reset_parser(self):
         pass
 
 
 class ParserBase(CommonBase):
-    @logger.log_it
+    # @logger.log_it
     def __init__(self, mcp_cmd_pipe, event_queue):
         super().__init__(mcp_cmd_pipe, event_queue)
         self.event_queue = event_queue
@@ -343,11 +343,11 @@ class ParserBase(CommonBase):
         """ This will be called by the parser process for single events. """
         return
 
-    @logger.log_it
+    # @logger.log_it
     def post_new_entry(self, new_entry):
         self.event_queue.put(new_entry)
 
-    @logger.log_it
+    # @logger.log_it
     def prepare_evententry(self):
         for k, v in self.evententry.items():
             if v is None:

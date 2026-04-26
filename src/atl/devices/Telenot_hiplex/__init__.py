@@ -8,7 +8,7 @@
 import re
 
 import wx
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 KEYS_NONE = []
 KEYS_VARIANT_01 = ['part1']
@@ -66,32 +66,32 @@ PATTERN = (
 
 
 COLUMNS = (
-    ColumnDefn(
+    AtlColumn(
         title='LogNr',
         value_getter='LogNr',
         width=80,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='datum',
         value_getter='datum',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%d.%m.%Y'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='uhrzeit',
         value_getter='uhrzeit',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%X',
         # sortFunc=sortByTime
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Ereignis',
         value_getter='event',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
     # ColumnDefn(
     #     title='event',
@@ -107,76 +107,76 @@ COLUMNS = (
     #     minimum_width=40,
     #     align='center'
     # ),
-    ColumnDefn(
+    AtlColumn(
         title='Ereignis 2',
         value_getter='part1',
         width=140,
-        minimum_width=40,
+        min_width=40,
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Ereignis 3',
         value_getter='part2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='SB Text 1',
         value_getter='SB_text1',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='SB Text 2',
         value_getter='SB_text2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='AT Text 1',
         value_getter='AT_text1',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='AT Text 2',
         value_getter='AT_text2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Allg. Text 1',
         value_getter='allg_text1',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Allg. Text 2',
         value_getter='allg_text2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Allg. Text 3',
         value_getter='allg_text3',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Benutzer Text 1',
         value_getter='user_text1',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Benutzer Text 2',
         value_getter='user_text2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Code',
         value_getter='code',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
 )

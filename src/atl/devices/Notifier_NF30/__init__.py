@@ -7,7 +7,7 @@
 
 import re
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 
 DEVICE_EVENTS = {
@@ -110,17 +110,17 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ColumnDefn(title='Wochentag', value_getter='Wochentag', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Datum', value_getter='datum', align='left', width=80, minimum_width=40, string_converter='%d.%m.%Y'),
-    ColumnDefn(title='Uhrzeit', value_getter='uhrzeit', align='left', width=80, minimum_width=40, string_converter='%X'),
-    ColumnDefn(title='Ereignis', value_getter='event', align='left', width=140, minimum_width=40),
-    ColumnDefn(title='Gruppe', value_getter='MG', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Adr', value_getter='Adr', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Typ', value_getter='Typ', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='HWTyp', value_getter='HWTyp', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Gruppentext', value_getter='MGText', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Meldertext', value_getter='EMText', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Ausgang', value_getter='Ausgang', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='AusgTyp', value_getter='AusgTyp', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='B', value_getter='B', align='left', width=80, minimum_width=40),
+    AtlColumn(title='Wochentag', value_getter='Wochentag', align='left', width=80, min_width=40),
+    AtlColumn(title='Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter='%d.%m.%Y'),
+    AtlColumn(title='Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter='%X'),
+    AtlColumn(title='Ereignis', value_getter='event', align='left', width=140, min_width=40),
+    AtlColumn(title='Gruppe', value_getter='MG', align='left', width=80, min_width=40),
+    AtlColumn(title='Adr', value_getter='Adr', align='left', width=80, min_width=40),
+    AtlColumn(title='Typ', value_getter='Typ', align='left', width=80, min_width=40),
+    AtlColumn(title='HWTyp', value_getter='HWTyp', align='left', width=80, min_width=40),
+    AtlColumn(title='Gruppentext', value_getter='MGText', align='left', width=80, min_width=40),
+    AtlColumn(title='Meldertext', value_getter='EMText', align='left', width=80, min_width=40),
+    AtlColumn(title='Ausgang', value_getter='Ausgang', align='left', width=80, min_width=40),
+    AtlColumn(title='AusgTyp', value_getter='AusgTyp', align='left', width=80, min_width=40),
+    AtlColumn(title='B', value_getter='B', align='left', width=80, min_width=40),
 )

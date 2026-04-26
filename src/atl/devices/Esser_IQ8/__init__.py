@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 DEVICE_TYPES = {
     'DO': 'OPT',
@@ -77,17 +77,17 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    ColumnDefn(title='Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
-    ColumnDefn(title='Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
-    ColumnDefn(title='Ereignis', value_getter='Ereignis', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Parameter', value_getter='Parameter', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Gruppe', value_getter='event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Melder', value_getter='event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Relais', value_getter='Relais', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Leitung', value_getter='Leitung', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Kanal', value_getter='Kanal', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Koppler', value_getter='Koppler', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Netz', value_getter='Netz', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Sektor', value_getter='Sektor', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Zentrale', value_getter='Zentrale', align='left', width=80, minimum_width=40),
+    AtlColumn(title='Datum', value_getter='Datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
+    AtlColumn(title='Uhrzeit', value_getter='Uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
+    AtlColumn(title='Ereignis', value_getter='Ereignis', align='left', width=80, min_width=40),
+    AtlColumn(title='Parameter', value_getter='Parameter', align='left', width=80, min_width=40),
+    AtlColumn(title='Gruppe', value_getter='event', align='left', width=80, min_width=40),
+    AtlColumn(title='Melder', value_getter='event', align='left', width=80, min_width=40),
+    AtlColumn(title='Relais', value_getter='Relais', align='left', width=80, min_width=40),
+    AtlColumn(title='Leitung', value_getter='Leitung', align='left', width=80, min_width=40),
+    AtlColumn(title='Kanal', value_getter='Kanal', align='left', width=80, min_width=40),
+    AtlColumn(title='Koppler', value_getter='Koppler', align='left', width=80, min_width=40),
+    AtlColumn(title='Netz', value_getter='Netz', align='left', width=80, min_width=40),
+    AtlColumn(title='Sektor', value_getter='Sektor', align='left', width=80, min_width=40),
+    AtlColumn(title='Zentrale', value_getter='Zentrale', align='left', width=80, min_width=40),
 )

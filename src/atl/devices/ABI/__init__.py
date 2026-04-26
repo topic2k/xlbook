@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 
 DEVICE_EVENTS = {
@@ -70,12 +70,12 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    ColumnDefn(title=u'Datum', value_getter='datum', align='left', width=80, minimum_width=40, string_converter='%d.%m.%Y'),
-    ColumnDefn(title=u'Uhrzeit', value_getter='Zeit', align='left', width=80, minimum_width=40, string_converter='%X'),
-    ColumnDefn(title=u'Ereignis', value_getter='Meldungsart', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Meldungskennung', value_getter='Meldungskennung', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Meldungsnummer', value_getter='Meldungsnummer', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Sicherungsbereich', value_getter='Sicherungsbereich', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'IMT-Nr', value_getter='IMT-Nr', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Besitzer', value_getter='Besitzer', align='left', width=80, minimum_width=40),
+    AtlColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter='%d.%m.%Y'),
+    AtlColumn(title=u'Uhrzeit', value_getter='Zeit', align='left', width=80, min_width=40, string_converter='%X'),
+    AtlColumn(title=u'Ereignis', value_getter='Meldungsart', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Meldungskennung', value_getter='Meldungskennung', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Meldungsnummer', value_getter='Meldungsnummer', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Sicherungsbereich', value_getter='Sicherungsbereich', align='left', width=80, min_width=40),
+    AtlColumn(title=u'IMT-Nr', value_getter='IMT-Nr', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Besitzer', value_getter='Besitzer', align='left', width=80, min_width=40),
 )

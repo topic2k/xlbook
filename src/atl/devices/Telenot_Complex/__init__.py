@@ -7,7 +7,7 @@
 
 import re
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 
 DEVICE_EVENTS = {
@@ -65,17 +65,17 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ColumnDefn(title='LogNr', value_getter='LogNr', align='left'), #, width=80, minimum_width=40),
-    ColumnDefn(title='Datum', value_getter='datum', align='center', width=80, minimum_width=40, string_converter='%x'),  # "%d.%m.%Y"),
-    ColumnDefn(title='Uhrzeit', value_getter='uhrzeit', align='center', width=80, minimum_width=40, string_converter='%X'),
-    ColumnDefn(title='Ereignis', value_getter='event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='AlarmTypNr', value_getter='AlarmTypNr', align='center', width=80, minimum_width=40),
-    ColumnDefn(title='AlarmTyp', value_getter='AlarmTyp', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Node', value_getter='Node', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='HWTyp', value_getter='HWTyp', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Adr', value_getter='Adr', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Ort', value_getter='Ort', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Key', value_getter='Key', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Bereich', value_getter='Bereich', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Meldebereich', value_getter='Meldebereich', align='left', width=80, minimum_width=40),
+    AtlColumn(title='LogNr', value_getter='LogNr', align='left'), #, width=80, min_width=40),
+    AtlColumn(title='Datum', value_getter='datum', align='center', width=80, min_width=40, string_converter='%x'),  # "%d.%m.%Y"),
+    AtlColumn(title='Uhrzeit', value_getter='uhrzeit', align='center', width=80, min_width=40, string_converter='%X'),
+    AtlColumn(title='Ereignis', value_getter='event', align='left', width=80, min_width=40),
+    AtlColumn(title='AlarmTypNr', value_getter='AlarmTypNr', align='center', width=80, min_width=40),
+    AtlColumn(title='AlarmTyp', value_getter='AlarmTyp', align='left', width=80, min_width=40),
+    AtlColumn(title='Node', value_getter='Node', align='left', width=80, min_width=40),
+    AtlColumn(title='HWTyp', value_getter='HWTyp', align='left', width=80, min_width=40),
+    AtlColumn(title='Adr', value_getter='Adr', align='left', width=80, min_width=40),
+    AtlColumn(title='Ort', value_getter='Ort', align='left', width=80, min_width=40),
+    AtlColumn(title='Key', value_getter='Key', align='left', width=80, min_width=40),
+    AtlColumn(title='Bereich', value_getter='Bereich', align='left', width=80, min_width=40),
+    AtlColumn(title='Meldebereich', value_getter='Meldebereich', align='left', width=80, min_width=40),
 )

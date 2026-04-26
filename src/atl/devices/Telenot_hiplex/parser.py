@@ -50,10 +50,10 @@ class Parser(ParserBase):
         if mtch and self.next_key:
             self.post_event()
         if mtch:
-            logger.debug(
-                f' match pattern 0: '
-                f'{repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     f' match pattern 0: '
+            #     f'{repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
             evt = self.evententry.get('Event_Part1')
             try:

@@ -36,12 +36,12 @@ class Parser(ParserBase):
     def parse(self, inputstr):
         mtch = PATTERN[0].match(inputstr)
         if mtch:
-            logger.debug(
-                f' match pattern 0: '
-                f'{repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     f' match pattern 0: '
+            #     f'{repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
-            self.stage2()
+            self.stage2(inputstr)
         else:
             self.post_app_msg(
                 f'RegEx pattern 0 passt nicht: '

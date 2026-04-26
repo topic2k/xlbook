@@ -8,7 +8,7 @@
 import re
 
 import wx
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 
 DEVICE_EVENTS = {
@@ -27,70 +27,70 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ColumnDefn(
+    AtlColumn(
         title='LogNr',
         value_getter='LogNr',
         width=80,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Wochentag',
         value_getter='Wochentag',
         width=40,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Datum',
         value_getter='datum',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%d.%m.%Y'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='uhrzeit',
         value_getter='uhrzeit',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%X',
         # sortFunc=sortByTime
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Ereignis',
         value_getter='event',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='event',
         value_getter='event',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='event',
         value_getter='event',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Typ',
         value_getter='Typ',
         width=50,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Gruppentext',
         value_getter='MGText',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Meldertext',
         value_getter='EMText',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
 )

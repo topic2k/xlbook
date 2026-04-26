@@ -33,7 +33,8 @@ from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
 import wx
 from wx.lib.mixins.inspection import InspectableApp
 from atl.gui.mainframe import MainFrame
-from atl.logger import init_file_logging
+import logging
+from atl.logger import init_file_logging, set_loglevel
 
 try:
     import pyodbc
@@ -65,6 +66,23 @@ class ATLogger(InspectableApp):
 def main():
 
     app = ATLogger()
+    # Konsole-Logging auf DEBUG schalten, damit die neuen Debug-Ausgaben sichtbar sind
+    try:
+        set_loglevel(logging.DEBUG)
+        # Zusätzlich Root-Logger für Konsole konfigurieren, falls noch kein Handler existiert
+        root = logging.getLogger()
+        if not root.handlers:
+            sh = logging.StreamHandler()
+            sh.setLevel(logging.DEBUG)
+            fmt = logging.Formatter('%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s')
+            sh.setFormatter(fmt)
+            root.addHandler(sh)
+        root.setLevel(logging.DEBUG)
+        # Unsere Modul-Logger deutlicher schalten
+        logging.getLogger('ATLogger.LoglistDV').setLevel(logging.DEBUG)
+        logging.getLogger('ATLogger.ColumnsDialog').setLevel(logging.DEBUG)
+    except Exception:
+        pass
     win = MainFrame()
     win.Show()
     app.MainLoop()

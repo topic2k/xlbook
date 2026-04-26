@@ -58,6 +58,7 @@ _all_ = [
     'ID_LOGCTRL',
     'ID_LOGGING_ON_OFF',
     'ID_LOGLIST',
+    'ID_COPY_MARKED',
     'ID_LOGLIST_COLUMNS',
     'ID_LOGLIST_PANEL',
     'ID_MG_COLOUR',

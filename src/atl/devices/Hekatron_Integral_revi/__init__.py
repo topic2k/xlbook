@@ -7,7 +7,7 @@
 
 import re
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 
 DEVICE_EVENTS = {
@@ -37,11 +37,11 @@ PATTERN = re.compile(
 )
 
 COLUMNS = (
-    ColumnDefn(title=u'Datum', value_getter='datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
-    ColumnDefn(title=u'event', value_getter='ElementNumber', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'event', value_getter='IndicatorNumber', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Typ', value_getter='Typ', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Ereignis', value_getter='event', align='left', width=80, minimum_width=40),
-    # ColumnDefn(title=u'TopAdresse', value_getter='TopAdresse', align='left', width=80, minimum_width=40),
+    AtlColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
+    AtlColumn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
+    AtlColumn(title=u'event', value_getter='ElementNumber', align='left', width=80, min_width=40),
+    AtlColumn(title=u'event', value_getter='IndicatorNumber', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Typ', value_getter='Typ', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Ereignis', value_getter='event', align='left', width=80, min_width=40),
+    # AtlColumn(title=u'TopAdresse', value_getter='TopAdresse', align='left', width=80, min_width=40),
 )

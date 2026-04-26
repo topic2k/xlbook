@@ -75,7 +75,6 @@ class Parser(ParserBase):
             'A': 'Element ist abgeschaltet'
         }
 
-
     def _prepare_normalized_events(self):
         self._normalized_events = {self._normalize(k): k for k in DEVICE_EVENTS.keys()}
 
@@ -125,7 +124,7 @@ class Parser(ParserBase):
 
         return None, None
 
-    @logger.log_it
+    # @logger.log_it
     def reset_parser(self, dummy=None):
         """
         Set some defaults for parsing.
@@ -139,7 +138,7 @@ class Parser(ParserBase):
         self.raw_lines = []
         self.parse = self.parsing_stage1
 
-    @logger.log_it
+    # @logger.log_it
     def parse_line(self, eventstring):
         """
         Parse a received line. Depending on the stage of parsing,
@@ -178,14 +177,14 @@ class Parser(ParserBase):
             # Continuation of current event
             self.parse(eventstring)
 
-    @logger.log_it
+    #@logger.log_it
     def parsing_stage1(self, inputstr: str):
         mtch = PATTERN[0].match(inputstr)
         if mtch:
-            logger.debug(
-                f'parsing_stage1: match pattern 0: '
-                f'{repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     f'parsing_stage1: match pattern 0: '
+            #     f'{repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
             # If we already have an event or value event on this line, process it.
             # Otherwise, wait for next line which should be processed starting from stage 2.
@@ -213,7 +212,7 @@ class Parser(ParserBase):
         else:
             self.parsing_stage2(inputstr)
 
-    @logger.log_it
+    # @logger.log_it
     def parsing_stage2(self, inputstr):
         event = self.evententry.get('event') or self.evententry.get('ValueEvent') or inputstr
 
@@ -268,7 +267,7 @@ class Parser(ParserBase):
             self.parse = self.parsing_stage4
             self.parsing_stage4(inputstr)
 
-    @logger.log_it
+    #@logger.log_it
     def parsing_stage3(self, inputstr):
         event_key, event_data = self.find_device_event(inputstr)
         if event_data:
@@ -282,7 +281,7 @@ class Parser(ParserBase):
             self.parse = self.parsing_stage4
             self.parsing_stage4(inputstr)
 
-    @logger.log_it
+    #@logger.log_it
     def parsing_stage4(self, inputstr):
         mtch = PATTERN[1].match(inputstr)
         if mtch:
@@ -349,14 +348,14 @@ class Parser(ParserBase):
                 else:
                     self.post_event()
 
-    @logger.log_it
+    # @logger.log_it
     def parsing_stage5(self, inputstr):
         mtch = PATTERN[1].match(inputstr)
         if mtch:
-            logger.debug(
-                f'parsing_stage5: match pattern 1: '
-                f'{repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     f'parsing_stage5: match pattern 1: '
+            #     f'{repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
         else:
             self.post_app_msg(
@@ -365,13 +364,13 @@ class Parser(ParserBase):
             )
         self.post_event()
 
-    @logger.log_it
+    # @logger.log_it
     def parsing_stage6(self, inputstr):
         mtch = PATTERN[0].match(inputstr)
         if mtch:
-            logger.debug(
-                'parsing_stage6: match pattern 0: {repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     'parsing_stage6: match pattern 0: {repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
             self.post_event()
             if inputstr:
@@ -380,21 +379,21 @@ class Parser(ParserBase):
 
         mtch = PATTERN[2].match(inputstr)
         if mtch:
-            logger.debug(
-                f'parsing_stage6: match pattern 2: {repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     f'parsing_stage6: match pattern 2: {repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
             self.parse = self.parsing_stage7
         else:
             self.parsing_stage7(inputstr)
 
-    @logger.log_it
+    # @logger.log_it
     def parsing_stage7(self, inputstr):
         mtch = PATTERN[3].match(inputstr)
         if mtch:
-            logger.debug(
-                f'parsing_stage7: match pattern 3: {repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     f'parsing_stage7: match pattern 3: {repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
             if 'MW2' in self.evententry:
                 self.evententry['MW'] = self.evententry.pop('MW2')

@@ -7,7 +7,7 @@
 
 import re
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 
 # Variante 1
@@ -114,71 +114,71 @@ DEVICE_EVENTS = {
 
 
 COLUMNS = (
-    ColumnDefn(
+    AtlColumn(
         title='datum',
         value_getter='datum',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%d.%m.%Y',
     ),
-    ColumnDefn(
+    AtlColumn(
         title='uhrzeit',
         value_getter='evt_time',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%X',
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Ereignis',
         value_getter='event',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='MG',
         value_getter='mg',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='EM',
         value_getter='em',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Typ',
         value_getter='device_type',
         width=50,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Ring',
         value_getter='loop',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Adresse',
         value_getter='adr',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Gruppentext',
         value_getter='mg_text',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
         title='Meldertext',
         value_getter='em_text',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
 )

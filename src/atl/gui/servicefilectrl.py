@@ -28,7 +28,7 @@ from .dialogs import MessageDialog
 from .dialogs import SingleChoiceDialog
 from .dlg_fillservice import FillServiceDialog
 from .dlg_itemspicker import ItemsPickerDialog
-from .loglistctrl import LoglistCtrl
+from .loglistctrl import LoglistDV
 from .statusbar import CustomStatusBar
 from .. import ids
 from .. import logger
@@ -1198,7 +1198,7 @@ class ServiceFileCtrl(wx.Window):
             self.config.last_servicefile = ''
             self._book.create()
         date_ctrl: DatePickerCtrl = wx.FindWindowById(ids.ID_REVIEW_DATE)
-        gui_loglist: LoglistCtrl = wx.FindWindowById(ids.ID_LOGLIST)
+        gui_loglist: LoglistDV = wx.FindWindowById(ids.ID_LOGLIST)
         date: wx.DateTime = date_ctrl.GetValue()
         items = gui_loglist.GetObjects()
         sheet = self._book.add_sheet(f"Prüfbericht {date.Format('%d.%m.%Y')}", 0, 15)

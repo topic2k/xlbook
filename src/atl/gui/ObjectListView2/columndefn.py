@@ -390,6 +390,9 @@ class ColumnDefn(object):
 
         fmt = converter or "%s"
         try:
+            # Prevent crash if an empty string is passed to a numeric formatter
+            if isinstance(value, str) and not value and "%" in fmt and any(x in fmt for x in "diouxXeEfFgG"):
+                return ""
             return fmt % value
         except TypeError:
             print(self.title)

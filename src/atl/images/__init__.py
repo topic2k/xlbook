@@ -46,7 +46,7 @@ def get_bitmap(icon_name, size=24):
         add_wit_image()
     else:
         file = os.path.join(os.path.dirname(__file__), icon_name)
-        log.debug(f'Loading image: {repr(file)}')
+        # log.debug(f'Loading image: {repr(file)}')
         image = wx.Image(file)
         image_cache[icon_name] = image.Rescale(
             size, size, wx.IMAGE_QUALITY_HIGH

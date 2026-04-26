@@ -33,12 +33,11 @@ import wx.py
 from tufup.client import Client
 from wx.lib.agw import aui
 
-from .ObjectListView2 import ListCtrlPrinter
 from .applogctrl import AppLogCtrl
 from .dialogs import AboutDialog, MessageDialog, UpdateInfoDialog, UpdateDebugDialog
 from .dlg_config import ConfigDialog
 from .logctrl import LogCtrl
-from .loglistctrl import LoglistCtrl
+from .loglistctrl import LoglistDV
 from .loglistctrl import LoglistPanel
 from .loglistctrl import ObjectListViewHandler
 from .mainbook import Mainbook
@@ -190,7 +189,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_quickfilter: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Quickfilter').window
         self.gui_tb_debug: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Debug').window
         self.gui_menubar: wx.MenuBar = self.GetMenuBar()
-        self.gui_loglist: LoglistCtrl = self.FindWindowById(ids.ID_LOGLIST)
+        self.gui_loglist: LoglistDV = self.FindWindowById(ids.ID_LOGLIST)
         self.gui_xlbook: ServiceFileCtrl = self.FindWindowByName('xlBook')
         self.gui_xlbook.devices = self.devices
         self.gui_mainbook: Mainbook = self.FindWindowByName('Mainbook')
@@ -249,6 +248,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             # wx.AcceleratorEntry(wx.ACCEL_CTRL, ord('q'), wx.ID_CLOSE),
             wx.AcceleratorEntry(wx.ACCEL_NORMAL, wx.WXK_F3, ids.ID_SEARCH_NEXT),
             wx.AcceleratorEntry(wx.ACCEL_SHIFT, wx.WXK_F3, ids.ID_SEARCH_PREV),
+            wx.AcceleratorEntry(wx.ACCEL_CTRL, ord('c'), ids.ID_COPY_MARKED),
         ]
         self.SetAcceleratorTable(wx.AcceleratorTable(hotkeys))
     # noinspection DuplicatedCode
@@ -293,6 +293,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
         self.Bind(aui.EVT_AUI_PANE_CLOSED, self.on_toggle_pane)
         self.Bind(wx.EVT_TOOL, self.on_clear, id=ids.ID_CLEAR_LOG)
+        self.Bind(wx.EVT_MENU, self.on_copy_marked, id=ids.ID_COPY_MARKED)
 
         def on_button(event):
             event.Skip()
@@ -313,6 +314,24 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     # ---------------------------------------------------------------------------------------------------------------
     # <editor-fold desc="event handlers" >
+
+    def on_copy_marked(self, event):
+        page = wx.FindWindowByName('Mainbook')
+        if page is None:
+            return
+        page = page.GetCurrentPage()
+        if page is None:
+            return
+        loglist = None
+        if hasattr(page, 'loglist'):
+            loglist = page.loglist
+        elif hasattr(page, 'on_copy_marked'):
+            page.on_copy_marked(event)
+            return
+        if loglist is not None and hasattr(loglist, '_copy_marked_with_dialog'):
+            loglist._copy_marked_with_dialog()
+        elif loglist is not None and hasattr(loglist, 'on_copy_marked'):
+            loglist.on_copy_marked(event)
 
     def on_clear(self, event):
         event.Skip()
@@ -550,12 +569,20 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             tb_item.SetStringSelection(selected)
 
     def on_print(self, _):
-        printer = self.get_loglist_printer()
-        printer.Print()
+        wx.MessageBox(
+            "Druckfunktion derzeit nicht verfügbar (ObjectListView2 entfernt)",
+            "Drucken",
+            wx.OK | wx.ICON_INFORMATION,
+            parent=self,
+        )
 
     def on_print_preview(self, _):
-        printer = self.get_loglist_printer()
-        printer.PrintPreview()
+        wx.MessageBox(
+            "Druckvorschau derzeit nicht verfügbar (ObjectListView2 entfernt)",
+            "Druckvorschau",
+            wx.OK | wx.ICON_INFORMATION,
+            parent=self,
+        )
 
     def on_pycrust(self, _):
         """
@@ -833,6 +860,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.persist_mgr.RegisterAndRestore(self)
         self.persist_mgr.RegisterAndRestore(self.gui_mainbook)
         self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
+        # Wichtiger Schritt: Spaltenlayout der Logliste direkt wiederherstellen
+        # (Reihenfolge, Sichtbarkeit, Breiten, Titel, ...)
+        try:
+            self.persist_mgr.Restore(self.gui_loglist)
+        except Exception:
+            pass
 
     def save_and_unregister(self):
         self.persist_mgr.SaveAndUnregister(self.gui_loglist)
@@ -1167,11 +1200,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def process_new_items(self, item_list):
         new_events = []
-        self.gui_loglist.stEmptyListMsg.SetName(
-            self.gui_loglist.stEmptyListMsg.GetLabel()
-        )
-        self.gui_loglist.SetEmptyListMsg('lade Ereignisse...')
-        self.gui_loglist.stEmptyListMsg.Show()
 
         for item in item_list:
             new_events.append(self.devices.prepare_for_loglist(item))
@@ -1272,36 +1300,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         )
 
     def get_loglist_printer(self):
-        if not self._loglist_printer:
-            self._loglist_printer = ListCtrlPrinter()
-            self.set_print_page_header()
-            self._loglist_printer.printout.printData.SetOrientation(wx.LANDSCAPE)
-
-            report_format = self._loglist_printer.GetReportFormat()
-            report_format.IsShrinkToFit = False
-            report_format.IncludeImages = False
-            report_format.UseListCtrlTextFormat = False
-            report_format.IsColumnHeadingsOnEachPage = True
-            report_format.PageHeader.canWrap = True
-            report_format.PageHeader.Padding = 0
-            report_format.ListHeader = None
-            report_format.ColumnHeader.font.PointSize = 8
-            report_format.ColumnHeader.canWrap = True
-            report_format.ColumnHeader.Padding = 0
-            report_format.ColumnHeader.CellPadding = 0
-            report_format.Row.font.PointSize = 8
-            report_format.Row.SetGridPen(wx.GREY_PEN)
-            report_format.Row.Padding = 0
-            report_format.Row.CellPadding = 0
-            report_format.Row.canWrap = False
-            report_format.ListFooter = None
-            report_format.PageFooter = None
-            self._loglist_printer.SetReportFormat(report_format)
-
-        self._loglist_printer.Clear()
-        self._loglist_printer.AddListCtrl(self.gui_loglist)
-
-        return self._loglist_printer
+        # ObjectListView2 wurde entfernt – kein Drucker verfügbar
+        return None
 
     # </editor-fold>
     # ---------------------------------------------------------------------------------------------------------------

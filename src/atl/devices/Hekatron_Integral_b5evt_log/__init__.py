@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 
 DEVICE_EVENTS = {
@@ -61,15 +61,15 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = [
-    ColumnDefn(title=u'LogNr', value_getter='LogNr', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Datum', value_getter='datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
-    ColumnDefn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
-    ColumnDefn(title=u'Ereignis', value_getter='event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Gruppe', value_getter='event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Melder', value_getter='event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Element', value_getter='Element', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Elementinfo', value_getter='Elementinfo', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Nummer', value_getter='Nummer', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Statusinfo', value_getter='Statusinfo', align='left', width=80, minimum_width=40),
-    ColumnDefn(title=u'Bemerkung / Befehlsquelle', value_getter='Bemerkung', align='left', width=80, minimum_width=40),
+    AtlColumn(title=u'LogNr', value_getter='LogNr', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
+    AtlColumn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
+    AtlColumn(title=u'Ereignis', value_getter='event', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Gruppe', value_getter='event', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Melder', value_getter='event', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Element', value_getter='Element', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Elementinfo', value_getter='Elementinfo', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Nummer', value_getter='Nummer', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Statusinfo', value_getter='Statusinfo', align='left', width=80, min_width=40),
+    AtlColumn(title=u'Bemerkung / Befehlsquelle', value_getter='Bemerkung', align='left', width=80, min_width=40),
 ]

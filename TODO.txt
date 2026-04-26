@@ -1,8 +1,5 @@
 - Anlagen-Menu
 - GUI-refresh (toolbar open button, OLV )
 - 'Eigene Filter' auf Spalte(n) beschränken
-- einzelne Updates ignorieren
 - tests für parser
-- xlsx und odt export
-- bei update die versionsnummer in windows-App-Info anzeigen
-- mit installer auch ein Icon um mit --debug zu starten
+

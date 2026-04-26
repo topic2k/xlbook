@@ -6,7 +6,7 @@
 #
 
 import re
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import AtlColumn
 
 
 """
@@ -482,125 +482,142 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ColumnDefn(
+    AtlColumn(
         name='LogNr',
         title='LogNr',
         value_getter='LogNr',
         width=80,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Wochentag',
         title='Wochentag',
         value_getter='Wochentag',
         width=40,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Datum',
         title='Datum',
         value_getter='Datum',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%d.%m.%Y',
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Uhrzeit',
         title='Uhrzeit',
         value_getter='Uhrzeit',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%X',
         # sortFunc=sortByTime
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='event',
         title='Ereignis',
         value_getter='event',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='MG',
         title='MG',
         value_getter='MG',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='EM',
         title='EM',
         value_getter='EM',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Typ',
         title='Typ',
         value_getter='Typ',
         width=50,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='HWTyp',
         title='HWTyp',
         value_getter='HWTyp',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Ring',
         title='Ring',
         value_getter='Loop',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Adresse',
         title='Adresse',
         value_getter='Adr',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Gruppentext',
         title='Gruppentext',
         value_getter='MGText',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Meldertext',
         title='Meldertext',
         value_getter='EMText',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='Meßwert',
         title='Meßwert',
         value_getter='MW',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
         title='HZ/UZ',
         value_getter='Node',
         width=40,
-        minimum_width=40
+        min_width=40,
+        name='HZ/UZ'
     ),
-    ColumnDefn(
-        'HZ/UZ-Nr',
+    AtlColumn(
+        name='HZ/UZ-Nr',
+        title='HZ/UZ-Nr',
         value_getter='NodeNr',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='HZ/UZ-Text',
         title='HZ/UZ-Text',
         value_getter='NodeText',
         width=80,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    AtlColumn(
+        name='zusätzliche Infos',
         title='zusätzliche Infos',
         value_getter='Info',
         width=100,
-        minimum_width=40,
+        min_width=40,
         # font=wx.SystemSettings_GetFont(wx.SYS_ANSI_FIXED_FONT)
     ),
 )

@@ -178,3 +178,37 @@ Um zu verhindern, dass die Download-Seite (`index.html`) und das Update-Reposito
     ```
     *Hinweis:* Kopieren Sie die `robots.txt` in das Hauptverzeichnis Ihrer Domain (z. B. `atlogger.de/robots.txt`), damit sie global wirkt.
 3.  **Verzeichnis-Listing:** Stellen Sie über die `.htaccess` (siehe Punkt 7) sicher, dass `Options -Indexes` aktiv ist. Dadurch können Suchmaschinen die Dateilisten nicht einfach "scannen".
+
+---
+
+## 9. Drittanbieter-Lizenzen
+
+### DejaVu Fonts
+ATLogger verwendet die Schriftarten **DejaVu Sans** (`DejaVuSans.ttf`, `DejaVuSans-Bold.ttf`) für den PDF-Export.
+
+- **Projektseite:** https://dejavu-fonts.github.io/
+- **Lizenz:** DejaVu Fonts License (basierend auf der Bitstream Vera Fonts License)
+- **Nutzung:** Kostenlos, auch kommerziell; Weitergabe in Produkten und eingebettet in PDFs/Executables erlaubt; keine Copyleft-Pflicht.
+- **Anforderung:** Dieser Copyright-Hinweis muss bei Weitergabe der Fonts erhalten bleiben.
+
+```
+Fonts are (c) Bitstream (see below). DejaVu changes are in public domain.
+Glyphs imported from Arev fonts are (c) Tavmjong Bah (see below).
+
+Bitstream Vera Fonts Copyright
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.
+
+Arev Fonts Copyright
+Copyright (c) 2006 by Tavmjong Bah. All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the fonts accompanying this license ("Fonts") and associated
+documentation files (the "Font Software"), to reproduce and distribute
+the Font Software, including without limitation the rights to use, copy,
+merge, publish, distribute, and/or sell copies of the Font Software.
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Font Software.
+
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+```
