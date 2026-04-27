@@ -80,6 +80,8 @@ _all_ = [
     'ID_PDF',
     'ID_PYCRUST',
     'ID_QUICKFILTER',
+    'ID_RESET_LAYOUT',
+    'ID_RESET_CONFIG',
     'ID_QUICKFILTER_DEV',
     'ID_QUICKFILTER_USR',
     'ID_SAVE_LOG',

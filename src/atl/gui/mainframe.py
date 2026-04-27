@@ -284,6 +284,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_app_changelog, id=ids.ID_HISTORY)
         self.Bind(wx.EVT_MENU, self.on_email_app_msg, id=ids.ID_EMAIL_APP_MSG)
         self.Bind(wx.EVT_MENU, self.on_update_check, id=ids.ID_APPUPDATE)
+        self.Bind(wx.EVT_MENU, self.on_reset_layout, id=ids.ID_RESET_LAYOUT)
+        self.Bind(wx.EVT_MENU, self.on_reset_config, id=ids.ID_RESET_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_create_servicefile, id=ids.ID_NEW_SHEET_DEVICE)
         self.Bind(wx.EVT_MENU, self.on_create_mg_list, id=ids.ID_MG_LIST_FROM_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_create_statistic, id=ids.ID_STATISTIC)
@@ -925,6 +927,179 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_update_check(self, _):
         wx.CallAfter(self.check_for_update, True)
+
+    def on_reset_config(self, _):
+        choices = [
+            ('all',     'Alle Einstellungen'),
+            ('general', 'Allgemein'),
+            ('serial',  'Schnittstelle'),
+            ('device',  'Geräte-Einstellungen (Ereignisliste, Wartungstabelle)'),
+            ('ntfy',    'ntfy'),
+        ]
+
+        dlg = wx.Dialog(self, title='Einstellungen zurücksetzen', style=wx.DEFAULT_DIALOG_STYLE)
+        szr = wx.BoxSizer(wx.VERTICAL)
+        szr.Add(wx.StaticText(dlg, label='Welche Einstellungen sollen zurückgesetzt werden?'),
+                0, wx.ALL, 12)
+        checkboxes = []
+        for key, label in choices:
+            cb = wx.CheckBox(dlg, label=label, name=key)
+            szr.Add(cb, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+            checkboxes.append((key, cb))
+
+        btn_szr = wx.StdDialogButtonSizer()
+        btn_ok = wx.Button(dlg, wx.ID_OK, label='Zurücksetzen')
+        btn_cancel = wx.Button(dlg, wx.ID_CANCEL, label='Abbrechen')
+        btn_szr.AddButton(btn_ok)
+        btn_szr.AddButton(btn_cancel)
+        btn_szr.Realize()
+        szr.Add(btn_szr, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+        dlg.SetSizerAndFit(szr)
+
+        # "Alle" wählen schaltet die anderen aus und umgekehrt
+        all_cb = checkboxes[0][1]
+        other_cbs = [cb for _, cb in checkboxes[1:]]
+
+        def on_all(evt):
+            if all_cb.IsChecked():
+                for cb in other_cbs:
+                    cb.SetValue(False)
+                    cb.Enable(False)
+            else:
+                for cb in other_cbs:
+                    cb.Enable(True)
+            evt.Skip()
+
+        def on_other(evt):
+            if any(cb.IsChecked() for cb in other_cbs):
+                all_cb.SetValue(False)
+                all_cb.Enable(True)
+            evt.Skip()
+
+        all_cb.Bind(wx.EVT_CHECKBOX, on_all)
+        for cb in other_cbs:
+            cb.Bind(wx.EVT_CHECKBOX, on_other)
+
+        if dlg.ShowModal() != wx.ID_OK:
+            dlg.Destroy()
+            return
+
+        selected = [key for key, cb in checkboxes if cb.IsChecked()]
+        dlg.Destroy()
+
+        if not selected:
+            return
+
+        # Schlüssel-Gruppen
+        _GENERAL_KEYS = {
+            'autoscroll', 'debug', 'verbose', 'create_pdf', 'last_device',
+            'last_servicefile', 'last_path', 'version', 'update_check',
+            'update_interval', 'update_channel', 'last_update_check',
+            'ignored_versions', 'update_url', 'pdf_author',
+            'user_filter_active', 'user_filter_inactive',
+            'pdf_columns_hidden', 'dialog_show_again',
+        }
+        _SERIAL_KEYS = {'serialcfg'}
+        _DEVICE_KEYS = {'device_cfg', 'event_filter', 'service_filter'}
+        _NTFY_KEYS = {
+            'ntfy_enabled', 'ntfy_server', 'ntfy_topic', 'ntfy_priority',
+            'ntfy_token', 'ntfy_username', 'ntfy_password', 'ntfy_filter',
+        }
+
+        if 'all' in selected:
+            confirm = wx.MessageDialog(
+                self,
+                'Alle Einstellungen werden zurückgesetzt und das Programm neu gestartet.\n\nFortfahren?',
+                'Einstellungen zurücksetzen',
+                wx.YES_NO | wx.ICON_WARNING
+            )
+            if confirm.ShowModal() != wx.ID_YES:
+                confirm.Destroy()
+                return
+            confirm.Destroy()
+            config_file = self.config.config_file_path
+            atexit.register(lambda: pathlib.Path(config_file).unlink(missing_ok=True))
+            import subprocess
+            subprocess.Popen([sys.executable] + sys.argv)
+            self.on_close(wx.CommandEvent())
+            return
+
+        # Nur ausgewählte Schlüssel zurücksetzen
+        keys_to_reset = set()
+        if 'general' in selected:
+            keys_to_reset |= _GENERAL_KEYS
+        if 'serial' in selected:
+            keys_to_reset |= _SERIAL_KEYS
+        if 'device' in selected:
+            keys_to_reset |= _DEVICE_KEYS
+        if 'ntfy' in selected:
+            keys_to_reset |= _NTFY_KEYS
+
+        # Klassenwerte (Defaults) wiederherstellen
+        class_defaults = dict(Config.__dict__)
+        from collections import defaultdict as _dd
+        for key in keys_to_reset:
+            if key in class_defaults:
+                val = class_defaults[key]
+                # defaultdict-Felder neu instanziieren
+                if isinstance(val, _dd):
+                    from ..config import _DEFAULTDICT_FACTORIES
+                    factory = _DEFAULTDICT_FACTORIES.get(key, lambda: None)
+                    setattr(self.config, key, _dd(factory))
+                elif isinstance(val, list):
+                    setattr(self.config, key, list(val))
+                elif isinstance(val, dict):
+                    setattr(self.config, key, dict(val))
+                else:
+                    setattr(self.config, key, val)
+
+        self.config.save()
+        info_dlg = wx.Dialog(self, title='Einstellungen zurückgesetzt', style=wx.DEFAULT_DIALOG_STYLE)
+        info_szr = wx.BoxSizer(wx.VERTICAL)
+        info_szr.Add(
+            wx.StaticText(
+                info_dlg,
+                label='Die gewählten Einstellungen wurden zurückgesetzt.\n\n'
+                      'Einige Änderungen werden erst nach einem Neustart wirksam.'
+            ),
+            0, wx.ALL, 12
+        )
+        btn_szr = wx.StdDialogButtonSizer()
+        btn_restart = wx.Button(info_dlg, wx.ID_ANY, label='Jetzt neustarten')
+        btn_ok = wx.Button(info_dlg, wx.ID_OK, label='OK')
+        btn_szr.Add(btn_restart, 0, wx.RIGHT, 8)
+        btn_szr.Add(btn_ok, 0)
+        btn_szr.Realize()
+        info_szr.Add(btn_szr, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+        info_dlg.SetSizerAndFit(info_szr)
+
+        do_restart = [False]
+        btn_restart.Bind(wx.EVT_BUTTON, lambda e: (do_restart.__setitem__(0, True), info_dlg.EndModal(wx.ID_OK)))
+
+        info_dlg.ShowModal()
+        info_dlg.Destroy()
+
+        if do_restart[0]:
+            import subprocess
+            subprocess.Popen([sys.executable] + sys.argv)
+            self.on_close(wx.CommandEvent())
+
+    def on_reset_layout(self, _):
+        dlg = wx.MessageDialog(
+            self,
+            'Das Fenster-Layout wird zurückgesetzt und das Programm neu gestartet.\n\nFortfahren?',
+            'Fenster-Layout zurücksetzen',
+            wx.YES_NO | wx.ICON_QUESTION
+        )
+        if dlg.ShowModal() != wx.ID_YES:
+            dlg.Destroy()
+            return
+        dlg.Destroy()
+        persistence_file = os.path.join(get_data_dir(), "persistence_data4")
+        atexit.register(lambda: pathlib.Path(persistence_file).unlink(missing_ok=True))
+        import subprocess
+        subprocess.Popen([sys.executable] + sys.argv)
+        self.on_close(wx.CommandEvent())
 
     # </editor-fold>
     # ---------------------------------------------------------------------------------------------------------------

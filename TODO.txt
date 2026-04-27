@@ -2,3 +2,4 @@
 - 'Eigene Filter' auf Spalte(n) beschränken
 - tests für parser
 - uninstall-script anpassen wenn patch-update ausgeführt wurde (fonts)
+- Update-Kanal : stabil, beta

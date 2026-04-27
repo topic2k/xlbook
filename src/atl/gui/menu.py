@@ -301,6 +301,17 @@ def create_menu_help():
             item='Auf &Aktualisierung prüfen',
             helpString='Prüfen, ob es eine neue Programmversion gibt.'
         )
+    mnu.AppendSeparator()
+    mnu.Append(
+        id=ids.ID_RESET_LAYOUT,
+        item='Fenster-Layout zurücksetzen',
+        helpString='Fenster-Layout zurücksetzen und Programm neu starten.'
+    )
+    mnu.Append(
+        id=ids.ID_RESET_CONFIG,
+        item='Einstellungen zurücksetzen',
+        helpString='Einstellungen zurücksetzen und Programm neu starten.'
+    )
     mnu.Append(
         id=wx.ID_ABOUT,
         item='&Über',
