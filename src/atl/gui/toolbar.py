@@ -13,7 +13,7 @@ from serial.tools.list_ports_windows import comports
 from .colourchoice import ColourChoice
 from .. import ids
 from ..atlevents import EVT_COMPORT_STATUS, EVT_NTFY_STATUS
-from ..images import get_bitmap
+from ..images import get_bitmap, make_qr_bitmap
 
 
 class UIToolbars:
@@ -137,7 +137,7 @@ class UIToolbars:
         tb.AddCheckTool(
             tool_id=ids.ID_LOGGING_ON_OFF,
             label='protokollieren',
-            bitmap=get_bitmap('control_power_green.png'),
+            bitmap=get_bitmap('control_power.png'),
             disabled_bitmap=get_bitmap('control_power_x.png'),
             short_help_string='protokollieren an/aus',
             long_help_string='Serielle Schnittstelle verbinden//freigeben'
@@ -186,9 +186,20 @@ class UIToolbars:
             short_help_string='Mitteilungen senden an/aus',
             long_help_string='Ereignisbenachrichtigung (MG/EM) über ntfy.sh'
         )
-        
+
+        # QR-Tool nur hinzufügen wenn Config-Daten vorhanden
+        ntfy_server = (getattr(self.config, 'ntfy_server', '') or '').strip()
+        ntfy_topic = (getattr(self.config, 'ntfy_topic', '') or '').strip()
+        if ntfy_server and ntfy_topic:
+            tb.AddSimpleTool(
+                tool_id=ids.ID_NTFY_QR,
+                label='QR-Codes',
+                bitmap=make_qr_bitmap(ntfy_topic),
+                short_help_string='Verbindungs-QR-Codes anzeigen',
+            )
+
         tb.Realize()
-        
+
         def on_ntfyt_status(event):
             tb.ToggleTool(ids.ID_NTFY_ON_OFF, event.status)
             tb.SetToolBitmap(
@@ -204,7 +215,7 @@ class UIToolbars:
             tb.Refresh()
 
         tb.Bind(EVT_NTFY_STATUS, on_ntfyt_status)
-        
+
         self.aui_mgr.AddPane(
             tb,
             aui.AuiPaneInfo().

@@ -12,7 +12,7 @@ from wx.lib.embeddedimage import PyEmbeddedImage
 
 from ..logger import get_logger
 
-__all__ = ['get_bitmap', 'get_logo']
+__all__ = ['get_bitmap', 'get_logo', 'make_qr_bitmap']
 
 log = get_logger()
 bitmap_cache = {}
@@ -53,6 +53,26 @@ def get_bitmap(icon_name, size=24):
         )
         bitmap_cache[icon_name] = image.ConvertToBitmap()
     return bitmap_cache[icon_name]
+
+
+def make_qr_bitmap(data, size=24):
+    import io
+    import qrcode
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=4,
+        border=2,
+    )
+    qr.add_data(data)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color='black', back_color='white')
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    wx_img = wx.Image(buf, wx.BITMAP_TYPE_PNG)
+    wx_img = wx_img.Scale(size, size, wx.IMAGE_QUALITY_NEAREST)
+    return wx.Bitmap(wx_img)
 
 
 def get_logo():

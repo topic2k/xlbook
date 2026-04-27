@@ -58,7 +58,7 @@ from ..atlevents import NewEntryEvent
 from ..cli import cli_args
 from ..config import Config
 from ..devices import Devices
-from ..images import get_bitmap, get_logo
+from ..images import get_bitmap, get_logo, make_qr_bitmap
 from ..parser_process import ParserProcess
 from ..port_watcher import PortWatcher
 from ..serial_process import SerialProcess
@@ -292,6 +292,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_accu_calc, id=ids.ID_ACCUCALC)
         self.Bind(wx.EVT_TOOL, self.on_logging_switch, id=ids.ID_LOGGING_ON_OFF)
         self.Bind(wx.EVT_TOOL, self.on_ntfy_switch, id=ids.ID_NTFY_ON_OFF)
+        self.Bind(wx.EVT_TOOL, self.on_ntfy_qr, id=ids.ID_NTFY_QR)
         self.Bind(wx.EVT_TOOL, self.on_search_dlg, id=ids.ID_SEARCH_DLG)
         self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
@@ -456,9 +457,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         event.Skip()
         wx.CallAfter(self.Destroy)
 
-    def on_config(self, _):
+    def on_config(self, _, page=None):
         self.save_eventfilter()
         config_dlg = ConfigDialog(self, self.config, self.devices)
+        if page == 'ntfy':
+            # ntfy-Seite ist Index 5 im LabelBook
+            config_dlg.book.SetSelection(5)
         # TODO: serielle Verbindung trennen
         if config_dlg.ShowModal() == wx.ID_OK:
             config_dlg.get_config()
@@ -532,15 +536,122 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         )
 
     def on_ntfy_switch(self, event):
+        if event.IsChecked():
+            server = (self.config.ntfy_server or '').strip()
+            topic = (self.config.ntfy_topic or '').strip()
+            if not server or not topic:
+                self._update_ntfy_button(False)
+                dlg = wx.Dialog(
+                    self,
+                    title='ntfy – Konfiguration unvollständig',
+                    style=wx.DEFAULT_DIALOG_STYLE,
+                )
+                szr = wx.BoxSizer(wx.VERTICAL)
+                szr.Add(
+                    wx.StaticText(
+                        dlg,
+                        label=(
+                            "Mitteilungen können nicht aktiviert werden.\n\n"
+                            "Bitte zuerst Server-URL und Topic in den "
+                            "Einstellungen (Push/ntfy) konfigurieren."
+                        )
+                    ),
+                    0, wx.ALL, 12
+                )
+                btn_szr = wx.StdDialogButtonSizer()
+                btn_settings = wx.Button(dlg, wx.ID_ANY, label='Einstellungen öffnen…')
+                btn_ok = wx.Button(dlg, wx.ID_OK, label='OK')
+                btn_settings.Bind(
+                    wx.EVT_BUTTON,
+                    lambda e: (dlg.EndModal(wx.ID_OK), self.on_config(None, page='ntfy'))
+                )
+                btn_szr.Add(btn_settings, 0, wx.RIGHT, 8)
+                btn_szr.Add(btn_ok, 0)
+                btn_szr.Realize()
+                szr.Add(btn_szr, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+                dlg.SetSizerAndFit(szr)
+                dlg.CenterOnParent()
+                dlg.ShowModal()
+                dlg.Destroy()
+                return
         self.config.ntfy_enabled = event.IsChecked()
         self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
         self._update_ntfy_button(self.config.ntfy_enabled)
 
+    def on_ntfy_qr(self, event):
+        """Zeigt ein transientes Tooltip-Popup mit den QR-Codes für die ntfy-Verbindung."""
+        server = (self.config.ntfy_server or 'https://ntfy.sh').strip()
+        topic = (self.config.ntfy_topic or '').strip()
+        if not topic:
+            return
+
+        server_clean = server.rstrip('/')
+        ntfy_url = f'{server_clean}/{topic}'
+
+        popup = wx.PopupTransientWindow(self, wx.SIMPLE_BORDER)
+        panel = wx.Panel(popup)
+
+        szr = wx.BoxSizer(wx.VERTICAL)
+        qr_row = wx.BoxSizer(wx.HORIZONTAL)
+
+        # QR 1: vollständige Kanal-URL
+        col1 = wx.BoxSizer(wx.VERTICAL)
+        col1.Add(wx.StaticText(panel, label='Kanal-URL:'), 0, wx.BOTTOM, 4)
+        bmp1 = wx.StaticBitmap(panel, bitmap=make_qr_bitmap(ntfy_url, size=180))
+        col1.Add(bmp1, 0)
+        col1.Add(wx.StaticText(panel, label=ntfy_url), 0, wx.TOP, 4)
+
+        # QR 2: nur Kanal-Name (Topic)
+        col2 = wx.BoxSizer(wx.VERTICAL)
+        col2.Add(wx.StaticText(panel, label='Kanal-Name (Topic):'), 0, wx.BOTTOM, 4)
+        bmp2 = wx.StaticBitmap(panel, bitmap=make_qr_bitmap(topic, size=180))
+        col2.Add(bmp2, 0)
+        col2.Add(wx.StaticText(panel, label=topic), 0, wx.TOP, 4)
+
+        qr_row.Add(col1, 0, wx.ALL, 12)
+        qr_row.Add(col2, 0, wx.ALL, 12)
+        szr.Add(qr_row, 0, wx.EXPAND)
+
+        panel.SetSizer(szr)
+        szr.Fit(panel)
+
+        popup_szr = wx.BoxSizer(wx.VERTICAL)
+        popup_szr.Add(panel, 0, wx.ALL, 2)
+        popup.SetSizerAndFit(popup_szr)
+
+        # Klick innerhalb des Popups soll es ebenfalls schließen
+        def _dismiss(e):
+            popup.Dismiss()
+        for w in [popup, panel] + list(panel.GetChildren()):
+            w.Bind(wx.EVT_LEFT_DOWN, _dismiss)
+
+        # Popup unterhalb des Toolbar-Buttons positionieren
+        btn_rect = self.gui_tb_ntfy.GetToolRect(ids.ID_NTFY_QR)
+        pos = self.gui_tb_ntfy.ClientToScreen(btn_rect.GetBottomLeft())
+        popup.Position(pos, (0, 0))
+        popup.Popup()
+
     def _update_ntfy_button(self, enabled: bool):
-        from ..images import get_bitmap
         icon = 'icons8-push-benachrichtigungen-64-gn.png' if enabled else 'icons8-push-benachrichtigungen-64-og.png'
         self.gui_tb_ntfy.ToggleTool(ids.ID_NTFY_ON_OFF, enabled)
         self.gui_tb_ntfy.SetToolBitmap(ids.ID_NTFY_ON_OFF, get_bitmap(icon))
+        # QR-Tool dynamisch hinzufügen/entfernen je nach Config-Daten
+        has_config = bool(
+            (self.config.ntfy_server or '').strip() and
+            (self.config.ntfy_topic or '').strip()
+        )
+        has_tool = self.gui_tb_ntfy.FindTool(ids.ID_NTFY_QR) is not None
+        if has_config and not has_tool:
+            self.gui_tb_ntfy.AddSimpleTool(
+                tool_id=ids.ID_NTFY_QR,
+                label='QR-Codes',
+                bitmap=make_qr_bitmap((self.config.ntfy_topic or '').strip()),
+                short_help_string='Verbindungs-QR-Codes anzeigen',
+            )
+            self.gui_tb_ntfy.Realize()
+        elif not has_config and has_tool:
+            self.gui_tb_ntfy.DeleteTool(ids.ID_NTFY_QR)
+            self.gui_tb_ntfy.Realize()
         self.gui_tb_ntfy.Refresh()
 
     def on_open_logfile(self, event):
