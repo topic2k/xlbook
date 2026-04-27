@@ -58,7 +58,7 @@ from ..atlevents import NewEntryEvent
 from ..cli import cli_args
 from ..config import Config
 from ..devices import Devices
-from ..images import get_logo
+from ..images import get_bitmap, get_logo
 from ..parser_process import ParserProcess
 from ..port_watcher import PortWatcher
 from ..serial_process import SerialProcess
@@ -180,6 +180,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_event_filter = self.FindWindowByName('EventFilter')
         self.gui_user_filter = self.FindWindowByName('UserFilter')
         self.gui_tb_device = self.aui_mgr.GetPaneByName('Pane_Device').window
+        self.gui_tb_comport = self.aui_mgr.GetPaneByName('Pane_Comport').window
+        self.gui_tb_ntfy = self.aui_mgr.GetPaneByName('Pane_ntfy').window
         self.gui_tb_service = self.aui_mgr.GetPaneByName('Pane_Service').window
         self.gui_tb_tools = self.aui_mgr.GetPaneByName('Pane_Tools').window
         self.gui_tb_editxl_align: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_EditXl_Align').window
@@ -227,6 +229,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(self.port_watcher.register_device_notifications)
         wx.CallAfter(self.check_for_temp_log)
         wx.CallAfter(self.update_view_menu)
+        wx.CallAfter(self._update_ntfy_button, self.config.ntfy_enabled)
         wx.CallAfter(self.update_serial_port)
         wx.CallAfter(self.check_for_update)
         self.bindings()
@@ -288,6 +291,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_accu_calc, id=ids.ID_ACCUCALC)
         self.Bind(wx.EVT_TOOL, self.on_logging_switch, id=ids.ID_LOGGING_ON_OFF)
+        self.Bind(wx.EVT_TOOL, self.on_ntfy_switch, id=ids.ID_NTFY_ON_OFF)
         self.Bind(wx.EVT_TOOL, self.on_search_dlg, id=ids.ID_SEARCH_DLG)
         self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
@@ -475,6 +479,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             self.update_serial_port()
             # self.start_stop_pdf()
             self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
+            self._update_ntfy_button(self.config.ntfy_enabled)
             wx.CallAfter(self.update_gui_event_filter)
             pane = self.aui_mgr.GetPane('Pane_Debug')
             if pane.IsOk():
@@ -525,6 +530,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(
             self.serial_proc_cmd.send, ('set_status', event.IsChecked())
         )
+
+    def on_ntfy_switch(self, event):
+        self.config.ntfy_enabled = event.IsChecked()
+        self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
+        self._update_ntfy_button(self.config.ntfy_enabled)
+
+    def _update_ntfy_button(self, enabled: bool):
+        from ..images import get_bitmap
+        icon = 'icons8-push-benachrichtigungen-64-gn.png' if enabled else 'icons8-push-benachrichtigungen-64-og.png'
+        self.gui_tb_ntfy.ToggleTool(ids.ID_NTFY_ON_OFF, enabled)
+        self.gui_tb_ntfy.SetToolBitmap(ids.ID_NTFY_ON_OFF, get_bitmap(icon))
+        self.gui_tb_ntfy.Refresh()
 
     def on_open_logfile(self, event):
         event.Skip()
@@ -808,6 +825,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         tb_ids = [
             (ids.ID_TB_EDITXL_ALIGN, self.gui_tb_editxl_align),
             (ids.ID_TB_DEVICE, self.gui_tb_device),
+            (ids.ID_TB_COMPORT, self.gui_tb_comport),
+            (ids.ID_TB_NTFY, self.gui_tb_ntfy),
             (ids.ID_TB_EDITXL_FONT, self.gui_tb_editxl_font),
             (ids.ID_TB_LOGBOOK, self.gui_tb_logbook),
             (ids.ID_TB_SEARCH, self.gui_tb_search),
@@ -1277,17 +1296,17 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
         self.serial_proc_cmd.send(('set_device', self.devices.get_module_name(), self.devices.current.codepage))
         self.update_gui_event_filter()
-
+        
         self.serial_proc_cmd.send('get_status')
         if self.devices.can_read_serial():
-            self.gui_tb_device.EnableTool(ids.ID_LOGGING_ON_OFF, True)
+            self.gui_tb_comport.EnableTool(ids.ID_LOGGING_ON_OFF, True)
         else:
-            self.gui_tb_device.EnableTool(ids.ID_LOGGING_ON_OFF, False)
-
+            self.gui_tb_comport.EnableTool(ids.ID_LOGGING_ON_OFF, False)
         self.gui_tb_service.EnableTool(ids.ID_FILL_SERVICE, self.devices.can_fill_service())
         self.gui_tb_tools.EnableTool(ids.ID_REVIEW, self.devices.can_create_reviewer_report())
         wx.CallAfter(self.gui_tb_service.Refresh)
         wx.CallAfter(self.gui_tb_device.Refresh)
+        wx.CallAfter(self.gui_tb_comport.Refresh)
         wx.CallAfter(self.gui_tb_tools.Refresh)
 
     # </editor-fold>
@@ -1339,6 +1358,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         dlg.ShowModal()
 
     def on_comport_status(self, status):
+        if not self.devices.can_read_serial():
+            return
         wx.QueueEvent(
             self.aui_mgr.GetPaneByName('Pane_Comport').window,
             ComportStatusEvent(status=status, id=0)

@@ -151,5 +151,5 @@ def notify_event(config, entry: dict) -> None:
         return
 
     message = f'{mg} {em}' if em else mg
-    app_name = 'Logger'
+    app_name = 'Melder' if em else 'Gruppe'
     send_notification_async(server, topic, app_name, message, priority, None, token, username, password)

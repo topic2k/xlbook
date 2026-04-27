@@ -197,7 +197,9 @@ def create_menu_view(config=None):
     mnu.Append(lblitem)
 
     toolbars = [
-        [ids.ID_TB_DEVICE, 'Anlage', 'Anlagentyp und Verbindung zur Anlage'],
+        [ids.ID_TB_DEVICE, 'Anlage', 'Anlagentyp'],
+        [ids.ID_TB_COMPORT, 'Schnittstelle', 'Verbindung zur Anlage'],
+        [ids.ID_TB_NTFY, 'Mitteilungen', 'Benachrichtung von Ereignissen (MG/EM) über ntfy.sh'],
         [ids.ID_TB_LOGBOOK, 'Ereignisspeicher', 'Geräteauswahl und Ereignispeicher laden/speichern'],
         [ids.ID_TB_SERVICE, 'Wartungstabelle', 'Wartungstabelle laden/speichern/erstellen'],
         [ids.ID_TB_SEARCH, 'Suchleiste', 'Suchleiste'],

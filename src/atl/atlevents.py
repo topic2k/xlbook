@@ -10,6 +10,7 @@ import wx.lib.newevent
 # noinspection DuplicatedCode
 AppMsgEvent, EVT_APP_MSG = wx.lib.newevent.NewCommandEvent()
 ComportStatusEvent, EVT_COMPORT_STATUS = wx.lib.newevent.NewCommandEvent()
+NtfyStatusEvent, EVT_NTFY_STATUS = wx.lib.newevent.NewCommandEvent()
 DeviceDisabledEvent, EVT_DEVICE_DISABLED = wx.lib.newevent.NewCommandEvent()
 DeviceEnabledEvent, EVT_DEVICE_ENABLED = wx.lib.newevent.NewCommandEvent()
 EvaluateEvent, EVT_EVALUATE = wx.lib.newevent.NewCommandEvent()

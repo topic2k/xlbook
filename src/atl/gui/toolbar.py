@@ -12,7 +12,7 @@ from serial.tools.list_ports_windows import comports
 
 from .colourchoice import ColourChoice
 from .. import ids
-from ..atlevents import EVT_COMPORT_STATUS
+from ..atlevents import EVT_COMPORT_STATUS, EVT_NTFY_STATUS
 from ..images import get_bitmap
 
 
@@ -25,6 +25,7 @@ class UIToolbars:
         self.create_toolbar_logbook()
         self.create_toolbar_device()
         self.create_toolbar_comport()
+        self.create_toolbar_ntfy()
         self.create_toolbar_service()
         self.create_toolbar_tools()
         # self.create_toolbar_search()
@@ -136,7 +137,7 @@ class UIToolbars:
         tb.AddCheckTool(
             tool_id=ids.ID_LOGGING_ON_OFF,
             label='protokollieren',
-            bitmap=get_bitmap('control_power.png'),
+            bitmap=get_bitmap('control_power_green.png'),
             disabled_bitmap=get_bitmap('control_power_x.png'),
             short_help_string='protokollieren an/aus',
             long_help_string='Serielle Schnittstelle verbinden//freigeben'
@@ -162,6 +163,53 @@ class UIToolbars:
             aui.AuiPaneInfo().
             Name('Pane_Comport').
             Caption('COM-Port').
+            Top().
+            ToolbarPane().
+            Gripper(True).
+            CloseButton(True).
+            Floatable(True)
+        )
+
+    def create_toolbar_ntfy(self):
+        tb = aui.AuiToolBar(
+            parent=self,
+            id=ids.ID_TB_NTFY,
+            agwStyle=aui.AUI_TB_OVERFLOW
+        )
+        tb.SetName('Toolbar_ntfy')
+
+        tb.AddCheckTool(
+            tool_id=ids.ID_NTFY_ON_OFF,
+            label='Mitteilung',
+            bitmap=get_bitmap('icons8-push-benachrichtigungen-64-gn.png'),
+            disabled_bitmap=get_bitmap('icons8-push-benachrichtigungen-64-og.png'),
+            short_help_string='Mitteilungen senden an/aus',
+            long_help_string='Ereignisbenachrichtigung (MG/EM) über ntfy.sh'
+        )
+        
+        tb.Realize()
+        
+        def on_ntfyt_status(event):
+            tb.ToggleTool(ids.ID_NTFY_ON_OFF, event.status)
+            tb.SetToolBitmap(
+                ids.ID_NTFY_ON_OFF,
+                get_bitmap(
+                    icon_name=(
+                        'icons8-push-benachrichtigungen-64-og.png',
+                        'icons8-push-benachrichtigungen-64-gn.png'
+                    )[event.status],
+                    size=24
+                )
+            )
+            tb.Refresh()
+
+        tb.Bind(EVT_NTFY_STATUS, on_ntfyt_status)
+        
+        self.aui_mgr.AddPane(
+            tb,
+            aui.AuiPaneInfo().
+            Name('Pane_ntfy').
+            Caption('Mitteilungen').
             Top().
             ToolbarPane().
             Gripper(True).
