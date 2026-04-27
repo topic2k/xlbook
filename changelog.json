@@ -1,4 +1,7 @@
 {
+  "4.0.78": [
+    "Add reset options for layout and configuration in menu"
+  ],
   "4.0.77": [],
   "4.0.76": [
     "Add QR code generation and toolbar integration for ntfy.sh configuration",
