@@ -56,6 +56,8 @@ def get_logger():
 
 
 def init_file_logging():
+    if not cli_args.debug_log:
+        return
     logger = multiprocessing.get_logger()
     # Prüfen, ob bereits ein RotatingFileHandler vorhanden ist, um Dopplungen zu vermeiden
     if any(isinstance(h, logging.handlers.RotatingFileHandler) for h in logger.handlers):
@@ -70,9 +72,12 @@ def init_file_logging():
     formatter = logging.Formatter(fmt)
 
     try:
-        from .utils import get_data_dir
-        log_dir = get_data_dir()
-        log_file = os.path.join(log_dir, 'ATLogger.log')
+        if isinstance(cli_args.debug_log, str):
+            log_file = cli_args.debug_log
+        else:
+            from .utils import get_data_dir
+            log_dir = get_data_dir()
+            log_file = os.path.join(log_dir, 'ATLogger.log')
         # Maximal 5MB pro Datei, 3 Backups
         fh = logging.handlers.RotatingFileHandler(
             log_file, maxBytes=5*1024*1024, backupCount=3, encoding='utf-8'
