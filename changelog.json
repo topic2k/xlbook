@@ -1,4 +1,11 @@
 {
+  "4.0.76": [
+    "Add QR code generation and toolbar integration for ntfy.sh configuration",
+    "Update TODO: remove obsolete \"Anlagen-Menu\" entry",
+    "Replace print statements with appropriate logger calls",
+    "Add debug logging options and CLI argument enhancements",
+    "Add toolbar and menu integration for ntfy.sh notifications"
+  ],
   "4.0.75": [
     "Add ntfy.sh push notification support with configuration UI"
   ],
