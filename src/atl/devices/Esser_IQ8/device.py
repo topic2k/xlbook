@@ -16,6 +16,7 @@ from xlbook import Book
 from . import COLUMNS, DEVICE_EVENTS, DEVICE_TYPES
 from ..base import BaseDevice
 from ... import ids
+from ... import logger
 from ...images import get_bitmap
 
 
@@ -75,7 +76,7 @@ def get_panel_data(panel_data: etree.ElementTree, no_merge: bool) -> (dict, dict
             try:
                 typ = DEVICE_TYPES[typ]  # '<unbekannt>'
             except KeyError:
-                print(f"Unbekannter Elementtyp: {mg=}, {em}=, {typ=}")
+                logger.warning(f'Unbekannter Elementtyp: mg={mg}, em={em}, typ={typ}')
             ring = int(panel_number + element.findtext('LoopNumber', 0))
             ka = int(element.findtext('PositionOnLoop', 0))
             em_txt = element.findtext('Label', '')  # '<kein Meldertext vorhanden>'
@@ -238,9 +239,9 @@ class Device(BaseDevice):
                     item['Datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
                 else:
                     item['Datum'] = wx.DateTime()  # Invalid date
-                    print(f"Ungültiges Datum in Esser_IQ8: {item['Datum']}")
+                    logger.warning(f"Ungültiges Datum in Esser_IQ8: {item.get('Datum')!r}")
             except (ValueError, IndexError):
-                print("Datumsfehler:", repr(item))
+                logger.error(f'Datumsfehler in Esser_IQ8: {item!r}')
                 item['Datum'] = wx.DateTime()
         else:
             item['Datum'] = wx.DateTime()

@@ -34,6 +34,7 @@ except ImportError:
 import wx
 from wx.lib.agw.ultimatelistctrl import ULC_FORMAT_CENTER, ULC_FORMAT_LEFT
 from ...gui.dialogs import UltimateCheckListDialog
+from ... import logger
 
 
 NW_TYPE_SINGLE = 0
@@ -92,7 +93,7 @@ class NF3000Config:
         try:
             cursor.execute('SELECT DbVersion FROM tblDbVersion')
         except pyodbc.DatabaseError:
-            print(f'Keine Versionsinfo in Programmierdatei {repr(database)}')
+            logger.warning(f'Keine Versionsinfo in Programmierdatei {database!r}')
             return True
         dbver = cursor.fetchone()
         if dbver.DbVersion == '1.1':
@@ -121,7 +122,7 @@ class NF3000Config:
 
     def _build_single_panel_sheets(self, cursor, panel_header) -> dict:
         """ Build sheets dict for a single panel. """
-        print(panel_header)
+        logger.debug(f'panel_header: {panel_header!r}')
         elements, zones = self.get_elements_from_panel(
             cursor,
             panel_header.PanelId,

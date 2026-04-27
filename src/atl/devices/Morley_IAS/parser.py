@@ -250,7 +250,7 @@ class Parser(ParserBase):
                 self.reset_parser()
                 return
 
-        # print("Event:", self.evententry)
+        logger.debug(f'Morley_IAS: evententry: {self.evententry!r}')
         self.post_event()
 
     @logger.log_it
@@ -264,7 +264,7 @@ class Parser(ParserBase):
     def clear_log(self):
         before = len(self.entries)
         self.entries = list()
-        print(f"clear parser log: before={before}, after={len(self.entries)}")
+        logger.debug(f'Morley_IAS: clear_log: before={before}, after={len(self.entries)}')
 
     @logger.log_it
     def prepare_evententry(self):

@@ -186,7 +186,7 @@ def log_it(func):
     Logs the function call.
     """
     def log_it_wrapper(*args, **kwargs):
-        if LOGLEVEL <= logging.DEBUG or LOGLEVEL <= logging.INFO:
+        if LOGLEVEL <= logging.INFO:
             func_name, arg_string = get_func_arg_string(func, args, kwargs)
             if LOGLEVEL <= logging.DEBUG:
                 log.debug(func_name + arg_string, stacklevel=2)
@@ -201,7 +201,7 @@ def log_it_with_return(func):
     Logs the function call and return value.
     """
     def log_it_with_return_wrapper(*args, **kwargs):
-        do_log = LOGLEVEL <= logging.DEBUG or LOGLEVEL <= logging.INFO
+        do_log = LOGLEVEL <= logging.INFO
         if do_log:
             func_name, arg_string = get_func_arg_string(func, args, kwargs)
             if LOGLEVEL <= logging.DEBUG:

@@ -743,7 +743,7 @@ class LoglistDV(dv.DataViewListCtrl):
         except Exception as e:
             # Logge das Problem, damit keine unsichtbaren Doppel-Header entstehen
             try:
-                self._log.debug('SetColumns: Fehler beim Entfernen vorhandener Spalten: %r (count=%s)', e, getattr(self, 'GetColumnCount', lambda: '?')())
+                self._log.warning('SetColumns: Fehler beim Entfernen vorhandener Spalten: %r (count=%s)', e, getattr(self, 'GetColumnCount', lambda: '?')())
             except Exception:
                 pass
 
@@ -813,8 +813,8 @@ class LoglistDV(dv.DataViewListCtrl):
                                     getattr(c, 'title', c.name), old_width, new_width)
                     c.width = new_width
             except Exception as e:
-                self._log.debug('_save_column_widths: Fehler bei Spalte %r: %r',
-                                getattr(c, 'title', getattr(c, 'name', '?')), e)
+                self._log.warning('_save_column_widths: Fehler bei Spalte %r: %r',
+                                  getattr(c, 'title', getattr(c, 'name', '?')), e)
 
     def RepopulateList(self):
         # Alle Items entfernen
@@ -1242,7 +1242,7 @@ class LoglistDV(dv.DataViewListCtrl):
                     return midx
         except Exception:
             pass
-        self._log.debug('_visible_to_model: no map for visible=%s', idx_visible)
+        self._log.warning('_visible_to_model: no map for visible=%s', idx_visible)
         return -1
 
     def on_header_context_menu(self, event):

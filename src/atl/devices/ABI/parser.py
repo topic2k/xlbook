@@ -9,6 +9,7 @@ import csv
 
 from . import DEVICE_EVENTS
 from ..base import ParserBase
+from ... import logger
 
 
 class Parser(ParserBase):
@@ -36,7 +37,7 @@ class Parser(ParserBase):
                     })
                 else:
                     if meldungsart.strip():
-                        print(f"Unbekanntes Ereignis: {meldungsart}")
+                        logger.warning(f'ABI: Unbekanntes Ereignis: {meldungsart!r}')
             self.post_new_entry(entry)
 
         if total is None:

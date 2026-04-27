@@ -8,6 +8,7 @@
 import xml.etree.ElementTree as ElementTree
 
 from ..base import ParserBase
+from ... import logger
 
 
 class Parser(ParserBase):
@@ -20,7 +21,7 @@ class Parser(ParserBase):
                 return
             if item.tag == 'RevisionEntry':
                 if item.attrib['Typ'] not in ['Meldergruppe', 'Eingang']:
-                    print('unbekannte Art:', repr(item))
+                    logger.warning(f'Hekatron revi: Unbekannte Art: {item!r}')
                     return
                 entry.update(
                     {
@@ -46,7 +47,7 @@ class Parser(ParserBase):
                         }
                     )
             else:
-                print('unbekannte Art:', repr(item))
+                logger.warning(f'Hekatron revi: Unbekannte Art: {item!r}')
                 return
 
             if entry:

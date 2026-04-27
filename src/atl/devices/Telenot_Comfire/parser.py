@@ -42,7 +42,7 @@ class Parser(ParserBase):
             self.evententry.update(mtch.groupdict())
             self.parse = self.line2
         else:
-            print(f"Pattern passt nicht (line1) >>> {eventstring}")
+            logger.debug(f'Telenot_Comfire: Pattern passt nicht (line1) >>> {eventstring!r}')
             self.reset_parser()
 
     def line2(self, eventstring):
@@ -63,7 +63,7 @@ class Parser(ParserBase):
                 try:
                     self.evententry['event'] = DEVICE_EVENTS[mtch.group('event')][0]
                 except KeyError:
-                    print(f"Unbekannte Meldung (line2) >>> {eventstring}")
+                    logger.warning(f'Telenot_Comfire: Unbekannte Meldung (line2) >>> {eventstring!r}')
                     self.reset_parser()
                     return
             self.finalize_entry()
@@ -71,7 +71,7 @@ class Parser(ParserBase):
             self.evententry['event'] = DEVICE_EVENTS[eventstring][0]
             self.finalize_entry()
         else:
-            print(f"Pattern passt nicht (line2) >>> {eventstring}")
+            logger.debug(f'Telenot_Comfire: Pattern passt nicht (line2) >>> {eventstring!r}')
             self.reset_parser()
 
     def line3(self, eventstring):
@@ -89,7 +89,7 @@ class Parser(ParserBase):
             else:
                 self.parse = self.line4
         else:
-            print(f"Pattern passt nicht (line3) >>> {eventstring}")
+            logger.debug(f'Telenot_Comfire: Pattern passt nicht (line3) >>> {eventstring!r}')
             self.reset_parser()
 
     def line4(self, eventstring):
@@ -100,13 +100,13 @@ class Parser(ParserBase):
             try:
                 self.evententry['event'] = DEVICE_EVENTS[mtch.group('event')][0]
             except KeyError:
-                print(f"Unbekannte Meldung (line4) >>> {self.evententry['event']} <<< : {eventstring}")
+                logger.warning(f"Telenot_Comfire: Unbekannte Meldung (line4) >>> {self.evententry.get('event')!r} <<< : {eventstring!r}")
                 self.reset_parser()
                 return
             else:
                 self.finalize_entry()
         else:
-            print(f"Pattern passt nicht (line4) >>> {eventstring}")
+            logger.debug(f'Telenot_Comfire: Pattern passt nicht (line4) >>> {eventstring!r}')
             self.reset_parser()
 
     def finalize_entry(self):

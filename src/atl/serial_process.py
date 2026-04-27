@@ -103,6 +103,7 @@ class SerialProcess(multiprocessing.Process):
             try:
                 decoded = text.decode(self.codepage)
             except UnicodeDecodeError:
+                self.log.warning(f'UnicodeDecodeError beim Lesen vom COM-Port (codepage={self.codepage!r}): {text!r}')
                 decoded = text
 
             self.serial_queue.put_nowait(decoded)
@@ -145,13 +146,13 @@ class SerialProcess(multiprocessing.Process):
             try:
                 com.open()
             except serial.SerialException:
-                self.log.info(f'problem opening comport: {sys.exc_info()}')
+                self.log.warning(f'problem opening comport: {sys.exc_info()}')
                 self.cmd_queue.send('on_comport_error')
                 pass
             self.get_status()
             return
         try:
-            self.log.info("######## new Serial instance")
+            self.log.debug("new Serial instance")
             self.com = com = serial.Serial(
                 timeout=DEFAULT_TIMEOUT,
                 write_timeout=None,

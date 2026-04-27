@@ -59,7 +59,7 @@ class Parser(ParserBase):
             try:
                 self.evententry['event'] = DEVICE_EVENTS[evt][0]
             except KeyError:
-                print(f"Unbekanntes Ereignis: {evt} ({inputstr})")
+                logger.warning(f'Telenot_hiplex: Unbekanntes Ereignis: {evt!r} ({inputstr!r})')
                 self.reset_parser()
                 return
             else:
@@ -79,7 +79,7 @@ class Parser(ParserBase):
 
                 self.get_next_key()
             else:
-                print(f"Unbekanntes Teil:  {inputstr}")
+                logger.warning(f'Telenot_hiplex: Unbekanntes Teil: {inputstr!r}')
                 self.reset_parser()
 
     def get_next_key(self):
@@ -121,7 +121,7 @@ class Parser(ParserBase):
     @logger.log_it
     def post_event(self):
         self.prepare_evententry()
-        print(self.evententry)
+        logger.debug(f'Telenot_hiplex: evententry: {self.evententry!r}')
         self.post_new_entry(self.evententry)
         self.reset_parser()
 

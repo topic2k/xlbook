@@ -422,7 +422,7 @@ def parse_element_state(log):
         evententry['Element'] = ElementType[etyp]
     except KeyError:
         evententry['Element'] = 'ATLogger: unbekannter ElementType %s' % etyp
-        print ('%s >>> %s' % (evententry['Element'], repr(log.attrib)))
+        logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Element'], repr(log.attrib)))
 
     if styp != '0' and ftyp != '0':
         try:
@@ -430,19 +430,19 @@ def parse_element_state(log):
         except KeyError:
             evententry['Elementinfo'] = 'ATLogger: unbekannte Kombi: logNr %s ' \
                         'etyp %s styp %s ftyp %s' % (evententry['LogNr'], etyp, styp, ftyp)
-            print ('%s >>> %s' % (evententry['Elementinfo'], repr(log.attrib)))
+            logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Elementinfo'], repr(log.attrib)))
     elif styp != '0':
         try:
             evententry['Elementinfo'] = stat_SubType[etyp][styp]
         except KeyError:
             evententry['Elementinfo'] = 'ATLogger: unbekannter SubType %s' % styp
-            print ('%s >>> %s' % (evententry['Elementinfo'], repr(log.attrib)))
+            logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Elementinfo'], repr(log.attrib)))
     elif ftyp != '0':
         try:
             evententry['Elementinfo'] = stat_FunctionType[ftyp]
         except KeyError:
             evententry['Elementinfo'] = 'ATLogger: unbekannter FunctionType %s' % ftyp
-            print ('%s >>> %s' % (evententry['Elementinfo'], repr(log.attrib)))
+            logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Elementinfo'], repr(log.attrib)))
     # else:
     #     evententry['Elementinfo'] = 'Fehler?'
 
@@ -464,7 +464,7 @@ def parse_element_state(log):
         evententry['Zustand'] = stat_State[stat]
     except KeyError:
         evententry['Zustand'] = 'ATLogger: unbekannter State %s' % stat
-        print ('%s >>> %s' % (evententry['Zustand'], repr(log.attrib)))
+        logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Zustand'], repr(log.attrib)))
     if log.attrib['Addinfo'] in ['1', '5', '129']:
         evententry['Zustand'] += ' Ende'
     if stat in stat_SubState and substat != '0':
@@ -472,7 +472,7 @@ def parse_element_state(log):
             evententry['Statusinfo'] = stat_SubState[stat][substat]
         except KeyError:
             evententry['Statusinfo'] = 'ATLogger: unbekannter SubState %s' % substat
-            print ('%s >>> %s' % (evententry['Statusinfo'], repr(log.attrib)))
+            logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Statusinfo'], repr(log.attrib)))
 
     if etyp in ['8', '9']:
         tz = enr / 256
@@ -524,7 +524,7 @@ def parse_command(log):
         evententry['Element'] = ElementType[etyp]
     except KeyError:
         evententry['Element'] = 'ATLogger: unbekannter ElementType %s' % etyp
-        print ('%s >>> %s' % (evententry['Element'], repr(log.attrib)))
+        logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Element'], repr(log.attrib)))
 
     if nr_start < 65534:
         nr_start += 1
@@ -559,7 +559,7 @@ def parse_command(log):
         evententry['Zustand'] = cmd_Command[cmd]
     except KeyError:
         evententry['Zustand'] = 'ATLogger: unbekanntes Command %s' % cmd
-        print ('%s >>> %s' % (evententry['Zustand'], repr(log.attrib)))
+        logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Zustand'], repr(log.attrib)))
 
     evententry['datum'] = evententry['uhrzeit'] = log.attrib['TimeAndDate']  # dt
 
@@ -567,7 +567,7 @@ def parse_command(log):
         tx = ElementType[log.attrib['ElementTypeTransmitter']]
     except KeyError:
         tx = 'ATLogger: unbekannter ElementTypeTransmitter %s' % log.attrib['ElementTypeTransmitter']
-        print ('%s >>> %s' % (tx, repr(log.attrib)))
+        logger.warning('Hekatron b5evt: %s >>> %s' % (tx, repr(log.attrib)))
     nr = int(log.attrib['ElementNumberTransmitter']) + 1
     usr = log.attrib['User']
     if usr:
@@ -588,7 +588,7 @@ def parse_internal_state(log):
         evententry['Zustand'] = internalState[stat]
     except KeyError:
         evententry['Zustand'] = 'ATLogger: unbekannter InternalState %s' % stat
-        print ('%s >>> %s' % (evententry['Zustand'], repr(log.attrib)))
+        logger.warning('Hekatron b5evt: %s >>> %s' % (evententry['Zustand'], repr(log.attrib)))
 
     evententry['datum'] = evententry['uhrzeit'] = log.attrib['TimeAndDate']  # dt
 
@@ -610,9 +610,7 @@ class Parser(ParserBase):
             elif typ == '3':
                 entry = parse_command(item)
             else:
-                logger.debug ('ATLogger: unknown EntryInformationType %s' % typ)
-                print(
-                    'ATLogger: unknown EntryInformationType %s >>>\n>>>%s\n>>>%s' % (typ, repr(item), repr(item.attrib)))
+                logger.warning('Hekatron b5evt: unknown EntryInformationType %s >>> %s >>> %s' % (typ, repr(item), repr(item.attrib)))
                 return
 
             if entry:

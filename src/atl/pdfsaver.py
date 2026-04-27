@@ -35,7 +35,7 @@ def cleanup(path, span):
                 except OSError:
                     pass
                 else:
-                    logger.info(f"deleted file {f}")
+                    logger.debug(f"deleted file {f}")
         # now delete empty dirs
         try:
             rmdir(dirpath)
@@ -46,8 +46,8 @@ def cleanup(path, span):
             # else:
             #     raise
         else:
-            logger.info(f"deleted dir {dirpath}")
-    logger.info("cache cleanup done")
+            logger.debug(f"deleted dir {dirpath}")
+    logger.debug("cache cleanup done")
 
 
 @logger.log_it_with_return

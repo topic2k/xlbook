@@ -101,8 +101,7 @@ class BaseDevice:
         try:
             return text.decode(self.codepage)
         except UnicodeDecodeError:
-            # self.post_app_msg(f'Decodierfehler: {repr(text)}')
-            print(f'Decodierfehler: {repr(text)}')
+            logger.warning(f'Decodierfehler: {repr(text)}')
             return repr(text)
         except AttributeError:
             return text
@@ -136,7 +135,7 @@ class BaseDevice:
         # self.relativ_to_date = wx.DateTimeFromTimeT(os.path.getctime(fname))
         stat = os.stat(filename)
         relativ_to_date = wx.DateTime().FromTimeT(round(stat.st_mtime))
-        logger.info(f'relativ_to_date: {repr(relativ_to_date)}')
+        logger.debug(f'relativ_to_date: {repr(relativ_to_date)}')
         size = stat.st_size
         return relativ_to_date, size
 
@@ -156,12 +155,15 @@ class BaseDevice:
                     with open(logfile, 'rt', encoding=cp) as fh:
                         bffr = fh.readlines()
                         if bffr:
+                            logger.debug(f'open_logfile: Codepage {cp!r} erfolgreich für {os.path.basename(logfile)!r}')
                             break
                         elif os.path.getsize(logfile) == 0:
                             break
                 except (UnicodeError, UnicodeDecodeError):
                     bffr = []
                     continue
+            if not bffr:
+                logger.warning(f'Datei ist leer: {logfile}')
             bffr = [line.strip('\n') for line in bffr]
             self.serial_queue.put(bffr)
             self.raw_queue.put(bffr)

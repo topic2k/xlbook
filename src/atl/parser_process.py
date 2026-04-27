@@ -124,6 +124,7 @@ class ParserProcess(multiprocessing.Process):
         """Load and instantiate the parser module for the given device package."""
         parser = importlib.import_module(f'{device_mod_name}.parser')
         self.device_parser = parser.Parser(self.mcp_cmd_pipe, self.event_queue)
+        self.log.info(f'ParserProcess: Gerät geladen: {device_mod_name}')
 
     def set_ntfy_config(self, config) -> None:
         """Übergibt die ntfy-Config an den aktiven Parser."""

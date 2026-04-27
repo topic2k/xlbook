@@ -791,7 +791,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 if top_versions:
                     results.append(f"Verfügbare Versionen am Server (die 5 Letzten): {', '.join(top_versions)}")
             except Exception as ex:
-                log.debug(f"Fehler beim Abrufen der Versionsliste: {ex}")
+                log.warning(f"Fehler beim Abrufen der Versionsliste: {ex}")
         except Exception as e:
             results.append(f"Client-Fehler: {e}")
             import traceback

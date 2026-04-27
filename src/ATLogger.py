@@ -14,6 +14,7 @@ multiprocessing.freeze_support()
 # sys.frozen = True
 
 from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
+from atl.cli import cli_args
 # import sentry_sdk
 #
 #
@@ -66,23 +67,20 @@ class ATLogger(InspectableApp):
 def main():
 
     app = ATLogger()
-    # Konsole-Logging auf DEBUG schalten, damit die neuen Debug-Ausgaben sichtbar sind
-    try:
-        set_loglevel(logging.DEBUG)
-        # Zusätzlich Root-Logger für Konsole konfigurieren, falls noch kein Handler existiert
-        root = logging.getLogger()
-        if not root.handlers:
-            sh = logging.StreamHandler()
-            sh.setLevel(logging.DEBUG)
-            fmt = logging.Formatter('%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s')
-            sh.setFormatter(fmt)
-            root.addHandler(sh)
-        root.setLevel(logging.DEBUG)
-        # Unsere Modul-Logger deutlicher schalten
-        logging.getLogger('ATLogger.LoglistDV').setLevel(logging.DEBUG)
-        logging.getLogger('ATLogger.ColumnsDialog').setLevel(logging.DEBUG)
-    except Exception:
-        pass
+    if cli_args.debug:
+        try:
+            set_loglevel(logging.DEBUG)
+            root = logging.getLogger()
+            if not root.handlers:
+                sh = logging.StreamHandler()
+                sh.setLevel(logging.DEBUG)
+                fmt = logging.Formatter('%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s')
+                sh.setFormatter(fmt)
+                root.addHandler(sh)
+            root.setLevel(logging.DEBUG)
+        except Exception:
+            pass
+    logging.info(f'ATLogger {__version__} gestartet')
     win = MainFrame()
     win.Show()
     app.MainLoop()

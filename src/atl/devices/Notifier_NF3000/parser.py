@@ -181,10 +181,7 @@ class Parser(ParserBase):
     def parsing_stage1(self, inputstr: str):
         mtch = PATTERN[0].match(inputstr)
         if mtch:
-            # logger.debug(
-            #     f'parsing_stage1: match pattern 0: '
-            #     f'{repr(mtch.groupdict())}'
-            # )
+            logger.debug(f'parsing_stage1: match pattern 0: {mtch.groupdict()!r}')
             self.evententry.update(mtch.groupdict())
             # If we already have an event or value event on this line, process it.
             # Otherwise, wait for next line which should be processed starting from stage 2.
@@ -352,10 +349,7 @@ class Parser(ParserBase):
     def parsing_stage5(self, inputstr):
         mtch = PATTERN[1].match(inputstr)
         if mtch:
-            # logger.debug(
-            #     f'parsing_stage5: match pattern 1: '
-            #     f'{repr(mtch.groupdict())}'
-            # )
+            logger.debug(f'parsing_stage5: match pattern 1: {mtch.groupdict()!r}')
             self.evententry.update(mtch.groupdict())
         else:
             self.post_app_msg(
@@ -368,9 +362,7 @@ class Parser(ParserBase):
     def parsing_stage6(self, inputstr):
         mtch = PATTERN[0].match(inputstr)
         if mtch:
-            # logger.debug(
-            #     'parsing_stage6: match pattern 0: {repr(mtch.groupdict())}'
-            # )
+            logger.debug(f'parsing_stage6: match pattern 0: {mtch.groupdict()!r}')
             self.evententry.update(mtch.groupdict())
             self.post_event()
             if inputstr:
@@ -379,9 +371,7 @@ class Parser(ParserBase):
 
         mtch = PATTERN[2].match(inputstr)
         if mtch:
-            # logger.debug(
-            #     f'parsing_stage6: match pattern 2: {repr(mtch.groupdict())}'
-            # )
+            logger.debug(f'parsing_stage6: match pattern 2: {mtch.groupdict()!r}')
             self.evententry.update(mtch.groupdict())
             self.parse = self.parsing_stage7
         else:
@@ -391,9 +381,7 @@ class Parser(ParserBase):
     def parsing_stage7(self, inputstr):
         mtch = PATTERN[3].match(inputstr)
         if mtch:
-            # logger.debug(
-            #     f'parsing_stage7: match pattern 3: {repr(mtch.groupdict())}'
-            # )
+            logger.debug(f'parsing_stage7: match pattern 3: {mtch.groupdict()!r}')
             self.evententry.update(mtch.groupdict())
             if 'MW2' in self.evententry:
                 self.evententry['MW'] = self.evententry.pop('MW2')
@@ -442,7 +430,7 @@ class Parser(ParserBase):
         elif inputstr[:11] in ["Achtung: 'X", "Gespeichert"]:
             pass
         elif inputstr == SEPARATOR and self.special:
-            logger.info(f'AusdruckAuswertung Ende: {repr(self.evententry)}')
+            logger.debug(f'AusdruckAuswertung Ende: {repr(self.evententry)}')
             self.check_and_notify_missing_event()
             self.clear_printout_entry()
             self.post_printout_event('** Ausdruck beendet **')
