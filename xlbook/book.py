@@ -380,8 +380,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 if cell.alignment:
                     new_sheet.SetCellAlignment(
                         row_idx, col_idx,
-                        horiz=align_h[cell.alignment.horizontal],
-                        vert=align_v[cell.alignment.vertical]
+                        horiz=align_h.get(cell.alignment.horizontal, wx.ALIGN_LEFT),
+                        vert=align_v.get(cell.alignment.vertical, wx.ALIGN_BOTTOM)
                     )
                 if cell.fill:
                     if cell.fill.fill_type == 'solid':
