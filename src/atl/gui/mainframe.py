@@ -426,10 +426,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_detailed_help(self, event):
         log.debug("detailed event:", event)
 
-    @staticmethod
-    def on_about(_):
-        dlg = AboutDialog(None)
+    def on_about(self, _):
+        dlg = AboutDialog(self)
         dlg.ShowModal()
+        dlg.Destroy()
 
     def on_accu_calc(self, _):
         from .dlg_accu_calc import AkkuRechner
