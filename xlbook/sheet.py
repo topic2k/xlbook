@@ -9,7 +9,7 @@ import wx.grid
 
 from .defs import *
 from .gridmisc import XLCellRenderer, XLValidator
-from .gridtable import XLGridTable
+from .gridtable import XLTable
 
 
 logger = logging.getLogger('xlbook.sheet')
@@ -22,10 +22,10 @@ class Sheet(wx.grid.Grid):
         super().__init__(parent=parent, name='Sheet')
         self._xlgridStyle = xlgrid_style
 
-        self._table = XLGridTable(parent)
+        self._table = XLTable(parent)
         self.SetTable(self._table)
 
-        self.SetDefaultCellOverflow(False)
+        self.SetDefaultCellOverflow(True)
         self.EnableGridLines(False)
 
         self.Bind(wx.EVT_KEY_UP, self.OnKeyUp)
@@ -39,6 +39,9 @@ class Sheet(wx.grid.Grid):
 
         self.SetDefaultRenderer(XLCellRenderer())
         self.GetGridWindow().SetValidator(XLValidator())
+
+        self.merged_cells = {}  # (row, col) -> (num_rows, num_cols)
+
 
     def delete(self, event=None):
         try:
@@ -189,6 +192,46 @@ class Sheet(wx.grid.Grid):
         # else:   # links von der ersten Spalte (im Zeilenheader)
         #    pass
 
+        # Merged cells menu items
+        menu.AppendSeparator()
+        # "Zellen verbinden" – nur bei genau einem zusammenhängenden Block
+        block_tl = self.GetSelectionBlockTopLeft()
+        block_br = self.GetSelectionBlockBottomRight()
+        cursor_row = self.GetGridCursorRow()
+        cursor_col = self.GetGridCursorCol()
+        can_merge = (
+            len(block_tl) == 1
+            and len(self.GetSelectedCells()) == 0
+            and len(self.GetSelectedRows()) == 0
+            and len(self.GetSelectedCols()) == 0
+        )
+        mn_merge = menu.Append(wx.ID_ANY, "Zellen verbinden")
+        mn_merge.Enable(can_merge)
+        if can_merge:
+            merge_r1, merge_c1 = block_tl[0]
+            merge_r2, merge_c2 = block_br[0]
+            self.Bind(wx.EVT_MENU, lambda e, r1=merge_r1, c1=merge_c1, r2=merge_r2, c2=merge_c2: self.OnMergeCells(r1, c1, r2, c2), mn_merge)
+
+        # "Verbindung aufheben" – wenn Cursor oder Selektion eine verbundene Zelle berührt
+        def _find_merge_origin(row, col):
+            """Gibt (r, c) der Ursprungszelle zurück, wenn (row, col) Teil eines Merge ist, sonst None."""
+            if (row, col) in self.merged_cells:
+                return row, col
+            # Prüfe ob diese Zelle von einer anderen Zelle überdeckt wird
+            nr, nc, kind = self.GetCellSize(row, col)
+            if nr < 0 or nc < 0:
+                # Überdeckte Zelle – suche Ursprung
+                for (mr, mc), (mnr, mnc) in self.merged_cells.items():
+                    if mr <= row < mr + mnr and mc <= col < mc + mnc:
+                        return mr, mc
+            return None
+
+        merge_origin = _find_merge_origin(cursor_row, cursor_col)
+        mn_unmerge = menu.Append(wx.ID_ANY, "Verbindung aufheben")
+        mn_unmerge.Enable(merge_origin is not None)
+        if merge_origin is not None:
+            self.Bind(wx.EVT_MENU, lambda e, orig=merge_origin: self.OnUnmergeCells(*orig), mn_unmerge)
+
         menu.AppendSeparator()
         mn = menu.Append(wx.ID_ANY, "Kopieren")
         self.Bind(wx.EVT_MENU, self.OnCopy, mn)
@@ -271,9 +314,9 @@ class Sheet(wx.grid.Grid):
             if not cols:
                 cols = [rc_col]
             for col in cols:
-                self.AutoSizeColumn(col)
+                self.AutoSizeColumn(col, setAsMin=False)
         else:
-            self.AutoSizeColumns()
+            self.AutoSizeColumns(setAsMin=False)
 
     def OnRowAutosize(self, rc_row):
         if rc_row > -1:
@@ -281,9 +324,23 @@ class Sheet(wx.grid.Grid):
             if not rows:
                 rows = [rc_row]
             for row in rows:
-                self.AutoSizeRow(row)
+                self.AutoSizeRow(row, setAsMin=False)
         else:
-            self.AutoSizeRows()
+            self.AutoSizeRows(setAsMin=False)
+
+    def OnMergeCells(self, r1, c1, r2, c2):
+        nr = r2 - r1 + 1
+        nc = c2 - c1 + 1
+        self.SetCellSize(r1, c1, nr, nc)
+        self.merged_cells[(r1, c1)] = (nr, nc)
+        self.Refresh()
+
+    def OnUnmergeCells(self, row, col):
+        if (row, col) not in self.merged_cells:
+            return
+        nr, nc = self.merged_cells.pop((row, col))
+        self.SetCellSize(row, col, 1, 1)
+        self.Refresh()
 
     def AddCell(self, row, col):
         self.GetTable().AddCell(row, col)
@@ -333,7 +390,7 @@ class Sheet(wx.grid.Grid):
         for col in range(self.GetNumberCols()):
             self.SetCellAlignment(row, col, horiz, vert)
 
-    def GetTable(self) -> XLGridTable:
+    def GetTable(self) -> XLTable:
         """
         GetTable() -> GridTableBase
 

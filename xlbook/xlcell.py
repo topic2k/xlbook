@@ -8,7 +8,7 @@ import wx.grid
 from .defs import *
 
 
-class Cell(object):
+class XLCell(object):
 
     def __init__(self):
         self.type = XLBOOK_CELL_BLANK
@@ -17,14 +17,14 @@ class Cell(object):
         self.format_type = XLBOOK_FORMAT_UNKNOWN
         self.format_str = '@'
         self.dt_format_str = '%Ec'
-        self.attr = XLGridCellAttr()
+        self.attr = XLCellAttr()
 
 
 # noinspection PyPep8Naming
-class XLGridCellAttr(wx.grid.GridCellAttr):
+class XLCellAttr(wx.grid.GridCellAttr):
 
     def __init__(self, *args, **kwargs):
-        super(XLGridCellAttr, self).__init__(*args, **kwargs)
+        super(XLCellAttr, self).__init__(*args, **kwargs)
         # Alignment
         self.align_h = XLBOOK_ALIGN_INVALID
         self.align_v = XLBOOK_ALIGN_TOP

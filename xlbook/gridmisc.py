@@ -10,7 +10,7 @@ import wx.lib.masked
 import wx.lib.newevent
 
 from .defs import *
-from .cell import XLGridCellAttr
+from .xlcell import XLCellAttr
 
 
 # noinspection PyPep8Naming
@@ -129,45 +129,76 @@ class XLBoolRenderer(XLBaseRenderer):
 
 class XLCellRenderer(XLBaseRenderer):
 
-    def Draw(self, grid: wx.grid.Grid, attr, dc, rect, row, col, is_selected):
+    def _draw_cell_text(self, grid, dc, rect, row, col, clip=True):
+        """Zeichnet den Text einer Zelle; clip=False lässt Overflow zu."""
+        _gridData = grid.GetTable()
+        attr: XLCellAttr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
+        dc.SetFont(attr.GetFont())
+        text = _gridData.GetValueAsString(row, col)
+        if not isinstance(text, str):
+            text = str(text)
+        tw, th = dc.GetTextExtent(text)
         x = rect.GetX()
         y = rect.GetY()
         w = rect.GetWidth()
         h = rect.GetHeight()
-
-        _gridData = grid.GetTable()
-        attr: XLGridCellAttr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
-        self.DrawBG(grid, attr, dc, rect, row, col, is_selected)
-
-        dc.SetFont(attr.GetFont())
-        text = _gridData.GetValueAsString(row, col)
-        if type(text) not in [str, str]:
-            text = str(text)
-
-        tw, th = dc.GetTextExtent(text)
         if attr.HasAlignment():
             h_align, v_align = attr.GetAlignment()
         else:
             h_align, v_align = grid.GetDefaultCellAlignment()
-
         if h_align == XLBOOK_ALIGN_RIGHT:
             x += w - tw - 1
         elif h_align == XLBOOK_ALIGN_CENTER:
             x += w / 2 - tw / 2
         else:
             x += 1
-
         if v_align == XLBOOK_ALIGN_CENTER:
             y += h / 2 - th / 2
         elif v_align == XLBOOK_ALIGN_BOTTOM:
             y += h - th
         else:
             y += 1
-
         dc.SetTextForeground(attr.GetTextColour())
-        dc.SetClippingRegion(rect)
-        dc.DrawText(text, int(x), int(y))
-        dc.DestroyClippingRegion()
+        if not clip:
+            dc.DrawText(text, int(x), int(y))
+        else:
+            dc.SetClippingRegion(rect)
+            dc.DrawText(text, int(x), int(y))
+            dc.DestroyClippingRegion()
+
+    def Draw(self, grid: wx.grid.Grid, attr, dc, rect, row, col, is_selected):
+        _gridData = grid.GetTable()
+        attr: XLCellAttr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
+        self.DrawBG(grid, attr, dc, rect, row, col, is_selected)
+
+        own_text = _gridData.GetValueAsString(row, col)
+        if not isinstance(own_text, str):
+            own_text = str(own_text)
+        # Eigenen Text zeichnen; bei Overflow die Clip-Region bis zur nächsten
+        # nicht-leeren Zelle rechts erweitern.
+        w = rect.GetWidth()
+        dc.SetFont(attr.GetFont())
+        tw, _ = dc.GetTextExtent(own_text)
+        if tw > w and grid.GetCellOverflow(row, col):
+            # Clip-Breite bis zur nächsten nicht-leeren Zelle rechts ermitteln
+            num_cols = grid.GetNumberCols()
+            clip_right = rect.x + rect.width
+            right_col = col + 1
+            while right_col < num_cols:
+                right_text = _gridData.GetValueAsString(row, right_col)
+                if right_text:
+                    break  # nicht-leere Zelle: Overflow endet hier
+                right_rect = grid.CellToRect(row, right_col)
+                clip_right = right_rect.x + right_rect.width
+                if clip_right >= rect.x + tw:
+                    break  # Text passt bereits rein
+                right_col += 1
+            clip_rect = wx.Rect(rect.x, rect.y, clip_right - rect.x, rect.height)
+            dc.SetClippingRegion(clip_rect)
+            self._draw_cell_text(grid, dc, rect, row, col, clip=False)
+            dc.DestroyClippingRegion()
+        else:
+            self._draw_cell_text(grid, dc, rect, row, col, clip=True)
 
     def GetBestSize(self, grid, attr, dc, row, col):
         grid_data = grid.GetTable()

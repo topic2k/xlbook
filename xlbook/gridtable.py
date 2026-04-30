@@ -10,7 +10,7 @@ import wx.grid
 
 from defaultlist import defaultlist
 
-from .cell import Cell, XLGridCellAttr
+from .xlcell import XLCell, XLCellAttr
 from .defs import *
 from .gridmisc import XLCellRenderer, XLDateEditor, XLNumberEditor
 from .utils import format_value, get_xl_format_str_from_dt_format_str, get_dt_format_str_from_xl_format_str
@@ -20,11 +20,11 @@ logger = logging.getLogger('xlbook.gridtable')
 
 
 # noinspection PyPep8Naming
-class XLGridTable(wx.grid.GridTableBase):
+class XLTable(wx.grid.GridTableBase):
 
     def __init__(self, book):
         super().__init__()
-        self.cells = defaultlist(lambda: defaultlist(Cell))
+        self.cells = defaultlist(lambda: defaultlist(XLCell))
         self._rows_count = 0
         self._cols_count = 0
         self.book = book
@@ -77,7 +77,7 @@ class XLGridTable(wx.grid.GridTableBase):
             if pos < self._cols_count:
                 for row in range(self._rows_count):
                     for i in range(num_cols):
-                        self.cells[row].insert(pos, Cell())
+                        self.cells[row].insert(pos, XLCell())
         self._cols_count += num_cols
         if pos >= self._cols_count:
             self.NotifyColAppended(num_cols)
@@ -87,7 +87,7 @@ class XLGridTable(wx.grid.GridTableBase):
     def _append_or_insert_rows(self, pos=0, num_rows=1):
         if pos < self._rows_count:
             for i in range(num_rows):
-                self.cells.insert(pos, defaultlist(Cell))
+                self.cells.insert(pos, defaultlist(XLCell))
         self._rows_count += num_rows
         if pos >= self._rows_count:
             self.NotifyRowAppended(num_rows)
@@ -165,7 +165,7 @@ class XLGridTable(wx.grid.GridTableBase):
         try:
             attr = self.cells[row][col].attr
         except AttributeError:
-            attr = self.cells[row][col].attr = XLGridCellAttr()
+            attr = self.cells[row][col].attr = XLCellAttr()
         attr.IncRef()
         return attr
 

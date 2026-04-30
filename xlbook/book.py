@@ -10,8 +10,8 @@ import wx
 import wx.grid
 import wx.lib.agw.aui
 
-from .cell import Cell
-from .cell import XLGridCellAttr
+from .xlcell import XLCell
+from .xlcell import XLCellAttr
 from .defs import *
 from .gridmisc import XLDateEditor
 from .gridmisc import XLNumberEditor
@@ -216,6 +216,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
     def read_book(self, filename):
         if filename.endswith('.xlsx'):
             return self._read_xlsx(filename)
+        if filename.endswith('.ods'):
+            return self._read_ods(filename)
         return False
 
     def _read_xlsx(self, filename):
@@ -317,7 +319,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 )
                 ):
                     new_sheet.AddCell(row_idx, col_idx)
-                    new_cell: Cell = new_sheet.GetCell(row_idx, col_idx)
+                    new_cell: XLCell = new_sheet.GetCell(row_idx, col_idx)
                     attr = new_cell.attr
                 if cell.border:
                     if cell.border.bottom.style:
@@ -378,19 +380,18 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                                 colour
                             )
                 if cell.alignment:
-                    new_sheet.SetCellAlignment(
-                        row_idx, col_idx,
-                        horiz=align_h.get(cell.alignment.horizontal, wx.ALIGN_LEFT),
-                        vert=align_v.get(cell.alignment.vertical, wx.ALIGN_BOTTOM)
+                    attr.SetAlignment(
+                        align_h.get(cell.alignment.horizontal, wx.ALIGN_LEFT),
+                        align_v.get(cell.alignment.vertical, wx.ALIGN_BOTTOM)
                     )
                 if cell.fill:
                     if cell.fill.fill_type == 'solid':
                         # TODO: other fill types (needs to be implemented in CellRenderer?)
-                        new_sheet.SetCellBackgroundColour(row_idx, col_idx, pyxl_color2wx_colour(cell.fill.fgColor))
+                        attr.SetBackgroundColour(pyxl_color2wx_colour(cell.fill.fgColor))
                 if cell.font:
-                    new_sheet.SetCellFont(row_idx, col_idx, wx_font_from_pyxl_font(cell.font))
+                    attr.SetFont(wx_font_from_pyxl_font(cell.font))
                     if cell.font.color:
-                        new_sheet.SetCellTextColour(row_idx, col_idx, pyxl_color2wx_colour(cell.font.color))
+                        attr.SetTextColour(pyxl_color2wx_colour(cell.font.color))
                 if cell.value:
                     new_sheet.SetCellFormatStr(row_idx, col_idx, cell.number_format)
                     if cell.is_date:
@@ -400,56 +401,591 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         from openpyxl.utils.cell import column_index_from_string
 
+        # Merged cells
+        from openpyxl.utils.cell import range_boundaries
+        for mc in wb_sheet.merged_cells.ranges:
+            min_col, min_row, max_col, max_row = range_boundaries(str(mc))
+            r = min_row - 1
+            c = min_col - 1
+            nr = max_row - min_row + 1
+            nc = max_col - min_col + 1
+            new_sheet.SetCellSize(r, c, nr, nc)
+            new_sheet.merged_cells[(r, c)] = (nr, nc)
+
         for row in wb_sheet.row_dimensions:
             row_height = int(wb_sheet.row_dimensions[row].height * self.height_factor)
             new_sheet.SetRowSize(row - 1, row_height)
 
         for col in wb_sheet.column_dimensions:
             col_idx = column_index_from_string(col) - 1
-            if col_idx < new_sheet.GetNumberCols():
-                col_width = ch_px(wb_sheet.column_dimensions[col].width)
+            ch_val = wb_sheet.column_dimensions[col].width
+            if ch_val and col_idx < new_sheet.GetNumberCols():
+                col_width = ch_px(ch_val)
                 new_sheet.SetColSize(col_idx, int(col_width))
         return new_sheet
 
     def save(self, filename):
         if not filename:
             return
-        self._save_xlsx(filename)
+        if filename.endswith('.ods'):
+            self._save_ods(filename)
+        else:
+            self._save_xlsx(filename)
 
-    myDC = wx.MemoryDC()
+    def _read_ods(self, filename):
+        from odfdo import Document as OdfdoDocument
 
-    def _calculate_column_width(self, column, row, gridsheet):
-        # width = gridsheet.GetColSize(column) / 8  # * self.width_factor * 256
-        inch = 2.54
-        disp = wx.Display(gridsheet)
-        ppi = disp.GetPPI()[0]
-        fnt = gridsheet.GetCellFont(0, 0)
-        w = self.myDC.GetFullTextExtent("0", fnt)[0]
-        factor = (inch / ppi) * w
-        text_width = (inch / ppi) * gridsheet.GetColSize(column)
-        width = text_width / factor
-        return width
+        doc = OdfdoDocument(filename)
+
+        self.colour_map = dict()
+        self.height_factor = wx.GetDisplayPPI().height / 72
+
+        def _hex_to_wx_colour(hex_str):
+            """Convert '#rrggbb' to wx.Colour."""
+            if not hex_str or hex_str in ('transparent', 'none'):
+                return None
+            h = hex_str.lstrip('#')
+            if len(h) == 6:
+                return wx.Colour(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+            return None
+
+        def _cm_to_px(val_str):
+            """Convert '2.5cm', '25.4mm' or '72pt' to pixels."""
+            dpi = wx.GetDisplayPPI().x
+            if not val_str:
+                return 0
+            if val_str.endswith('cm'):
+                return int(float(val_str[:-2]) / 2.54 * dpi)
+            if val_str.endswith('mm'):
+                return int(float(val_str[:-2]) / 25.4 * dpi)
+            if val_str.endswith('in'):
+                return int(float(val_str[:-2]) * dpi)
+            if val_str.endswith('pt'):
+                return int(float(val_str[:-2]) / 72 * dpi)
+            return 0
+
+        def _parse_border(border_str):
+            """'1.76pt solid #000000' → (XLBOOK_LINE_STYLE_*, wx.Colour) or (None, None)."""
+            if not border_str or border_str == 'none':
+                return None, None
+            parts = border_str.split()
+            if len(parts) < 2:
+                return None, None
+            try:
+                width_pt = float(parts[0].replace('pt', ''))
+            except ValueError:
+                width_pt = 0.5
+            style_str = parts[1] if len(parts) > 1 else 'solid'
+            color_str = parts[2] if len(parts) > 2 else None
+            if style_str == 'double':
+                line_style = XLBOOK_LINE_STYLE_DOUBLE
+            elif width_pt >= 1.5:
+                line_style = XLBOOK_LINE_STYLE_THICK
+            elif width_pt >= 0.9:
+                line_style = XLBOOK_LINE_STYLE_MEDIUM
+            elif style_str == 'dashed':
+                line_style = XLBOOK_LINE_STYLE_DASHED
+            elif style_str == 'dotted':
+                line_style = XLBOOK_LINE_STYLE_DOTTED
+            else:
+                line_style = XLBOOK_LINE_STYLE_THIN
+            colour = _hex_to_wx_colour(color_str) if color_str else None
+            return line_style, colour
+
+        align_h_map = {
+            'start': wx.ALIGN_LEFT,
+            'left': wx.ALIGN_LEFT,
+            'center': wx.ALIGN_CENTRE,
+            'end': wx.ALIGN_RIGHT,
+            'right': wx.ALIGN_RIGHT,
+        }
+        align_v_map = {
+            'top': wx.ALIGN_TOP,
+            'middle': wx.ALIGN_CENTER,
+            'bottom': wx.ALIGN_BOTTOM,
+            'automatic': wx.ALIGN_BOTTOM,
+        }
+        border_sides = {
+            'fo:border-top': XLBOOK_BORDER_TOP,
+            'fo:border-bottom': XLBOOK_BORDER_BOTTOM,
+            'fo:border-left': XLBOOK_BORDER_LEFT,
+            'fo:border-right': XLBOOK_BORDER_RIGHT,
+        }
+
+        _CP_DEFAULTS = {
+            'fo:background-color': ('#ffffff', 'transparent'),
+            'fo:border': ('none',),
+            'fo:border-top': ('none',),
+            'fo:border-bottom': ('none',),
+            'fo:border-left': ('none',),
+            'fo:border-right': ('none',),
+            'style:diagonal-bl-tr': ('none',),
+            'style:diagonal-tl-br': ('none',),
+            'style:vertical-align': ('automatic', 'bottom'),
+            'fo:text-align': ('start', 'automatic'),
+        }
+        _CP_IGNORED = {
+            'style:cell-protect', 'style:print-content',
+            'style:glyph-orientation-vertical', 'style:text-align-source',
+            'style:repeat-content', 'fo:wrap-option', 'style:direction',
+            'fo:padding', 'style:rotation-angle', 'style:rotation-align',
+            'style:shrink-to-fit', 'loext:vertical-justify',
+        }
+        _TP_DEFAULTS = {
+            'fo:color': ('#000000',),
+            'fo:font-weight': ('normal',),
+            'fo:font-style': ('normal',),
+            'fo:font-size': ('10pt',),
+            'style:text-underline-style': ('none',),
+            'style:text-line-through-style': ('none',),
+            'style:text-line-through-type': ('none',),
+            'fo:text-shadow': ('none',),
+            'style:text-outline': ('false',),
+        }
+        _TP_IGNORED = {
+            'style:font-name-asian', 'style:language-asian', 'style:country-asian',
+            'style:font-name-complex', 'style:language-complex', 'style:country-complex',
+            'fo:language', 'fo:country',
+            'style:font-size-asian', 'style:font-style-asian', 'style:font-weight-asian',
+            'style:font-size-complex', 'style:font-style-complex', 'style:font-weight-complex',
+            'style:border-line-width-left', 'style:border-line-width-right',
+            'style:border-line-width-top', 'style:border-line-width-bottom',
+        }
+
+        def _is_meaningful(attrs, defaults, ignored):
+            for k, v in attrs.items():
+                if k in ignored:
+                    continue
+                if k in defaults and v in defaults[k]:
+                    continue
+                return True
+            return False
+
+        for sheet_idx in range(len(doc.body.get_sheets())):
+            ods_sheet = doc.body.get_sheet(sheet_idx)
+            new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
+
+            # Rows and cells
+            row_idx = 0
+            for row_elem in ods_sheet._get_rows():
+                row_repeat = row_elem.repeated or 1
+                # Skip large repeated empty rows at end of sheet
+                if row_repeat > 100:
+                    row_idx += row_repeat
+                    continue
+
+                # Row height
+                row_st = doc.get_style('table-row', row_elem.style)
+                if row_st:
+                    rp = row_st.get_element('style:table-row-properties')
+                    if rp:
+                        rh_str = rp.attributes.get('style:row-height')
+                        if rh_str:
+                            px = _cm_to_px(rh_str)
+                            if row_idx < new_sheet.GetNumberRows():
+                                new_sheet.SetRowSize(row_idx, int(px * self.height_factor))
+
+                col_idx = 0
+                for cell in row_elem._get_cells():
+                    repeat = cell.repeated or 1
+                    # Skip covered cells (part of a merged range)
+                    if cell.tag == 'table:covered-table-cell':
+                        col_idx += repeat
+                        continue
+                    value = cell.value
+                    val_type = cell.type
+
+                    # Date handling
+                    if val_type == 'date' and value is None:
+                        date_str = cell.get_attribute('office:date-value')
+                        if date_str:
+                            try:
+                                import datetime as _dt
+                                d = _dt.date.fromisoformat(date_str[:10])
+                                value = wx.pydate2wxdate(d)
+                            except (ValueError, AttributeError):
+                                value = cell.string_value
+                    elif val_type == 'date' and value is not None:
+                        import datetime as _dt
+                        if isinstance(value, (_dt.date, _dt.datetime)):
+                            value = wx.pydate2wxdate(value)
+
+                    # Get style properties (skip default style None)
+                    cp_attrs = {}
+                    tp_attrs = {}
+                    pp_attrs = {}
+                    if cell.style:
+                        st = doc.get_style('table-cell', cell.style)
+                        cp = st.get_element('style:table-cell-properties') if st else None
+                        tp = st.get_element('style:text-properties') if st else None
+                        pp = st.get_element('style:paragraph-properties') if st else None
+                        cp_attrs = cp.attributes if cp else {}
+                        tp_attrs = tp.attributes if tp else {}
+                        pp_attrs = pp.attributes if pp else {}
+
+                    # Only treat as styled if there are meaningful (non-default) attributes
+                    has_style = (
+                        _is_meaningful(cp_attrs, _CP_DEFAULTS, _CP_IGNORED)
+                        or _is_meaningful(tp_attrs, _TP_DEFAULTS, _TP_IGNORED)
+                    )
+
+                    if value is not None or has_style:
+                        new_sheet.AddCell(row_idx, col_idx)
+                        new_cell: XLCell = new_sheet.GetCell(row_idx, col_idx)
+                        attr = new_cell.attr
+
+                        if value is not None:
+                            new_sheet.SetValueAutoType(row_idx, col_idx, value)
+
+                        # Background colour
+                        bg = cp_attrs.get('fo:background-color')
+                        if bg and bg not in ('transparent', 'none'):
+                            c = _hex_to_wx_colour(bg)
+                            if c:
+                                attr.SetBackgroundColour(c)
+
+                        # Borders (individual sides)
+                        for attr_key, border_side in border_sides.items():
+                            border_val = cp_attrs.get(attr_key)
+                            if not border_val or border_val == 'none':
+                                # Check shorthand 'fo:border'
+                                border_val = cp_attrs.get('fo:border')
+                            line_style, colour = _parse_border(border_val)
+                            if line_style:
+                                attr.SetBorder(border_side, line_style, colour)
+
+                        # Diagonal borders
+                        diag_bl_tr = cp_attrs.get('style:diagonal-bl-tr')
+                        if diag_bl_tr and diag_bl_tr != 'none':
+                            line_style, colour = _parse_border(diag_bl_tr)
+                            if line_style:
+                                attr.SetBorder(XLBOOK_BORDER_DIAG_UP, line_style, colour)
+                        diag_tl_br = cp_attrs.get('style:diagonal-tl-br')
+                        if diag_tl_br and diag_tl_br != 'none':
+                            line_style, colour = _parse_border(diag_tl_br)
+                            if line_style:
+                                attr.SetBorder(XLBOOK_BORDER_DIAG_DOWN, line_style, colour)
+
+                        # Font
+                        fontname = tp_attrs.get('style:font-name') or ''
+                        fontsize_str = tp_attrs.get('fo:font-size') or ''
+                        bold = tp_attrs.get('fo:font-weight') == 'bold'
+                        italic = tp_attrs.get('fo:font-style') == 'italic'
+                        underline = tp_attrs.get('style:text-underline-style') not in (None, 'none')
+                        strike = tp_attrs.get('style:text-line-through-style') not in (None, 'none')
+                        try:
+                            fontsize = int(float(fontsize_str.replace('pt', ''))) if fontsize_str else 0
+                        except ValueError:
+                            fontsize = 0
+                        if fontname or fontsize or bold or italic or underline or strike:
+                            fnt = wx.Font(
+                                fontsize if fontsize else 10,
+                                wx.FONTFAMILY_DEFAULT,
+                                wx.FONTSTYLE_ITALIC if italic else wx.FONTSTYLE_NORMAL,
+                                wx.FONTWEIGHT_BOLD if bold else wx.FONTWEIGHT_NORMAL,
+                                underline,
+                                fontname
+                            )
+                            fnt.SetStrikethrough(strike)
+                            attr.SetFont(fnt)
+
+                        # Text colour
+                        color = tp_attrs.get('fo:color')
+                        if color:
+                            c = _hex_to_wx_colour(color)
+                            if c:
+                                attr.SetTextColour(c)
+
+                        # Alignment
+                        halign_str = pp_attrs.get('fo:text-align') or cp_attrs.get('fo:text-align', '')
+                        valign_str = cp_attrs.get('style:vertical-align', 'automatic')
+                        halign = align_h_map.get(halign_str, wx.ALIGN_INVALID)
+                        valign = align_v_map.get(valign_str, wx.ALIGN_BOTTOM)
+                        attr.SetAlignment(halign, valign)
+
+                    # Merged cells (cell spanning)
+                    col_span = int(cell.get_attribute('table:number-columns-spanned') or 1)
+                    row_span = int(cell.get_attribute('table:number-rows-spanned') or 1)
+                    if col_span > 1 or row_span > 1:
+                        if col_idx < new_sheet.GetNumberCols() and row_idx < new_sheet.GetNumberRows():
+                            new_sheet.SetCellSize(row_idx, col_idx, row_span, col_span)
+                            new_sheet.merged_cells[(row_idx, col_idx)] = (row_span, col_span)
+
+                    col_idx += repeat
+                row_idx += row_repeat
+
+            # Column widths (after cells are loaded so GetNumberCols() > 0)
+            col_idx = 0
+            for col_elem in ods_sheet._get_columns():
+                st = doc.get_style('table-column', col_elem.style)
+                repeat = col_elem.repeated or 1
+                if st:
+                    cp = st.get_element('style:table-column-properties')
+                    if cp:
+                        w_str = cp.attributes.get('style:column-width')
+                        if w_str:
+                            px = _cm_to_px(w_str)
+                            for _ in range(repeat):
+                                if col_idx < new_sheet.GetNumberCols():
+                                    new_sheet.SetColSize(col_idx, px)
+                                col_idx += 1
+                            continue
+                col_idx += repeat
+
+            self.append_sheet(new_sheet, ods_sheet.name, select=True)
+
+        sheets = doc.body.get_sheets()
+        if sheets:
+            self.SetSelection(0)
+        return True
+
+    def _save_ods(self, filename):
+        from odfdo import Document as OdfdoDocument
+        from odfdo.style import Style
+        from odfdo.table import Table, Row, Cell, Column
+        from odfdo.element import Element
+
+        def _wx_colour_to_hex(colour):
+            return colour.GetAsString(wx.C2S_HTML_SYNTAX)
+
+        def _px_to_cm(px):
+            dpi = wx.GetDisplayPPI().x
+            return f'{px / dpi * 2.54:.3f}cm'
+
+        def _border_str(xlbook_cell, side_const):
+            """Convert xlbook border to ODF border string '0.74pt solid #rrggbb'."""
+            if not xlbook_cell.attr.HasBorder(side_const):
+                return None
+            line_style, colour = xlbook_cell.attr.GetBorder(side_const)
+            line_map = {
+                XLBOOK_LINE_STYLE_THIN: '0.74pt solid',
+                XLBOOK_LINE_STYLE_MEDIUM: '1.06pt solid',
+                XLBOOK_LINE_STYLE_THICK: '1.76pt solid',
+                XLBOOK_LINE_STYLE_DASHED: '0.74pt dashed',
+                XLBOOK_LINE_STYLE_DOTTED: '0.74pt dotted',
+                XLBOOK_LINE_STYLE_DOUBLE: '0.74pt double',
+                XLBOOK_LINE_STYLE_HAIR: '0.05pt solid',
+                XLBOOK_LINE_STYLE_MEDIUM_DASHED: '1.06pt dashed',
+                XLBOOK_LINE_STYLE_THIN_DASH_DOTTED: '0.74pt dashed',
+                XLBOOK_LINE_STYLE_MEDIUM_DASH_DOTTED: '1.06pt dashed',
+                XLBOOK_LINE_STYLE_THIN_DASH_DOT_DOTTED: '0.74pt dashed',
+                XLBOOK_LINE_STYLE_MEDIUM_DASH_DOT_DOTTED: '1.06pt dashed',
+                XLBOOK_LINE_STYLE_SLANTED_MEDIUM_DASH_DOTTED: '1.06pt dashed',
+            }
+            base = line_map.get(line_style, '0.74pt solid')
+            if colour and colour.IsOk():
+                return f'{base} {_wx_colour_to_hex(colour)}'
+            return f'{base} #000000'
+
+        doc = OdfdoDocument('spreadsheet')
+        # Remove default empty sheet
+        for s in doc.body.get_sheets():
+            s.delete()
+
+        font_face_cache = set()
+
+        def _ensure_font_face(font_name):
+            """Insert a style:font-face declaration if not already present."""
+            if not font_name or font_name in font_face_cache:
+                return
+            from odfdo.element import Element
+            e = Element.from_tag('style:font-face')
+            e.set_attribute('style:name', font_name)
+            e.set_attribute('svg:font-family', font_name)
+            doc.insert_style(e)
+            font_face_cache.add(font_name)
+
+        style_cache = {}
+        style_counter = [0]
+
+        align_h_map = {
+            wx.ALIGN_LEFT: 'start', wx.ALIGN_CENTRE: 'center',
+            wx.ALIGN_RIGHT: 'end', wx.ALIGN_INVALID: 'start'
+        }
+        align_v_map = {
+            wx.ALIGN_TOP: 'top', wx.ALIGN_CENTER: 'middle',
+            wx.ALIGN_BOTTOM: 'bottom', wx.ALIGN_INVALID: 'automatic'
+        }
+        border_sides_out = [
+            (XLBOOK_BORDER_TOP, 'border_top'),
+            (XLBOOK_BORDER_BOTTOM, 'border_bottom'),
+            (XLBOOK_BORDER_LEFT, 'border_left'),
+            (XLBOOK_BORDER_RIGHT, 'border_right'),
+        ]
+        diag_sides_out = [
+            (XLBOOK_BORDER_DIAG_UP, 'diagonal_bl_tr'),
+            (XLBOOK_BORDER_DIAG_DOWN, 'diagonal_tl_br'),
+        ]
+
+        def _get_or_create_style(wx_attr, xlbook_cell, grid_hal=None, grid_val=None):
+            """Return an odfdo Style name for the given wx GridCellAttr, reusing if identical."""
+            key_parts = []
+            bg = None
+            if wx_attr.HasBackgroundColour() and wx_attr.GetBackgroundColour().IsOk():
+                bg = _wx_colour_to_hex(wx_attr.GetBackgroundColour())
+                key_parts.append(f'bg={bg}')
+            fnt_name = fnt_size = fnt_bold = fnt_italic = fnt_underline = fnt_strike = fnt_color = None
+            if wx_attr.HasFont():
+                fnt = wx_attr.GetFont()
+                if fnt is not None and fnt.IsOk():
+                    fnt_name = fnt.GetFaceName() or None
+                    fnt_size = fnt.GetPointSize()
+                    fnt_bold = fnt.GetWeight() == wx.FONTWEIGHT_BOLD
+                    fnt_italic = fnt.GetStyle() == wx.FONTSTYLE_ITALIC
+                    fnt_underline = fnt.GetUnderlined()
+                    fnt_strike = fnt.GetStrikethrough()
+                    key_parts.append(f'fn={fnt_name},fs={fnt_size},b={fnt_bold},i={fnt_italic},u={fnt_underline},s={fnt_strike}')
+            if wx_attr.HasTextColour() and wx_attr.GetTextColour().IsOk():
+                fnt_color = _wx_colour_to_hex(wx_attr.GetTextColour())
+                key_parts.append(f'fc={fnt_color}')
+            hal = grid_hal if grid_hal not in (None, wx.ALIGN_INVALID) else None
+            val = grid_val if grid_val not in (None, wx.ALIGN_INVALID) else None
+            if hal is not None or val is not None:
+                key_parts.append(f'ha={hal},va={val}')
+            # Borders
+            border_strs = {}
+            if xlbook_cell:
+                for side_const, prop_name in border_sides_out:
+                    bs = _border_str(xlbook_cell, side_const)
+                    if bs:
+                        border_strs[prop_name] = bs
+                        key_parts.append(f'{prop_name}={bs}')
+                for side_const, prop_name in diag_sides_out:
+                    bs = _border_str(xlbook_cell, side_const)
+                    if bs:
+                        border_strs[prop_name] = bs
+                        key_parts.append(f'{prop_name}={bs}')
+            key = '|'.join(key_parts)
+            if key in style_cache:
+                return style_cache[key]
+
+            style_counter[0] += 1
+            sname = f'xlbook{style_counter[0]}'
+            s = Style(name=sname, family='table-cell')
+
+            # Table-cell properties
+            tcp_kwargs = {}
+            if bg:
+                tcp_kwargs['background_color'] = bg
+            if val is not None:
+                tcp_kwargs['vertical_align'] = align_v_map.get(val, 'automatic')
+            for prop_name, bs in border_strs.items():
+                tcp_kwargs[prop_name] = bs
+            if tcp_kwargs:
+                s.set_properties(area='table-cell', **tcp_kwargs)
+
+            # Text properties
+            tp_kwargs = {}
+            if fnt_name:
+                _ensure_font_face(fnt_name)
+                tp_kwargs['font_name'] = fnt_name
+            if fnt_size:
+                tp_kwargs['font_size'] = f'{fnt_size}pt'
+            if fnt_bold:
+                tp_kwargs['font_weight'] = 'bold'
+            if fnt_italic:
+                tp_kwargs['font_style'] = 'italic'
+            if fnt_underline:
+                tp_kwargs['text_underline_style'] = 'solid'
+            if fnt_strike:
+                tp_kwargs['text_line_through_style'] = 'solid'
+            if fnt_color:
+                tp_kwargs['color'] = fnt_color
+            if tp_kwargs:
+                s.set_properties(area='text', **tp_kwargs)
+
+            # Paragraph properties (fo:text-align belongs here in ODF)
+            if hal is not None:
+                s.set_properties(area='paragraph', text_align=align_h_map.get(hal, 'start'))
+
+            doc.insert_style(s, automatic=True)
+            style_cache[key] = sname
+            return sname
+
+        for idx in range(self.GetPageCount()):
+            gridsheet = self.GetPage(idx)
+            grid_data = gridsheet.GetTable()
+            pagetext = self.GetPageText(idx)
+            ods_sheet = Table(name=pagetext)
+            doc.body.append(ods_sheet)
+
+            # Column widths
+            for col in range(gridsheet.GetNumberCols()):
+                col_cm = _px_to_cm(gridsheet.GetColSize(col))
+                cs = Style(name=f'co_{idx}_{col}', family='table-column')
+                cs.set_properties(area='table-column', column_width=col_cm, break_before='auto')
+                doc.insert_style(cs, automatic=True)
+                ods_sheet.append(Column(style=f'co_{idx}_{col}'))
+
+            for row in range(gridsheet.GetNumberRows()):
+                row_cm = _px_to_cm(gridsheet.GetRowSize(row))
+                rs = Style(name=f'ro_{idx}_{row}', family='table-row')
+                rs.set_properties(area='table-row', row_height=row_cm, break_before='auto')
+                doc.insert_style(rs, automatic=True)
+                ods_row = Row(style=f'ro_{idx}_{row}')
+
+                col = 0
+                while col < gridsheet.GetNumberCols():
+                    # Check if this cell is covered by a span from another cell
+                    cell_nr, cell_nc, _cell_kind = gridsheet.GetCellSize(row, col)
+                    if cell_nr < 0 or cell_nc < 0:
+                        # This cell is covered – emit a covered-table-cell
+                        tc = Element.from_tag('table:covered-table-cell')
+                        ods_row.append(tc)
+                        col += 1
+                        continue
+
+                    value = grid_data.GetValue(row, col)
+                    wx_attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
+                    xlbook_cell = grid_data.GetCell(row, col)
+                    grid_hal, grid_val = wx_attr.GetAlignment()
+                    sname = _get_or_create_style(wx_attr, xlbook_cell, grid_hal, grid_val)
+
+                    if isinstance(value, wx.DateTime) and value.IsValid():
+                        import datetime
+                        dt = wx.wxdate2pydate(value)
+                        tc = Cell(style=sname, cell_type='date', value=dt)
+                    elif isinstance(value, bool):
+                        tc = Cell(style=sname, cell_type='boolean', value=value)
+                    elif isinstance(value, (int, float)):
+                        tc = Cell(style=sname, cell_type='float', value=value)
+                    elif value:
+                        tc = Cell(style=sname, cell_type='string', value=str(value))
+                    else:
+                        tc = Cell(style=sname)
+
+                    # If this cell spans multiple rows/cols, set ODF span attributes
+                    if (row, col) in gridsheet.merged_cells:
+                        nr, nc = gridsheet.merged_cells[(row, col)]
+                        tc.set_attribute('table:number-rows-spanned', str(nr))
+                        tc.set_attribute('table:number-columns-spanned', str(nc))
+
+                    ods_row.append(tc)
+                    col += 1
+                ods_sheet.append(ods_row)
+
+        doc.save(filename)
 
     def _save_xlsx(self, filename):
 
         def wx2pyxl_color(colour: wx.Colour):
             return Color(rgb=f'00{colour.GetAsString(wx.C2S_HTML_SYNTAX)[1:]}')
 
-        from openpyxl.cell import WriteOnlyCell
         from openpyxl.styles import Font, Color, PatternFill, Alignment, Border, Side
         from openpyxl.utils.cell import get_column_letter
 
-        wb = openpyxl.Workbook(write_only=True)
+        wb = openpyxl.Workbook()
+        wb.remove(wb.active)
         for idx in range(self.GetPageCount()):
             gridsheet = self.GetPage(idx)
             grid_data = gridsheet.GetTable()
             pagetext = self.GetPageText(idx)
             ws = wb.create_sheet(title=pagetext)
+            for col in range(gridsheet.GetNumberCols()):
+                ws.column_dimensions[get_column_letter(col + 1)].width = ch_px(gridsheet.GetColSize(col), unit='px')
             for row in range(gridsheet.GetNumberRows()):
-                row_data = []
                 for col in range(gridsheet.GetNumberCols()):
-                    ws.column_dimensions[get_column_letter(col + 1)].width = self._calculate_column_width(col, row, gridsheet)
-                    cell = WriteOnlyCell(ws, value=grid_data.GetValue(row, col))
+                    cell = ws.cell(row=row + 1, column=col + 1)
 
                     attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
                     if attr.HasBackgroundColour():
@@ -460,27 +996,28 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                             )
 
                     if attr.HasFont():
-                        if attr.HasFont:
-                            fnt = attr.GetFont()
+                        fnt = attr.GetFont()
+                        if fnt is not None and fnt.IsOk():
+                            txt_colour = attr.GetTextColour() if attr.HasTextColour() else wx.BLACK
                             cell.font = Font(
                                 name=fnt.GetFaceName(),
-                                # family=WX2XF_FONT_FAMILY[fnt.GetFamily()],
-                                size=fnt.GetPointSize(),  # * 20
+                                size=fnt.GetPointSize(),
                                 bold=fnt.GetWeight() == wx.FONTWEIGHT_BOLD,
                                 italic=fnt.GetStyle() == wx.FONTSTYLE_ITALIC,
                                 underline='single' if fnt.GetUnderlined() else None,
                                 strikethrough=fnt.GetStrikethrough(),
-                                color=wx2pyxl_color(attr.GetTextColour())
+                                color=wx2pyxl_color(txt_colour)
                             )
 
-                    if attr.HasAlignment():
-                        align_h = {wx.ALIGN_INVALID: None, wx.ALIGN_LEFT: 'left', wx.ALIGN_CENTRE: 'center', wx.ALIGN_RIGHT: 'right'}
-                        align_v = {wx.ALIGN_INVALID: None, wx.ALIGN_TOP: 'top', wx.ALIGN_CENTER: 'center', wx.ALIGN_BOTTOM: 'bottom'}
-
-                        hal, val = attr.GetAlignment()
+                    align_h_map = {wx.ALIGN_INVALID: None, wx.ALIGN_LEFT: 'left', wx.ALIGN_CENTRE: 'center', wx.ALIGN_RIGHT: 'right'}
+                    align_v_map = {wx.ALIGN_INVALID: None, wx.ALIGN_TOP: 'top', wx.ALIGN_CENTER: 'center', wx.ALIGN_BOTTOM: 'bottom'}
+                    hal, val = attr.GetAlignment()
+                    h_str = align_h_map.get(hal)
+                    v_str = align_v_map.get(val)
+                    if h_str or v_str:
                         cell.alignment = Alignment(
-                            horizontal=align_h[hal],
-                            vertical=align_v[val]
+                            horizontal=h_str,
+                            vertical=v_str
                         )
 
                     line_types = {
@@ -535,10 +1072,16 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         cell.value = float(grid_data.GetValue(row, col))
                     elif cell_type == XLBOOK_CELL_BOOLEAN:
                         cell.value = bool(grid_data.GetValue(row, col))
+                    elif cell_type == XLBOOK_CELL_TEXT:
+                        cell.value = str(grid_data.GetValue(row, col))
 
-                    row_data.append(cell)
                 ws.row_dimensions[row + 1].height = gridsheet.GetRowSize(row) / 1.3  # * self.height_factor * 256
-                ws.append(row_data)
+            # Merged cells
+            for (r, c), (nr, nc) in gridsheet.merged_cells.items():
+                ws.merge_cells(
+                    start_row=r + 1, start_column=c + 1,
+                    end_row=r + nr, end_column=c + nc
+                )
         wb.save(filename)
         self.set_changed(False)
 

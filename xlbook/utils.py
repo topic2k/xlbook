@@ -388,15 +388,19 @@ def ch_px(v, unit="ch"):
     """
     Convert between Excel character width and pixel width.
     `unit` - unit to convert from: 'ch' (default) or 'px'
+
+    Uses the official Excel formula:
+      px  = trunc(ch * MaxDigitWidth + 5)   for ch >= 1
+      px  = trunc(ch * (MaxDigitWidth + 5)) for ch < 1
+      ch  = (px - 5) / MaxDigitWidth        for px >= MaxDigitWidth + 5
+      ch  = px / (MaxDigitWidth + 5)        for px < MaxDigitWidth + 5
     """
-    font = "Calibri", 11
-    z = get_text_metrics(font[0], font[1] + 0.3)[0]  # "0" char width in px
-    # pad = left cell padding + right cell padding + cell border(1)
-    pad = floor((((z + 1) / 4) * 2 + 1) + .5)
-    z_p = z + pad  # space (px) for "0" character with padding
+    from math import trunc
+    z = get_text_metrics("Calibri", 11)[0]  # MaxDigitWidth: "0" char width in px
+    pad = 5  # Excel uses 5px fixed padding
     if unit == "ch":
-        return v * z_p if v < 1 else v * z + pad
+        return trunc(v * (z + pad)) if v < 1 else trunc(v * z + pad)
     else:
-        return v / z_p if v < z_p else (v - pad) / z
+        return v / (z + pad) if v < z + pad else (v - pad) / z
 
 # </editor-fold>

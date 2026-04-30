@@ -7,6 +7,7 @@ A spreadsheet/table widget for [wxPython](https://wxpython.org) that renders and
 - Excel-like grid widget based on `wx.grid.Grid`
 - Supports cell formatting: borders, alignment, fonts, colours, number formats
 - Load and save `.xlsx` files via [openpyxl](https://openpyxl.readthedocs.io)
+- Load and save `.ods` files via [odfdo](https://github.com/jdum/odfdo)
 - Multi-sheet support via `wx.lib.agw.aui.AuiNotebook`
 - Cell types: blank, text, number, date, boolean, formula
 
@@ -15,6 +16,7 @@ A spreadsheet/table widget for [wxPython](https://wxpython.org) that renders and
 - Python ≥ 3.9
 - wxPython
 - openpyxl
+- odfdo
 - lxml
 - defaultlist
 
