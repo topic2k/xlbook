@@ -6,7 +6,9 @@
 #
 
 import os
+import sys
 from collections import OrderedDict
+from importlib.metadata import packages_distributions, version as pkg_version, PackageNotFoundError
 
 import wx
 from wx.adv import HyperlinkCtrl
@@ -334,6 +336,68 @@ class AboutDialog(wx.Dialog):
         st31 = wx.StaticText(scroll_panel, wx.ID_ANY, iconText)
         st31.SetFont(font_fixed)
         szr_scroll.Add(st31, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        szr_scroll.AddSpacer(35)
+
+        st_env = wx.StaticText(scroll_panel, wx.ID_ANY, 'Laufzeitumgebung')
+        st_env.SetFont(font_italic)
+        szr_scroll.Add(st_env, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        sl7 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
+        szr_scroll.Add(sl7, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 120)
+
+        szr_env = wx.FlexGridSizer(0, 2, 0, 30)
+
+        py_ver = sys.version.split()[0]
+        st_py_lbl = wx.StaticText(scroll_panel, wx.ID_ANY, 'Python')
+        szr_env.Add(st_py_lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+        st_py_ver = wx.StaticText(scroll_panel, wx.ID_ANY, py_ver)
+        st_py_ver.SetFont(font_fixed)
+        szr_env.Add(st_py_ver, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        packages_to_show = [
+            'wxPython',
+            # 'wx',
+            'xlbook',
+            'pyserial',
+            # 'serial',
+            'xlrd',
+            'xlwt',
+            'openpyxl',
+            # 'Pillow',
+            'PIL',
+            'lxml',
+            'odfdo',
+            'tufup',
+            'cryptography',
+            'requests',
+        ]
+        shown = set()
+        dist_map = packages_distributions()
+        for pkg in packages_to_show:
+            # Versuche zuerst den Paketnamen direkt, dann über dist_map
+            dist_name = None
+            try:
+                pkg_version(pkg)
+                dist_name = pkg
+            except PackageNotFoundError:
+                # Suche über Import-Name
+                dists = dist_map.get(pkg)
+                if dists:
+                    dist_name = dists[0]
+            if dist_name and dist_name not in shown:
+                try:
+                    ver = pkg_version(dist_name)
+                    shown.add(dist_name)
+                    st_pkg = wx.StaticText(scroll_panel, wx.ID_ANY, dist_name)
+                    szr_env.Add(st_pkg, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+                    st_ver = wx.StaticText(scroll_panel, wx.ID_ANY, ver)
+                    st_ver.SetFont(font_fixed)
+                    szr_env.Add(st_ver, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+                except PackageNotFoundError:
+                    pass
+
+        szr_scroll.Add(szr_env, 1, wx.ALIGN_CENTER_HORIZONTAL | wx.TOP, 5)
 
         szr_scroll.AddSpacer(50)
 
