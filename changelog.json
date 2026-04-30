@@ -1,4 +1,9 @@
 {
+  "4.0.79": [
+    "Adjust year range in sliders to dynamically reflect the current year",
+    "Update dependencies and enhance About dialog functionality",
+    "Add runtime environment display to about dialog"
+  ],
   "4.0.78": [
     "Add reset options for layout and configuration in menu"
   ],
