@@ -394,8 +394,14 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         attr.SetTextColour(pyxl_color2wx_colour(cell.font.color))
                 if cell.value:
                     new_sheet.SetCellFormatStr(row_idx, col_idx, cell.number_format)
-                    if cell.is_date:
+                    if cell.is_date and isinstance(cell.value, (datetime.date, datetime.datetime)):
                         new_sheet.SetValueAutoType(row_idx, col_idx, wx.pydate2wxdate(cell.value))
+                        new_sheet.GetCell(row_idx, col_idx).format_type = XLBOOK_FORMAT_DATE
+                    elif cell.is_date and isinstance(cell.value, datetime.time):
+                        t = cell.value
+                        wx_dt = wx.DateTime().FromHMS(t.hour, t.minute, t.second, t.microsecond // 1000)
+                        new_sheet.SetValueAutoType(row_idx, col_idx, wx_dt)
+                        new_sheet.GetCell(row_idx, col_idx).format_type = XLBOOK_FORMAT_TIME
                     else:
                         new_sheet.SetValueAutoType(row_idx, col_idx, cell.value)
 
@@ -636,6 +642,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
                         if value is not None:
                             new_sheet.SetValueAutoType(row_idx, col_idx, value)
+                            if val_type == 'date':
+                                new_cell.format_type = XLBOOK_FORMAT_DATE
 
                         # Background colour
                         bg = cp_attrs.get('fo:background-color')

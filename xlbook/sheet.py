@@ -8,6 +8,7 @@ import wx
 import wx.grid
 
 from .defs import *
+from .celldlg import CellFormatDialog
 from .gridmisc import XLCellRenderer, XLValidator
 from .gridtable import XLTable
 
@@ -260,8 +261,126 @@ class Sheet(wx.grid.Grid):
             mn = menu.Append(wx.ID_ANY, f"Optimale Zeilenhöhe (Zeile {row_label})")
         self.Bind(wx.EVT_MENU, lambda func: self.OnRowAutosize(rc_row), mn)
 
+        menu.AppendSeparator()
+        mn_fmt = menu.Append(wx.ID_ANY, "Zelle(n) formatieren...")
+        self.Bind(wx.EVT_MENU, lambda e: self.OnFormatCells(rc_row, rc_col), mn_fmt)
+
         self.PopupMenu(menu)
         menu.Destroy()
+
+    def OnFormatCells(self, rc_row, rc_col):
+        """Öffnet den Dialog 'Zelle(n) formatieren' und wendet die Einstellungen an."""
+        # Referenzzelle für Vorschau: Cursor oder angeklickte Zelle
+        cursor_row = self.GetGridCursorRow()
+        cursor_col = self.GetGridCursorCol()
+        if rc_row >= 0:
+            cursor_row = rc_row
+        if rc_col >= 0:
+            cursor_col = rc_col
+
+        cell = self.GetCell(cursor_row, cursor_col)
+        attr = cell.attr if cell else None
+
+        dlg = CellFormatDialog(self, cell, attr)
+        if dlg.ShowModal() != wx.ID_OK:
+            dlg.Destroy()
+            return
+
+        fmt_type = dlg.get_format_type()
+        fmt_str = dlg.get_format_str()
+        font = dlg.get_font()
+        txt_colour = dlg.get_text_colour()
+        halign = dlg.get_halign()
+        valign = dlg.get_valign()
+        wrap = dlg.get_wrap()
+        border_state = dlg.get_border_state()
+        line_style = dlg.get_line_style()
+        line_colour = dlg.get_line_colour()
+        dlg.Destroy()
+
+        # Alle betroffenen Zellen ermitteln
+        cols = self.GetSelectedCols()
+        rows = self.GetSelectedRows()
+        cells = self.GetSelectedCells()
+        block_tl = self.GetSelectionBlockTopLeft()
+        block_br = self.GetSelectionBlockBottomRight()
+        col_cnt = self.GetNumberCols()
+        row_cnt = self.GetNumberRows()
+
+        target_cells = set()
+        for col in cols:
+            for row in range(row_cnt):
+                target_cells.add((row, col))
+        for row in rows:
+            for col in range(col_cnt):
+                target_cells.add((row, col))
+        for row, col in cells:
+            target_cells.add((row, col))
+        for nr in range(len(block_tl)):
+            r1, c1 = block_tl[nr]
+            r2, c2 = block_br[nr]
+            for row in range(r1, r2 + 1):
+                for col in range(c1, c2 + 1):
+                    target_cells.add((row, col))
+        if not target_cells:
+            target_cells.add((cursor_row, cursor_col))
+
+        for row, col in target_cells:
+            # Zelle ggf. anlegen
+            c = self.GetCell(row, col)
+            if c is None:
+                self.AddCell(row, col)
+                c = self.GetCell(row, col)
+            if c is None:
+                continue
+
+            # Format
+            self.GetTable().SetFormatType(row, col, fmt_type)
+            self.GetTable().SetFormatStr(row, col, fmt_str)
+            if fmt_type in (XLBOOK_FORMAT_DATE, XLBOOK_FORMAT_TIME):
+                self.GetTable().SetType(row, col, XLBOOK_CELL_DATE)
+
+            # Schrift
+            if font.IsOk():
+                self.SetCellFont(row, col, font)
+            self.SetCellTextColour(row, col, txt_colour)
+
+            # Ausrichtung
+            self.SetCellAlignment(row, col, halign, valign)
+            c.attr.align_h = halign
+            c.attr.align_v = valign
+            c.attr.text_wrapped = 1 if wrap else 0
+
+            # Rahmen – Außenrahmen und Diagonalen direkt auf jede Zelle
+            a = c.attr
+            _no = XLBOOK_LINE_STYLE_NO_LINE
+
+            def _set(border, active):
+                if active:
+                    a.SetBorder(border, line_style, line_colour)
+                else:
+                    # Rahmen löschen: direkt Attribut setzen
+                    if border == XLBOOK_BORDER_TOP:
+                        a.border_top_line_style = _no
+                    elif border == XLBOOK_BORDER_RIGHT:
+                        a.border_right_line_style = _no
+                    elif border == XLBOOK_BORDER_BOTTOM:
+                        a.border_bottom_line_style = _no
+                    elif border == XLBOOK_BORDER_LEFT:
+                        a.border_left_line_style = _no
+                    elif border == XLBOOK_BORDER_DIAG_UP:
+                        a.border_diag_up = False
+                    elif border == XLBOOK_BORDER_DIAG_DOWN:
+                        a.border_diag_down = False
+
+            _set(XLBOOK_BORDER_TOP,       border_state['outer_top'])
+            _set(XLBOOK_BORDER_RIGHT,     border_state['outer_right'])
+            _set(XLBOOK_BORDER_BOTTOM,    border_state['outer_bottom'])
+            _set(XLBOOK_BORDER_LEFT,      border_state['outer_left'])
+            _set(XLBOOK_BORDER_DIAG_UP,   border_state['diag_up'])
+            _set(XLBOOK_BORDER_DIAG_DOWN, border_state['diag_down'])
+
+        self.Refresh()
 
     def OnPaste(self, row, col, text):
         self.SetCellValue(row, col, text)

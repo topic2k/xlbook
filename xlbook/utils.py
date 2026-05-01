@@ -73,11 +73,19 @@ def get_dt_format_str_from_xl_format_str(dt, format_str):
     if format_str.strip().upper() == 'GENERAL':
         return '%d.%m.%Y'
 
+    # AM/PM und A/P vor der /-Ersetzung behandeln
+    has_ampm = 'AM/PM' in format_str
+    has_ap = (not has_ampm) and ('A/P' in format_str)
+    format_str = format_str.replace('AM/PM', '\x02')
+    format_str = format_str.replace('A/P', '\x03')
+
+    # HH (Stunden) zuerst ersetzen, dabei das folgende MM als Minuten markieren
     pos = format_str.find('HH')
     if pos > -1:
         s1 = format_str[:pos]
-        s2 = format_str[pos + 2:].replace('MM', '%M', 1)
-        format_str = s1 + '%H' + s2
+        s2 = format_str[pos + 2:].replace('MM', '\x01', 1)
+        hour_fmt = '%I' if (has_ampm or has_ap) else '%H'
+        format_str = s1 + hour_fmt + s2
     format_str = format_str.replace('SS', '%S')
     format_str = format_str.replace('DDDD', '%A')
     format_str = format_str.replace('DDD', '%a')
@@ -96,6 +104,12 @@ def get_dt_format_str_from_xl_format_str(dt, format_str):
     format_str = format_str.replace('"', '')
     format_str = format_str.replace('QQ', quarter)
     format_str = format_str.replace('WW', '%W')
+
+    # Minuten- und AM/PM-Platzhalter zuletzt auflösen (nach allen M-Ersetzungen)
+    format_str = format_str.replace('\x01', '%M')
+    format_str = format_str.replace('\x02', '%p')
+    format_str = format_str.replace('\x03', '%p')
+
     # logger.debug('--------- format_date ---------')
     # logger.debug('format string wx: %s' % format_str)
     # logger.debug('DateTime: %s' % dt)
