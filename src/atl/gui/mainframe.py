@@ -34,7 +34,7 @@ from tufup.client import Client
 from wx.lib.agw import aui
 
 from .applogctrl import AppLogCtrl
-from .dialogs import AboutDialog, MessageDialog, UpdateInfoDialog, UpdateDebugDialog
+from .dialogs import AboutDialog, ChangelogDialog, MessageDialog, UpdateInfoDialog, UpdateDebugDialog
 from .dlg_config import ConfigDialog
 from .logctrl import LogCtrl
 from .loglistctrl import LoglistDV
@@ -2088,21 +2088,41 @@ start "" "{app_exe}"
                 )
 
     def show_app_changelog(self):
-        import requests
-        import wx.lib.dialogs
-        from .. import __changelog_url__
-        try:
-            req = requests.get(url=__changelog_url__+"jkiok+", timeout=4)
-        except (requests.HTTPError, requests.ConnectionError):
-            pass
+        # changelog.json suchen: PyInstaller _MEIPASS → neben Executable → Projekt-Root (Entwicklung)
+        if hasattr(sys, '_MEIPASS'):
+            candidates = [sys._MEIPASS, os.path.dirname(sys.executable)]
         else:
-            if req.status_code != 200:
-                wx.MessageBox(message="Die Programmchronik konnte nicht (online) abgerufen werden.")
-            else:
-                wx.lib.dialogs.MultiMessageBox(
-                    'Was sich so über die Zeit verändert hat:', 'Programmchronik',
-                    msg2=req.text,
-                    parent=self,
-                    # icon=self.appicon
-                )
-            req.close()
+            # Entwicklungsumgebung: ausgehend von dieser Datei bis zum Projekt-Root
+            this_file = os.path.abspath(__file__)
+            # src/atl/gui/mainframe.py → 3 Ebenen hoch = Projekt-Root
+            project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(this_file))))
+            candidates = [
+                os.path.dirname(os.path.abspath(sys.argv[0])),
+                project_root,
+            ]
+        changelog_path = None
+        for candidate in candidates:
+            p = os.path.join(candidate, 'changelog.json')
+            if os.path.isfile(p):
+                changelog_path = p
+                break
+        if changelog_path is None:
+            wx.MessageBox(
+                "Die Datei changelog.json wurde nicht gefunden.",
+                "Programmänderungen",
+                wx.OK | wx.ICON_WARNING
+            )
+            return
+        try:
+            with open(changelog_path, encoding='utf-8') as f:
+                changelog_data = json.load(f)
+        except Exception as e:
+            wx.MessageBox(
+                f"Fehler beim Lesen der Programmänderungen:\n{e}",
+                "Programmänderungen",
+                wx.OK | wx.ICON_ERROR
+            )
+            return
+        dlg = ChangelogDialog(self, changelog_data)
+        dlg.ShowModal()
+        dlg.Destroy()

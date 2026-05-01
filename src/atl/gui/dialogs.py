@@ -1047,6 +1047,42 @@ class UpdateInfoDialog(BaseDialog):
         return stdbtnbox
 
 
+class ChangelogDialog(BaseDialog):
+    def __init__(self, parent, changelog_data):
+        super().__init__(
+            parent=parent,
+            caption="Programmänderungen",
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.OK
+        )
+        self.contentsizer = wx.BoxSizer(wx.VERTICAL)
+        vbox = self.contentsizer
+
+        self.log_ctrl = wx.TextCtrl(
+            self,
+            style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL
+        )
+        self.log_ctrl.SetValue(self._format(changelog_data))
+        vbox.Add(self.log_ctrl, 1, wx.EXPAND | wx.ALL, 10)
+
+        self.create_dialog()
+        self.SetMinSize(wx.Size(500, 400))
+        self.SetSize(wx.Size(600, 550))
+        self.CenterOnParent()
+
+    @staticmethod
+    def _format(changelog_data):
+        lines = []
+        for version, entries in changelog_data.items():
+            lines.append(f"Version {version}")
+            if entries:
+                for entry in entries:
+                    lines.append(f"  - {entry}")
+            else:
+                lines.append("  (keine Einträge)")
+            lines.append("")
+        return "\n".join(lines)
+
+
 class UpdateDebugDialog(BaseDialog):
     def __init__(self, parent, results, changelog_data=None):
         super().__init__(
