@@ -54,6 +54,7 @@ _DEFAULTDICT_FACTORIES = {
     'service_filter':      list,
     'pdf_columns_hidden':  dict,
     'ntfy_filter':         list,
+    'ntfy_msg_format':     list,
 }
 
 
@@ -92,6 +93,8 @@ class Config(Section):
     ntfy_username = ''
     ntfy_password = ''
     ntfy_filter = defaultdict(list)
+    ntfy_msg_format = defaultdict(list)
+    ntfy_free_texts = list()
 
     def __init__(self):
         Section.__init__(self)
