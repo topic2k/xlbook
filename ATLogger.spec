@@ -16,6 +16,7 @@ a = Analysis(
         ('src\\atl\\devices\\Notifier_NF3000\\event_coverage_report.txt', 'atl\\devices\\Notifier_NF3000'),
         ('src\\atl\\fonts\\*.ttf', 'atl\\fonts'),
         ('changelog.json', '.'),
+        ('docs\\Benutzerhandbuch.html', 'docs'),
     ],
     hiddenimports=[
         *collect_submodules('atl.devices'),

@@ -77,10 +77,11 @@ class Config(Section):
     service_filter = defaultdict(list)
     update_check = True
     update_interval = 'Täglich'
-    update_channel = 'Stable'
+    update_beta = False
     last_update_check = ''
     ignored_versions = list()
     update_url = 'https://atlogger.de/upd-repo'
+    update_url_beta = 'https://atlogger.de/upd-repo-beta'
     user_filter_active = list()
     user_filter_inactive = list()
     pdf_author = ''
@@ -93,7 +94,12 @@ class Config(Section):
     ntfy_username = ''
     ntfy_password = ''
     ntfy_filter = defaultdict(list)
-    ntfy_msg_format = defaultdict(list)
+    ntfy_msg_format = defaultdict(list, {
+        'Notifier NF300-NF5000': [
+            ['event', ',', '—', 'mg', 'em', '.', '…', '…'],
+            ['datum', ',', '…', 'uhrzeit'],
+        ]
+    })
     ntfy_free_texts = list()
     ntfy_humanize_dates = True
 
@@ -156,6 +162,10 @@ class Config(Section):
         if key in _DEFAULTDICT_FACTORIES:
             factory = _DEFAULTDICT_FACTORIES[key]
             dd = defaultdict(factory)
+            # Klassen-Default als Basis übernehmen
+            if isinstance(default, dict):
+                for k, v in default.items():
+                    dd[k] = v
             if isinstance(value, dict):
                 for k, v in value.items():
                     dd[k] = v

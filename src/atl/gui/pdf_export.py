@@ -99,7 +99,7 @@ _export_subject = ''
 
 
 def _calc_col_widths(pdf_columns, page_width):
-    """Leitet Spaltenbreiten proportional aus AtlColumn.width ab."""
+    """Leitet Spaltenbreiten proportional aus ATLColumn.width ab."""
     visible = [c for c in pdf_columns if not getattr(c, 'hidden', False)]
     raw_widths = [max(getattr(c, 'width', 60) or 60, 20) for c in visible]
     total = sum(raw_widths)
@@ -138,7 +138,7 @@ def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='
     bold_style.fontName = 'DejaVu-Bold'
     bold_style.fontSize = 7
 
-    # Spaltenbreiten aus AtlColumn.width ableiten (proportional skaliert)
+    # Spaltenbreiten aus ATLColumn.width ableiten (proportional skaliert)
     page_width = landscape(A4)[0] - 40  # Ränder abziehen
     col_count = len(header)
     if pdf_columns:

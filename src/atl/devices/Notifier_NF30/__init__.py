@@ -7,7 +7,7 @@
 
 import re
 
-from ...gui.columns import AtlColumn
+from ...gui.columns import ATLColumn
 
 
 DEVICE_EVENTS = {
@@ -74,53 +74,53 @@ DEVICE_EVENTS = {
 PATTERN = (
     #
     re.compile(
-        r"(?P<MGText>.{20})"
-        r"(?P<EMText>.*)"
+        r"(?P<mgtext>.{20})"
+        r"(?P<emtext>.*)"
     ),
     # 1.Zeile von Zentrale / Logdatei
     re.compile(
-        r"(?P<Wochentag>...)\s*"
-        r"(?P<Datum>[0-9]{2}/[0-9]{2}/[0-9]{4})\s*"
+        r"(?P<wochentag>...)\s*"
+        r"(?P<datum>[0-9]{2}/[0-9]{2}/[0-9]{4})\s*"
         r"(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2})(\s*(B"
-        r"(?P<B>\d*)|(G(?P<MG>\d{2})(\s"
-        r"(?P<HWTyp>.)"
-        r"(?P<Adr>\d{2})\s"
-        r"(?P<Typ>.*))?)|"
-        r"(?P<Ausgang>...)\s*"
-        r"(?P<AusgTyp>.*)))?"
+        r"(?P<b>\d*)|(G(?P<mg>\d{2})(\s"
+        r"(?P<hwtyp>.)"
+        r"(?P<adr>\d{2})\s"
+        r"(?P<typ>.*))?)|"
+        r"(?P<ausgang>...)\s*"
+        r"(?P<ausgtyp>.*)))?"
     ),
     # 1.Zeile aus CSV-Datei
     re.compile(
-        r'(?P<Index>\d*),"'
-        r'(?P<Wochentag>...) '
-        r'(?P<Datum>[0-9]{2}/[0-9]{2}/[0-9]{4}) '
+        r'(?P<index>\d*),"'
+        r'(?P<wochentag>...) '
+        r'(?P<datum>[0-9]{2}/[0-9]{2}/[0-9]{4}) '
         r'(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2})","'
-        r'(?P<Identity>.*?)","'
-        r'(?P<MGText>.*?)","'
-        r'(?P<EMText>.*?)","'
+        r'(?P<identity>.*?)","'
+        r'(?P<mgtext>.*?)","'
+        r'(?P<emtext>.*?)","'
         r'(?P<event>.*?)"'
     ),
     #
     re.compile(
-        r'G(?P<MG>\d*)(\s*?'
-        r'(?P<HWTyp>[MS])'
-        r'(?P<Adr>\d*)\s*?'
-        r'(?P<Typ>.*))?'
+        r'G(?P<mg>\d*)(\s*?'
+        r'(?P<hwtyp>[MS])'
+        r'(?P<adr>\d*)\s*?'
+        r'(?P<typ>.*))?'
     ),
 )
 
 COLUMNS = (
-    AtlColumn(title='Wochentag', value_getter='Wochentag', align='left', width=80, min_width=40),
-    AtlColumn(title='Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter='%d.%m.%Y'),
-    AtlColumn(title='Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter='%X'),
-    AtlColumn(title='Ereignis', value_getter='event', align='left', width=140, min_width=40),
-    AtlColumn(title='Gruppe', value_getter='MG', align='left', width=80, min_width=40),
-    AtlColumn(title='Adr', value_getter='Adr', align='left', width=80, min_width=40),
-    AtlColumn(title='Typ', value_getter='Typ', align='left', width=80, min_width=40),
-    AtlColumn(title='HWTyp', value_getter='HWTyp', align='left', width=80, min_width=40),
-    AtlColumn(title='Gruppentext', value_getter='MGText', align='left', width=80, min_width=40),
-    AtlColumn(title='Meldertext', value_getter='EMText', align='left', width=80, min_width=40),
-    AtlColumn(title='Ausgang', value_getter='Ausgang', align='left', width=80, min_width=40),
-    AtlColumn(title='AusgTyp', value_getter='AusgTyp', align='left', width=80, min_width=40),
-    AtlColumn(title='B', value_getter='B', align='left', width=80, min_width=40),
+    ATLColumn(title='Wochentag', value_getter='wochentag', align='left', width=80, min_width=40),
+    ATLColumn(title='Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter='%d.%m.%Y'),
+    ATLColumn(title='Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter='%X'),
+    ATLColumn(title='Ereignis', value_getter='event', align='left', width=140, min_width=40),
+    ATLColumn(title='Gruppe', value_getter='mg', align='left', width=80, min_width=40),
+    ATLColumn(title='Adr', value_getter='adr', align='left', width=80, min_width=40),
+    ATLColumn(title='Typ', value_getter='typ', align='left', width=80, min_width=40),
+    ATLColumn(title='HWTyp', value_getter='hwtyp', align='left', width=80, min_width=40),
+    ATLColumn(title='Gruppentext', value_getter='mgtext', align='left', width=80, min_width=40),
+    ATLColumn(title='Meldertext', value_getter='emtext', align='left', width=80, min_width=40),
+    ATLColumn(title='Ausgang', value_getter='ausgang', align='left', width=80, min_width=40),
+    ATLColumn(title='AusgTyp', value_getter='ausgtyp', align='left', width=80, min_width=40),
+    ATLColumn(title='B', value_getter='b', align='left', width=80, min_width=40),
 )

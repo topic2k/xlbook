@@ -123,11 +123,11 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        if 'Adr' in item and not item.get('event'):
-            item['event'] = item.get('Adr', '')
+        if 'adr' in item and not item.get('event'):
+            item['event'] = item.get('adr', '')
 
-        if 'Datum' in item:
-            item['Datum'] = item['Uhrzeit'] = self.make_wx_date(item['Datum'], item['Uhrzeit'])
+        if 'datum' in item:
+            item['datum'] = item['uhrzeit'] = self.make_wx_date(item['datum'], item.get('uhrzeit', ''))
         return item
 
     @staticmethod
@@ -197,13 +197,13 @@ class Device(BaseDevice):
         xlgrid = self.toplevel.FindWindowById(ids.ID_XLBOOK)
         if not xlgrid.is_loaded():
             xlgrid.new_servicefile(
-                os.path.join(get_data_dir(), 'Template.xls')
+                os.path.join(get_data_dir(), 'Template.xlsx')
             )
             xlgrid.find_and_set_default_service_sheet()
         sheetxl = xlgrid.get_default_page()
         if not sheetxl:
             xlgrid.import_sheet(
-                os.path.join(get_data_dir(), 'Template.xls')
+                os.path.join(get_data_dir(), 'Template.xlsx')
             )
             xlgrid.find_and_set_default_service_sheet()
         sheetxl = xlgrid.get_default_page()
@@ -220,6 +220,22 @@ class Device(BaseDevice):
                 xlgrid.update_item(row, mg, em, None, entry, extra_items)
         xlgrid.Thaw()
         sb.PopStatusText()
+
+    @staticmethod
+    def get_mg_em_from_entry(entry):
+        mg = entry.get('mg', None)
+        if mg and isinstance(mg, str):
+            try:
+                mg = int(float(mg))
+            except ValueError:
+                pass
+        em = entry.get('em', None)
+        if em and isinstance(em, str):
+            try:
+                em = int(float(em))
+            except ValueError:
+                pass
+        return mg, em
 
     def create_servicefile(self, gui_xlbook: Book):
         return self.do_with_device_config(gui_xlbook, self.do_create_servicefile)

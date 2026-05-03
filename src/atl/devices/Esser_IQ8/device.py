@@ -215,15 +215,15 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        # Ensure 'Ereignis' and 'event' exist to avoid KeyErrors in ObjectListView
-        if 'Ereignis' not in item:
-            item['Ereignis'] = ''
+        # Ensure 'ereignis' and 'event' exist to avoid KeyErrors in ObjectListView
+        if 'ereignis' not in item:
+            item['ereignis'] = ''
         if 'event' not in item:
             item['event'] = ''
 
-        if 'Datum' in item and item['Datum']:
+        if 'datum' in item and item['datum']:
             try:
-                parts = item['Datum'].split('.')
+                parts = item['datum'].split('.')
                 d = int(parts[0])
                 m = int(parts[1]) - 1
                 if len(parts) > 2 and parts[2] and len(parts[2]) >= 2:
@@ -236,22 +236,38 @@ class Device(BaseDevice):
                         y -= 1
 
                 if 0 <= m <= 11 and 1 <= d <= wx.DateTime.GetNumberOfDays(m, y):
-                    item['Datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
+                    item['datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
                 else:
-                    item['Datum'] = wx.DateTime()  # Invalid date
-                    logger.warning(f"Ungültiges Datum in Esser_IQ8: {item.get('Datum')!r}")
+                    item['datum'] = wx.DateTime()  # Invalid date
+                    logger.warning(f"Ungültiges Datum in Esser_IQ8: {item.get('datum')!r}")
             except (ValueError, IndexError):
                 logger.error(f'Datumsfehler in Esser_IQ8: {item!r}')
-                item['Datum'] = wx.DateTime()
+                item['datum'] = wx.DateTime()
         else:
-            item['Datum'] = wx.DateTime()
+            item['datum'] = wx.DateTime()
 
-        if 'Uhrzeit' in item:
-            item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        if 'uhrzeit' in item:
+            item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
         else:
-            item['Uhrzeit'] = wx.DateTime()
+            item['uhrzeit'] = wx.DateTime()
 
         return item
+
+    @staticmethod
+    def get_mg_em_from_entry(entry):
+        mg = entry.get('gruppe', None)
+        if mg and isinstance(mg, str):
+            try:
+                mg = int(float(mg))
+            except ValueError:
+                pass
+        em = entry.get('melder', None)
+        if em and isinstance(em, str):
+            try:
+                em = int(float(em))
+            except ValueError:
+                pass
+        return mg, em
 
     def create_servicefile(self, gui_xlbook: Book):
         return self.do_with_topo_data(gui_xlbook, self.do_create_servicefile)

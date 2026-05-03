@@ -54,8 +54,8 @@ WILDCARD_SAVE = (
 DEFAULT_COLOUR_CHOICES = tuple(repr(item) for item in excel_default_palette_b8)
 
 HEADER_REGEX = dict(
-    MG=re.compile(r'(?i)(\AM)?(?(1)((elder)?)).?G(?(1)(ruppe)?|(ruppe)+)\Z'),
-    EM=re.compile(r'(?i)\A(E)?(?(1)((inzel)?)).?M(?(1)(elder)?|(elder)+)\Z'),
+    mg=re.compile(r'(?i)(\AM)?(?(1)((elder)?)).?G(?(1)(ruppe)?|(ruppe)+)\Z'),
+    em=re.compile(r'(?i)\A(E)?(?(1)((inzel)?)).?M(?(1)(elder)?|(elder)+)\Z'),
     Q1=re.compile(r'(?i)\A(1)+?.*?(Q)+.*\Z'),
     Q2=re.compile(r'(?i)\A(2)+?.*?(Q)+.*\Z'),
     Q3=re.compile(r'(?i)\A(3)+?.*?(Q)+.*\Z'),
@@ -281,7 +281,7 @@ class ServiceFileCtrl(wx.Window):
     def new_sheet_from_template(self):
         self._book.Freeze()
         self._book.create()
-        self._book.load(self.find_path('Template.xls'))
+        self._book.load(self.find_path('Template.xlsx'))
         # self.find_and_set_default_sheet()
         self._book.Thaw()
         self.QueueEvent(NBPageChanged(page=self, id=0))
@@ -296,14 +296,14 @@ class ServiceFileCtrl(wx.Window):
         self.config.last_servicefile = ''
         self._book.Freeze()
         self._book.create()
-        self._book.load(self.find_path('Template.xls'))
+        self._book.load(self.find_path('Template.xlsx'))
         self.find_and_set_default_sheet()
         self._book.Thaw()
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
         wx.CallAfter(self.gui_tb_service.Refresh)
         self.QueueEvent(NBPageChanged(page=self, id=0))
-        # self.set_default_service_page(0)
+        self.set_default_service_page(0)
 
     def on_save(self, event):
         event.Skip()
@@ -805,8 +805,8 @@ class ServiceFileCtrl(wx.Window):
         for row in range(sheet.GetNumberRows()):
             m = e = False
             try:
-                mg2 = sheet.GetCellValue(row, colidx['MG'][0])
-                em2 = sheet.GetCellValue(row, colidx['EM'][0])
+                mg2 = sheet.GetCellValue(row, colidx['mg'][0])
+                em2 = sheet.GetCellValue(row, colidx['em'][0])
 
                 if isinstance(fnd_mg, int):
                     mg2 = int(float(mg2))
@@ -850,7 +850,7 @@ class ServiceFileCtrl(wx.Window):
             mg = mg.strip()
 
         while row < rows:
-            col = colidx['MG'][0]
+            col = colidx['mg'][0]
             m = sheet.GetCellValue(row, col)  # get_val(row, col)
             if isinstance(mg, int):
                 try:
@@ -863,7 +863,7 @@ class ServiceFileCtrl(wx.Window):
                     # MG gibts schon, jetzt EM vergleichen
                     ok = (row < rows) and (m == mg)
                     while ok:
-                        e = sheet.GetCellValue(row, colidx['EM'][0])
+                        e = sheet.GetCellValue(row, colidx['em'][0])
                         if isinstance(em, int):
                             try:
                                 e = int(float(e))
@@ -910,8 +910,8 @@ class ServiceFileCtrl(wx.Window):
                     sheet.SetValueAutoType(row, col, value)
         self.check_or_add_column(sheet)
         colidx = self.col_idx
-        sheet.SetValueAutoType(row, colidx['MG'][0], mg)
-        sheet.SetValueAutoType(row, colidx['EM'][0], em)
+        sheet.SetValueAutoType(row, colidx['mg'][0], mg)
+        sheet.SetValueAutoType(row, colidx['em'][0], em)
         if dat:
             self.write_date_to_qcell(sheet, row, dat)
 

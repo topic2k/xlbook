@@ -73,7 +73,7 @@ class Devices(DeviceList):
             wx.CallAfter(self.do_new_sheet)
 
     def get_name(self) -> str | None:
-        """ Return the long name of the current device or None if no current device. """
+        """ Return the long id of the current device or None if no current device. """
         if self.current:
             return self.current.long_name
         return None
@@ -91,4 +91,4 @@ class Devices(DeviceList):
                 break
         else:
             self.current = None
-            raise KeyError(f'config-Fehler: device-name unbekannt: {device}')
+            raise KeyError(f'config-Fehler: device-id unbekannt: {device}')

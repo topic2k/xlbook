@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-from ...gui.columns import AtlColumn
+from ...gui.columns import ATLColumn
 
 
 DEVICE_EVENTS = {
@@ -70,12 +70,12 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    AtlColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter='%d.%m.%Y'),
-    AtlColumn(title=u'Uhrzeit', value_getter='Zeit', align='left', width=80, min_width=40, string_converter='%X'),
-    AtlColumn(title=u'Ereignis', value_getter='Meldungsart', align='left', width=80, min_width=40),
-    AtlColumn(title=u'Meldungskennung', value_getter='Meldungskennung', align='left', width=80, min_width=40),
-    AtlColumn(title=u'Meldungsnummer', value_getter='Meldungsnummer', align='left', width=80, min_width=40),
-    AtlColumn(title=u'Sicherungsbereich', value_getter='Sicherungsbereich', align='left', width=80, min_width=40),
-    AtlColumn(title=u'IMT-Nr', value_getter='IMT-Nr', align='left', width=80, min_width=40),
-    AtlColumn(title=u'Besitzer', value_getter='Besitzer', align='left', width=80, min_width=40),
+    ATLColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter='%d.%m.%Y'),
+    ATLColumn(title=u'Uhrzeit', value_getter='zeit', align='left', width=80, min_width=40, string_converter='%X'),
+    ATLColumn(title=u'Ereignis', value_getter='meldungsart', align='left', width=80, min_width=40),
+    ATLColumn(title=u'Meldungskennung', value_getter='meldungskennung', align='left', width=80, min_width=40),
+    ATLColumn(title=u'Meldungsnummer', value_getter='meldungsnummer', align='left', width=80, min_width=40),
+    ATLColumn(title=u'Sicherungsbereich', value_getter='sicherungsbereich', align='left', width=80, min_width=40),
+    ATLColumn(title=u'IMT-Nr', value_getter='imt-nr', align='left', width=80, min_width=40),
+    ATLColumn(title=u'Besitzer', value_getter='besitzer', align='left', width=80, min_width=40),
 )

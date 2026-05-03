@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="de" xml:lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>ATLogger 4 Benutzerhandbuch</title>
+  <style>
+
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">body {font-family: "Segoe UI", Arial, sans-serif;font-size: 15px;line-height: 1.6;color: #222;background: #fff;max-width: 900px;margin: 40px auto;padding: 0 24px 60px;}h1 {font-size: 2em;border-bottom: 3px solid #c0392b;padding-bottom: 8px;color: #c0392b;}h2 {font-size: 1.5em;border-bottom: 1px solid #ddd;padding-bottom: 4px;margin-top: 2em;color: #2c3e50;}h3 {font-size: 1.15em;margin-top: 1.5em;color: #2c3e50;}a {color: #c0392b;text-decoration: none;}a:hover {text-decoration: underline;}table {border-collapse: collapse;width: 100%;margin: 1em 0;}th, td {border: 1px solid #ccc;padding: 6px 12px;text-align: left;}th {background: #f0f0f0;font-weight: bold;}tr:nth-child(even) td {background: #fafafa;}code, pre {font-family: "Consolas", "Courier New", monospace;font-size: 0.92em;background: #f4f4f4;border-radius: 3px;}code {padding: 1px 5px;}pre {padding: 12px 16px;overflow-x: auto;border-left: 4px solid #c0392b;}blockquote {border-left: 4px solid #e0e0e0;margin: 1em 0;padding: 6px 16px;color: #555;background: #fafafa;}hr {border: none;border-top: 1px solid #ddd;margin: 2em 0;}nav#TOC ul {list-style: none;padding-left: 1em;}nav#TOC > ul {padding-left: 0;}nav#TOC a {color: #2c3e50;}</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">ATLogger 4 Benutzerhandbuch</h1>
+</header>
+<h1 id="atlogger-4-benutzerhandbuch">ATLogger 4 – Benutzerhandbuch</h1>
+<blockquote>
+<p><strong>Hinweis:</strong> Dieses Handbuch beschreibt ATLogger
+4.<br />
+Copyright © 2009–2026 Torsten Pieper &amp; ALARM-TEC GmbH</p>
+</blockquote>
+<hr />
+<h2 id="inhaltsverzeichnis">Inhaltsverzeichnis</h2>
+<ol type="1">
+<li><a href="#1-überblick">Überblick</a></li>
+<li><a href="#2-programmstart-und-oberfläche">Programmstart und
+Oberfläche</a></li>
+<li><a href="#3-symbolleisten">Symbolleisten</a></li>
+<li><a href="#4-ereignisliste">Ereignisliste</a></li>
+<li><a href="#5-ereignisspeicher-logbuch">Ereignisspeicher
+(Logbuch)</a></li>
+<li><a href="#6-wartungstabelle">Wartungstabelle</a></li>
+<li><a href="#7-suchen">Suchen</a></li>
+<li><a href="#8-schnellfilter-ereignisfilter">Schnellfilter
+(Ereignisfilter)</a></li>
+<li><a href="#9-push-benachrichtigungen-ntfy">Push-Benachrichtigungen
+(ntfy)</a></li>
+<li><a href="#10-akkurechner">Akkurechner</a></li>
+<li><a href="#11-einstellungen">Einstellungen</a></li>
+<li><a href="#12-ansicht-anpassen">Ansicht anpassen</a></li>
+<li><a href="#13-updates">Updates</a></li>
+<li><a href="#14-tastenkürzel">Tastenkürzel</a></li>
+<li><a href="#15-fehlerbehebung">Fehlerbehebung</a></li>
+</ol>
+<hr />
+<h2 id="überblick">1. Überblick</h2>
+<p>ATLogger 4 ist ein Windows-Programm zum <strong>Empfangen, Anzeigen,
+Filtern und Archivieren von Ereignissen</strong> aus Brandmeldeanlagen
+und ähnlichen Sicherheitssystemen. Die Daten werden über eine serielle
+Schnittstelle (COM-Port) empfangen oder aus gespeicherten Logdateien
+geladen.</p>
+<h3 id="unterstützte-anlagentypen">Unterstützte Anlagentypen</h3>
+<table>
+<thead>
+<tr>
+<th>Hersteller / Typ</th>
+<th>Bezeichnung im Programm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ABI</td>
+<td>ABI</td>
+</tr>
+<tr>
+<td>Esser</td>
+<td>IQ8</td>
+</tr>
+<tr>
+<td>Hekatron Integral</td>
+<td>b5evt-Log, Revi, V6</td>
+</tr>
+<tr>
+<td>Morley IAS</td>
+<td>Morley IAS</td>
+</tr>
+<tr>
+<td>Notifier</td>
+<td>NF30, NF3000</td>
+</tr>
+<tr>
+<td>Telenot</td>
+<td>Comfire, Complex, hiplex</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="programmstart-und-oberfläche">2. Programmstart und
+Oberfläche</h2>
+<h3 id="erster-start">2.1 Erster Start</h3>
+<p>Beim ersten Start öffnet sich das Hauptfenster mit der
+Standard-Ansicht. Das Programm merkt sich das zuletzt verwendete Gerät
+und den zuletzt verwendeten COM-Port.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Gesamtansicht des
+Hauptfensters beim ersten Start (Symbolleisten, leere Ereignisliste,
+Statusleiste).</p>
+</blockquote>
+<h3 id="aufbau-des-hauptfensters">2.2 Aufbau des Hauptfensters</h3>
+<p>Das Hauptfenster besteht aus folgenden Bereichen:</p>
+<pre><code>┌─────────────────────────────────────────────────────────┐
+│  Menüleiste  (Datei | Bearbeiten | Ansicht | Tools | Hilfe) │
+├─────────────────────────────────────────────────────────┤
+│  Symbolleisten (ein oder mehrere Zeilen, frei anordnbar) │
+├──────────────────────────────┬──────────────────────────┤
+│                              │  Schnellfilter-Panel     │
+│  Notebook (Tabs):            │  (Ereignistypen)         │
+│  • Ereignisliste             │                          │
+│  • Ereignisspeicher          │                          │
+│  • Wartungstabelle           │                          │
+│  • Programm-Meldungen        │                          │
+├──────────────────────────────┴──────────────────────────┤
+│  Statusleiste                                           │
+└─────────────────────────────────────────────────────────┘</code></pre>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Beschriftetes
+Hauptfenster mit allen Bereichen (Symbolleisten, Tabs, Schnellfilter,
+Statusleiste).</p>
+</blockquote>
+<h3 id="tabs-im-notebook">2.3 Tabs im Notebook</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Inhalt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Ereignisliste</strong></td>
+<td>Gefilterte, tabellarische Ansicht der empfangenen Ereignisse</td>
+</tr>
+<tr>
+<td><strong>Ereignisspeicher</strong></td>
+<td>Rohe Logdaten (Volltext)</td>
+</tr>
+<tr>
+<td><strong>Wartungstabelle</strong></td>
+<td>Excel-ähnliche Tabelle für Wartungsberichte</td>
+</tr>
+<tr>
+<td><strong>Programm-Meldungen</strong></td>
+<td>Interne Meldungen und Fehler des Programms</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="symbolleisten">3. Symbolleisten</h2>
+<p>Die Symbolleisten sind frei anordnbar (andocken, verschieben,
+freischwebend). Welche Leisten sichtbar sind, lässt sich über
+<strong>Ansicht → Symbolleisten</strong> steuern.</p>
+<h3 id="anlage">3.1 Anlage</h3>
+<p>Enthält eine Auswahlliste für den <strong>Anlagentyp</strong>. Wählen
+Sie hier das Gerät, dessen Ereignisse empfangen oder geladen werden
+sollen.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Dropdown „Anlagentyp”
+mit geöffneter Liste aller unterstützten Geräte.</p>
+</blockquote>
+<h3 id="schnittstelle">3.2 Schnittstelle</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Element</th>
+<th>Funktion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COM-Port-Auswahl</td>
+<td>Wählt den seriellen Anschluss aus, an dem die Anlage angeschlossen
+ist</td>
+</tr>
+<tr>
+<td>Schalter „protokollieren”</td>
+<td>Startet / stoppt den Empfang über die serielle Schnittstelle. Das
+Symbol leuchtet grün, wenn die Verbindung aktiv ist.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Toolbar „Schnittstelle”
+mit aktivem (grünem) Logging-Schalter.</p>
+</blockquote>
+<h3 id="ereignisspeicher">3.3 Ereignisspeicher</h3>
+<p>Schaltflächen zum Laden und Speichern des Ereignisspeichers sowie zur
+Geräteauswahl.</p>
+<h3 id="wartungstabelle">3.4 Wartungstabelle</h3>
+<p>Schaltflächen zum Laden, Speichern und Erstellen von Wartungstabellen
+sowie zum Erstellen von Prüfberichten und Meldergruppenlisten.</p>
+<h3 id="suchleiste">3.5 Suchleiste</h3>
+<p>Texteingabe für die Schnellsuche in der aktuellen Ansicht.
+Bestätigung mit <strong>Enter</strong> oder <strong>F3</strong>.</p>
+<h3 id="mitteilungen-ntfy">3.6 Mitteilungen (ntfy)</h3>
+<p>Schalter zum Aktivieren/Deaktivieren von Push-Benachrichtigungen.
+Wenn Server und Topic konfiguriert sind, erscheint zusätzlich ein
+QR-Code-Symbol zum Anzeigen des Abonnement-QR-Codes.</p>
+<h3 id="tools">3.7 Tools</h3>
+<p>Enthält allgemeine Werkzeuge wie den Akkurechner und den
+Einstellungen-Dialog.</p>
+<h3 id="ausrichtung-schrift">3.8 Ausrichtung / Schrift</h3>
+<p>Nur relevant bei geöffneter Wartungstabelle: Zellen ausrichten,
+Schriftart, Farbe und Hintergrundfarbe ändern.</p>
+<hr />
+<h2 id="ereignisliste">4. Ereignisliste</h2>
+<p>Die Ereignisliste ist die zentrale Ansicht von ATLogger. Sie zeigt
+alle empfangenen oder geladenen Ereignisse in Tabellenform.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Ereignisliste mit
+mehreren Einträgen, sichtbarer Auto-Scroll-Checkbox und
+Datumsfilter.</p>
+</blockquote>
+<h3 id="spalten">4.1 Spalten</h3>
+<p>Die angezeigten Spalten sind geräteabhängig. Typische Spalten
+sind:</p>
+<ul>
+<li>Datum</li>
+<li>Uhrzeit</li>
+<li>Ereignistyp / Meldungsart</li>
+<li>Bereich / Gruppe</li>
+<li>Melder / Adresse</li>
+<li>Beschreibung / Text</li>
+</ul>
+<p>Die Spalten können über <strong>Tools → Spalten der
+Ereignisliste…</strong> angepasst werden (Auswahl, Reihenfolge).</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Dialog „Spalten der
+Ereignisliste” mit Auswahl und Reihenfolge.</p>
+</blockquote>
+<h3 id="auto-scroll">4.2 Auto-Scroll</h3>
+<p>Oberhalb der Ereignisliste befindet sich die Checkbox
+<strong>Auto-Scroll</strong>. Wenn aktiviert (Standard), scrollt die
+Liste automatisch zum neuesten Eintrag, sobald neue Ereignisse empfangen
+werden.</p>
+<ul>
+<li><strong>Aktiviert:</strong> Die Liste springt immer zum letzten
+Eintrag.</li>
+<li><strong>Deaktiviert:</strong> Die Scrollposition bleibt unverändert
+– nützlich, wenn Sie ältere Einträge untersuchen, während neue Daten
+eintreffen.</li>
+</ul>
+<h3 id="datumsfilter">4.3 Datumsfilter</h3>
+<p>Rechts neben der Auto-Scroll-Checkbox befindet sich der
+<strong>Datumsfilter</strong>. Aktivieren Sie die Checkbox des
+Datumsfilters und wählen Sie einen Zeitraum, um nur Ereignisse innerhalb
+dieses Zeitraums anzuzeigen.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Detailansicht der Leiste
+mit Auto-Scroll-Checkbox, Trennstrich und Datumsfilter.</p>
+</blockquote>
+<h3 id="einträge-kopieren">4.4 Einträge kopieren</h3>
+<p>Markierte Zeilen können mit <strong>Strg+C</strong> in die
+Zwischenablage kopiert werden (als Text, tabulatorgetrennt).</p>
+<h3 id="ereignisliste-speichern">4.5 Ereignisliste speichern</h3>
+<p>Über <strong>Datei → Ereignisliste speichern unter…</strong> wird die
+aktuell angezeigte (gefilterte) Liste als Datei gespeichert.</p>
+<hr />
+<h2 id="ereignisspeicher-logbuch">5. Ereignisspeicher (Logbuch)</h2>
+<p>Der Ereignisspeicher enthält die <strong>Rohdaten</strong> der
+Anlage, so wie sie über die serielle Schnittstelle empfangen wurden.</p>
+<h3 id="laden">5.1 Laden</h3>
+<p><strong>Datei → Ereignisspeicher laden…</strong> oder per
+<strong>Drag &amp; Drop</strong> einer Logdatei auf das
+Programmfenster.</p>
+<p>Beim Laden wird automatisch der passende Anlagentyp erkannt (sofern
+möglich) und die Ereignisliste befüllt.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Datei-Öffnen-Dialog für
+den Ereignisspeicher.</p>
+</blockquote>
+<h3 id="speichern">5.2 Speichern</h3>
+<ul>
+<li><strong>Datei → Ereignisspeicher speichern unter…</strong> –
+speichert die Rohdaten.</li>
+<li><strong>Datei → Ereignisliste speichern unter…</strong> – speichert
+die geparste, tabellarische Liste.</li>
+</ul>
+<h3 id="löschen">5.3 Löschen</h3>
+<p><strong>Datei → Ereignisspeicher/-Liste löschen</strong> löscht alle
+aktuell geladenen Daten aus dem Speicher und der Anzeige.</p>
+<hr />
+<h2 id="wartungstabelle-1">6. Wartungstabelle</h2>
+<p>Die Wartungstabelle ermöglicht das Erstellen und Bearbeiten von
+Wartungsberichten direkt in ATLogger.</p>
+<h3 id="neue-wartungstabelle-erstellen">6.1 Neue Wartungstabelle
+erstellen</h3>
+<p><strong>Tools → Neue Wartungstabelle für Gerät erstellen</strong>
+(oder entsprechende Schaltfläche in der Toolbar „Wartungstabelle”)
+erstellt eine neue Tabelle auf Basis der aktuell geladenen Anlage.</p>
+<h3 id="wartungstabelle-laden-speichern">6.2 Wartungstabelle laden /
+speichern</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Aktion</th>
+<th>Menü / Tastenkürzel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Laden</td>
+<td>Datei → Wartungstabelle laden… / <strong>Strg+O</strong></td>
+</tr>
+<tr>
+<td>Speichern</td>
+<td>Datei → Wartungstabelle speichern / <strong>Strg+S</strong></td>
+</tr>
+<tr>
+<td>Speichern unter</td>
+<td>Datei → Wartungstabelle speichern unter… /
+<strong>Strg+Umschalt+S</strong></td>
+</tr>
+<tr>
+<td>Schließen</td>
+<td>Datei → Wartungstabelle schließen</td>
+</tr>
+</tbody>
+</table>
+<h3 id="wartungstabelle-ausfüllen">6.3 Wartungstabelle ausfüllen</h3>
+<p><strong>Bearbeiten → Wartungstabelle ausfüllen…</strong> öffnet einen
+Dialog, der die Ereignisliste auswertet und die Tabelle automatisch
+befüllt.</p>
+<h3 id="prüfbericht-erstellen">6.4 Prüfbericht erstellen</h3>
+<p><strong>Bearbeiten → Prüfbericht erstellen…</strong> erstellt einen
+Prüfbericht aus der aktuellen Wartungstabelle.</p>
+<h3 id="meldergruppen-farblich-markieren">6.5 Meldergruppen farblich
+markieren</h3>
+<p><strong>Bearbeiten → Meldergruppen farblich markieren</strong> hebt
+Meldergruppen in der Tabelle farblich hervor.</p>
+<h3 id="spalten-der-wartungstabelle">6.6 Spalten der
+Wartungstabelle</h3>
+<p>Über <strong>Tools → Spalten der Wartungs-Tabelle…</strong> können
+die Spalten der Wartungstabelle konfiguriert werden.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Geöffnete
+Wartungstabelle mit ausgefüllten Einträgen.</p>
+</blockquote>
+<hr />
+<h2 id="suchen">7. Suchen</h2>
+<h3 id="suche-öffnen">7.1 Suche öffnen</h3>
+<ul>
+<li><strong>Bearbeiten → Suchen…</strong> oder
+<strong>Strg+F</strong></li>
+<li>Alternativ: Text in die Suchleiste (Toolbar) eingeben und
+<strong>Enter</strong> drücken.</li>
+</ul>
+<h3 id="weitersuchen">7.2 Weitersuchen</h3>
+<table>
+<thead>
+<tr>
+<th>Aktion</th>
+<th>Tastenkürzel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Weitersuchen (vorwärts)</td>
+<td><strong>F3</strong></td>
+</tr>
+<tr>
+<td>Rückwärts weitersuchen</td>
+<td><strong>Umschalt+F3</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Die Suche funktioniert in der Ereignisliste, im Ereignisspeicher und
+in der Wartungstabelle.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Suchdialog mit
+Eingabefeld und Optionen.</p>
+</blockquote>
+<hr />
+<h2 id="schnellfilter-ereignisfilter">8. Schnellfilter
+(Ereignisfilter)</h2>
+<p>Das Schnellfilter-Panel wird über <strong>Ansicht → Filter für
+Ereignisse</strong> ein- und ausgeblendet. Es befindet sich
+standardmäßig am rechten Rand des Hauptfensters.</p>
+<p>Im Schnellfilter können einzelne <strong>Ereignistypen</strong> (z.
+B. Alarm, Störung, Test) aktiviert oder deaktiviert werden. Nur
+aktivierte Typen werden in der Ereignisliste angezeigt.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Schnellfilter-Panel mit
+mehreren Ereignistypen, einige deaktiviert.</p>
+</blockquote>
+<hr />
+<h2 id="push-benachrichtigungen-ntfy">9. Push-Benachrichtigungen
+(ntfy)</h2>
+<p>ATLogger kann Ereignisse als <strong>Push-Benachrichtigungen</strong>
+über den Dienst <a href="https://ntfy.sh">ntfy.sh</a> versenden. Damit
+können Sie auf Ihrem Smartphone oder anderen Geräten in Echtzeit über
+neue Ereignisse informiert werden.</p>
+<h3 id="einrichtung">9.1 Einrichtung</h3>
+<ol type="1">
+<li>Öffnen Sie <strong>Tools → Einstellungen</strong> und wechseln Sie
+zur Seite <strong>Mitteilungen (ntfy)</strong>.</li>
+<li>Aktivieren Sie die Funktion mit der Checkbox.</li>
+<li>Tragen Sie die <strong>Server-URL</strong> (Standard:
+<code>https://ntfy.sh</code>) und ein <strong>Topic</strong>
+(eindeutiger Kanal-Name) ein.</li>
+<li>Optional: Klicken Sie auf <strong>Zufälliges Topic</strong>, um ein
+sicheres, zufälliges Topic zu generieren.</li>
+<li>Klicken Sie auf <strong>Testen</strong>, um eine Test-Nachricht zu
+senden.</li>
+</ol>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Einstellungsseite
+„Mitteilungen (ntfy)” mit ausgefüllten Feldern und QR-Code.</p>
+</blockquote>
+<h3 id="abonnieren">9.2 Abonnieren</h3>
+<p>Wenn Server und Topic konfiguriert sind, erscheint in der Toolbar
+„Mitteilungen” ein <strong>QR-Code-Symbol</strong>. Klicken Sie darauf,
+um den QR-Code anzuzeigen, den Sie mit der ntfy-App scannen können, um
+den Kanal zu abonnieren.</p>
+<h3 id="nachrichtenformat-anpassen">9.3 Nachrichtenformat anpassen</h3>
+<p>Auf der Seite <strong>Nachrichtenformat</strong> im
+Einstellungsdialog können Sie festlegen, welche Informationen in der
+Push-Nachricht enthalten sein sollen. Bausteine (Spalten der
+Ereignisliste) können per Drag &amp; Drop in die Nachrichtenzeilen
+gezogen werden.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Seite
+„Nachrichtenformat” mit Bausteinen und Nachrichtenzeilen.</p>
+</blockquote>
+<h3 id="benachrichtigungen-aktivierendeaktivieren">9.4
+Benachrichtigungen aktivieren/deaktivieren</h3>
+<p>Der Schalter in der Toolbar „Mitteilungen” aktiviert oder deaktiviert
+das Senden von Benachrichtigungen für die aktuelle Sitzung.</p>
+<hr />
+<h2 id="akkurechner">10. Akkurechner</h2>
+<p>Der Akkurechner hilft bei der Berechnung der erforderlichen
+Akkukapazität für Brandmeldeanlagen.</p>
+<p><strong>Öffnen:</strong> <strong>Tools → Akkurechner</strong> oder
+entsprechende Schaltfläche in der Toolbar.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Akkurechner-Dialog mit
+Eingabefeldern und Ergebnis.</p>
+</blockquote>
+<hr />
+<h2 id="einstellungen">11. Einstellungen</h2>
+<p>Der Einstellungsdialog wird über <strong>Tools →
+Einstellungen</strong> geöffnet.</p>
+<h3 id="allgemein">11.1 Allgemein</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Einstellung</th>
+<th>Beschreibung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PDF-Ordner</td>
+<td>Zielordner für automatisch erstellte PDF-Dateien</td>
+</tr>
+<tr>
+<td>Ereignisspeicher als PDF sichern</td>
+<td>Aktiviert tägliche und monatliche PDF-Sicherung</td>
+</tr>
+<tr>
+<td>Auf Updates prüfen</td>
+<td>Automatische Update-Prüfung beim Programmstart</td>
+</tr>
+<tr>
+<td>Prüfintervall</td>
+<td>Bei jedem Start / Täglich / Wöchentlich / Monatlich</td>
+</tr>
+<tr>
+<td>Update-Kanal</td>
+<td>Stabil oder Test</td>
+</tr>
+<tr>
+<td>Debug-Modus</td>
+<td>Aktiviert die Debugger-Toolbar (für Entwickler)</td>
+</tr>
+<tr>
+<td>Ausführliches Logging</td>
+<td>Verbose-Modus für detaillierte Programmprotokolle</td>
+</tr>
+</tbody>
+</table>
+<h3 id="com-port">11.2 COM-Port</h3>
+<p>Serielle Schnittstellenparameter: Baudrate, Datenbits, Parität,
+Stoppbits, Timeout.</p>
+<blockquote>
+<p>📸 <strong>Screenshot erforderlich:</strong> Einstellungsseite
+„COM-Port” mit Parametern.</p>
+</blockquote>
+<h3 id="gerät-anlagentyp">11.3 Gerät / Anlagentyp</h3>
+<p>Geräteabhängige Sondereinstellungen. Der Inhalt dieser Seite variiert
+je nach gewähltem Anlagentyp.</p>
+<h3 id="mitteilungen-ntfy-1">11.4 Mitteilungen (ntfy)</h3>
+<p>Siehe <a href="#9-push-benachrichtigungen-ntfy">Kapitel 9 –
+Push-Benachrichtigungen</a>.</p>
+<h3 id="nachrichtenformat">11.5 Nachrichtenformat</h3>
+<p>Konfiguration des Formats der Push-Nachrichten. Siehe <a href="#93-nachrichtenformat-anpassen">Kapitel 9.3</a>.</p>
+<h3 id="benachrichtigungsfilter">11.6 Benachrichtigungsfilter</h3>
+<p>Hier können Sie festlegen, für welche <strong>Anlagentypen</strong>
+Benachrichtigungen gesendet werden sollen.</p>
+<hr />
+<h2 id="ansicht-anpassen">12. Ansicht anpassen</h2>
+<h3 id="symbolleisten-ein-ausblenden">12.1 Symbolleisten
+ein-/ausblenden</h3>
+<p><strong>Ansicht → Symbolleisten</strong> zeigt eine Liste aller
+verfügbaren Symbolleisten. Klicken Sie auf einen Eintrag, um die
+jeweilige Leiste ein- oder auszublenden.</p>
+<h3 id="symbolleisten-verschieben">12.2 Symbolleisten verschieben</h3>
+<p>Jede Symbolleiste hat einen <strong>Griffbereich</strong> (gepunktete
+Linie am linken Rand). Ziehen Sie die Leiste an eine andere Position
+oder lassen Sie sie freischwebend.</p>
+<h3 id="layout-zurücksetzen">12.3 Layout zurücksetzen</h3>
+<p><strong>Hilfe → Fenster-Layout zurücksetzen</strong> setzt alle
+Symbolleisten und Panels auf die Standardposition zurück und startet das
+Programm neu.</p>
+<h3 id="einstellungen-zurücksetzen">12.4 Einstellungen zurücksetzen</h3>
+<p><strong>Hilfe → Einstellungen zurücksetzen</strong> setzt alle
+Programmeinstellungen auf die Werkseinstellungen zurück und startet das
+Programm neu.</p>
+<blockquote>
+<p>⚠️ <strong>Achtung:</strong> Dabei gehen alle gespeicherten
+Einstellungen (COM-Port, Gerät, ntfy-Konfiguration usw.) verloren.</p>
+</blockquote>
+<hr />
+<h2 id="updates">13. Updates</h2>
+<h3 id="automatische-update-prüfung">13.1 Automatische
+Update-Prüfung</h3>
+<p>Wenn in den Einstellungen aktiviert, prüft ATLogger beim Start, ob
+eine neue Version verfügbar ist. Bei einem verfügbaren Update erscheint
+ein Dialog mit der Möglichkeit, die neue Version herunterzuladen und zu
+installieren.</p>
+<h3 id="manuelle-update-prüfung">13.2 Manuelle Update-Prüfung</h3>
+<p><strong>Hilfe → Auf Aktualisierung prüfen</strong> startet eine
+sofortige Prüfung.</p>
+<h3 id="update-kanal">13.3 Update-Kanal</h3>
+<ul>
+<li><strong>Stabil:</strong> Nur stabile, getestete Versionen.</li>
+<li><strong>Test:</strong> Vorab-Versionen mit neuen Funktionen (können
+Fehler enthalten).</li>
+</ul>
+<hr />
+<h2 id="tastenkürzel">14. Tastenkürzel</h2>
+<table>
+<thead>
+<tr>
+<th>Tastenkürzel</th>
+<th>Funktion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Strg+O</strong></td>
+<td>Wartungstabelle laden</td>
+</tr>
+<tr>
+<td><strong>Strg+S</strong></td>
+<td>Wartungstabelle speichern</td>
+</tr>
+<tr>
+<td><strong>Strg+Umschalt+S</strong></td>
+<td>Wartungstabelle speichern unter</td>
+</tr>
+<tr>
+<td><strong>Strg+F</strong></td>
+<td>Suchen</td>
+</tr>
+<tr>
+<td><strong>F3</strong></td>
+<td>Weitersuchen (vorwärts)</td>
+</tr>
+<tr>
+<td><strong>Umschalt+F3</strong></td>
+<td>Weitersuchen (rückwärts)</td>
+</tr>
+<tr>
+<td><strong>Strg+C</strong></td>
+<td>Markierte Zeilen kopieren</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="fehlerbehebung">15. Fehlerbehebung</h2>
+<h3 id="com-port-wird-nicht-erkannt">COM-Port wird nicht erkannt</h3>
+<ul>
+<li>Prüfen Sie, ob das USB-Seriell-Kabel korrekt angeschlossen ist.</li>
+<li>Stellen Sie sicher, dass der Treiber für den USB-Seriell-Adapter
+installiert ist.</li>
+<li>Starten Sie ATLogger neu – die COM-Port-Liste wird beim Start
+aktualisiert.</li>
+</ul>
+<h3 id="keine-ereignisse-werden-empfangen">Keine Ereignisse werden
+empfangen</h3>
+<ul>
+<li>Prüfen Sie, ob der richtige <strong>Anlagentyp</strong> ausgewählt
+ist.</li>
+<li>Prüfen Sie die <strong>seriellen Parameter</strong> (Baudrate,
+Parität usw.) in den Einstellungen.</li>
+<li>Stellen Sie sicher, dass der Logging-Schalter in der Toolbar
+„Schnittstelle” <strong>aktiv (grün)</strong> ist.</li>
+</ul>
+<h3 id="ereignisliste-ist-leer-nach-dem-laden-einer-datei">Ereignisliste
+ist leer nach dem Laden einer Datei</h3>
+<ul>
+<li>Prüfen Sie, ob der richtige <strong>Anlagentyp</strong> ausgewählt
+ist. Das Format der Logdatei muss zum gewählten Gerät passen.</li>
+<li>Prüfen Sie, ob ein <strong>Datumsfilter</strong> aktiv ist, der alle
+Einträge herausfiltert.</li>
+<li>Prüfen Sie, ob im <strong>Schnellfilter</strong> alle Ereignistypen
+deaktiviert sind.</li>
+</ul>
+<h3 id="programm-meldungen-fehler-melden">Programm-Meldungen / Fehler
+melden</h3>
+<p>Über <strong>Hilfe → Programm-Meldungen an Entwickler
+senden…</strong> können Sie den Inhalt der Seite „Programm-Meldungen”
+direkt an den Entwickler senden.</p>
+<hr />
+<h2 id="anhang-screenshot-liste">Anhang: Screenshot-Liste</h2>
+<p>Die folgenden Screenshots müssen noch eingefügt werden:</p>
+<table>
+<thead>
+<tr>
+<th>Nr.</th>
+<th>Beschreibung</th>
+<th>Kapitel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Gesamtansicht Hauptfenster beim ersten Start</td>
+<td>2.1</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Beschriftetes Hauptfenster (alle Bereiche)</td>
+<td>2.2</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Dropdown „Anlagentyp” geöffnet</td>
+<td>3.1</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Toolbar „Schnittstelle” mit aktivem Logging</td>
+<td>3.2</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Ereignisliste mit Einträgen, Auto-Scroll und Datumsfilter</td>
+<td>4</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Dialog „Spalten der Ereignisliste”</td>
+<td>4.1</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Detailansicht Auto-Scroll-Checkbox + Datumsfilter</td>
+<td>4.3</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Datei-Öffnen-Dialog für Ereignisspeicher</td>
+<td>5.1</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Geöffnete Wartungstabelle mit Einträgen</td>
+<td>6</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Suchdialog</td>
+<td>7.1</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Schnellfilter-Panel</td>
+<td>8</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Einstellungsseite „Mitteilungen (ntfy)”</td>
+<td>9.1</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Seite „Nachrichtenformat”</td>
+<td>9.3</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Akkurechner-Dialog</td>
+<td>10</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Einstellungsseite „COM-Port”</td>
+<td>11.2</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><em>Letzte Aktualisierung: Mai 2026</em></p>
+</body>
+</html>

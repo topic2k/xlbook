@@ -66,9 +66,9 @@ class Parser(ParserBase):
                         return
                 entry = {
                     'event': DEVICE_EVENTS[item[self.fieldnames[5]]][0],
-                    'MGText': item[self.fieldnames[3]],
-                    'EMText': item[self.fieldnames[4]],
-                    'Wochentag': item[self.fieldnames[1]].split()[0],
+                    'mgtext': item[self.fieldnames[3]],
+                    'emtext': item[self.fieldnames[4]],
+                    'wochentag': item[self.fieldnames[1]].split()[0],
                     'datum': item[self.fieldnames[1]].split()[1],
                     'uhrzeit': item[self.fieldnames[1]].split()[2]
                 }
@@ -130,27 +130,23 @@ class Parser(ParserBase):
 
     @staticmethod
     def finalize_entry(entry: dict) -> dict:
-        # Datum Feld korrigieren (aus Regex 'Datum' wird 'datum')
-        if 'Datum' in entry:
-            entry['datum'] = entry.pop('Datum')
-
         # MG ohne führende Nullen
         try:
-            entry['MG'] = entry.get('MG', '').lstrip('0')
+            entry['mg'] = entry.get('mg', '').lstrip('0')
         except AttributeError:
-            entry['MG'] = ''
+            entry['mg'] = ''
 
         # NF 30 hat keine Einzelmeldernummer,
         # deshalb EM auf Element-Adresse setzen
-        if 'Adr' in entry:
-            if entry['Adr']:
-                em = str(int(entry['Adr']))
+        if 'adr' in entry:
+            if entry['adr']:
+                em = str(int(entry['adr']))
                 entry.update({
-                    'EM': em,
-                    'Adr': em
+                    'em': em,
+                    'adr': em
                 })
 
-        if 'HWTyp' in entry:
-            entry['HWTyp'] = HWTyp.get(entry['HWTyp'], entry['HWTyp'])
+        if 'hwtyp' in entry:
+            entry['hwtyp'] = HWTyp.get(entry['hwtyp'], entry['hwtyp'])
 
         return entry

@@ -316,9 +316,17 @@ class GeneralPage(BasePage):
             name='UpdateInterval'
         )
         self.upd_interval.SetStringSelection(config.update_interval)
-        txt_chnnl = wx.StaticText(box_upd, label="Update-Kanal:")
-        self.upd_channel = wx.Choice(parent=box_upd, choices=['Stabil', 'Test'])
-        self.upd_channel.SetStringSelection(config.update_channel)
+        self.upd_beta = wx.CheckBox(
+            parent=box_upd,
+            label="Beta-Versionen anzeigen (Vorab-Versionen)",
+            style=wx.CHK_2STATE,
+            name='UpdateBeta'
+        )
+        self.upd_beta.SetValue(config.update_beta)
+        txt_url_stable = wx.StaticText(box_upd, label="Update-URL (Stable):")
+        self.upd_url = wx.TextCtrl(parent=box_upd, value=config.update_url, name='UpdateUrl')
+        txt_url_beta = wx.StaticText(box_upd, label="Update-URL (Beta):")
+        self.upd_url_beta = wx.TextCtrl(parent=box_upd, value=config.update_url_beta, name='UpdateUrlBeta')
 
         box_dlg = wx.StaticBox(self.scroll_panel, wx.ID_ANY, label='Dialoge an-/abschalten')
         self.checklist = UltimateChecklist(
@@ -344,8 +352,12 @@ class GeneralPage(BasePage):
         box_upd_szr.Add(txt_freq, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
         box_upd_szr.Add(self.upd_interval, 0, wx.ALL, 5)
         box_upd_szr.AddSpacer(5)
-        box_upd_szr.Add(txt_chnnl, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
-        box_upd_szr.Add(self.upd_channel, 0, wx.ALL, 5)
+        box_upd_szr.Add(self.upd_beta, 0, wx.ALL, 5)
+        box_upd_szr.AddSpacer(5)
+        box_upd_szr.Add(txt_url_stable, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
+        box_upd_szr.Add(self.upd_url, 0, wx.ALL | wx.EXPAND, 5)
+        box_upd_szr.Add(txt_url_beta, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
+        box_upd_szr.Add(self.upd_url_beta, 0, wx.ALL | wx.EXPAND, 5)
 
         box_dlg_szr = wx.StaticBoxSizer(box_dlg, wx.VERTICAL)
         box_dlg_szr.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
@@ -394,7 +406,9 @@ class GeneralPage(BasePage):
         config.pdf_dir = self.pdf_dir.GetPath()
         config.update_interval = self.upd_interval.GetStringSelection()
         config.update_check = self.check_update.IsChecked()
-        config.update_channel = self.upd_channel.GetStringSelection()
+        config.update_beta = self.upd_beta.IsChecked()
+        config.update_url = self.upd_url.GetValue().strip()
+        config.update_url_beta = self.upd_url_beta.GetValue().strip()
         config.debug = self.debug_mode.IsChecked()
         config.verbose = self.verbose_mode.IsChecked()
 
@@ -974,12 +988,12 @@ class NtfyMsgFormatPage(BasePage):
     def _get_column_names(self):
         dev = self.devices[self._current_dev]
         cols = dev.get_columns() if hasattr(dev, 'get_columns') else []
-        return [col.name for col in cols]
+        return [col.id for col in cols]
 
     def _get_name_to_title_map(self):
         dev = self.devices[self._current_dev]
         cols = dev.get_columns() if hasattr(dev, 'get_columns') else []
-        return {col.name: col.title for col in cols}
+        return {col.id: col.title for col in cols}
 
     def _rebuild_bausteine(self):
         self._chips_win.DestroyChildren()
@@ -1056,7 +1070,7 @@ class NtfyMsgFormatPage(BasePage):
 
     def _add_chip(self, label, display_label=None):
         """Fügt einen Baustein-Chip zur Bausteine-Box hinzu (mit Drag-Support).
-        label: der gespeicherte Name (col.name), display_label: der angezeigte Titel (col.title)."""
+        label: der gespeicherte Name (col.id), display_label: der angezeigte Titel (col.title)."""
         if display_label is None:
             display_label = label
         panel, lbl_ctrl = self._make_pill_panel(self._chips_win, display_label, with_x=False)

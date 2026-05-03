@@ -28,7 +28,7 @@ from wx.lib.masked import TimeCtrl
 from .dlg_loglist_columns import ColumnsDialog
 from .dlg_pdf_meta import PdfMetaDialog, get_default_author
 from .pdf_export import export_pdf
-from .columns import AtlColumn
+from .columns import ATLColumn
 from .statusbar import CustomStatusBar
 from .. import ids
 from .. import logger
@@ -224,8 +224,19 @@ class LoglistPanel(wx.Panel):
         self.loglist.SetFilter(self.do_filter)
         self.SetDropTarget(DropTarget())
 
+        self.chk_autoscroll = wx.CheckBox(self, id=wx.ID_ANY, label='  Auto-Scroll', name='AutoScroll')
+        self.chk_autoscroll.SetValue(True)
+        self.chk_autoscroll.Bind(wx.EVT_CHECKBOX, self._on_autoscroll_toggle)
+
+        sep = wx.StaticLine(self, style=wx.LI_VERTICAL)
+
+        szr_top = wx.BoxSizer(wx.HORIZONTAL)
+        szr_top.Add(self.chk_autoscroll, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 5)
+        szr_top.Add(sep, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+        szr_top.Add(self.dt_filter, 0, wx.ALIGN_CENTER_VERTICAL)
+
         szr = wx.BoxSizer(wx.VERTICAL)
-        szr.Add(self.dt_filter, 0, wx.ALL | wx.ALIGN_CENTER_HORIZONTAL, 5)
+        szr.Add(szr_top, 0, wx.ALL | wx.ALIGN_CENTER_HORIZONTAL, 5)
         szr.Add(self.loglist, 1, wx.EXPAND)
         self.SetSizer(szr)
 
@@ -253,10 +264,19 @@ class LoglistPanel(wx.Panel):
         self.event_filter = wx.FindWindowById(id=ids.ID_QUICKFILTER_DEV)
         self.event_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_event_filter)
         self.event_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_event_filter)
-        self.Bind(wx.EVT_CHECKBOX, self.on_date_time_filter_toggle)
+        self.dt_filter.Bind(wx.EVT_CHECKBOX, self.on_date_time_filter_toggle)
         self.Bind(EVT_DATE_CHANGED, self.on_date_time_filter_toggle)
         self.Bind(EVT_TIMEUPDATE, self.on_date_time_filter_toggle)
         self.Bind(wx.EVT_IDLE, self.on_idle)
+
+    def _on_autoscroll_toggle(self, event):
+        event.Skip()
+
+    def _scroll_to_last(self):
+        if self.chk_autoscroll.IsChecked():
+            count = self.loglist.GetItemCount()
+            if count > 0:
+                self.loglist.EnsureVisible(self.loglist.RowToItem(count - 1))
 
     def on_idle(self, event):
         event.Skip()
@@ -266,6 +286,7 @@ class LoglistPanel(wx.Panel):
             self.loglist.RepopulateList()
             self.loglist.Thaw()
             self.loglist.update_statusbar()
+            self._scroll_to_last()
 
     def set_column_for_event_filter(self, column_idx):
         # Versuche, die richtige Spalte für den Ereignistext robust zu finden.
@@ -273,7 +294,7 @@ class LoglistPanel(wx.Panel):
         target_idx = None
         # 1) Bevorzugt: über semantische Namen/Getter
         for i, c in enumerate(cols):
-            name = getattr(c, 'name', '')
+            name = getattr(c, 'id', '')
             getter = getattr(c, 'value_getter', '')
             title = getattr(c, 'title', '')
             if str(name).lower() in ('event', 'ereignis'):
@@ -437,7 +458,7 @@ class LoglistDV(dv.DataViewListCtrl):
             style=dv.DV_ROW_LINES | dv.DV_VERT_RULES | dv.DV_HORIZ_RULES | dv.DV_MULTIPLE
         )
 
-        # Eindeutiger Name für Persistenz (vermeidet Warnung: default window name)
+        # Eindeutiger Name für Persistenz (vermeidet Warnung: default window id)
         try:
             self.SetName('LoglistDV')
         except Exception:
@@ -454,7 +475,7 @@ class LoglistDV(dv.DataViewListCtrl):
         self.all_data: List[dict] = []
         self.filtered_data: List[dict] = []
         # Eigene Spaltendefinitionen
-        self.columns: List[AtlColumn] = []
+        self.columns: List[ATLColumn] = []
         self._filter_fn = None
         self.model_objects = self.all_data
 
@@ -551,6 +572,10 @@ class LoglistDV(dv.DataViewListCtrl):
         da DataViewListCtrl intern ein eigenes Fenster mit Fokus verwendet."""
         self._drag_selecting = False
         self._drag_anchor_row = -1
+        self._drag_last_row = -1
+        self._drag_scroll_dir = 0  # -1 = hoch, +1 = runter, 0 = kein Scroll
+        self._drag_scroll_timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self._on_drag_scroll_timer, self._drag_scroll_timer)
         try:
             def _bind_recursive(win):
                 try:
@@ -582,6 +607,13 @@ class LoglistDV(dv.DataViewListCtrl):
     def _on_drag_left_down(self, event):
         self._drag_selecting = False
         self._drag_anchor_row = -1
+        self._drag_last_row = -1
+        self._drag_scroll_dir = 0
+        try:
+            if self._drag_scroll_timer.IsRunning():
+                self._drag_scroll_timer.Stop()
+        except Exception:
+            pass
         try:
             pos = event.GetEventObject().ClientToScreen(event.GetPosition())
             pos = self.ScreenToClient(pos)
@@ -590,6 +622,7 @@ class LoglistDV(dv.DataViewListCtrl):
                 row = self.ItemToRow(item)
                 if row >= 0:
                     self._drag_anchor_row = row
+                    self._drag_last_row = row
                     self._drag_selecting = True
         except Exception:
             pass
@@ -602,23 +635,83 @@ class LoglistDV(dv.DataViewListCtrl):
         try:
             pos = event.GetEventObject().ClientToScreen(event.GetPosition())
             pos = self.ScreenToClient(pos)
+            client_rect = self.GetClientRect()
+            scroll_margin = 20  # Pixel-Abstand vom Rand, ab dem gescrollt wird
+
+            if pos.y < scroll_margin:
+                # Maus über dem oberen Rand → nach oben scrollen
+                self._drag_scroll_dir = -1
+                if not self._drag_scroll_timer.IsRunning():
+                    self._drag_scroll_timer.Start(80)
+            elif pos.y > client_rect.height - scroll_margin:
+                # Maus unter dem unteren Rand → nach unten scrollen
+                self._drag_scroll_dir = 1
+                if not self._drag_scroll_timer.IsRunning():
+                    self._drag_scroll_timer.Start(80)
+            else:
+                # Maus im normalen Bereich → Timer stoppen
+                self._drag_scroll_dir = 0
+                if self._drag_scroll_timer.IsRunning():
+                    self._drag_scroll_timer.Stop()
+
             item, _ = self.HitTest(pos)
             if item.IsOk():
                 row = self.ItemToRow(item)
-                if row >= 0 and row != self._drag_anchor_row:
-                    lo = min(self._drag_anchor_row, row)
-                    hi = max(self._drag_anchor_row, row)
-                    self.UnselectAll()
-                    for r in range(lo, hi + 1):
-                        it = self.RowToItem(r)
-                        if it.IsOk():
-                            self.Select(it)
+                if row >= 0:
+                    self._drag_last_row = row
+                    self._apply_drag_selection(row)
         except Exception:
             pass
         event.Skip()
 
+    def _apply_drag_selection(self, current_row):
+        """Wendet die Drag-Selektion vom Anker bis current_row an."""
+        try:
+            lo = min(self._drag_anchor_row, current_row)
+            hi = max(self._drag_anchor_row, current_row)
+            self.UnselectAll()
+            for r in range(lo, hi + 1):
+                it = self.RowToItem(r)
+                if it.IsOk():
+                    self.Select(it)
+        except Exception:
+            pass
+
+    def _on_drag_scroll_timer(self, _event):
+        """Timer-Handler: scrollt die Liste und dehnt die Selektion aus."""
+        if not self._drag_selecting:
+            self._drag_scroll_timer.Stop()
+            return
+        try:
+            row_count = self.GetItemCount()
+            if row_count == 0:
+                return
+            if self._drag_scroll_dir == -1:
+                # Nach oben scrollen: erste sichtbare Zeile ermitteln und eine höher
+                new_row = max(0, self._drag_last_row - 1)
+            elif self._drag_scroll_dir == 1:
+                # Nach unten scrollen: letzte sichtbare Zeile ermitteln und eine tiefer
+                new_row = min(row_count - 1, self._drag_last_row + 1)
+            else:
+                self._drag_scroll_timer.Stop()
+                return
+            self._drag_last_row = new_row
+            # Zeile sichtbar machen
+            it = self.RowToItem(new_row)
+            if it.IsOk():
+                self.EnsureVisible(it)
+            self._apply_drag_selection(new_row)
+        except Exception:
+            pass
+
     def _on_drag_left_up(self, event):
         self._drag_selecting = False
+        self._drag_scroll_dir = 0
+        try:
+            if self._drag_scroll_timer.IsRunning():
+                self._drag_scroll_timer.Stop()
+        except Exception:
+            pass
         event.Skip()
 
     # API-Teilmenge
@@ -640,8 +733,8 @@ class LoglistDV(dv.DataViewListCtrl):
                     except Exception:
                         idx_int = -1
                     infos.append({
-                        'name': getattr(c, 'name', None),
-                        'title': getattr(c, 'title', getattr(c, 'name', '')),
+                        'id': getattr(c, 'id', None),
+                        'title': getattr(c, 'title', getattr(c, 'id', '')),
                         'align': getattr(c, 'align', 'left'),
                         'width': int(getattr(c, 'width', 100) or 100),
                         'hidden': bool(getattr(c, 'hidden', False)),
@@ -654,7 +747,7 @@ class LoglistDV(dv.DataViewListCtrl):
         return infos
 
     def _sync_from_header_to_columns(self):
-        """Synchronisiere self.columns (AtlColumn.hidden/list_index) streng aus dem aktuellen Header.
+        """Synchronisiere self.columns (ATLColumn.hidden/list_index) streng aus dem aktuellen Header.
         Nutze echte DataViewColumn-Titel. Spalten, die nicht im Header vorkommen, werden als hidden markiert."""
         try:
             header_titles: List[str] = []
@@ -680,14 +773,14 @@ class LoglistDV(dv.DataViewListCtrl):
                         title = None
                 header_titles.append(str(title) if title is not None else str(i))
 
-            # Baue Mapping Titel->AtlColumn-Liste (falls Titel doppelt wären)
-            by_title: Dict[str, List[AtlColumn]] = {}
+            # Baue Mapping Titel->ATLColumn-Liste (falls Titel doppelt wären)
+            by_title: Dict[str, List[ATLColumn]] = {}
             for c in (self.columns or []):
-                key = getattr(c, 'title', None) or getattr(c, 'name', None) or ''
+                key = getattr(c, 'title', None) or getattr(c, 'id', None) or ''
                 by_title.setdefault(key, []).append(c)
 
             # Setze sichtbare gemäß Header-Reihenfolge
-            visible: List[AtlColumn] = []
+            visible: List[ATLColumn] = []
             for pos, t in enumerate(header_titles):
                 lst = by_title.get(t, [])
                 if not lst:
@@ -718,9 +811,9 @@ class LoglistDV(dv.DataViewListCtrl):
             # Im Zweifel nichts tun
             pass
 
-    def SetColumns(self, columns: List[AtlColumn], repopulate=True):
+    def SetColumns(self, columns: List[ATLColumn], repopulate=True):
         self._log.debug('SetColumns: incoming %d columns: %s', len(columns), [
-            {'name': getattr(c,'name',None), 'title': getattr(c,'title',None), 'hidden': getattr(c,'hidden',None), 'list_index': getattr(c,'list_index',getattr(c,'list_column_index',None)), 'width': getattr(c,'width',None)}
+            {'id': getattr(c,'id',None), 'title': getattr(c,'title',None), 'hidden': getattr(c,'hidden',None), 'list_index': getattr(c,'list_index',getattr(c,'list_column_index',None)), 'width': getattr(c,'width',None)}
             for c in columns
         ])
         # Übernehme neue Definitionen (Arbeitskopie, um Indizes/Hidden zu normalisieren)
@@ -763,7 +856,7 @@ class LoglistDV(dv.DataViewListCtrl):
         visible_columns = [c for c in self.columns if not getattr(c, 'hidden', False)]
         # Reihenfolge = Master-Reihenfolge (list_index bleibt unverändert, wurde oben gesetzt)
         for vis_idx, c in enumerate(visible_columns):
-            title = c.title or c.name or str(vis_idx)
+            title = c.title or c.id or str(vis_idx)
             width = int(getattr(c, 'width', 100) or 100)
             align = getattr(c, 'align', 'left') or 'left'
             wx_align = align_map.get(align, wx.ALIGN_LEFT)
@@ -793,7 +886,7 @@ class LoglistDV(dv.DataViewListCtrl):
 
     def _save_column_widths(self):
         """Liest die aktuellen Spaltenbreiten aus dem DataView-Header und speichert
-        sie in den AtlColumn-Definitionen. Gibt geänderte Breiten per Debug aus."""
+        sie in den ATLColumn-Definitionen. Gibt geänderte Breiten per Debug aus."""
         for c in self.columns:
             if getattr(c, 'hidden', False):
                 continue
@@ -810,11 +903,11 @@ class LoglistDV(dv.DataViewListCtrl):
                 old_width = getattr(c, 'width', None)
                 if new_width != old_width:
                     self._log.debug('_save_column_widths: Spalte %r Breite %s -> %s',
-                                    getattr(c, 'title', c.name), old_width, new_width)
+                                    getattr(c, 'title', c.id), old_width, new_width)
                     c.width = new_width
             except Exception as e:
                 self._log.warning('_save_column_widths: Fehler bei Spalte %r: %r',
-                                  getattr(c, 'title', getattr(c, 'name', '?')), e)
+                                  getattr(c, 'title', getattr(c, 'id', '?')), e)
 
     def RepopulateList(self):
         # Alle Items entfernen
@@ -922,6 +1015,19 @@ class LoglistDV(dv.DataViewListCtrl):
             except Exception:
                 pass
 
+    def _autoscroll(self):
+        """Scrollt zur letzten Zeile, wenn Auto-Scroll im Parent-Panel aktiviert ist."""
+        try:
+            panel = self.GetParent()
+            chk = getattr(panel, 'chk_autoscroll', None)
+            if chk is None or not chk.IsChecked():
+                return
+            count = self.GetItemCount()
+            if count > 0:
+                self.EnsureVisible(self.RowToItem(count - 1))
+        except Exception:
+            pass
+
     def AddObject(self, obj):
         self.all_data.append(obj)
         self.model_objects = self.all_data
@@ -931,11 +1037,13 @@ class LoglistDV(dv.DataViewListCtrl):
             if not filtered:
                 self.filtered_data = list(self._filter_fn(self.all_data))
                 self._trim_to_max_count()
+                self._autoscroll()
                 return
         self.filtered_data.append(obj)
         self._trim_to_max_count()
         vis = self._get_vis_columns()
         self._append_obj_to_view(obj, vis)
+        self._autoscroll()
 
     def AddObjects(self, objs):
         if not objs:
@@ -946,12 +1054,14 @@ class LoglistDV(dv.DataViewListCtrl):
             self.filtered_data = list(self._filter_fn(self.all_data))
             self._trim_to_max_count()
             self.RepopulateList()
+            self._autoscroll()
             return
         vis = self._get_vis_columns()
         for obj in objs:
             self.filtered_data.append(obj)
             self._append_obj_to_view(obj, vis)
         self._trim_to_max_count()
+        self._autoscroll()
 
     def GetObjects(self):
         return list(self.filtered_data)
@@ -1016,7 +1126,7 @@ class LoglistDV(dv.DataViewListCtrl):
                 pass
             return ''
         c = self.columns[col_idx]
-        # Nur unsere eigene AtlColumn-Logik verwenden (kein OLV2-Fallback mehr)
+        # Nur unsere eigene ATLColumn-Logik verwenden (kein OLV2-Fallback mehr)
         try:
             if hasattr(c, 'string_value') and callable(getattr(c, 'string_value')):
                 val_s = str(c.string_value(obj))
@@ -1031,7 +1141,7 @@ class LoglistDV(dv.DataViewListCtrl):
                 else:
                     val = getattr(obj, getter, None)
             else:
-                key = getattr(c, 'name', None) or getattr(c, 'title', None)
+                key = getattr(c, 'id', None) or getattr(c, 'title', None)
                 val = obj.get(key) if isinstance(obj, dict) else getattr(obj, key, obj)
         except Exception:
             val = None
@@ -1042,7 +1152,7 @@ class LoglistDV(dv.DataViewListCtrl):
         except Exception as e:
             try:
                 self._log.exception('GetStringValueAt: conversion failed for col_idx=%s title=%s val=%r err=%r',
-                                    col_idx, getattr(c, 'title', getattr(c, 'name', '')), val, e)
+                                    col_idx, getattr(c, 'title', getattr(c, 'id', '')), val, e)
             except Exception:
                 pass
             return '' if val is None else str(val)
@@ -1052,7 +1162,7 @@ class LoglistDV(dv.DataViewListCtrl):
         for colm in range(column_count):
             if self.IsColumnShown(colm):
                 c = self.columns[colm]
-                title = getattr(c, 'title', None) or getattr(c, 'name', '') or ''
+                title = getattr(c, 'title', None) or getattr(c, 'id', '') or ''
                 parts.append(title)
         return '\t'.join(parts)
 
@@ -1160,7 +1270,7 @@ class LoglistDV(dv.DataViewListCtrl):
         column_count = len(self.columns)
         # Header aller Spalten
         header_text = '\t'.join(
-            getattr(c, 'title', None) or getattr(c, 'name', '') or ''
+            getattr(c, 'title', None) or getattr(c, 'id', '') or ''
             for c in self.columns
         )
         for row in rows:
@@ -1238,7 +1348,7 @@ class LoglistDV(dv.DataViewListCtrl):
             col_info = self.GetColumn(int(idx_visible))
             title = col_info.GetText()
             for midx, c in enumerate(self.columns):
-                if (c.title or c.name or '') == title:
+                if (c.title or c.id or '') == title:
                     return midx
         except Exception:
             pass
@@ -1573,7 +1683,7 @@ class LoglistDV(dv.DataViewListCtrl):
         """Gibt Header und Zeilen für alle Spalten zurück."""
         column_count = len(self.columns)
         header = [
-            getattr(c, 'title', None) or getattr(c, 'name', '') or ''
+            getattr(c, 'title', None) or getattr(c, 'id', '') or ''
             for c in self.columns
         ]
         rows = [
@@ -1592,7 +1702,7 @@ class LoglistDV(dv.DataViewListCtrl):
             if not getattr(c, 'hidden', False)
         ]
         header = [
-            getattr(c, 'title', None) or getattr(c, 'name', '') or ''
+            getattr(c, 'title', None) or getattr(c, 'id', '') or ''
             for c in visible
         ]
         rows = [
@@ -1664,9 +1774,9 @@ class LoglistDV(dv.DataViewListCtrl):
         Dict {col_name: width_px} für alle sichtbaren Spalten zurück."""
         self._save_column_widths()
         return {
-            getattr(c, 'name', ''): c.width
+            getattr(c, 'id', ''): c.width
             for c in self.columns
-            if not getattr(c, 'hidden', False) and getattr(c, 'name', '') and getattr(c, 'width', None)
+            if not getattr(c, 'hidden', False) and getattr(c, 'id', '') and getattr(c, 'width', None)
         }
 
     def _ask_pdf_meta(self):
@@ -1693,13 +1803,13 @@ class LoglistDV(dv.DataViewListCtrl):
             }
             cfg.pdf_author = meta['author']
             # Spaltenreihenfolge und Hidden-Flags pro Device speichern
-            # Breite: UI-Breite bevorzugen (aktuelle Loglist-Spaltenbreite), Fallback auf AtlColumn.width
+            # Breite: UI-Breite bevorzugen (aktuelle Loglist-Spaltenbreite), Fallback auf ATLColumn.width
             if device_key:
                 col_order = [
-                    {'name': getattr(c, 'name', ''), 'hidden': getattr(c, 'hidden', False),
-                     'width': ui_widths.get(getattr(c, 'name', ''), getattr(c, 'width', None))}
+                    {'id': getattr(c, 'id', ''), 'hidden': getattr(c, 'hidden', False),
+                     'width': ui_widths.get(getattr(c, 'id', ''), getattr(c, 'width', None))}
                     for c in dlg.pdf_columns
-                    if getattr(c, 'name', '')
+                    if getattr(c, 'id', '')
                 ]
                 if not hasattr(cfg, 'pdf_columns_hidden') or not isinstance(cfg.pdf_columns_hidden, dict):
                     cfg.pdf_columns_hidden = {}
@@ -1789,8 +1899,8 @@ class ObjectListViewHandler(AbstractHandler):
                 pass
         try:
             list_ctrl._dbg('[Persist.Save] sichtbare=%s, versteckte=%s',
-                           [getattr(c, 'name', '?') for c in visible],
-                           [getattr(c, 'name', '?') for c in hidden])
+                           [getattr(c, 'id', '?') for c in visible],
+                           [getattr(c, 'id', '?') for c in hidden])
         except Exception:
             pass
 
@@ -1818,7 +1928,7 @@ class ObjectListViewHandler(AbstractHandler):
             # Hidden-Status strikt aus Master übernehmen
             is_hidden = bool(getattr(c_defn, 'hidden', False))
             # Titel bevorzugt aus Master
-            column_title = getattr(c_defn, 'title', getattr(c_defn, 'name', ''))
+            column_title = getattr(c_defn, 'title', getattr(c_defn, 'id', ''))
             # Breite: wenn sichtbar, versuche Header-Breite anhand sichtbarer Position; sonst Master-Breite
             column_width = int(getattr(c_defn, 'width', 100) or 100)
             if not is_hidden:
@@ -1867,18 +1977,18 @@ class ObjectListViewHandler(AbstractHandler):
         except Exception:
             pass
 
-        # Map bestehender Definitionen nach Name (AtlColumn bevorzugt)
+        # Map bestehender Definitionen nach Name (ATLColumn bevorzugt)
         current_columns = list_ctrl.GetColumnsDefn()
-        by_name = {getattr(c, 'name', None): c for c in current_columns}
+        by_name = {getattr(c, 'id', None): c for c in current_columns}
 
         ordered_columns: List = []
         seen = set()
         for c_info in column_defn_infos:
-            name = c_info.get('name')
+            name = c_info.get('id')
             c = by_name.get(name)
             if not c:
                 # Neue Spalte anlegen
-                c = AtlColumn(name=name or 'col', title=c_info.get('title', name or 'col'))
+                c = ATLColumn(id=name or 'col', title=c_info.get('title', name or 'col'))
             seen.add(name)
             # Felder übernehmen
             c.title = c_info.get('title', c.title)
@@ -1898,7 +2008,7 @@ class ObjectListViewHandler(AbstractHandler):
 
         # Nicht gespeicherte Spalten anhängen
         for c in current_columns:
-            name = getattr(c, 'name', None)
+            name = getattr(c, 'id', None)
             if name and name not in seen:
                 ordered_columns.append(c)
 
@@ -1917,7 +2027,7 @@ class ObjectListViewHandler(AbstractHandler):
             list_ctrl._dbg('[Persist.Restore] Anwenden von ordered_columns: %s',
                            [
                                {
-                                   'name': getattr(c,'name','?'),
+                                   'id': getattr(c,'id','?'),
                                    'title': getattr(c,'title',''),
                                    'hidden': bool(getattr(c,'hidden', False)),
                                    'width': int(getattr(c,'width',-1) or -1)

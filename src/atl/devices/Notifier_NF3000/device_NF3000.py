@@ -61,13 +61,13 @@ class Device:
         xlgrid = self.toplevel.FindWindowById(ids.ID_XLBOOK)
         if not xlgrid.is_loaded():
             xlgrid.new_servicefile(
-                os.path.join(get_data_dir(), 'Template.xls')
+                os.path.join(get_data_dir(), 'Template.xlsx')
             )
             xlgrid.find_and_set_default_service_sheet()
         sheetxl = xlgrid.get_default_page()
         if not sheetxl:
             xlgrid.import_sheet(
-                os.path.join(get_data_dir(), 'Template.xls')
+                os.path.join(get_data_dir(), 'Template.xlsx')
             )
             xlgrid.find_and_set_default_service_sheet()
         sheetxl = xlgrid.get_default_page()

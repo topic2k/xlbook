@@ -13,10 +13,10 @@ ValueGetter = Union[Callable[[Any], Any], str, None]
 
 
 @dataclass
-class AtlColumn:
+class ATLColumn:
     # Stabile Identität/Key (kann leer sein; fällt dann auf title zurück)
-    name: str = ''
-    # Sichtbarer Titel (kann leer sein; fällt dann auf name zurück)
+    id: str = ''
+    # Sichtbarer Titel (kann leer sein; fällt dann auf id zurück)
     title: str = ''
     # Ausrichtung: 'left' | 'center' | 'right'
     align: str = 'left'
@@ -50,7 +50,7 @@ class AtlColumn:
                 else:
                     val = getattr(obj, self.value_getter, None)
             else:
-                key = self.name or self.title
+                key = self.id or self.title
                 val = obj.get(key) if isinstance(obj, dict) else getattr(obj, key, obj)
         except Exception:
             val = None
@@ -78,7 +78,7 @@ class AtlColumn:
     # Persistenz-Helfer
     def to_dict(self) -> dict:
         return {
-            'name': self.name,
+            'id': self.id,
             'title': self.title,
             'align': self.align,
             'width': int(self.width),
@@ -92,9 +92,12 @@ class AtlColumn:
         }
 
     @staticmethod
-    def from_dict(d: dict, base: Optional[AtlColumn] = None) -> 'AtlColumn':
-        c = base if base is not None else AtlColumn(name=d.get('name') or d.get('title', 'col'), title=d.get('title') or d.get('name', 'col'))
-        c.name = d.get('name', c.name)
+    def from_dict(d: dict, base: Optional[ATLColumn] = None) -> 'ATLColumn':
+        # Rückwärtskompatibilität: ältere Configs speicherten 'name' statt 'id'
+        id_val = d.get('id') or d.get('name') or d.get('title', 'col')
+        title_val = d.get('title') or d.get('id') or d.get('name', 'col')
+        c = base if base is not None else ATLColumn(id=id_val, title=title_val)
+        c.id = d.get('id') or d.get('name', c.id)
         c.title = d.get('title', c.title)
         c.align = d.get('align', c.align)
         c.width = int(d.get('width', c.width) or c.width)

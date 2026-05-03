@@ -62,7 +62,7 @@ class Parser(ParserBase):
             reader = csv.DictReader(eventlist, fieldnames=self.fieldnames, dialect='excel', delimiter=';', restval='')
 
         def callback(item):
-            entry = dict(item)
+            entry = {k.lower(): v for k, v in item.items()}
             self.check_and_notify_event(entry)
             entry = self.parse_entry(entry)
             self.post_new_entry(entry)
@@ -73,7 +73,7 @@ class Parser(ParserBase):
         self.process_iterable(reader, callback, total=total, start_index=start_index)
 
     def check_and_notify_event(self, entry):
-        event_name = entry.get('Ereignis', '')
+        event_name = entry.get('ereignis', '')
         if not event_name:
             return
 
@@ -85,7 +85,7 @@ class Parser(ParserBase):
 
         if is_unknown or is_missing:
             status = "Unbekanntes" if is_unknown else "Ungetestetes"
-            columns = ['Nr.', 'Datum', 'Uhrzeit', 'Ereignis', 'Objekt 1', 'Objekt 2', 'Parameter']
+            columns = ['nr.', 'datum', 'uhrzeit', 'ereignis', 'objekt 1', 'objekt 2', 'parameter']
             present_cols = [c for c in columns if c in entry]
             realdaten = ";".join([str(entry.get(c, '')) for c in present_cols])
 
@@ -99,31 +99,31 @@ class Parser(ParserBase):
 
     def parse_entry(self, entry: dict) -> dict:
         # MG-EM extrahieren
-        obj1 = entry.get('Objekt 1')
+        obj1 = entry.get('objekt 1')
         if obj1:
             a, b, c = obj1.partition(': ')
             if a:
-                entry[a] = c
-                if a == 'Gruppe':
+                entry[a.lower()] = c
+                if a.lower() == 'gruppe':
                     entry['event'] = c
 
-        obj2 = entry.get('Objekt 2')
+        obj2 = entry.get('objekt 2')
         if obj2:
             a, b, c = obj2.partition(': ')
             if a:
                 # Sonderfälle
                 if not c:
-                    if a == 'Erdschluss':
-                        entry['Parameter'] = 'Erdschluss'
+                    if a.lower() == 'erdschluss':
+                        entry['parameter'] = 'Erdschluss'
                     else:
-                        entry[a] = a
+                        entry[a.lower()] = a
                 else:
-                    entry[a] = c
-                    if a == 'Melder':
+                    entry[a.lower()] = c
+                    if a.lower() == 'melder':
                         entry['event'] = c
 
         try:
-            entry['Ereignis'] = DEVICE_EVENTS[entry['Ereignis']][0]
+            entry['ereignis'] = DEVICE_EVENTS[entry['ereignis']][0]
         except KeyError:
             # Ist Event nicht in der Liste der bekannten, dann mitteilen
             pass

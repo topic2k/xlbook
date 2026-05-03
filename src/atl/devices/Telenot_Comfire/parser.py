@@ -50,14 +50,14 @@ class Parser(ParserBase):
         mtch = PATTERN[1].match(eventstring)
         if mtch:
             self.evententry.update(mtch.groupdict())
-            if mtch.group('AW') or mtch.group('S'):
+            if mtch.group('aw') or mtch.group('s'):
                 self.parse = self.line3
                 return
-            elif mtch.group('Loop'):
+            elif mtch.group('loop'):
                 self.evententry['event'] = "Störung Ringleitung"
-                if mtch.group('Fault').upper() == 'DB':
+                if mtch.group('fault').upper() == 'DB':
                     self.evententry['event'] += " (Drahtbruch)"
-                elif mtch.group('Fault').upper() == 'KS':
+                elif mtch.group('fault').upper() == 'KS':
                     self.evententry['event'] += " (Kurzschluss)"
             else:
                 try:
@@ -79,10 +79,10 @@ class Parser(ParserBase):
         mtch = PATTERN[2].match(eventstring)
         if mtch:
             mdic = mtch.groupdict()
-            maw = mdic.pop('AW', None)
-            self.evententry['AW'] = self.evententry['AW'] or maw
+            maw = mdic.pop('aw', None)
+            self.evententry['aw'] = self.evententry.get('aw') or maw
             self.evententry.update(mdic)
-            if mtch.group('AW'):
+            if mtch.group('aw'):
                 self.evententry['event'] = "<unbekannte Meldung>"
                 self.finalize_entry()
                 return

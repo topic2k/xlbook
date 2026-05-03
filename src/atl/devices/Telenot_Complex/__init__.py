@@ -7,7 +7,7 @@
 
 import re
 
-from ...gui.columns import AtlColumn
+from ...gui.columns import ATLColumn
 
 
 DEVICE_EVENTS = {
@@ -49,33 +49,33 @@ DEVICE_EVENTS = {
 
 PATTERN = (
     re.compile(
-        r"^(?P<LogNr>[0-9]{4}) (?P<uhrzeit>[0-9]{2}h[0-9]{2}) "
-        r"(?P<Datum>[0-9]{2}.[0-9]{2}) (?P<event>.+?)(?P<NR>[0-9]*?)\s*?$"
+        r"^(?P<lognr>[0-9]{4}) (?P<uhrzeit>[0-9]{2}h[0-9]{2}) "
+        r"(?P<datum>[0-9]{2}.[0-9]{2}) (?P<event>.+?)(?P<nr>[0-9]*?)\s*?$"
     ),
-    re.compile(r"(?P<AlarmTypNr>.*): (?P<AlarmTyp>.*)"),
+    re.compile(r"(?P<alarmtypnr>.*): (?P<alarmtyp>.*)"),
     re.compile(r"(?P<event>.*)"),
-    re.compile(r"\s*(?P<Node>.*?)\s*-(?P<HWTyp>(Mbus|MG|DK|Adr...))\s*(?P<Adr>\S*)\s*"),
-    re.compile(r"(\s*Key\s*(?P<Key>.*))?(?(Key)|(?P<Ort>.*))"),
-    re.compile(r"(\s*Bereich.?\s*(?P<Bereich>.*))?(?(Bereich)|(?P<Ort>.*))"),
+    re.compile(r"\s*(?P<node>.*?)\s*-(?P<hwtyp>(Mbus|MG|DK|Adr...))\s*(?P<adr>\S*)\s*"),
+    re.compile(r"(\s*Key\s*(?P<key>.*))?(?(key)|(?P<ort>.*))"),
+    re.compile(r"(\s*Bereich.?\s*(?P<bereich>.*))?(?(bereich)|(?P<ort>.*))"),
     re.compile(
-        r"(?P<LogNr>[0-9]{4}) (?P<uhrzeit>[0-9]{2}h[0-9]{2}) "
-        r"(?P<Datum>[0-9]{2}.[0-9]{2})\s*(?P<d1>MB)?(?(d1)\s*(?P<Meldebereich>\d*)\s*)"
-        r"(?P<event>.*?(?= Ber\.|$))(?P<Ber>\s*Ber\.)?(?(Ber)\s*(?P<Bereich>.*))"
+        r"(?P<lognr>[0-9]{4}) (?P<uhrzeit>[0-9]{2}h[0-9]{2}) "
+        r"(?P<datum>[0-9]{2}.[0-9]{2})\s*(?P<d1>MB)?(?(d1)\s*(?P<meldebereich>\d*)\s*)"
+        r"(?P<event>.*?(?= Ber\.|$))(?P<ber>\s*Ber\.)?(?(ber)\s*(?P<bereich>.*))"
     ),
 )
 
 COLUMNS = (
-    AtlColumn(title='LogNr', value_getter='LogNr', align='left'), #, width=80, min_width=40),
-    AtlColumn(title='Datum', value_getter='datum', align='center', width=80, min_width=40, string_converter='%x'),  # "%d.%m.%Y"),
-    AtlColumn(title='Uhrzeit', value_getter='uhrzeit', align='center', width=80, min_width=40, string_converter='%X'),
-    AtlColumn(title='Ereignis', value_getter='event', align='left', width=80, min_width=40),
-    AtlColumn(title='AlarmTypNr', value_getter='AlarmTypNr', align='center', width=80, min_width=40),
-    AtlColumn(title='AlarmTyp', value_getter='AlarmTyp', align='left', width=80, min_width=40),
-    AtlColumn(title='Node', value_getter='Node', align='left', width=80, min_width=40),
-    AtlColumn(title='HWTyp', value_getter='HWTyp', align='left', width=80, min_width=40),
-    AtlColumn(title='Adr', value_getter='Adr', align='left', width=80, min_width=40),
-    AtlColumn(title='Ort', value_getter='Ort', align='left', width=80, min_width=40),
-    AtlColumn(title='Key', value_getter='Key', align='left', width=80, min_width=40),
-    AtlColumn(title='Bereich', value_getter='Bereich', align='left', width=80, min_width=40),
-    AtlColumn(title='Meldebereich', value_getter='Meldebereich', align='left', width=80, min_width=40),
+    ATLColumn(title='LogNr', value_getter='lognr', align='left'),  #, width=80, min_width=40),
+    ATLColumn(title='Datum', value_getter='datum', align='center', width=80, min_width=40, string_converter='%x'),  # "%d.%m.%Y"),
+    ATLColumn(title='Uhrzeit', value_getter='uhrzeit', align='center', width=80, min_width=40, string_converter='%X'),
+    ATLColumn(title='Ereignis', value_getter='event', align='left', width=80, min_width=40),
+    ATLColumn(title='AlarmTypNr', value_getter='alarmtypnr', align='center', width=80, min_width=40),
+    ATLColumn(title='AlarmTyp', value_getter='alarmtyp', align='left', width=80, min_width=40),
+    ATLColumn(title='Node', value_getter='node', align='left', width=80, min_width=40),
+    ATLColumn(title='HWTyp', value_getter='hwtyp', align='left', width=80, min_width=40),
+    ATLColumn(title='Adr', value_getter='adr', align='left', width=80, min_width=40),
+    ATLColumn(title='Ort', value_getter='ort', align='left', width=80, min_width=40),
+    ATLColumn(title='Key', value_getter='key', align='left', width=80, min_width=40),
+    ATLColumn(title='Bereich', value_getter='bereich', align='left', width=80, min_width=40),
+    ATLColumn(title='Meldebereich', value_getter='meldebereich', align='left', width=80, min_width=40),
 )

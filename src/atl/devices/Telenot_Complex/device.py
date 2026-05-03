@@ -74,13 +74,13 @@ class Device(BaseDevice):
     @staticmethod
     def get_mg_em_from_entry(entry):
         mg = "{0}{1}{2}".format(
-            entry.get('Node', ''),
-            '-' if (entry.get('Node') and entry.get('HWTyp')) else '',
-            entry.get('HWTyp', '')
+            entry.get('node', ''),
+            '-' if (entry.get('node') and entry.get('hwtyp')) else '',
+            entry.get('hwtyp', '')
         )
         if mg == '':
             mg = None
-        em = entry.get('Adr')
+        em = entry.get('adr')
         return mg, em
 
     @staticmethod

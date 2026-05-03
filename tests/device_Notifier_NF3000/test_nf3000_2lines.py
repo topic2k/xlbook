@@ -29,10 +29,10 @@ def parser():
      ],
      {
          'event': 'AE-Akustik: CPU Störung',
-         'LogNr': '65524',
-         'Wochentag': 'Die',
-         'Datum': '16-Sep-14',
-         'Uhrzeit': '00:00:04'
+         'lognr': '65524',
+         'wochentag': 'Die',
+         'datum': '16-Sep-14',
+         'uhrzeit': '00:00:04'
      }, False),
     ('Abschaltung: Brandfall-Steuerungen',
      [
@@ -41,13 +41,13 @@ def parser():
      ],
      {
          'event': 'Abschaltung: Brandfall-Steuerungen',
-         'LogNr': '65200',
-         'Wochentag': 'Mon',
-         'Datum': '23-Mrz-15',
-         'Uhrzeit': '16:02:14',
-         'Node': 'ZENTRALE',
-         'NodeNr': '1',
-         'NodeText': 'Produktion LB 1'
+         'lognr': '65200',
+         'wochentag': 'Mon',
+         'datum': '23-Mrz-15',
+         'uhrzeit': '16:02:14',
+         'node': 'ZENTRALE',
+         'nodenr': '1',
+         'nodetext': 'Produktion LB 1'
      }, False),
     ('Akustische Signale AB',
      [
@@ -56,12 +56,12 @@ def parser():
      ],
      {
          'event': 'Akustik ab',
-         'LogNr': '09524',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '15:29:00',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09524',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '15:29:00',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('Akustische Signale AN',
      [
@@ -70,12 +70,12 @@ def parser():
      ],
      {
          'event': 'Akustik an',
-         'LogNr': '09521',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '15:28:52',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09521',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '15:28:52',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('BMZ-Deckel entfernt',
      [
@@ -84,12 +84,12 @@ def parser():
      ],
      {
          'event': 'BMZ-Deckel entfernt',
-         'LogNr': '09113',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '08:00:12',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09113',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '08:00:12',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('BMZ-Deckel wieder vorhanden',
      [
@@ -98,12 +98,12 @@ def parser():
      ],
      {
          'event': 'BMZ-Deckel wieder vorhanden',
-         'LogNr': '09528',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '15:31:50',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09528',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '15:31:50',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('Doppelte Netzwerkgruppe',
      [
@@ -112,13 +112,13 @@ def parser():
      ],
      {
          'event': 'Doppelte Netzwerkgruppe',
-         'LogNr': '00557',
-         'Wochentag': 'Mit',
-         'Datum': '29-Apr-15',
-         'Uhrzeit': '13:49:10',
-         'Node': 'ZENTRALE',
-         'NodeNr': '2',
-         'NodeText': 'BMZ Verwaltung, Halle 1+2'
+         'lognr': '00557',
+         'wochentag': 'Mit',
+         'datum': '29-Apr-15',
+         'uhrzeit': '13:49:10',
+         'node': 'ZENTRALE',
+         'nodenr': '2',
+         'nodetext': 'BMZ Verwaltung, Halle 1+2'
      }, False),
     ('Drahtbruch: Akustik',
      [
@@ -127,13 +127,13 @@ def parser():
      ],
      {
          'event': 'Drahtbruch: Akustik 2',
-         'LogNr': '64997',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:04',
-         'MG': 'intern',
-         'EM': 'AE 2',
-         'Typ': 'Akustik'
+         'lognr': '64997',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:04',
+         'mg': 'intern',
+         'em': 'AE 2',
+         'typ': 'Akustik'
      }, False),
     ('Drahtbruch: ÜE-Ausgang 1',
      [
@@ -142,10 +142,10 @@ def parser():
      ],
      {
          'event': 'Drahtbruch: ÜE-Ausgang 1',
-         'LogNr': '64996',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:04'
+         'lognr': '64996',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:04'
      }, False),
     ('Drahtbruch: ÜE-Ausgang 2',
      [
@@ -154,10 +154,10 @@ def parser():
      ],
      {
          'event': 'Drahtbruch: ÜE-Ausgang 2',
-         'LogNr': '65476',
-         'Wochentag': 'Fre',
-         'Datum': '01-Jun-12',
-         'Uhrzeit': '00:00:04'
+         'lognr': '65476',
+         'wochentag': 'Fre',
+         'datum': '01-Jun-12',
+         'uhrzeit': '00:00:04'
      }, False),
     ('Drahtbruch: ÜE-Ausgang 3',
      [
@@ -166,10 +166,10 @@ def parser():
      ],
      {
          'event': 'Drahtbruch: ÜE-Ausgang 3',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Drahtbruch: ÜE-Ausgang 4',
      [
@@ -178,10 +178,10 @@ def parser():
      ],
      {
          'event': 'Drahtbruch: ÜE-Ausgang 4',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Einschaltung: Brandfall-Steuerungen',
      [
@@ -190,13 +190,13 @@ def parser():
      ],
      {
          'event': 'Einschaltung: Brandfall-Steuerungen',
-         'LogNr': '65179',
-         'Wochentag': 'Mon',
-         'Datum': '23-Mrz-15',
-         'Uhrzeit': '16:01:22',
-         'Node': 'ZENTRALE',
-         'NodeNr': '1',
-         'NodeText': 'Produktion LB 1'
+         'lognr': '65179',
+         'wochentag': 'Mon',
+         'datum': '23-Mrz-15',
+         'uhrzeit': '16:01:22',
+         'node': 'ZENTRALE',
+         'nodenr': '1',
+         'nodetext': 'Produktion LB 1'
      }, False),
     ('Erdschluß',
      [
@@ -205,10 +205,10 @@ def parser():
      ],
      {
          'event': 'Erdschluß',
-         'LogNr': '65247',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:01:04'
+         'lognr': '65247',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:01:04'
      }, False),
     ('Gruppenzuweisung fehlerhaft',
      [
@@ -217,11 +217,11 @@ def parser():
      ],
      {
          'event': 'Gruppenzuweisung fehlerhaft',
-         'LogNr': '00076',
-         'Wochentag': 'Son',
-         'Datum': '02-Feb-14',
-         'Uhrzeit': '01:08:14',
-         'MG': '335'
+         'lognr': '00076',
+         'wochentag': 'Son',
+         'datum': '02-Feb-14',
+         'uhrzeit': '01:08:14',
+         'mg': '335'
      }, False),
     ('HAUPTZENTRALE  AN',
      [
@@ -230,10 +230,10 @@ def parser():
      ],
      {
          'event': 'HAUPTZENTRALE  AN',
-         'LogNr': '11262',
-         'Wochentag': 'Die',
-         'Datum': '23-Jun-09',
-         'Uhrzeit': '17:10:06'
+         'lognr': '11262',
+         'wochentag': 'Die',
+         'datum': '23-Jun-09',
+         'uhrzeit': '17:10:06'
      }, False),
     ('ID²net: Fehler Verbindung Kanal',
      [
@@ -242,16 +242,16 @@ def parser():
      ],
      {
          'event': 'ID²net: Fehler Verbindung',
-         'LogNr': '00012',
-         'Wochentag': 'Die',
-         'Datum': '31-Mrz-15',
-         'Uhrzeit': '00:02:18',
-         'Node': 'ZENTRALE',
-         'NodeNr': '1',
-         'NodeText': 'Produktion LB 1',
-         'MG': 'Kanal 2',
-         'EM': 'Node 1',
-         'Typ': 'ID²net'
+         'lognr': '00012',
+         'wochentag': 'Die',
+         'datum': '31-Mrz-15',
+         'uhrzeit': '00:02:18',
+         'node': 'ZENTRALE',
+         'nodenr': '1',
+         'nodetext': 'Produktion LB 1',
+         'mg': 'Kanal 2',
+         'em': 'Node 1',
+         'typ': 'ID²net'
      }, False),
     ('ID²net: Laufzeitfehler',
      [
@@ -260,10 +260,10 @@ def parser():
      ],
      {
          'event': 'ID²net: Laufzeitfehler',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('ID²net: Timeout Netzwerk-Überlastung',
      [
@@ -272,13 +272,13 @@ def parser():
      ],
      {
          'event': 'ID²net: Timeout Netzwerk-Überlastung',
-         'LogNr': '00638',
-         'Wochentag': 'Mit',
-         'Datum': '29-Apr-15',
-         'Uhrzeit': '15:11:26',
-         'Node': 'ZENTRALE',
-         'NodeNr': '2',
-         'NodeText': 'BMZ Verwaltung, Halle 1+2'
+         'lognr': '00638',
+         'wochentag': 'Mit',
+         'datum': '29-Apr-15',
+         'uhrzeit': '15:11:26',
+         'node': 'ZENTRALE',
+         'nodenr': '2',
+         'nodetext': 'BMZ Verwaltung, Halle 1+2'
      }, False),
     ('ID²net:doppelt.Netzwerkknoten',
      [
@@ -287,13 +287,13 @@ def parser():
      ],
      {
          'event': 'ID²net:doppelt.Netzwerkknoten',
-         'LogNr': '00666',
-         'Wochentag': 'Mit',
-         'Datum': '29-Apr-15',
-         'Uhrzeit': '15:24:26',
-         'Node': 'ZENTRALE',
-         'NodeNr': '2',
-         'NodeText': 'BMZ Verwaltung, Halle 1+2'
+         'lognr': '00666',
+         'wochentag': 'Mit',
+         'datum': '29-Apr-15',
+         'uhrzeit': '15:24:26',
+         'node': 'ZENTRALE',
+         'nodenr': '2',
+         'nodetext': 'BMZ Verwaltung, Halle 1+2'
      }, False),
     ('Konfig. erfordert Erweiterungkarte',
      [
@@ -302,10 +302,10 @@ def parser():
      ],
      {
          'event': 'Konfig. erfordert Erweiterungkarte',
-         'LogNr': '64975',
-         'Wochentag': 'Don',
-         'Datum': '26-Okt-06',
-         'Uhrzeit': '00:10:22'
+         'lognr': '64975',
+         'wochentag': 'Don',
+         'datum': '26-Okt-06',
+         'uhrzeit': '00:10:22'
      }, False),
     ('Kurzschluß: Akustik 1',
      [
@@ -314,10 +314,10 @@ def parser():
      ],
      {
          'event': 'Kurzschluß: Akustik 1',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Kurzschluß: Akustik 2',
      [
@@ -326,10 +326,10 @@ def parser():
      ],
      {
          'event': 'Kurzschluß: Akustik 2',
-         'LogNr': '65036',
-         'Wochentag': 'Fre',
-         'Datum': '12-Dez-14',
-         'Uhrzeit': '08:07:42'
+         'lognr': '65036',
+         'wochentag': 'Fre',
+         'datum': '12-Dez-14',
+         'uhrzeit': '08:07:42'
      }, False),
     ('Kurzschluß: Akustik 3',
      [
@@ -338,10 +338,10 @@ def parser():
      ],
      {
          'event': 'Kurzschluß: Akustik 3',
-         'LogNr': '65037',
-         'Wochentag': 'Fre',
-         'Datum': '12-Dez-14',
-         'Uhrzeit': '08:07:42'
+         'lognr': '65037',
+         'wochentag': 'Fre',
+         'datum': '12-Dez-14',
+         'uhrzeit': '08:07:42'
      }, False),
     ('Kurzschluß: Akustik 4',
      [
@@ -350,10 +350,10 @@ def parser():
      ],
      {
          'event': 'Kurzschluß: Akustik 4',
-         'LogNr': '65038',
-         'Wochentag': 'Fre',
-         'Datum': '12-Dez-14',
-         'Uhrzeit': '08:07:44'
+         'lognr': '65038',
+         'wochentag': 'Fre',
+         'datum': '12-Dez-14',
+         'uhrzeit': '08:07:44'
      }, False),
     ('Kurzschluß: ÜE-Ausgang 1',
      [
@@ -362,10 +362,10 @@ def parser():
      ],
      {
          'event': 'Kurzschluß: ÜE-Ausgang 1',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Kurzschluß: ÜE-Ausgang 2',
      [
@@ -374,10 +374,10 @@ def parser():
      ],
      {
          'event': 'Kurzschluß: ÜE-Ausgang 2',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Kurzschluß: ÜE-Ausgang 3',
      [
@@ -386,10 +386,10 @@ def parser():
      ],
      {
          'event': 'Kurzschluß: ÜE-Ausgang 3',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Kurzschluß: ÜE-Ausgang 4',
      [
@@ -398,10 +398,10 @@ def parser():
      ],
      {
          'event': 'Kurzschluß: ÜE-Ausgang 4',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Löschanlage ausgelöst',
      [
@@ -410,19 +410,19 @@ def parser():
      ],
      {
          'event': 'Löschanlage ausgelöst',
-         'LogNr': '65332',
-         'Wochentag': 'Die',
-         'Datum': '24-Mrz-15',
-         'Uhrzeit': '14:15:52',
-         'Node': 'ZENTRALE',
-         'NodeNr': '3',
-         'NodeText': 'Materiallager LB 3',
-         'Loop': '1',
-         'HWTyp': 'Mod.',
-         'Adr': '70',
-         'MG': '8003',
-         'EM': '01',
-         'Typ': 'AUX.'
+         'lognr': '65332',
+         'wochentag': 'Die',
+         'datum': '24-Mrz-15',
+         'uhrzeit': '14:15:52',
+         'node': 'ZENTRALE',
+         'nodenr': '3',
+         'nodetext': 'Materiallager LB 3',
+         'loop': '1',
+         'hwtyp': 'Mod.',
+         'adr': '70',
+         'mg': '8003',
+         'em': '01',
+         'typ': 'AUX.'
      }, False),
     ('Melderanzahl der Gruppe fehlerhaft',
      [
@@ -431,10 +431,10 @@ def parser():
      ],
      {
          'event': 'Melderanzahl einer Gruppe fehlerhaft',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Meldernummerzuweisung fehlerhaft',
      [
@@ -443,13 +443,13 @@ def parser():
      ],
      {
          'event': 'Meldernummerzuweisung fehlerhaft',
-         'LogNr': '08126',
-         'Wochentag': 'Don',
-         'Datum': '05-Mrz-09',
-         'Uhrzeit': '15:21:10',
-         'Node': 'ZENTRALE',
-         'NodeNr': '3',
-         'NodeText': 'BMZ NA-Gebäude'
+         'lognr': '08126',
+         'wochentag': 'Don',
+         'datum': '05-Mrz-09',
+         'uhrzeit': '15:21:10',
+         'node': 'ZENTRALE',
+         'nodenr': '3',
+         'nodetext': 'BMZ NA-Gebäude'
      }, False),
     ('Niedrige Spannung Akku',
      [
@@ -458,10 +458,10 @@ def parser():
      ],
      {
          'event': 'niedrige Akkuspannung',
-         'LogNr': '64988',
-         'Wochentag': 'Don',
-         'Datum': '26-Okt-06',
-         'Uhrzeit': '18:38:14'
+         'lognr': '64988',
+         'wochentag': 'Don',
+         'datum': '26-Okt-06',
+         'uhrzeit': '18:38:14'
      }, False),
     ('Niedrige Spannung externes Netzteil',
      [
@@ -470,10 +470,10 @@ def parser():
      ],
      {
          'event': 'Niedrige Spannung externes Netzteil',
-         'LogNr': '65044',
-         'Wochentag': 'Mit',
-         'Datum': '07-Jan-15',
-         'Uhrzeit': '10:59:52'
+         'lognr': '65044',
+         'wochentag': 'Mit',
+         'datum': '07-Jan-15',
+         'uhrzeit': '10:59:52'
      }, False),
     ("OPAL STUCK RAL10's INTERRUPT",
      [
@@ -482,10 +482,10 @@ def parser():
      ],
      {
          'event': "OPAL STUCK RAL10's INTERRUPT",
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('PASSWORT-MISSBRAUCH',
      [
@@ -494,13 +494,13 @@ def parser():
      ],
      {
          'event': 'Passwort-Missbrauch',
-         'LogNr': '06753',
-         'Wochentag': 'Die',
-         'Datum': '12-Nov-13',
-         'Uhrzeit': '11:25:04',
-         'Node': 'ZENTRALE',
-         'NodeNr': '1',
-         'NodeText': 'BMZ Gate'
+         'lognr': '06753',
+         'wochentag': 'Die',
+         'datum': '12-Nov-13',
+         'uhrzeit': '11:25:04',
+         'node': 'ZENTRALE',
+         'nodenr': '1',
+         'nodetext': 'BMZ Gate'
      }, False),
     ('PROZESSOR-NEUSTART',
      [
@@ -509,13 +509,13 @@ def parser():
      ],
      {
          'event': 'Prozessor-NEUSTART',
-         'LogNr': '09306',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '13:12:08',
-         'Node': 'FERNBEDIENFELD',
-         'NodeNr': '2',
-         'NodeText': 'Sozialtrakt Halle 8'
+         'lognr': '09306',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '13:12:08',
+         'node': 'FERNBEDIENFELD',
+         'nodenr': '2',
+         'nodetext': 'Sozialtrakt Halle 8'
      }, False),
     ('QUITTUNG/SUMMER AUS',
      [
@@ -524,13 +524,13 @@ def parser():
      ],
      {
          'event': 'Summer aus',
-         'LogNr': '08995',
-         'Wochentag': 'Die',
-         'Datum': '16-Jun-09',
-         'Uhrzeit': '12:26:30',
-         'Node': 'ZENTRALE',
-         'NodeNr': '3',
-         'NodeText': 'BMZ NA-Gebäude'
+         'lognr': '08995',
+         'wochentag': 'Die',
+         'datum': '16-Jun-09',
+         'uhrzeit': '12:26:30',
+         'node': 'ZENTRALE',
+         'nodenr': '3',
+         'nodetext': 'BMZ NA-Gebäude'
      }, False),
     ('Ring 1 Adresse #0 vorhanden',
      [
@@ -539,10 +539,10 @@ def parser():
      ],
      {
          'event': 'Ring 1 Adresse #0 vorhanden',
-         'LogNr': '65450',
-         'Wochentag': 'Mit',
-         'Datum': '03-Jun-09',
-         'Uhrzeit': '00:00:20'
+         'lognr': '65450',
+         'wochentag': 'Mit',
+         'datum': '03-Jun-09',
+         'uhrzeit': '00:00:20'
      }, False),
     ('Ring 1 Kurzschluß',
      [
@@ -551,10 +551,10 @@ def parser():
      ],
      {
          'event': 'Ring 1 Kurzschluß',
-         'LogNr': '65326',
-         'Wochentag': 'Don',
-         'Datum': '05-Mrz-09',
-         'Uhrzeit': '21:45:22'
+         'lognr': '65326',
+         'wochentag': 'Don',
+         'datum': '05-Mrz-09',
+         'uhrzeit': '21:45:22'
      }, False),
     ('Ring 1 Ringelem. & LIB-Soft inkompatibel',
      [
@@ -563,10 +563,10 @@ def parser():
      ],
      {
          'event': 'Ring 1 Ringelem. & LIB-Soft inkompatibel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 1 Störung: Übertragungspegel',
      [
@@ -575,10 +575,10 @@ def parser():
      ],
      {
          'event': 'Ring 1 Störung: Übertragungspegel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 2 Adresse #0 vorhanden',
      [
@@ -587,10 +587,10 @@ def parser():
      ],
      {
          'event': 'Ring 2 Adresse #0 vorhanden',
-         'LogNr': '65350',
-         'Wochentag': 'Die',
-         'Datum': '13-Aug-13',
-         'Uhrzeit': '12:59:12'
+         'lognr': '65350',
+         'wochentag': 'Die',
+         'datum': '13-Aug-13',
+         'uhrzeit': '12:59:12'
      }, False),
     ('Ring 2 Kurzschluß',
      [
@@ -599,13 +599,13 @@ def parser():
      ],
      {
          'event': 'Ring 2 Kurzschluß',
-         'LogNr': '65336',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-15',
-         'Uhrzeit': '23:21:20',
-         'Node': 'ZENTRALE',
-         'NodeNr': '2',
-         'NodeText': 'Alkohollager LB 2'
+         'lognr': '65336',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-15',
+         'uhrzeit': '23:21:20',
+         'node': 'ZENTRALE',
+         'nodenr': '2',
+         'nodetext': 'Alkohollager LB 2'
      }, False),
     ('Ring 2 Ringelem. & LIB-Soft inkompatibel',
      [
@@ -614,10 +614,10 @@ def parser():
      ],
      {
          'event': 'Ring 2 Ringelem. & LIB-Soft inkompatibel',
-         'LogNr': '02824',
-         'Wochentag': 'Mit',
-         'Datum': '12-Mrz-14',
-         'Uhrzeit': '10:43:00'
+         'lognr': '02824',
+         'wochentag': 'Mit',
+         'datum': '12-Mrz-14',
+         'uhrzeit': '10:43:00'
      }, False),
     ('Ring 2 Störung: Übertragungspegel',
      [
@@ -626,10 +626,10 @@ def parser():
      ],
      {
          'event': 'Ring 2 Störung: Übertragungspegel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 3 Adresse #0 vorhanden',
      [
@@ -638,10 +638,10 @@ def parser():
      ],
      {
          'event': 'Ring 3 Adresse #0 vorhanden',
-         'LogNr': '00683',
-         'Wochentag': 'Fre',
-         'Datum': '15-Jan-10',
-         'Uhrzeit': '17:03:24'
+         'lognr': '00683',
+         'wochentag': 'Fre',
+         'datum': '15-Jan-10',
+         'uhrzeit': '17:03:24'
      }, False),
     ('Ring 3 Kurzschluß',
      [
@@ -650,10 +650,10 @@ def parser():
      ],
      {
          'event': 'Ring 3 Kurzschluß',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 3 Ringelem. & LIB-Soft inkompatibel',
      [
@@ -662,10 +662,10 @@ def parser():
      ],
      {
          'event': 'Ring 3 Ringelem. & LIB-Soft inkompatibel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 3 Störung: Übertragungspegel',
      [
@@ -674,10 +674,10 @@ def parser():
      ],
      {
          'event': 'Ring 3 Störung: Übertragungspegel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 4 Adresse #0 vorhanden',
      [
@@ -686,10 +686,10 @@ def parser():
      ],
      {
          'event': 'Ring 4 Adresse #0 vorhanden',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 4 Kurzschluß',
      [
@@ -698,10 +698,10 @@ def parser():
      ],
      {
          'event': 'Ring 4 Kurzschluß',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 4 Ringelem. & LIB-Soft inkompatibel',
      [
@@ -710,10 +710,10 @@ def parser():
      ],
      {
          'event': 'Ring 4 Ringelem. & LIB-Soft inkompatibel',
-         'LogNr': '01644',
-         'Wochentag': 'Mit',
-         'Datum': '08-Jan-14',
-         'Uhrzeit': '05:43:00'
+         'lognr': '01644',
+         'wochentag': 'Mit',
+         'datum': '08-Jan-14',
+         'uhrzeit': '05:43:00'
      }, False),
     ('Ring 4 Störung: Übertragungspegel',
      [
@@ -722,10 +722,10 @@ def parser():
      ],
      {
          'event': 'Ring 4 Störung: Übertragungspegel',
-         'LogNr': '03103',
-         'Wochentag': 'Don',
-         'Datum': '09-Sep-10',
-         'Uhrzeit': '15:25:40'
+         'lognr': '03103',
+         'wochentag': 'Don',
+         'datum': '09-Sep-10',
+         'uhrzeit': '15:25:40'
      }, False),
     ('Ring 5 Adresse #0 vorhanden',
      [
@@ -734,10 +734,10 @@ def parser():
      ],
      {
          'event': 'Ring 5 Adresse #0 vorhanden',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 5 Kurzschluß',
      [
@@ -746,10 +746,10 @@ def parser():
      ],
      {
          'event': 'Ring 5 Kurzschluß',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 5 Ringelem. & LIB-Soft inkompatibel',
      [
@@ -758,10 +758,10 @@ def parser():
      ],
      {
          'event': 'Ring 5 Ringelem. & LIB-Soft inkompatibel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 5 Störung: Übertragungspegel',
      [
@@ -770,10 +770,10 @@ def parser():
      ],
      {
          'event': 'Ring 5 Störung: Übertragungspegel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 6 Adresse #0 vorhanden',
      [
@@ -782,10 +782,10 @@ def parser():
      ],
      {
          'event': 'Ring 6 Adresse #0 vorhanden',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 6 Kurzschluß',
      [
@@ -794,10 +794,10 @@ def parser():
      ],
      {
          'event': 'Ring 6 Kurzschluß',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 6 Ringelem. & LIB-Soft inkompatibel',
      [
@@ -806,10 +806,10 @@ def parser():
      ],
      {
          'event': 'Ring 6 Ringelem. & LIB-Soft inkompatibel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 6 Störung: Übertragungspegel',
      [
@@ -818,10 +818,10 @@ def parser():
      ],
      {
          'event': 'Ring 6 Störung: Übertragungspegel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 7 Adresse #0 vorhanden',
      [
@@ -830,10 +830,10 @@ def parser():
      ],
      {
          'event': 'Ring 7 Adresse #0 vorhanden',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 7 Kurzschluß',
      [
@@ -842,10 +842,10 @@ def parser():
      ],
      {
          'event': 'Ring 7 Kurzschluß',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 7 Ringelem. & LIB-Soft inkompatibel',
      [
@@ -854,10 +854,10 @@ def parser():
      ],
      {
          'event': 'Ring 7 Ringelem. & LIB-Soft inkompatibel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 7 Störung: Übertragungspegel',
      [
@@ -866,10 +866,10 @@ def parser():
      ],
      {
          'event': 'Ring 7 Störung: Übertragungspegel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 8 Adresse #0 vorhanden',
      [
@@ -878,10 +878,10 @@ def parser():
      ],
      {
          'event': 'Ring 8 Adresse #0 vorhanden',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 8 Kurzschluß',
      [
@@ -890,10 +890,10 @@ def parser():
      ],
      {
          'event': 'Ring 8 Kurzschluß',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 8 Ringelem. & LIB-Soft inkompatibel',
      [
@@ -902,10 +902,10 @@ def parser():
      ],
      {
          'event': 'Ring 8 Ringelem. & LIB-Soft inkompatibel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Ring 8 Störung: Übertragungspegel',
      [
@@ -914,10 +914,10 @@ def parser():
      ],
      {
          'event': 'Ring 8 Störung: Übertragungspegel',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('STEUERMATRIX: EINTRAG AUFGEHOBEN',
      [
@@ -926,10 +926,10 @@ def parser():
      ],
      {
          'event': 'Steuermatrix: Eintrag aufgehoben',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('STEUERMATRIX: EINTRAG HINZUGEFÜGT',
      [
@@ -938,10 +938,10 @@ def parser():
      ],
      {
          'event': 'Steuermatrix: Eintrag hinzugefügt',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('STÖRUNG AKKU',
      [
@@ -950,12 +950,12 @@ def parser():
      ],
      {
          'event': 'Akkustoerung',
-         'LogNr': '09096',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '07:11:58',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09096',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '07:11:58',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('STÖRUNG LADEGERÄT',
      [
@@ -964,12 +964,12 @@ def parser():
      ],
      {
          'event': 'Ladegeraetstoerung',
-         'LogNr': '09100',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '07:12:30',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09100',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '07:12:30',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('STÖRUNG NETZTEIL',
      [
@@ -978,12 +978,12 @@ def parser():
      ],
      {
          'event': 'Netzteilstoerung',
-         'LogNr': '09098',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '07:12:12',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09098',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '07:12:12',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('SYSTEM-STÖRUNG LIB-CPU Ring 2',
      [
@@ -1056,10 +1056,10 @@ def parser():
      ],
      {
          'event': 'Störung: Akustik 1',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Störung Akustik 2',
      [
@@ -1068,10 +1068,10 @@ def parser():
      ],
      {
          'event': 'Störung: Akustik 2',
-         'LogNr': '65005',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:26'
+         'lognr': '65005',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:26'
      }, False),
     ('Störung Akustik 3',
      [
@@ -1080,10 +1080,10 @@ def parser():
      ],
      {
          'event': 'Störung: Akustik 3',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Störung Akustik 4',
      [
@@ -1092,10 +1092,10 @@ def parser():
      ],
      {
          'event': 'Störung: Akustik 4',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Störung Leitung',
      [
@@ -1104,10 +1104,10 @@ def parser():
      ],
      {
          'event': 'Störung Leitung',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Störung ÜE-Ausgang 1',
      [
@@ -1132,10 +1132,10 @@ def parser():
      ],
      {
          'event': 'Störung: ÜE-Ausgang 3',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Störung ÜE-Ausgang 4',
      [
@@ -1144,10 +1144,10 @@ def parser():
      ],
      {
          'event': 'Störung: ÜE-Ausgang 4',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('System-Fehler',
      [
@@ -1172,12 +1172,12 @@ def parser():
      ],
      {
          'event': 'TAG-BETRIEB',
-         'LogNr': '09117',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '08:00:52',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09117',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '08:00:52',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('ÜBERTRAGUNGS-STÖRUNG',
      [
@@ -1194,10 +1194,10 @@ def parser():
      ],
      {
          'event': 'Verzögerung AB',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('ZENTRALE ZURÜCKSETZEN',
      [
@@ -1206,12 +1206,12 @@ def parser():
      ],
      {
          'event': 'Zentrale zurückgesetzt',
-         'LogNr': '09118',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '08:00:54',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09118',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '08:00:54',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('ZENTRALEN-TEST',
      [
@@ -1220,12 +1220,12 @@ def parser():
      ],
      {
          'event': 'Zentralen-Test',
-         'LogNr': '09531',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '15:32:46',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09531',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '15:32:46',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('Zugriffsebene',
      [
@@ -1234,10 +1234,10 @@ def parser():
      ],
      {
          'event': 'Zugriffsebene',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00'
      }, True),
     ('Störung Akku',
      [
@@ -1246,10 +1246,10 @@ def parser():
      ],
      {
          'event': 'Akkustörung',
-         'LogNr': '64962',
-         'Wochentag': 'Don',
-         'Datum': '26-Okt-06',
-         'Uhrzeit': '00:07:42'
+         'lognr': '64962',
+         'wochentag': 'Don',
+         'datum': '26-Okt-06',
+         'uhrzeit': '00:07:42'
      }, False),
     ('Störung: Hardware CPU/Display',
      [
@@ -1258,10 +1258,10 @@ def parser():
      ],
      {
          'event': 'Störung Hardware CPU/Display',
-         'LogNr': '64979',
-         'Wochentag': 'Don',
-         'Datum': '26-Okt-06',
-         'Uhrzeit': '00:00:00'
+         'lognr': '64979',
+         'wochentag': 'Don',
+         'datum': '26-Okt-06',
+         'uhrzeit': '00:00:00'
      }, False),
     ('Drahtbruch: Akustik 2',
      [
@@ -1270,10 +1270,10 @@ def parser():
      ],
      {
          'event': 'Drahtbruch: Akustik 2',
-         'LogNr': '64997',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:04'
+         'lognr': '64997',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:04'
      }, False),
     ('Störung: Netzversorgung/PSU',
      [
@@ -1282,10 +1282,10 @@ def parser():
      ],
      {
          'event': 'Störung Netzversorgung/PSU',
-         'LogNr': '65091',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:46'
+         'lognr': '65091',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:46'
      }, False),
     ('Tiefentladeschutz aktiviert',
      [
@@ -1294,10 +1294,10 @@ def parser():
      ],
      {
          'event': 'Tiefentladeschutz aktiviert',
-         'LogNr': '65095',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:52'
+         'lognr': '65095',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:52'
      }, False),
     ('SYSTEM-STÖRUNG 66',
      [
@@ -1306,10 +1306,10 @@ def parser():
      ],
      {
          'event': 'System-Störung 66: Überwachung Prozessortakt',
-         'LogNr': '65099',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:56'
+         'lognr': '65099',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:56'
      }, False),
     ('System im Tag-Betrieb',
      [
@@ -1318,13 +1318,13 @@ def parser():
      ],
      {
          'event': 'System im Tag-Betrieb',
-         'LogNr': '09081',
-         'Wochentag': 'Die',
-         'Datum': '24-Mrz-09',
-         'Uhrzeit': '16:22:02',
-         'Node': 'UNTERZENTRALE',
-         'NodeNr': '1',
-         'NodeText': 'Tennishalle'
+         'lognr': '09081',
+         'wochentag': 'Die',
+         'datum': '24-Mrz-09',
+         'uhrzeit': '16:22:02',
+         'node': 'UNTERZENTRALE',
+         'nodenr': '1',
+         'nodetext': 'Tennishalle'
      }, False),
     ('SYSTEM-STÖRUNG 46',
      [
@@ -1333,12 +1333,12 @@ def parser():
      ],
      {
          'event': 'System-Störung 46: Fehler Software',
-         'LogNr': '09312',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '13:13:32',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09312',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '13:13:32',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('ÄNDERUNGEN GESPEICHERT (mit Node)',
      [
@@ -1347,13 +1347,13 @@ def parser():
      ],
      {
          'event': 'Änderungen gespeichert',
-         'LogNr': '00694',
-         'Wochentag': 'Mit',
-         'Datum': '16-Apr-08',
-         'Uhrzeit': '12:35:50',
-         'Node': 'ZENTRALE',
-         'NodeNr': '2',
-         'NodeText': 'BMZ Schalthaus Ost'
+         'lognr': '00694',
+         'wochentag': 'Mit',
+         'datum': '16-Apr-08',
+         'uhrzeit': '12:35:50',
+         'node': 'ZENTRALE',
+         'nodenr': '2',
+         'nodetext': 'BMZ Schalthaus Ost'
      }, False),
     ('ÜE AN (mit Node)',
      [
@@ -1362,13 +1362,13 @@ def parser():
      ],
      {
          'event': 'ÜE an',
-         'LogNr': '09082',
-         'Wochentag': 'Die',
-         'Datum': '24-Mrz-09',
-         'Uhrzeit': '16:22:06',
-         'Node': 'UNTERZENTRALE',
-         'NodeNr': '1',
-         'NodeText': 'Tennishalle'
+         'lognr': '09082',
+         'wochentag': 'Die',
+         'datum': '24-Mrz-09',
+         'uhrzeit': '16:22:06',
+         'node': 'UNTERZENTRALE',
+         'nodenr': '1',
+         'nodetext': 'Tennishalle'
      }, False),
     ('ÜE AB (mit Node)',
      [
@@ -1377,12 +1377,12 @@ def parser():
      ],
      {
          'event': 'ÜE ab',
-         'LogNr': '09084',
-         'Wochentag': 'Die',
-         'Datum': '24-Mrz-09',
-         'Uhrzeit': '23:46:14',
-         'Node': 'HAUPTZENTRALE',
-         'NodeText': 'Hauptzentrale'
+         'lognr': '09084',
+         'wochentag': 'Die',
+         'datum': '24-Mrz-09',
+         'uhrzeit': '23:46:14',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
     ('Taste blockiert',
      [
@@ -1391,10 +1391,10 @@ def parser():
      ],
      {
          'event': 'Taste blockiert',
-         'LogNr': '00647',
-         'Wochentag': 'Fre',
-         'Datum': '15-Jan-10',
-         'Uhrzeit': '16:24:18'
+         'lognr': '00647',
+         'wochentag': 'Fre',
+         'datum': '15-Jan-10',
+         'uhrzeit': '16:24:18'
      }, False),
     ('Schnittstelle Löschen AN',
      [
@@ -1403,13 +1403,13 @@ def parser():
      ],
      {
          'event': 'Schnittstelle Löschen AN',
-         'LogNr': '03595',
-         'Wochentag': 'Don',
-         'Datum': '28-Nov-13',
-         'Uhrzeit': '08:12:14',
-         'Node': 'UNTERZENTRALE',
-         'NodeNr': '1',
-         'NodeText': 'Hölzmer Polsterwelt'
+         'lognr': '03595',
+         'wochentag': 'Don',
+         'datum': '28-Nov-13',
+         'uhrzeit': '08:12:14',
+         'node': 'UNTERZENTRALE',
+         'nodenr': '1',
+         'nodetext': 'Hölzmer Polsterwelt'
      }, False),
     ('Störung: Drucker',
      [
@@ -1418,10 +1418,10 @@ def parser():
      ],
      {
          'event': 'Störung Drucker',
-         'LogNr': '00932',
-         'Wochentag': 'Mon',
-         'Datum': '07-Nov-16',
-         'Uhrzeit': '14:19:40'
+         'lognr': '00932',
+         'wochentag': 'Mon',
+         'datum': '07-Nov-16',
+         'uhrzeit': '14:19:40'
      }, False),
     ('Schnittst.-Platine entfernt im Betrieb',
      [
@@ -1430,10 +1430,10 @@ def parser():
      ],
      {
          'event': 'Schnittst.-Platine entfernt im Betrieb',
-         'LogNr': '00935',
-         'Wochentag': 'Die',
-         'Datum': '08-Nov-16',
-         'Uhrzeit': '15:27:08'
+         'lognr': '00935',
+         'wochentag': 'Die',
+         'datum': '08-Nov-16',
+         'uhrzeit': '15:27:08'
      }, False),
     ('Störung Ausgang Aux. 1',
      [
@@ -1442,10 +1442,10 @@ def parser():
      ],
      {
          'event': 'Störung Ausgang Aux. 1',
-         'LogNr': '01599',
-         'Wochentag': 'Fre',
-         'Datum': '11-Apr-14',
-         'Uhrzeit': '12:32:46'
+         'lognr': '01599',
+         'wochentag': 'Fre',
+         'datum': '11-Apr-14',
+         'uhrzeit': '12:32:46'
      }, False),
     ('Störung: Hardware Baseboard/Expansion',
      [
@@ -1454,10 +1454,10 @@ def parser():
      ],
      {
          'event': 'Störung Hardware Baseboard/Expansion',
-         'LogNr': '65031',
-         'Wochentag': 'Fre',
-         'Datum': '12-Dez-14',
-         'Uhrzeit': '08:07:38'
+         'lognr': '65031',
+         'wochentag': 'Fre',
+         'datum': '12-Dez-14',
+         'uhrzeit': '08:07:38'
      }, False),
     ('Störung Ausgang Aux. 2',
      [
@@ -1466,10 +1466,10 @@ def parser():
      ],
      {
          'event': 'Störung Ausgang Aux. 2',
-         'LogNr': '65039',
-         'Wochentag': 'Fre',
-         'Datum': '12-Dez-14',
-         'Uhrzeit': '08:07:44'
+         'lognr': '65039',
+         'wochentag': 'Fre',
+         'datum': '12-Dez-14',
+         'uhrzeit': '08:07:44'
      }, False),
     ('Störung Ausgang Aux. 1 (Neu)',
      [
@@ -1478,10 +1478,10 @@ def parser():
      ],
      {
          'event': 'Störung Ausgang Aux. 1',
-         'LogNr': '65040',
-         'Wochentag': 'Fre',
-         'Datum': '12-Dez-14',
-         'Uhrzeit': '08:07:44'
+         'lognr': '65040',
+         'wochentag': 'Fre',
+         'datum': '12-Dez-14',
+         'uhrzeit': '08:07:44'
      }, False),
     ('Störung Netzteil: AUX-Spannung zu hoch',
      [
@@ -1490,10 +1490,10 @@ def parser():
      ],
      {
          'event': 'Störung Netzteil: AUX-Spannung zu hoch',
-         'LogNr': '65041',
-         'Wochentag': 'Fre',
-         'Datum': '12-Dez-14',
-         'Uhrzeit': '08:07:44'
+         'lognr': '65041',
+         'wochentag': 'Fre',
+         'datum': '12-Dez-14',
+         'uhrzeit': '08:07:44'
      }, False),
     ('Schnittstelle Löschen AB',
      [
@@ -1502,13 +1502,13 @@ def parser():
      ],
      {
          'event': 'Schnittstelle Löschen AB',
-         'LogNr': '00000',
-         'Wochentag': 'Die',
-         'Datum': '31-Mrz-15',
-         'Uhrzeit': '10:14:38',
-         'Node': 'ZENTRALE',
-         'NodeNr': '2',
-         'NodeText': 'Alkohollager LB 2'
+         'lognr': '00000',
+         'wochentag': 'Die',
+         'datum': '31-Mrz-15',
+         'uhrzeit': '10:14:38',
+         'node': 'ZENTRALE',
+         'nodenr': '2',
+         'nodetext': 'Alkohollager LB 2'
      }, False),
     ('Störung Löschanlage',
      [
@@ -1517,13 +1517,13 @@ def parser():
      ],
      {
          'event': 'Störung Löschanlage',
-         'LogNr': '00166',
-         'Wochentag': 'Die',
-         'Datum': '05-Mai-15',
-         'Uhrzeit': '14:00:30',
-         'Node': 'ZENTRALE',
-         'NodeNr': '3',
-         'NodeText': 'Materiallager LB 3'
+         'lognr': '00166',
+         'wochentag': 'Die',
+         'datum': '05-Mai-15',
+         'uhrzeit': '14:00:30',
+         'node': 'ZENTRALE',
+         'nodenr': '3',
+         'nodetext': 'Materiallager LB 3'
      }, False),
     ('Störung Leitung Löschanlage',
      [
@@ -1532,13 +1532,13 @@ def parser():
      ],
      {
          'event': 'Störung Leitung Löschanlage',
-         'LogNr': '65162',
-         'Wochentag': 'Mon',
-         'Datum': '23-Mrz-15',
-         'Uhrzeit': '15:49:20',
-         'Node': 'ZENTRALE',
-         'NodeNr': '1',
-         'NodeText': 'Produktion LB 1'
+         'lognr': '65162',
+         'wochentag': 'Mon',
+         'datum': '23-Mrz-15',
+         'uhrzeit': '15:49:20',
+         'node': 'ZENTRALE',
+         'nodenr': '1',
+         'nodetext': 'Produktion LB 1'
      }, False),
     ('Störung: ÜE-Ausgang 1',
      [
@@ -1547,13 +1547,13 @@ def parser():
      ],
      {
          'event': 'Störung: ÜE-Ausgang 1',
-         'LogNr': '65487',
-         'Wochentag': 'Fre',
-         'Datum': '01-Jun-12',
-         'Uhrzeit': '00:00:04',
-         'MG': 'intern',
-         'EM': 'ÜE 1',
-         'Typ': 'Übertragung'
+         'lognr': '65487',
+         'wochentag': 'Fre',
+         'datum': '01-Jun-12',
+         'uhrzeit': '00:00:04',
+         'mg': 'intern',
+         'em': 'ÜE 1',
+         'typ': 'Übertragung'
      }, False),
     ('Störung: ÜE-Ausgang 2',
      [
@@ -1562,13 +1562,13 @@ def parser():
      ],
      {
          'event': 'Störung: ÜE-Ausgang 2',
-         'LogNr': '65488',
-         'Wochentag': 'Fre',
-         'Datum': '01-Jun-12',
-         'Uhrzeit': '00:00:04',
-         'MG': 'intern',
-         'EM': 'ÜE 2',
-         'Typ': 'Übertragung'
+         'lognr': '65488',
+         'wochentag': 'Fre',
+         'datum': '01-Jun-12',
+         'uhrzeit': '00:00:04',
+         'mg': 'intern',
+         'em': 'ÜE 2',
+         'typ': 'Übertragung'
      }, False),
     ('Störung Übertragungsweg zum Netzteil',
      [
@@ -1577,10 +1577,10 @@ def parser():
      ],
      {
          'event': 'Störung Übertragungsweg zum Netzteil',
-         'LogNr': '65033',
-         'Wochentag': 'Mit',
-         'Datum': '07-Jan-15',
-         'Uhrzeit': '10:51:58',
+         'lognr': '65033',
+         'wochentag': 'Mit',
+         'datum': '07-Jan-15',
+         'uhrzeit': '10:51:58',
      }, False),
     ('Störung: Akustik 1',
      [
@@ -1589,10 +1589,10 @@ def parser():
      ],
      {
          'event': 'Störung: Akustik 1',
-         'LogNr': '65048',
-         'Wochentag': 'Mit',
-         'Datum': '07-Jan-15',
-         'Uhrzeit': '11:01:50',
+         'lognr': '65048',
+         'wochentag': 'Mit',
+         'datum': '07-Jan-15',
+         'uhrzeit': '11:01:50',
      }, False),
     ('Störung: Akustik 2',
      [
@@ -1601,10 +1601,10 @@ def parser():
      ],
      {
          'event': 'Störung: Akustik 2',
-         'LogNr': '65049',
-         'Wochentag': 'Mit',
-         'Datum': '07-Jan-15',
-         'Uhrzeit': '11:01:52',
+         'lognr': '65049',
+         'wochentag': 'Mit',
+         'datum': '07-Jan-15',
+         'uhrzeit': '11:01:52',
      }, False),
     ('Störung: Notstromversorgung',
      [
@@ -1613,10 +1613,10 @@ def parser():
      ],
      {
          'event': 'Störung Notstromversorgung',
-         'LogNr': '65066',
-         'Wochentag': 'Mit',
-         'Datum': '07-Jan-15',
-         'Uhrzeit': '11:02:04',
+         'lognr': '65066',
+         'wochentag': 'Mit',
+         'datum': '07-Jan-15',
+         'uhrzeit': '11:02:04',
      }, False),
     ('SYSTEM-STÖRUNG 40 - Störung: CPU.Watchdog war aktiv',
      [
@@ -1625,10 +1625,10 @@ def parser():
      ],
      {
          'event': 'System-Störung 40: Störung: CPU.Watchdog war aktiv',
-         'LogNr': '65139',
-         'Wochentag': 'Mit',
-         'Datum': '07-Jan-15',
-         'Uhrzeit': '11:02:40',
+         'lognr': '65139',
+         'wochentag': 'Mit',
+         'datum': '07-Jan-15',
+         'uhrzeit': '11:02:40',
      }, False),
 ])
 def test_event_parsing(parser, event_key, lines, expected_data, is_synthetic):

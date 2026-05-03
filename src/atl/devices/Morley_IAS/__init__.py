@@ -7,7 +7,7 @@
 
 import re
 
-from ...gui.columns import AtlColumn
+from ...gui.columns import ATLColumn
 
 
 # Variante 1
@@ -114,68 +114,68 @@ DEVICE_EVENTS = {
 
 
 COLUMNS = (
-    AtlColumn(
+    ATLColumn(
         title='datum',
         value_getter='datum',
         width=50,
         min_width=40,
         string_converter='%d.%m.%Y',
     ),
-    AtlColumn(
+    ATLColumn(
         title='uhrzeit',
         value_getter='evt_time',
         width=50,
         min_width=40,
         string_converter='%X',
     ),
-    AtlColumn(
+    ATLColumn(
         title='Ereignis',
         value_getter='event',
         width=140,
         min_width=40
     ),
-    AtlColumn(
+    ATLColumn(
         title='MG',
         value_getter='mg',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
+    ATLColumn(
         title='EM',
         value_getter='em',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
+    ATLColumn(
         title='Typ',
         value_getter='device_type',
         width=50,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
+    ATLColumn(
         title='Ring',
         value_getter='loop',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
+    ATLColumn(
         title='Adresse',
         value_getter='adr',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
+    ATLColumn(
         title='Gruppentext',
         value_getter='mg_text',
         width=140,
         min_width=40
     ),
-    AtlColumn(
+    ATLColumn(
         title='Meldertext',
         value_getter='em_text',
         width=140,

@@ -31,6 +31,8 @@ ISCC = r'c:\Program Files (x86)\Inno Setup 6\iscc.exe'
 DEF_HOST = 'host249.alfahosting-server.de'
 DEF_USER = 'web1010'
 DEF_PATH = '/html/atlogger/upd-repo/'
+DEF_PATH_BETA = '/html/atlogger/upd-repo-beta/'
+DEF_KEYSTORE_BETA = '../ATLogger4-upd-repo-beta/keystore'
 DEF_SETUP_PATH = '/html/atlogger/v4/'
 DEF_PORT = 21
 PATCHED_TUFUP_VERSION = "0.10.0"
@@ -629,17 +631,32 @@ def main() -> None:
     parser.add_argument('--overwrite', action='store_true', help='Overwrite existing archive in tufup repository')
     parser.add_argument('--git-tag', action='store_true', help='Create a git tag for the new version')
     parser.add_argument('--changelog', action='store_true', help='Generate/Update changelog.json from git commits')
+    parser.add_argument('--channel', type=str, choices=['stable', 'beta'], default='stable',
+                        help='Release-Kanal: stable (Standard) oder beta')
 
     args = parser.parse_args()
+
+    # Kanal-spezifische Defaults setzen, falls nicht explizit überschrieben
+    keystore = args.keystore
+    ftp_path = args.ftp_path
+    if args.channel == 'beta':
+        if keystore == '../ATLogger4-upd-repo/keystore':
+            keystore = DEF_KEYSTORE_BETA
+        if ftp_path == DEF_PATH:
+            ftp_path = DEF_PATH_BETA
+        print(f">>> Release-Kanal: BETA (Keystore: {keystore}, FTP-Pfad: {ftp_path})")
+    else:
+        print(f">>> Release-Kanal: STABLE (Keystore: {keystore}, FTP-Pfad: {ftp_path})")
+
     perform_release(
         part=args.part,
         dry_run=args.dry_run,
         tufup=args.tufup,
         upload=args.upload,
-        keystore=args.keystore,
+        keystore=keystore,
         ftp_host=args.ftp_host,
         ftp_user=args.ftp_user,
-        ftp_path=args.ftp_path,
+        ftp_path=ftp_path,
         ftp_setup_path=args.ftp_setup_path,
         keystore_password=args.keystore_password,
         overwrite=args.overwrite,

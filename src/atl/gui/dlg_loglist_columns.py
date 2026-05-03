@@ -11,7 +11,7 @@ import logging
 import wx
 from wx.lib.agw import ultimatelistctrl as ulc
 
-from .columns import AtlColumn
+from .columns import ATLColumn
 
 
 ALIGN_ULC = [ulc.ULC_FORMAT_LEFT, ulc.ULC_FORMAT_CENTER, ulc.ULC_FORMAT_RIGHT]
@@ -62,8 +62,8 @@ class ColumnsDialog(wx.Dialog):
         )
         vis_idx_map = {midx: vis_pos for vis_pos, (midx, _c) in enumerate(visible_sorted)}
         for idx, c_defn in enumerate(parent.columns):
-            self._log.debug(' init[%d]: name=%s title=%s hidden=%s list_index=%s width=%s',
-                            idx, getattr(c_defn,'name',None), getattr(c_defn,'title',None),
+            self._log.debug(' init[%d]: id=%s title=%s hidden=%s list_index=%s width=%s',
+                            idx, getattr(c_defn,'id',None), getattr(c_defn,'title',None),
                             getattr(c_defn,'hidden',None), getattr(c_defn,'list_index',getattr(c_defn,'list_column_index',None)), getattr(c_defn,'width',None))
             # hidden wird direkt aus c_defn gelesen; list_index bestimmt nur die Reihenfolge
             if not getattr(c_defn, 'hidden', False):
@@ -142,7 +142,7 @@ class ColumnsDialog(wx.Dialog):
         except Exception:
             pass
 
-    def insert_item(self, idx: int, column_defn: AtlColumn):
+    def insert_item(self, idx: int, column_defn: ATLColumn):
         item = ulc.UltimateListItem()
         item.SetMask(ulc.ULC_MASK_KIND | ulc.ULC_MASK_CHECK | ulc.ULC_MASK_DATA | ulc.ULC_MASK_TOOLTIP)
         item.SetToolTip("Die Reihenfolge kann per Dran'n'Drop geändert werden.")
@@ -152,14 +152,14 @@ class ColumnsDialog(wx.Dialog):
         item.SetData(column_defn)
         # Checkbox repräsentiert "sichtbar" -> checked = not hidden
         item.Check(not column_defn.hidden)
-        logging.getLogger('ATLogger.ColumnsDialog').debug(' insert_item[%d]: name=%s checked=%s title=%s align=%s width=%s',
-                                                          idx, column_defn.name, not column_defn.hidden, column_defn.title, column_defn.align, column_defn.width)
+        logging.getLogger('ATLogger.ColumnsDialog').debug(' insert_item[%d]: id=%s checked=%s title=%s align=%s width=%s',
+                                                          idx, column_defn.id, not column_defn.hidden, column_defn.title, column_defn.align, column_defn.width)
         self.cList.InsertItem(item)
 
         item.SetMask(ulc.ULC_MASK_TEXT | ulc.ULC_MASK_KIND)
         item.SetKind(0)
         item.SetColumn(1)
-        item.SetText(column_defn.name)
+        item.SetText(column_defn.id)
         self.cList.SetItem(item)
 
         item.SetMask(ulc.ULC_MASK_WINDOW)
@@ -209,11 +209,11 @@ class ColumnsDialog(wx.Dialog):
 
     def get_column_defs(self):
         log = logging.getLogger('ATLogger.ColumnsDialog')
-        olv_columns: List[AtlColumn] = []
+        olv_columns: List[ATLColumn] = []
         log.debug('get_column_defs: items=%d', self.cList.GetItemCount())
         for list_col_idx in range(self.cList.GetItemCount()):
             item = self.cList.GetItem(list_col_idx, 0)
-            column_def: AtlColumn = item.GetData()
+            column_def: ATLColumn = item.GetData()
             # Master-Vorgabe: list_index entspricht der Listenposition (0..N-1)
             column_def.list_index = list_col_idx
             column_def.hidden = not item.IsChecked()
@@ -223,8 +223,8 @@ class ColumnsDialog(wx.Dialog):
 
             item = self.cList.GetItem(list_col_idx, 3)
             column_def.align = ALIGN_OLV[item.GetWindow().GetSelection()]
-            log.debug(' get[%d]: name=%s checked=%s -> hidden=%s list_index=%s title=%s align=%s width=%s',
-                      list_col_idx, column_def.name, not column_def.hidden, column_def.hidden,
+            log.debug(' get[%d]: id=%s checked=%s -> hidden=%s list_index=%s title=%s align=%s width=%s',
+                      list_col_idx, column_def.id, not column_def.hidden, column_def.hidden,
                       column_def.list_index, column_def.title, column_def.align, column_def.width)
             olv_columns.append(column_def)
         log.debug('get_column_defs: result_count=%d', len(olv_columns))

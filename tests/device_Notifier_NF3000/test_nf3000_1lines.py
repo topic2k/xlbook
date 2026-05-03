@@ -28,11 +28,11 @@ def parser():
      ],
      {
          'event': 'Gruppe abgeschaltet',
-         'LogNr': '09329',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '13:53:50',
-         'MG': '201'
+         'lognr': '09329',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '13:53:50',
+         'mg': '201'
      }, False),
     ('AKUSTIK AUS',
      [
@@ -40,10 +40,10 @@ def parser():
      ],
      {
          'event': 'Akustik aus',
-         'LogNr': '65235',
-         'Wochentag': 'Sam',
-         'Datum': '29-Aug-09',
-         'Uhrzeit': '18:30:04'
+         'lognr': '65235',
+         'wochentag': 'Sam',
+         'datum': '29-Aug-09',
+         'uhrzeit': '18:30:04'
      }, False),
     ("Alle Melder 'VIEW' ersetzt auf Ring",
      [
@@ -51,11 +51,11 @@ def parser():
      ],
      {
          'event': "Alle Melder 'VIEW' ersetzt auf Ring",
-         'LogNr': '65193',
-         'Wochentag': 'Fre',
-         'Datum': '28-Aug-09',
-         'Uhrzeit': '11:36:12',
-         'MG': '1'
+         'lognr': '65193',
+         'wochentag': 'Fre',
+         'datum': '28-Aug-09',
+         'uhrzeit': '11:36:12',
+         'mg': '1'
      }, False),
     ('AUSFALL RING',
      [
@@ -63,11 +63,11 @@ def parser():
      ],
      {
          'event': 'Ausfall Ring',
-         'LogNr': '65021',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:28',
-         'MG': '2'
+         'lognr': '65021',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:28',
+         'mg': '2'
      }, False),
     ('Abschaltung: AE-Akustik',
      [
@@ -75,11 +75,11 @@ def parser():
      ],
      {
          'event': 'Abschaltung: AE-Akustik',
-         'LogNr': '65053',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:04:16',
-         'MG': '2'
+         'lognr': '65053',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:04:16',
+         'mg': '2'
      }, False),
     ('Abschaltung: Relais',
      [
@@ -87,11 +87,11 @@ def parser():
      ],
      {
          'event': 'Abschaltung: Relais',
-         'LogNr': '06311',
-         'Wochentag': 'Fre',
-         'Datum': '20-Sep-13',
-         'Uhrzeit': '10:12:00',
-         'MG': '4'
+         'lognr': '06311',
+         'wochentag': 'Fre',
+         'datum': '20-Sep-13',
+         'uhrzeit': '10:12:00',
+         'mg': '4'
      }, False),
     ('Abschaltung: ÜE',
      [
@@ -99,11 +99,11 @@ def parser():
      ],
      {
          'event': 'Abschaltung ÜE',
-         'LogNr': '02618',
-         'Wochentag': 'Don',
-         'Datum': '12-Aug-10',
-         'Uhrzeit': '07:34:18',
-         'MG': '1'
+         'lognr': '02618',
+         'wochentag': 'Don',
+         'datum': '12-Aug-10',
+         'uhrzeit': '07:34:18',
+         'mg': '1'
      }, False),
     ('Access Level',
      [
@@ -111,11 +111,11 @@ def parser():
      ],
      {
          'event': 'Bedienebene geändert',
-         'LogNr': '00019',
-         'Wochentag': 'Die',
-         'Datum': '16-Sep-14',
-         'Uhrzeit': '00:22:38',
-         'MG': '2'
+         'lognr': '00019',
+         'wochentag': 'Die',
+         'datum': '16-Sep-14',
+         'uhrzeit': '00:22:38',
+         'mg': '2'
      }, False),
     ('Akustische Signale AB (FBF)',
      [
@@ -123,10 +123,10 @@ def parser():
      ],
      {
          'event': 'Akustik ab (FBF)',
-         'LogNr': '64969',
-         'Wochentag': 'Don',
-         'Datum': '26-Okt-06',
-         'Uhrzeit': '00:09:26'
+         'lognr': '64969',
+         'wochentag': 'Don',
+         'datum': '26-Okt-06',
+         'uhrzeit': '00:09:26'
      }, False),
     ('Akustische Signale AB, GRUPPE',
      [
@@ -134,11 +134,11 @@ def parser():
      ],
      {
          'event': 'Akustik ab Gruppe',
-         'LogNr': '08202',
-         'Wochentag': 'Don',
-         'Datum': '12-Mrz-09',
-         'Uhrzeit': '14:15:40',
-         'MG': '17'
+         'lognr': '08202',
+         'wochentag': 'Don',
+         'datum': '12-Mrz-09',
+         'uhrzeit': '14:15:40',
+         'mg': '17'
      }, False),
     ('Akustische Signale AN (FBF)',
      [
@@ -146,10 +146,10 @@ def parser():
      ],
      {
          'event': 'Akustik an (FBF)',
-         'LogNr': '65220',
-         'Wochentag': 'Sam',
-         'Datum': '29-Aug-09',
-         'Uhrzeit': '18:24:22'
+         'lognr': '65220',
+         'wochentag': 'Sam',
+         'datum': '29-Aug-09',
+         'uhrzeit': '18:24:22'
      }, False),
     ('Akustische Signale AN, GRUPPE',
      [
@@ -157,11 +157,11 @@ def parser():
      ],
      {
          'event': 'Akustik an Gruppe',
-         'LogNr': '00514',
-         'Wochentag': 'Don',
-         'Datum': '26-Mrz-09',
-         'Uhrzeit': '09:36:58',
-         'MG': '17'
+         'lognr': '00514',
+         'wochentag': 'Don',
+         'datum': '26-Mrz-09',
+         'uhrzeit': '09:36:58',
+         'mg': '17'
      }, False),
     ("Alle Melder 'VIEW' ersetzt auf Ring",
      [
@@ -169,11 +169,11 @@ def parser():
      ],
      {
          'event': "Alle Melder 'VIEW' ersetzt auf Ring",
-         'LogNr': '65184',
-         'Wochentag': 'Fre',
-         'Datum': '28-Aug-09',
-         'Uhrzeit': '11:31:28',
-         'MG': '1'
+         'lognr': '65184',
+         'wochentag': 'Fre',
+         'datum': '28-Aug-09',
+         'uhrzeit': '11:31:28',
+         'mg': '1'
      }, False),
     ('Alle Module Typ CTRL abgeschaltet',
      [
@@ -181,10 +181,10 @@ def parser():
      ],
      {
          'event': 'Alle Module Typ CTRL abgeschaltet',
-         'LogNr': '65386',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:51:40'
+         'lognr': '65386',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:51:40'
      }, False),
     ('Alle Module Typ CTRL abgeschaltet, GRUPPE',
      [
@@ -192,11 +192,11 @@ def parser():
      ],
      {
          'event': 'Alle Module Typ CTRL aus Gruppe abgeschaltet',
-         'LogNr': '09160',
-         'Wochentag': 'Die',
-         'Datum': '23-Jun-09',
-         'Uhrzeit': '16:56:58',
-         'MG': '62'
+         'lognr': '09160',
+         'wochentag': 'Die',
+         'datum': '23-Jun-09',
+         'uhrzeit': '16:56:58',
+         'mg': '62'
      }, False),
     ('Alle Module Typ CTRL eingeschaltet',
      [
@@ -204,10 +204,10 @@ def parser():
      ],
      {
          'event': 'Alle Module Typ CTRL eingeschaltet',
-         'LogNr': '65387',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:51:46'
+         'lognr': '65387',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:51:46'
      }, False),
     ('Alle Module Typ CTRL eingeschaltet, GRUPPE',
      [
@@ -215,11 +215,11 @@ def parser():
      ],
      {
          'event': 'Alle Module Typ CTRL aus Gruppe eingeschaltet',
-         'LogNr': '09125',
-         'Wochentag': 'Die',
-         'Datum': '16-Jun-09',
-         'Uhrzeit': '16:45:28',
-         'MG': '192'
+         'lognr': '09125',
+         'wochentag': 'Die',
+         'datum': '16-Jun-09',
+         'uhrzeit': '16:45:28',
+         'mg': '192'
      }, False),
     ('EINSCHALTUNG GRUPPE',
      [
@@ -227,11 +227,11 @@ def parser():
      ],
      {
          'event': 'Gruppe eingeschaltet',
-         'LogNr': '09378',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '15:20:56',
-         'MG': '1'
+         'lognr': '09378',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '15:20:56',
+         'mg': '1'
      }, False),
     ('Einschaltung: AE-Akustik',
      [
@@ -239,11 +239,11 @@ def parser():
      ],
      {
          'event': 'Einschaltung: AE-Akustik',
-         'LogNr': '65391',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:52:24',
-         'MG': '2'
+         'lognr': '65391',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:52:24',
+         'mg': '2'
      }, False),
     ('Einschaltung: Relais',
      [
@@ -251,11 +251,11 @@ def parser():
      ],
      {
          'event': 'Einschaltung: Relais',
-         'LogNr': '06334',
-         'Wochentag': 'Fre',
-         'Datum': '20-Sep-13',
-         'Uhrzeit': '13:07:42',
-         'MG': '4'
+         'lognr': '06334',
+         'wochentag': 'Fre',
+         'datum': '20-Sep-13',
+         'uhrzeit': '13:07:42',
+         'mg': '4'
      }, False),
     ('Einschaltung: ÜE',
      [
@@ -263,11 +263,11 @@ def parser():
      ],
      {
          'event': 'Einschaltung ÜE',
-         'LogNr': '06333',
-         'Wochentag': 'Fre',
-         'Datum': '20-Sep-13',
-         'Uhrzeit': '13:07:38',
-         'MG': '1'
+         'lognr': '06333',
+         'wochentag': 'Fre',
+         'datum': '20-Sep-13',
+         'uhrzeit': '13:07:38',
+         'mg': '1'
      }, False),
     ('Erkundung',
      [
@@ -275,10 +275,10 @@ def parser():
      ],
      {
          'event': 'Erkundung',
-         'LogNr': '02501',
-         'Wochentag': 'Don',
-         'Datum': '14-Nov-13',
-         'Uhrzeit': '21:19:10'
+         'lognr': '02501',
+         'wochentag': 'Don',
+         'datum': '14-Nov-13',
+         'uhrzeit': '21:19:10'
      }, False),
     ('Erweiterungsdeckel entfernt',
      [
@@ -286,10 +286,10 @@ def parser():
      ],
      {
          'event': 'Erweiterungsdeckel entfernt',
-         'LogNr': '65045',
-         'Wochentag': 'Fre',
-         'Datum': '12-Dez-14',
-         'Uhrzeit': '08:07:56'
+         'lognr': '65045',
+         'wochentag': 'Fre',
+         'datum': '12-Dez-14',
+         'uhrzeit': '08:07:56'
      }, False),
     ('Erweiterungsdeckel wieder vorhanden',
      [
@@ -297,10 +297,10 @@ def parser():
      ],
      {
          'event': 'Erweiterungsdeckel wieder vorhanden',
-         'LogNr': '65020',
-         'Wochentag': 'Mon',
-         'Datum': '20-Okt-14',
-         'Uhrzeit': '00:00:00'
+         'lognr': '65020',
+         'wochentag': 'Mon',
+         'datum': '20-Okt-14',
+         'uhrzeit': '00:00:00'
      }, False),
     ('GRUPPENTEST BEENDEN',
      [
@@ -308,10 +308,10 @@ def parser():
      ],
      {
          'event': 'Gruppentest beendet',
-         'LogNr': '65375',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:50:34'
+         'lognr': '65375',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:50:34'
      }, False),
     ('KEINE FUNKTION',
      [
@@ -319,10 +319,10 @@ def parser():
      ],
      {
          'event': 'Keine Funktion',
-         'LogNr': '02297',
-         'Wochentag': 'Don',
-         'Datum': '01-Aug-13',
-         'Uhrzeit': '16:33:32'
+         'lognr': '02297',
+         'wochentag': 'Don',
+         'datum': '01-Aug-13',
+         'uhrzeit': '16:33:32'
      }, False),
     ('NEUSTART-AKUSTIK',
      [
@@ -330,10 +330,10 @@ def parser():
      ],
      {
          'event': 'Neustart Akustik',
-         'LogNr': '65238',
-         'Wochentag': 'Sam',
-         'Datum': '29-Aug-09',
-         'Uhrzeit': '18:30:04'
+         'lognr': '65238',
+         'wochentag': 'Sam',
+         'datum': '29-Aug-09',
+         'uhrzeit': '18:30:04'
      }, False),
     ('SYSTEM-STÖRUNG LIB-CPU Ring 1',
      [
@@ -362,10 +362,10 @@ def parser():
      ],
      {
          'event': 'ÜE ab',
-         'LogNr': '64968',
-         'Wochentag': 'Don',
-         'Datum': '26-Okt-06',
-         'Uhrzeit': '00:09:24'
+         'lognr': '64968',
+         'wochentag': 'Don',
+         'datum': '26-Okt-06',
+         'uhrzeit': '00:09:24'
      }, False),
     ('ÜE AN',
      [
@@ -373,10 +373,10 @@ def parser():
      ],
      {
          'event': 'ÜE an',
-         'LogNr': '64990',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '11:52:44'
+         'lognr': '64990',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '11:52:44'
      }, False),
     ('SYSTEM-UHR EINGESTELLT',
      [
@@ -384,10 +384,10 @@ def parser():
      ],
      {
          'event': 'Uhr gestellt',
-         'LogNr': '64987',
-         'Wochentag': 'Don',
-         'Datum': '26-Okt-06',
-         'Uhrzeit': '14:39:14'
+         'lognr': '64987',
+         'wochentag': 'Don',
+         'datum': '26-Okt-06',
+         'uhrzeit': '14:39:14'
      }, False),
     ('ÄNDERUNGEN GESPEICHERT',
      [
@@ -395,10 +395,10 @@ def parser():
      ],
      {
          'event': 'Änderungen gespeichert',
-         'LogNr': '65043',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:03:38'
+         'lognr': '65043',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:03:38'
      }, False),
     ('UNTERBRECHUNG: RING 1',
      [
@@ -406,11 +406,11 @@ def parser():
      ],
      {
          'event': 'Unterbrechung Ring',
-         'LogNr': '65001',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:24',
-         'MG': '1'
+         'lognr': '65001',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:24',
+         'mg': '1'
      }, False),
     ('TEILAUSFALL RING 1',
      [
@@ -418,11 +418,11 @@ def parser():
      ],
      {
          'event': 'Teilausfall Ring',
-         'LogNr': '65340',
-         'Wochentag': 'Don',
-         'Datum': '05-Mrz-09',
-         'Uhrzeit': '00:11:40',
-         'MG': '1'
+         'lognr': '65340',
+         'wochentag': 'Don',
+         'datum': '05-Mrz-09',
+         'uhrzeit': '00:11:40',
+         'mg': '1'
      }, False),
     ('TEST: GRUPPE 1',
      [
@@ -430,11 +430,11 @@ def parser():
      ],
      {
          'event': 'Test: Gruppe',
-         'LogNr': '65372',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:50:16',
-         'MG': '1'
+         'lognr': '65372',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:50:16',
+         'mg': '1'
      }, False),
     ('STÖRUNG, GRUPPE 56',
      [
@@ -442,11 +442,11 @@ def parser():
      ],
      {
          'event': 'Störung Gruppe',
-         'LogNr': '11222',
-         'Wochentag': 'Die',
-         'Datum': '23-Jun-09',
-         'Uhrzeit': '14:35:30',
-         'MG': '56'
+         'lognr': '11222',
+         'wochentag': 'Die',
+         'datum': '23-Jun-09',
+         'uhrzeit': '14:35:30',
+         'mg': '56'
      }, False),
     ('ÜE ausgelöst',
      [
@@ -454,10 +454,10 @@ def parser():
      ],
      {
          'event': 'ÜE ausgelöst',
-         'LogNr': '09531',
-         'Wochentag': 'Mit',
-         'Datum': '25-Mrz-09',
-         'Uhrzeit': '15:32:38'
+         'lognr': '09531',
+         'wochentag': 'Mit',
+         'datum': '25-Mrz-09',
+         'uhrzeit': '15:32:38'
      }, False),
     ('Sammelfeuerrelais abgeschaltet',
      [
@@ -465,10 +465,10 @@ def parser():
      ],
      {
          'event': 'Sammelfeuerrelais abgeschaltet',
-         'LogNr': '00142',
-         'Wochentag': 'Mit',
-         'Datum': '18-Jun-14',
-         'Uhrzeit': '11:09:18'
+         'lognr': '00142',
+         'wochentag': 'Mit',
+         'datum': '18-Jun-14',
+         'uhrzeit': '11:09:18'
      }, False),
     ('Sammelfeuerrelais eingeschaltet',
      [
@@ -476,10 +476,10 @@ def parser():
      ],
      {
          'event': 'Sammelfeuerrelais eingeschaltet',
-         'LogNr': '00535',
-         'Wochentag': 'Mit',
-         'Datum': '18-Jun-14',
-         'Uhrzeit': '15:01:08'
+         'lognr': '00535',
+         'wochentag': 'Mit',
+         'datum': '18-Jun-14',
+         'uhrzeit': '15:01:08'
      }, False),
     ('Sammelstörungsrelais abgeschaltet',
      [
@@ -487,10 +487,10 @@ def parser():
      ],
      {
          'event': 'Sammelstörungsrelais abgeschaltet',
-         'LogNr': '65388',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:52:00'
+         'lognr': '65388',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:52:00'
      }, False),
     ('Sammelstörungsrelais eingeschaltet',
      [
@@ -498,10 +498,10 @@ def parser():
      ],
      {
          'event': 'Sammelstörungsrelais eingeschaltet',
-         'LogNr': '65389',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:52:06'
+         'lognr': '65389',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:52:06'
      }, False),
     ('STEUERVERKNÜPFUNG: GRUPPE HINZUGEFÜGT',
      [
@@ -509,10 +509,10 @@ def parser():
      ],
      {
          'event': 'Steuerverknüpfung: Gruppe hinzugefügt',
-         'LogNr': '00031',
-         'Wochentag': 'Mit',
-         'Datum': '24-Jun-09',
-         'Uhrzeit': '15:41:24'
+         'lognr': '00031',
+         'wochentag': 'Mit',
+         'datum': '24-Jun-09',
+         'uhrzeit': '15:41:24'
      }, False),
     ('STEUERVERKNÜPFUNG: GRUPPE AUFGEHOBEN',
      [
@@ -520,10 +520,10 @@ def parser():
      ],
      {
          'event': 'Steuerverknüpfung: Gruppe aufgehoben',
-         'LogNr': '00034',
-         'Wochentag': 'Mit',
-         'Datum': '24-Jun-09',
-         'Uhrzeit': '15:46:16'
+         'lognr': '00034',
+         'wochentag': 'Mit',
+         'datum': '24-Jun-09',
+         'uhrzeit': '15:46:16'
      }, False),
     ('System im Nacht-Betrieb',
      [
@@ -531,10 +531,10 @@ def parser():
      ],
      {
          'event': 'System im Nacht-Betrieb',
-         'LogNr': '00833',
-         'Wochentag': 'Mit',
-         'Datum': '03-Feb-10',
-         'Uhrzeit': '15:16:54'
+         'lognr': '00833',
+         'wochentag': 'Mit',
+         'datum': '03-Feb-10',
+         'uhrzeit': '15:16:54'
      }, False),
     ('Test gesamte Alarmgeber, Ring',
      [
@@ -542,11 +542,11 @@ def parser():
      ],
      {
          'event': 'Test gesamte Alarmgeber Ring',
-         'LogNr': '00186',
-         'Wochentag': 'Mon',
-         'Datum': '29-Sep-14',
-         'Uhrzeit': '08:12:06',
-         'MG': '1'
+         'lognr': '00186',
+         'wochentag': 'Mon',
+         'datum': '29-Sep-14',
+         'uhrzeit': '08:12:06',
+         'mg': '1'
      }, False),
     ('ÜE Prüfen (FBF)'.replace('Ü','Ü'),
      [
@@ -554,10 +554,10 @@ def parser():
      ],
      {
          'event': 'ÜE Prüfen (FBF)',
-         'LogNr': '01157',
-         'Wochentag': 'Fre',
-         'Datum': '26-Apr-13',
-         'Uhrzeit': '12:35:10'
+         'lognr': '01157',
+         'wochentag': 'Fre',
+         'datum': '26-Apr-13',
+         'uhrzeit': '12:35:10'
      }, False),
     ('ÜE ausgelöst beendet',
      [
@@ -565,10 +565,10 @@ def parser():
      ],
      {
          'event': 'ÜE ausgelöst beendet',
-         'LogNr': '00334',
-         'Wochentag': 'Fre',
-         'Datum': '06-Sep-13',
-         'Uhrzeit': '13:31:44'
+         'lognr': '00334',
+         'wochentag': 'Fre',
+         'datum': '06-Sep-13',
+         'uhrzeit': '13:31:44'
      }, False),
     ('TEST aktiviert: Relais',
      [
@@ -576,11 +576,11 @@ def parser():
      ],
      {
          'event': 'Test aktiviert: Relais',
-         'LogNr': '00003',
-         'Wochentag': 'Don',
-         'Datum': '02-Aug-12',
-         'Uhrzeit': '00:06:56',
-         'MG': '4'
+         'lognr': '00003',
+         'wochentag': 'Don',
+         'datum': '02-Aug-12',
+         'uhrzeit': '00:06:56',
+         'mg': '4'
      }, False),
 ])
 def test_event_parsing(parser, event_key, lines, expected_data, is_synthetic):

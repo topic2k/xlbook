@@ -30,11 +30,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Netzwerk-Konfig',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('AUSDRUCK: ALLE ABGESCHALTETE MELDER',
      [
@@ -44,11 +44,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Melderdaten (abgeschaltete MG)',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('AUSDRUCK: ALLE ABGESCHALTETE MODULE',
      [
@@ -58,11 +58,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Moduldaten (abgeschaltete MG)',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('AUSDRUCK: ALLE MELDER',
      [
@@ -72,11 +72,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Melderdaten',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('AUSDRUCK: ALLE MELDER  Messwert über',
      [
@@ -86,11 +86,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Meßwerte über x%',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('AUSDRUCK: ALLE MELDER erfordert Wartung',
      [
@@ -100,11 +100,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Wartung erforderlich',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('AUSDRUCK: ALLE MODULE',
      [
@@ -114,11 +114,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Moduldaten',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('AUSDRUCK: STEUERVERKNÜPFUNGEN',
      [
@@ -128,11 +128,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Steuerverknüpfungen',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('KEINE ANTWORT/ELEMENT FEHLT',
      [
@@ -142,17 +142,17 @@ def parser():
      ],
      {
          'event': 'Element fehlt',
-         'LogNr': '65003',
-         'Wochentag': 'Mon',
-         'Datum': '30-Okt-06',
-         'Uhrzeit': '00:00:26',
-         'Loop': '1',
-         'HWTyp': 'Meld.',
-         'Adr': '1',
-         'MG': '0001',
-         'EM': '01',
-         'Typ': '????',
-         'MW': '0'
+         'lognr': '65003',
+         'wochentag': 'Mon',
+         'datum': '30-Okt-06',
+         'uhrzeit': '00:00:26',
+         'loop': '1',
+         'hwtyp': 'Meld.',
+         'adr': '1',
+         'mg': '0001',
+         'em': '01',
+         'typ': '????',
+         'mw': '0'
      }, False),
     ('MODUL NICHT ABGESCHLOSSEN/STÖRUNG',
      [
@@ -162,17 +162,17 @@ def parser():
      ],
      {
          'event': 'Störung Element',
-         'LogNr': '65405',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:54:26',
-         'Loop': '1',
-         'HWTyp': 'Mod.',
-         'Adr': '23',
-         'MG': '0002',
-         'EM': '02',
-         'Typ': 'ÜBW',
-         'MW': '0'
+         'lognr': '65405',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:54:26',
+         'loop': '1',
+         'hwtyp': 'Mod.',
+         'adr': '23',
+         'mg': '0002',
+         'em': '02',
+         'typ': 'ÜBW',
+         'mw': '0'
      }, False),
     ('Melder ABGESCHALTET',
      [
@@ -182,18 +182,18 @@ def parser():
      ],
      {
          'event': 'Melder abgeschaltet',
-         'LogNr': '65392',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:52:32',
-         'Loop': '1',
-         'HWTyp': 'Mod.',
-         'Adr': '24',
-         'MG': '0002',
-         'EM': '03',
-         'Typ': 'CTRL',
-         'EMText': 'Modulausgang',
-         'MW': '3'
+         'lognr': '65392',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:52:32',
+         'loop': '1',
+         'hwtyp': 'Mod.',
+         'adr': '24',
+         'mg': '0002',
+         'em': '03',
+         'typ': 'CTRL',
+         'emtext': 'Modulausgang',
+         'mw': '3'
      }, False),
     ('Melder wieder EINGESCHALTET',
      [
@@ -203,18 +203,18 @@ def parser():
      ],
      {
          'event': 'Melder eingeschaltet',
-         'LogNr': '65393',
-         'Wochentag': 'Fre',
-         'Datum': '06-Mrz-09',
-         'Uhrzeit': '06:52:38',
-         'Loop': '1',
-         'HWTyp': 'Mod.',
-         'Adr': '24',
-         'MG': '0002',
-         'EM': '03',
-         'Typ': 'CTRL',
-         'EMText': 'Modulausgang',
-         'MW': '3'
+         'lognr': '65393',
+         'wochentag': 'Fre',
+         'datum': '06-Mrz-09',
+         'uhrzeit': '06:52:38',
+         'loop': '1',
+         'hwtyp': 'Mod.',
+         'adr': '24',
+         'mg': '0002',
+         'em': '03',
+         'typ': 'CTRL',
+         'emtext': 'Modulausgang',
+         'mw': '3'
      }, False),
     ('Neues Ringelement HINZUGEFÜGT',
      [
@@ -224,10 +224,10 @@ def parser():
      ],
      {
          'event': 'Bedienebene geändert',
-         'LogNr': '65444',
-         'Wochentag': 'Don',
-         'Datum': '22-Jan-15',
-         'Uhrzeit': '01:01:54'
+         'lognr': '65444',
+         'wochentag': 'Don',
+         'datum': '22-Jan-15',
+         'uhrzeit': '01:01:54'
      }, False),
     ('PRINTOUT OF ALL DISABLED MODULES',
      [
@@ -237,11 +237,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Moduldaten (abgeschaltete MG)',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('PRINTOUT OF ALL DISABLED SENSORS',
      [
@@ -251,11 +251,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Melderdaten (abgeschaltete MG)',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('PRINTOUT OF ALL MODULES',
      [
@@ -265,11 +265,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Moduldaten',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True),
     ('PRINTOUT OF ALL SENSORS',
      [
@@ -279,11 +279,11 @@ def parser():
      ],
      {
          'event': 'Ausdruck: Melderdaten',
-         'LogNr': '001',
-         'Wochentag': 'Mon',
-         'Datum': '19-Apr-26',
-         'Uhrzeit': '12:00:00',
-         'Info': '** Ausdruck begonnen **'
+         'lognr': '001',
+         'wochentag': 'Mon',
+         'datum': '19-Apr-26',
+         'uhrzeit': '12:00:00',
+         'info': '** Ausdruck begonnen **'
      }, True)
 ])
 def test_event_parsing(parser, event_key, lines, expected_data, is_synthetic):

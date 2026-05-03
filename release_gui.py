@@ -6,8 +6,8 @@ import threading
 import json
 from pathlib import Path
 from release import (
-    read_init, bump, perform_release, 
-    DEF_HOST, DEF_USER, DEF_PATH, DEF_SETUP_PATH
+    read_init, bump, perform_release,
+    DEF_HOST, DEF_USER, DEF_PATH, DEF_PATH_BETA, DEF_SETUP_PATH, DEF_KEYSTORE_BETA
 )
 
 class RedirectText:
@@ -90,6 +90,14 @@ class ReleaseGui(wx.Frame):
         self.changelog_cb.SetValue(True)
         opt_sizer.Add(self.changelog_cb, 0, wx.ALL, 5)
 
+        channel_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        channel_sizer.Add(wx.StaticText(opt_box, label="Release-Kanal:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.channel_choice = wx.Choice(opt_box, choices=['Stable', 'Beta'])
+        self.channel_choice.SetSelection(0)
+        self.channel_choice.Bind(wx.EVT_CHOICE, self.OnChannelChanged)
+        channel_sizer.Add(self.channel_choice, 1, wx.EXPAND)
+        opt_sizer.Add(channel_sizer, 0, wx.EXPAND | wx.ALL, 5)
+
         vbox.Add(opt_sizer, 0, wx.EXPAND | wx.ALL, 10)
 
         # Details
@@ -102,7 +110,7 @@ class ReleaseGui(wx.Frame):
 
         self.keystore_label = wx.StaticText(details_box, label="Keystore:")
         fgs.Add(self.keystore_label, 0, wx.ALIGN_CENTER_VERTICAL)
-        self.keystore_ctrl = wx.TextCtrl(details_box, value="../ATLogger4-upd-repo/keystore")
+        self.keystore_ctrl = wx.TextCtrl(details_box, value='../ATLogger4-upd-repo/keystore')
         self.keystore_ctrl.Bind(wx.EVT_TEXT, self.CheckKeystoreEncryption)
         fgs.Add(self.keystore_ctrl, 1, wx.EXPAND)
 
@@ -184,6 +192,16 @@ class ReleaseGui(wx.Frame):
             self.upload_cb.SetValue(False)
             self.OnToggleUpload()
         self.upload_cb.Enable(enabled)
+
+    def OnChannelChanged(self, event=None):
+        channel = self.channel_choice.GetStringSelection()
+        if channel == 'Beta':
+            self.keystore_ctrl.SetValue(DEF_KEYSTORE_BETA)
+            self.ftp_path_ctrl.SetValue(DEF_PATH_BETA)
+        else:
+            self.keystore_ctrl.SetValue('../ATLogger4-upd-repo/keystore')
+            self.ftp_path_ctrl.SetValue(DEF_PATH)
+        self.CheckKeystoreEncryption()
 
     def OnToggleUpload(self, event=None):
         enabled = self.upload_cb.GetValue()

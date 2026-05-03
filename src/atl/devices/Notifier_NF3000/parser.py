@@ -133,7 +133,7 @@ class Parser(ParserBase):
         self.evententry = {
             'event': None,
             'event_key': None,
-            'ValueEvent': None,
+            'valueevent': None,
         }
         self.raw_lines = []
         self.parse = self.parsing_stage1
@@ -185,7 +185,7 @@ class Parser(ParserBase):
             self.evententry.update(mtch.groupdict())
             # If we already have an event or value event on this line, process it.
             # Otherwise, wait for next line which should be processed starting from stage 2.
-            if self.evententry.get('event') or self.evententry.get('ValueEvent'):
+            if self.evententry.get('event') or self.evententry.get('valueevent'):
                 self.parsing_stage2(inputstr)
             else:
                 self.parse = self.parsing_stage2
@@ -202,16 +202,16 @@ class Parser(ParserBase):
             self.reset_parser()
         elif inputstr.endswith("OPAL STUCK RAL10's INTERRUPT"):
             self.evententry['event'] = "OPAL STUCK RAL10's INTERRUPT"
-            m = re.match(r"Ring (?P<Loop>\d*).*", inputstr)
+            m = re.match(r"Ring (?P<loop>\d*).*", inputstr)
             if m:
-                self.evententry['Loop'] = m['Loop']
+                self.evententry['loop'] = m['loop']
                 self.post_event()
         else:
             self.parsing_stage2(inputstr)
 
     # @logger.log_it
     def parsing_stage2(self, inputstr):
-        event = self.evententry.get('event') or self.evententry.get('ValueEvent') or inputstr
+        event = self.evententry.get('event') or self.evententry.get('valueevent') or inputstr
 
         # Check if the event string itself contains node information (e.g. "HZ 1:EVENT")
         if event and ':' in event:
@@ -222,32 +222,32 @@ class Parser(ParserBase):
                     node_data = {k: v for k, v in mtch.groupdict().items() if v}
                     self.evententry.update(node_data)
                     # Use the event part (GrpEvent) for further matching
-                    if node_data.get('GrpEvent'):
-                        event = node_data['GrpEvent']
-                    elif node_data.get('Typ') and node_data.get('HWTyp'):
+                    if node_data.get('grpevent'):
+                        event = node_data['grpevent']
+                    elif node_data.get('typ') and node_data.get('hwtyp'):
                         # Match for hardware type if Node match found but GrpEvent is empty
                         # and we have hardware indicators like R1 Meld.
-                        event = node_data['Typ']
+                        event = node_data['typ']
 
         event_key, event_data = self.find_device_event(event)
         if event_data:
             self.evententry['event'] = event_data[0]
             self.evententry['event_key'] = event_key
-            if self.evententry.get('ValueEvent'):
+            if self.evententry.get('valueevent'):
                 if event_key.startswith('AUSDRUCK:'):
-                    self.evententry['MW'] = self.printout_mw = \
-                        self.evententry['Value']
-                    self.evententry['ValueEvent'] = \
+                    self.evententry['mw'] = self.printout_mw = \
+                        self.evententry['value']
+                    self.evententry['valueevent'] = \
                         f'Ausdruck: Meßwerte über ' \
-                        f'{self.evententry["Value"]}%%'
+                        f'{self.evententry["value"]}%%'
                 elif event_key.startswith('TEST aktiviert: AE-Akustik'):
-                    self.evententry['MG'] = 'intern'
-                    self.evententry['EM'] = f'AE {self.evententry.pop("Value")}'
-                    self.evententry['Typ'] = 'Akustik'
+                    self.evententry['mg'] = 'intern'
+                    self.evententry['em'] = f'AE {self.evententry.pop("value")}'
+                    self.evententry['typ'] = 'Akustik'
                 else:
-                    self.evententry['MG'] = self.evententry.pop('Value', None)
+                    self.evententry['mg'] = self.evententry.pop('value', None)
             else:
-                self.evententry.pop('ValueEvent', None)
+                self.evententry.pop('valueevent', None)
 
             # If the event is meant for a later stage, delegate now
             target_stage = event_data[2]
@@ -260,7 +260,7 @@ class Parser(ParserBase):
             else:
                 self.post_event()
         else:
-            self.evententry.pop('ValueEvent', None)
+            self.evententry.pop('valueevent', None)
             self.parse = self.parsing_stage4
             self.parsing_stage4(inputstr)
 
@@ -283,24 +283,24 @@ class Parser(ParserBase):
         mtch = PATTERN[1].match(inputstr)
         if mtch:
             self.evententry.update(mtch.groupdict())
-            event = self.evententry['GrpEvent']
+            event = self.evententry['grpevent']
 
             # Special case: Node is 'Ring', mapping it to 'Loop'
-            if self.evententry['Node'] == 'Ring' and self.evententry['NodeNr']:
-                self.evententry['Loop'] = self.evententry['NodeNr']
+            if self.evententry['node'] == 'Ring' and self.evententry['nodenr']:
+                self.evententry['loop'] = self.evententry['nodenr']
                 # If NodeText is 'Störung', we might want to prefix it to event
-                if self.evententry['NodeText'] == 'Störung':
+                if self.evententry['nodetext'] == 'Störung':
                     event = f"Störung: {event}"
 
                 # Check if there is a more specific event including the Ring info
-                ring_event = f"Ring {self.evententry['Loop']} {event}".strip()
+                ring_event = f"Ring {self.evententry['loop']} {event}".strip()
                 ek, ed = self.find_device_event(ring_event)
                 if ed and len(ek) > len(event):
                     event = ring_event
 
             # Check if GrpEvent + Object forms a more specific known event
-            if self.evententry.get('Object'):
-                full_event = f"{event} {self.evententry['Object']}".strip()
+            if self.evententry.get('object'):
+                full_event = f"{event} {self.evententry['object']}".strip()
                 ek, ed = self.find_device_event(full_event)
                 _, ed_base = self.find_device_event(event)
                 if ed and (not ed_base or ed[0] != ed_base[0] or len(ek) > len(event)):
@@ -311,15 +311,15 @@ class Parser(ParserBase):
                 self.evententry['event'] = event_data[0]
                 self.evententry['event_key'] = event_key
 
-                if self.evententry['MeG']:
-                    self.evententry['MG'] = self.evententry['MeG']
+                if self.evententry['meg']:
+                    self.evententry['mg'] = self.evententry['meg']
 
                 if event_data[1]:
                     self.parse = self.next_stage(event_key)
                 else:
                     self.post_event()
             elif not event_data and event and not self.evententry.get('event'):
-                # Second attempt: Maybe the event name is in inputstr itself
+                # Second attempt: Maybe the event id is in inputstr itself
                 event_key, event_data = self.find_device_event(inputstr)
                 if event_data:
                     self.evententry['event'] = event_data[0]
@@ -330,7 +330,7 @@ class Parser(ParserBase):
                         self.post_event()
             elif not event and not self.evententry.get('event'):
                 self.post_event()
-            elif not event and self.evententry['event'] and not self.evententry['MG']:
+            elif not event and self.evententry['event'] and not self.evententry['mg']:
                 self.post_event()
             else:
                 self.parse = self.parsing_stage6
@@ -383,8 +383,10 @@ class Parser(ParserBase):
         if mtch:
             logger.debug(f'parsing_stage7: match pattern 3: {mtch.groupdict()!r}')
             self.evententry.update(mtch.groupdict())
-            if 'MW2' in self.evententry:
-                self.evententry['MW'] = self.evententry.pop('MW2')
+            if self.evententry.get('mw2'):
+                self.evententry['mw'] = self.evententry.pop('mw2')
+            elif self.evententry.get('mw') and not self.evententry['mw'].strip().isdigit():
+                self.evententry.pop('mw', None)
             self.post_event()
         else:
             self.post_app_msg(
@@ -397,8 +399,8 @@ class Parser(ParserBase):
             self.parse = self.parsing_printout
             mtch = PATTERN[6].match(inputstr)
             if mtch:
-                self.printout_mw = mtch.group('MW')
-                self.evententry['MW'] = self.printout_mw
+                self.printout_mw = mtch.group('mw')
+                self.evententry['mw'] = self.printout_mw
             return
         self.parse = self.parse_printout
         self.special = True
@@ -408,17 +410,17 @@ class Parser(ParserBase):
         self.post_printout_event('** Ausdruck begonnen **')
 
     def clear_printout_entry(self):
-        self.evententry['MG'] = ''
-        self.evententry['EM'] = ''
-        self.evententry['Typ'] = ''
-        self.evententry['Loop'] = ''
-        self.evententry['Adr'] = ''
-        self.evententry['MGText'] = ''
-        self.evententry['EMText'] = ''
-        self.evententry['Node'] = ''
-        self.evententry['NodeNr'] = ''
-        self.evententry['NodeText'] = ''
-        self.evententry['MW'] = self.printout_mw
+        self.evententry['mg'] = ''
+        self.evententry['em'] = ''
+        self.evententry['typ'] = ''
+        self.evententry['loop'] = ''
+        self.evententry['adr'] = ''
+        self.evententry['mgtext'] = ''
+        self.evententry['emtext'] = ''
+        self.evententry['node'] = ''
+        self.evententry['nodenr'] = ''
+        self.evententry['nodetext'] = ''
+        self.evententry['mw'] = self.printout_mw
         self.printout_mw = ''
 
     def parse_printout(self, inputstr):
@@ -480,12 +482,12 @@ class Parser(ParserBase):
         self.prepare_evententry()
 
         # TODO: Zeit anpassen für Ausdruck (jeder + 1ms)
-        # t = wx.DateTime(self.evententry['Uhrzeit'])
+        # t = wx.DateTime(self.evententry['uhrzeit'])
         # t.SetMillisecond(t.GetMillisecond() + 1)
-        # self.evententry['Uhrzeit'] = t
+        # self.evententry['uhrzeit'] = t
 
         new_entry = self.evententry.copy()
-        new_entry['Info'] = info
+        new_entry['info'] = info
         self.post_new_entry(new_entry)
 
     def vdu_menu(self, inputstr):
@@ -518,8 +520,8 @@ class Parser(ParserBase):
         else:
             # Kein event_key gefunden -> Unbekanntes Ereignis
             # Wir prüfen, ob wir inhaltliche Daten haben, die nicht erkannt wurden
-            unbekannt = self.evententry.get('event') or self.evententry.get('ValueEvent') or \
-                        self.evententry.get('GrpEvent') or self.evententry.get('Value')
+            unbekannt = self.evententry.get('event') or self.evententry.get('valueevent') or \
+                        self.evententry.get('grpevent') or self.evententry.get('value')
 
             # Falls gar kein Feld gematcht hat, aber wir raw_lines haben
             if not unbekannt and len(self.raw_lines) >= 1:
@@ -557,12 +559,12 @@ class Parser(ParserBase):
         # pop event_key, because it is not a standard field in the log entry
         self.evententry.pop('event_key', None)
         # remove redundant info for missing/unknown events
-        if self.evententry.get('event') and self.evententry.get('GrpEvent') == self.evententry.get('event'):
-             self.evententry['GrpEvent'] = ''
+        if self.evententry.get('event') and self.evententry.get('grpevent') == self.evententry.get('event'):
+             self.evententry['grpevent'] = ''
         
         # Security: only post if at least Datum/Uhrzeit or an event description is present
         # to avoid posting garbage lines that bypassed the filter.
-        if (self.evententry.get('Datum') and self.evententry.get('Uhrzeit')) or \
+        if (self.evententry.get('datum') and self.evententry.get('uhrzeit')) or \
            (self.evententry.get('event') and not self.evententry['event'].lower() in ['datum', 'uhrzeit']):
             self.post_new_entry(self.evententry)
         
@@ -571,45 +573,45 @@ class Parser(ParserBase):
     def prepare_evententry(self):
         event = self.evententry.get('event', '')
         event_key = self.evententry.get('event_key', '')
-        obj = self.evententry.get('Object')
+        obj = self.evententry.get('object')
 
         if not event:
             return
 
         if obj:
             if 'Akustik' in event_key:
-                self.evententry.pop('Object')
-                self.evententry['MG'] = 'intern'
-                self.evententry['EM'] = f'AE {obj}'
-                self.evententry['Typ'] = 'Akustik'
+                self.evententry.pop('object')
+                self.evententry['mg'] = 'intern'
+                self.evententry['em'] = f'AE {obj}'
+                self.evententry['typ'] = 'Akustik'
             elif 'Kanal' in event_key or event_key == 'ID²net: Fehler Verbindung Kanal':
-                self.evententry.pop('Object')
-                self.evententry['MG'] = f'Kanal {obj}'
-                self.evententry['Typ'] = 'ID²net'
-                node_nr = self.evententry.get('NodeNr')
+                self.evententry.pop('object')
+                self.evententry['mg'] = f'Kanal {obj}'
+                self.evententry['typ'] = 'ID²net'
+                node_nr = self.evententry.get('nodenr')
                 if node_nr:
-                    self.evententry['EM'] = f'Node {node_nr}'
+                    self.evententry['em'] = f'Node {node_nr}'
             elif 'ÜE-Ausgang' in event_key:
-                self.evententry.pop('Object')
-                self.evententry['MG'] = 'intern'
-                self.evententry['EM'] = f'ÜE {obj}'
-                self.evententry['Typ'] = 'Übertragung'
+                self.evententry.pop('object')
+                self.evententry['mg'] = 'intern'
+                self.evententry['em'] = f'ÜE {obj}'
+                self.evententry['typ'] = 'Übertragung'
         else:
-            # Check if event name itself has a number at the end (for specific events)
+            # Check if event id itself has a number at the end (for specific events)
             if isinstance(event, str):
                 m = re.search(r'(\d+)$', event)
                 if m:
                     num = m.group(1)
                     if 'Akustik' in event_key:
-                        self.evententry['MG'] = 'intern'
-                        self.evententry['EM'] = f'AE {num}'
-                        self.evententry['Typ'] = 'Akustik'
+                        self.evententry['mg'] = 'intern'
+                        self.evententry['em'] = f'AE {num}'
+                        self.evententry['typ'] = 'Akustik'
                     elif 'Relais' in event_key:
-                        self.evententry['MG'] = num
+                        self.evententry['mg'] = num
                     elif 'ÜE-Ausgang' in event_key:
-                        self.evententry['MG'] = 'intern'
-                        self.evententry['EM'] = f'ÜE {num}'
-                        self.evententry['Typ'] = 'Übertragung'
+                        self.evententry['mg'] = 'intern'
+                        self.evententry['em'] = f'ÜE {num}'
+                        self.evententry['typ'] = 'Übertragung'
 
     def next_stage(self, event):
         return getattr(self, DEVICE_EVENTS[event][2], self.reset_parser)

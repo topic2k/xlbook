@@ -25,10 +25,10 @@ class Parser(ParserBase):
                     return
                 entry.update(
                     {
-                        'TopAdresse': item.attrib['TopAdresse'],
-                        'ElementNumber': item.attrib['ElementNumber'],
-                        'IndicatorNumber': item.attrib['IndicatorNumber'],
-                        'Typ': item.attrib['Slave'],
+                        'topadresse': item.attrib['TopAdresse'],
+                        'mg': item.attrib['ElementNumber'],
+                        'em': item.attrib['IndicatorNumber'],
+                        'typ': item.attrib['Slave'],
                         'event': item.attrib['State'],
                     }
                 )

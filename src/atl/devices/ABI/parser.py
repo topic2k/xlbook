@@ -25,15 +25,15 @@ class Parser(ParserBase):
             reader = csv.DictReader(eventlist, fieldnames=self.fieldnames, dialect='excel', delimiter=';', restval='')
         
         def callback(item):
-            entry = dict(item)
-            if entry.get("Meldungsart") not in DEVICE_EVENTS:
-                meldungsart = entry.get("Meldungsart", "")
+            entry = {k.lower(): v for k, v in item.items()}
+            if entry.get("meldungsart") not in DEVICE_EVENTS:
+                meldungsart = entry.get("meldungsart", "")
                 if meldungsart and meldungsart[0:3] == "IMT":
                     evnt, imt_nr, imt_name = meldungsart.split(' ', 2)
                     entry.update({
-                        'Meldungsart': 'IMT',
-                        'IMT-Nr': imt_nr,
-                        'Besitzer': imt_name
+                        'meldungsart': 'IMT',
+                        'imt-nr': imt_nr,
+                        'besitzer': imt_name
                     })
                 else:
                     if meldungsart.strip():

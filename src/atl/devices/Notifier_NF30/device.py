@@ -103,6 +103,22 @@ class Device(BaseDevice):
             item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
         return item
 
+    @staticmethod
+    def get_mg_em_from_entry(entry):
+        mg = entry.get('mg', None)
+        if mg and isinstance(mg, str):
+            try:
+                mg = int(float(mg))
+            except ValueError:
+                pass
+        em = entry.get('em', None)
+        if em and isinstance(em, str):
+            try:
+                em = int(float(em))
+            except ValueError:
+                pass
+        return mg, em
+
     def create_servicefile(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_servicefile)
 

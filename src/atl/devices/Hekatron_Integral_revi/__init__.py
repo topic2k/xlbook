@@ -7,7 +7,7 @@
 
 import re
 
-from ...gui.columns import AtlColumn
+from ...gui.columns import ATLColumn
 
 
 DEVICE_EVENTS = {
@@ -27,21 +27,21 @@ DEVICE_EVENTS = {
 
 PATTERN = re.compile(
     r'.*<RevisionEntry '
-    r'ElementNumber="(?P<MG>.*?)" '
-    r'End="(?P<Datum>(.{10})?) ?(?P<uhrzeit>(.{8})?)" '
-    r'IndicatorNumber="(?P<EM>.*?)".*'
-    r'Slave="(?P<Typ>.*?)" '
-    r'Start="(?P<Datum2>(.{10})?) ?(?P<Uhrzeit2>(.{8})?)" '
+    r'ElementNumber="(?P<mg>.*?)" '
+    r'End="(?P<datum>(.{10})?) ?(?P<uhrzeit>(.{8})?)" '
+    r'IndicatorNumber="(?P<em>.*?)".*'
+    r'Slave="(?P<typ>.*?)" '
+    r'Start="(?P<datum2>(.{10})?) ?(?P<uhrzeit2>(.{8})?)" '
     r'State="(?P<checked>.*?)" .*'
-    r'Typ="(?P<Art>.*?)".*'
+    r'Typ="(?P<art>.*?)".*'
 )
 
 COLUMNS = (
-    AtlColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
-    AtlColumn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
-    AtlColumn(title=u'event', value_getter='ElementNumber', align='left', width=80, min_width=40),
-    AtlColumn(title=u'event', value_getter='IndicatorNumber', align='left', width=80, min_width=40),
-    AtlColumn(title=u'Typ', value_getter='Typ', align='left', width=80, min_width=40),
-    AtlColumn(title=u'Ereignis', value_getter='event', align='left', width=80, min_width=40),
-    # AtlColumn(title=u'TopAdresse', value_getter='TopAdresse', align='left', width=80, min_width=40),
+    ATLColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
+    ATLColumn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
+    ATLColumn(title=u'event', value_getter='mg', align='left', width=80, min_width=40),
+    ATLColumn(title=u'event', value_getter='em', align='left', width=80, min_width=40),
+    ATLColumn(title=u'Typ', value_getter='typ', align='left', width=80, min_width=40),
+    ATLColumn(title=u'Ereignis', value_getter='event', align='left', width=80, min_width=40),
+    # ATLColumn(title=u'TopAdresse', value_getter='TopAdresse', align='left', width=80, min_width=40),
 )

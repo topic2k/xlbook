@@ -181,13 +181,10 @@ class BaseDevice:
             if mg and isinstance(mg, str):
                 if isnumeric(mg):
                     mg = int(float(mg))
-            if 'event' in entry:
-                em = entry['EM']
-                if em and isinstance(em, str):
-                    if isnumeric(em):
-                        em = int(float(em))
-            else:
-                em = None  # keine Meldernummer vorhanden
+            em = entry.get('em', None)
+            if em and isinstance(em, str):
+                if isnumeric(em):
+                    em = int(float(em))
         else:
             mg = em = None
         return mg, em

@@ -32,16 +32,16 @@ class PdfMetaDialog(wx.Dialog):
         # Aktuelle UI-Breiten in die Kopie übertragen (vor gespeicherter Reihenfolge)
         if ui_widths and isinstance(ui_widths, dict):
             for col in self.pdf_columns:
-                name = getattr(col, 'name', None)
+                name = getattr(col, 'id', None)
                 if name and name in ui_widths:
                     col.width = ui_widths[name]
         # Gespeicherte Reihenfolge und Hidden-Flags aus Config anwenden
         if hidden_map and isinstance(hidden_map, list):
-            # Neue geordnete Liste: [{name, hidden}, ...]
-            name_to_col = {getattr(c, 'name', ''): c for c in self.pdf_columns}
+            # Neue geordnete Liste: [{id, hidden}, ...]
+            name_to_col = {getattr(c, 'id', ''): c for c in self.pdf_columns}
             ordered = []
             for entry in hidden_map:
-                name = entry.get('name', '') if isinstance(entry, dict) else ''
+                name = entry.get('id', '') if isinstance(entry, dict) else ''
                 if name and name in name_to_col:
                     col = name_to_col.pop(name)
                     col.hidden = entry.get('hidden', False)
@@ -52,9 +52,9 @@ class PdfMetaDialog(wx.Dialog):
             ordered.extend(name_to_col.values())
             self.pdf_columns = ordered
         elif hidden_map and isinstance(hidden_map, dict):
-            # Rückwärtskompatibilität: altes Format {name: hidden}
+            # Rückwärtskompatibilität: altes Format {id: hidden}
             for col in self.pdf_columns:
-                name = getattr(col, 'name', None)
+                name = getattr(col, 'id', None)
                 if name and name in hidden_map:
                     col.hidden = hidden_map[name]
 

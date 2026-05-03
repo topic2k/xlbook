@@ -55,7 +55,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "dist\ATLogger\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "src\Template.xls"; DestDir: "{app}"; Flags: ignoreversion
+Source: "src\Template.xlsx"; DestDir: "{app}"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]
@@ -66,5 +66,39 @@ Name: "{group}\{cm:ProgramOnTheWeb,{#MyCompany}}"; Filename: "{#MyCompanyURL}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
+[UninstallDelete]
+; Löscht alle Dateien im App-Verzeichnis, auch solche die per In-App-Update hinzugekommen sind
+Type: filesandordirs; Name: "{app}"
+
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ Fragt beim Deinstallieren, ob Benutzerdaten ebenfalls gelöscht werden sollen. }
+{ get_data_dir() -> wx.StandardPaths.GetUserLocalDataDir() -> %LOCALAPPDATA%\ATLogger }
+
+function GetUserDataDir(): String;
+begin
+  Result := ExpandConstant('{localappdata}\ATLogger');
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  DataDir: String;
+  Msg: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    DataDir := GetUserDataDir();
+    if DirExists(DataDir) then
+    begin
+      Msg := 'Sollen die Benutzerdaten (Konfiguration, Logs, Update-Cache) ebenfalls gelöscht werden?' + #13#10 + #13#10 +
+             DataDir + #13#10 + #13#10 +
+             'Achtung: Diese Aktion kann nicht rückgängig gemacht werden!';
+      if MsgBox(Msg, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      begin
+        DelTree(DataDir, True, True, True);
+      end;
+    end;
+  end;
+end;

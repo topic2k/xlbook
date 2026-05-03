@@ -6,8 +6,6 @@
 #
 
 import logging
-import sys
-
 import wx
 
 from .. import ids
@@ -295,12 +293,11 @@ def create_menu_help():
         item='&Änderungen...',
         helpString='Die Geschichte des Programmes.'
     )
-    if hasattr(sys, 'frozen'):
-        mnu.Append(
-            id=ids.ID_APPUPDATE,
-            item='Auf &Aktualisierung prüfen',
-            helpString='Prüfen, ob es eine neue Programmversion gibt.'
-        )
+    mnu.Append(
+        id=ids.ID_APPUPDATE,
+        item='Auf &Aktualisierung prüfen',
+        helpString='Prüfen, ob es eine neue Programmversion gibt.'
+    )
     mnu.AppendSeparator()
     mnu.Append(
         id=ids.ID_RESET_LAYOUT,

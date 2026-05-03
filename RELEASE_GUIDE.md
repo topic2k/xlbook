@@ -22,13 +22,19 @@ Der Workflow besteht aus zwei Hauptkomponenten:
     ```
 
 ### Repository-Struktur (Lokal)
-Für die Updates sollte ein separates Verzeichnis (außerhalb des Codes) existieren (z. B. `../ATLogger4-upd-repo`).
+Für die Updates sollten **zwei** separate Verzeichnisse (außerhalb des Codes) existieren — eines pro Release-Kanal:
+
+| Kanal  | Lokales Verzeichnis              | Server-Pfad                        |
+|--------|----------------------------------|------------------------------------|
+| Stable | `../ATLogger4-upd-repo`          | `/html/atlogger/upd-repo/`         |
+| Beta   | `../ATLogger4-upd-repo-beta`     | `/html/atlogger/upd-repo-beta/`    |
+
 **Warum außerhalb?**
 -   **Sicherheit:** Das Verzeichnis enthält den `keystore/` mit Ihren privaten Schlüsseln. Diese dürfen **niemals** in das Git-Repository des Quellcodes gelangen.
 -   **Vermeidung von Datenmüll:** Das Update-Repository enthält große Binärdateien (ZIP-Pakete, Patches). Diese würden Ihr Quellcode-Git unnötig aufblähen.
 -   **Logische Trennung:** Der Quellcode ist das Produkt, das Repository ist die Infrastruktur für die Verteilung.
 
-Struktur des Repo-Verzeichnisses:
+Struktur jedes Repo-Verzeichnisses:
 -   `keystore/`: Private Schlüssel (GEHEIM!).
 -   `repository/`: Öffentliche Metadaten (`metadata/`) und Update-Pakete (`targets/`).
 
@@ -36,7 +42,9 @@ Struktur des Repo-Verzeichnisses:
 
 ## 3. Einmalige Einrichtung (Initialisierung)
 
-Bevor das erste Update verteilt werden kann, muss das TUF-Repository initialisiert werden:
+Bevor das erste Update verteilt werden kann, muss das TUF-Repository initialisiert werden. Dieser Schritt muss **für jeden Kanal separat** durchgeführt werden.
+
+### Stable-Kanal
 
 1.  **Repository initialisieren:**
     ```bash
@@ -46,6 +54,19 @@ Bevor das erste Update verteilt werden kann, muss das TUF-Repository initialisie
 
 2.  **Root-Metadaten integrieren:**
     Kopieren Sie die generierte `repository/metadata/root.json` nach `src/atl/root.json`. Dies ist der "Vertrauensanker" für die App.
+
+### Beta-Kanal
+
+1.  **Beta-Repository initialisieren:**
+    ```bash
+    uv run tufup init
+    ```
+    Verwenden Sie diesmal die Beta-Pfade: `repo_dir` → `../ATLogger4-upd-repo-beta/repository`, `keys_dir` → `../ATLogger4-upd-repo-beta/keystore`.
+    
+    *Hinweis:* Beide Kanäle können denselben Schlüssel verwenden (gleicher `keystore`), oder Sie erstellen separate Schlüssel für mehr Isolation.
+
+2.  **Root-Metadaten integrieren (optional):**
+    Wenn Sie separate Schlüssel für den Beta-Kanal verwenden, kopieren Sie die generierte `root.json` nach `src/atl/root_beta.json`. Ohne diese Datei verwendet die App automatisch `root.json` als Fallback (empfohlen, wenn beide Kanäle denselben Schlüssel nutzen).
 
 ---
 
@@ -60,6 +81,7 @@ uv run python release_gui.py
 ```
 **Funktionen:**
 -   Auswahl des Version-Bumps (patch, minor, major) mit Live-Vorschau.
+-   **Kanal-Auswahl (Stable/Beta):** Schaltet automatisch Keystore-Pfad und FTP-Pfad auf den jeweiligen Kanal um.
 -   Checkbox für `tufup`-Integration (fügt die Version zum Repo hinzu).
 -   Checkbox für "Git Tag erstellen" (erzeugt automatisch ein `vX.Y.Z` Tag im Git).
 -   Checkbox für "Changelog aus Git-Commits generieren" (extrahiert Commits seit dem letzten Tag).
@@ -71,16 +93,20 @@ uv run python release_gui.py
 ### Methode B: Kommandozeile
 Das Skript `release.py` führt alle Schritte nacheinander aus:
 ```bash
-# Standard: Patch-Version erhöhen & Programm bauen
+# Standard: Patch-Version erhöhen & Programm bauen (Stable)
 uv run python release.py
 
-# Version erhöhen, TUF-Update erstellen und hochladen
+# Version erhöhen, TUF-Update erstellen und hochladen (Stable)
 uv run python release.py --tufup --upload
 
-# Minor-Version (4.0.x -> 4.1.0) ohne Upload
+# Minor-Version (4.0.x -> 4.1.0) ohne Upload (Stable)
 uv run python release.py minor --tufup
+
+# Beta-Release: Patch-Version erhöhen, TUF-Update erstellen und hochladen
+uv run python release.py --channel beta --tufup --upload
 ```
 **Wichtige Parameter:**
+-   `--channel stable|beta`: Release-Kanal (Standard: `stable`). Setzt automatisch den passenden Keystore-Pfad (`../ATLogger4-upd-repo-beta/keystore`) und FTP-Pfad (`/html/atlogger/upd-repo-beta/`).
 -   `--tufup`: Integriert das Build-Ergebnis in das Update-Repository.
 -   `--upload`: Startet den FTP-Upload (fragt nach Passwort).
 -   `--git-tag`: Erstellt einen Git-Tag für die neue Version.
@@ -108,8 +134,12 @@ uv run python release.py minor --tufup
 ### Ablaufdaten erneuern (tufup sign)
 TUF-Metadaten laufen ab (z. B. `timestamp.json` nach 30 Tagen). Zur Verlängerung:
 ```bash
-# In das Repo-Verzeichnis wechseln
+# Stable-Kanal
 cd ../ATLogger4-upd-repo
+uv run --project ../ATLogger4 tufup sign timestamp keystore -e 30
+
+# Beta-Kanal
+cd ../ATLogger4-upd-repo-beta
 uv run --project ../ATLogger4 tufup sign timestamp keystore -e 30
 ```
 
@@ -126,6 +156,11 @@ uv run python encrypt_tuf_keys.py
 
 ### Updates entfernen
 ```bash
+# Stable-Kanal
+uv run --project ../ATLogger4 tufup targets remove-latest keystore
+
+# Beta-Kanal (im Beta-Repo-Verzeichnis)
+cd ../ATLogger4-upd-repo-beta
 uv run --project ../ATLogger4 tufup targets remove-latest keystore
 ```
 
@@ -138,7 +173,7 @@ uv run --project ../ATLogger4 tufup targets remove-latest keystore
 Zusätzlich wird die Inno Setup Datei (`*-Setup.exe`) automatisch in den Ordner `/v4/` hochgeladen, sofern die Option `--upload` aktiv ist.
 
 ### Webserver (.htaccess)
-Falls der Client keine Updates findet (403 Forbidden auf Verzeichnisebene ist normal!), stellen Sie sicher, dass der Zugriff auf die Dateien erlaubt ist:
+Falls der Client keine Updates findet (403 Forbidden auf Verzeichnisebene ist normal!), stellen Sie sicher, dass der Zugriff auf die Dateien erlaubt ist. Die `.htaccess` muss in **beiden** Repo-Verzeichnissen (`upd-repo/` und `upd-repo-beta/`) vorhanden sein:
 ```apache
 Options -Indexes
 <FilesMatch "\.(json|zip|patch)$">
@@ -175,6 +210,7 @@ Um zu verhindern, dass die Download-Seite (`index.html`) und das Update-Reposito
     User-agent: *
     Disallow: /v4/
     Disallow: /upd-repo/
+    Disallow: /upd-repo-beta/
     ```
     *Hinweis:* Kopieren Sie die `robots.txt` in das Hauptverzeichnis Ihrer Domain (z. B. `atlogger.de/robots.txt`), damit sie global wirkt.
 3.  **Verzeichnis-Listing:** Stellen Sie über die `.htaccess` (siehe Punkt 7) sicher, dass `Options -Indexes` aktiv ist. Dadurch können Suchmaschinen die Dateilisten nicht einfach "scannen".

@@ -6,7 +6,7 @@
 #
 
 import re
-from ...gui.columns import AtlColumn
+from ...gui.columns import ATLColumn
 
 
 """
@@ -432,190 +432,190 @@ DEVICE_EVENTS = {
 PATTERN = (
     # pattern 0: erste Zeile
     re.compile(
-        r'(?P<LogNr>[0-9]*?):\s*'
-        r'(?P<Wochentag>...)\s*'
-        r'(?P<Datum>[0-9]{2}-...-[0-9]{2})\s*'
-        r'(?P<Uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
-        r'(((?P<ValueEvent>[^0-9\n]*)\s+(?P<Value>\d+)%?)|(?P<event>.+))?'
+        r'(?P<lognr>[0-9]*?):\s*'
+        r'(?P<wochentag>...)\s*'
+        r'(?P<datum>[0-9]{2}-...-[0-9]{2})\s*'
+        r'(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
+        r'(((?P<valueevent>[^0-9\n]*)\s+(?P<value>\d+)%?)|(?P<event>.+))?'
     ),
     # pattern 1: 2.Zeile: MG/EM
     re.compile(
         r"""
         \s*(
-        (?P<Node>\D*?)\s
-        ((?P<NodeNr>\d*)\s)?
-        (?P<NodeText>.*?):\s*)?((R
-        (?P<Loop>\d*)\s*
-        (?P<HWTyp>(Meld\.)|(Mod\.)|(Mod))\s*
-        (?P<Adr>\d*)(
+        (?P<node>\D*?)\s
+        ((?P<nodenr>\d*)\s)?
+        (?P<nodetext>.*?):\s*)?((R
+        (?P<loop>\d*)\s*
+        (?P<hwtyp>(Meld\.)|(Mod\.)|(Mod))\s*
+        (?P<adr>\d*)(
         (?P<sep>\s-\sGruppe)\s*
-        (?P<MG>\d*).
-        (?P<EM>\d*)?(\s*-\s)?)?\s*
-        (?P<Typ>.*))|(
-        (?P<Grp>Gruppe\s)?(?(Grp)
-        (?P<MeG>\d*)|)\s*
-        (?P<GrpEvent>.*?)(\s
-        (?P<Object>\d+))?$))
+        (?P<mg>\d*).
+        (?P<em>\d*)?(\s*-\s)?)?\s*
+        (?P<typ>.*))|(
+        (?P<grp>Gruppe\s)?(?(grp)
+        (?P<meg>\d*)|)\s*
+        (?P<grpevent>.*?)(\s
+        (?P<object>\d+))?$))
         """,
         re.IGNORECASE | re.UNICODE | re.VERBOSE
     ),
     # pattern 2: 3.Zeile: Gruppentext
-    re.compile(r'Grup.:(?P<MGText>.*)\s*'),
+    re.compile(r'Grup.:(?P<mgtext>.*)\s*'),
     # pattern 3: 3. o. 4. Zeile: Gruppentext oder Meldertext & Messwert
     re.compile(
-        r'(?P<Ort>Ort: )?(?(Ort)(?P<EMText>.*)(?= Messw\.:|(?<!%)$))'
-        r'((?P<MW>(\A| )Messw\.:\s*)(?P<MW2>\d*)%)?'
+        r'(?P<ort>Ort: )?(?(ort)(?P<emtext>.*)(?= Messw\.:|(?<!%)$))'
+        r'((?P<mw>(\A| )Messw\.:\s*)(?P<mw2>\d*)%)?'
     ),
     # pattern 4: MG, EM etc aus Ausdruck extrahieren
     re.compile(
-        r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe (?P<MG>\d*)/(?P<EM>\d*)'
-        r' - (?P<Typ>\S*)\s*(Ort:\s*(?P<EMText>.*?)\s*)?'
-        r'MW.:\s*(?P<MW>[0-9]*)%.*$'
+        r'.*R(?P<ring>.*) M.* (?P<adr>\d*) - Gruppe (?P<mg>\d*)/(?P<em>\d*)'
+        r' - (?P<typ>\S*)\s*(Ort:\s*(?P<emtext>.*?)\s*)?'
+        r'MW.:\s*(?P<mw>[0-9]*)%.*$'
     ),
     # pattern 5: MG, EM etc aus Ausdruck extrahieren
     re.compile(
-        r'.*R(?P<Ring>.*) M.* (?P<Adr>\d*) - Gruppe '
-        r'(?P<MG>\d*)/(?P<EM>\d*) - (?P<Typ>\S*)\s*'
+        r'.*R(?P<ring>.*) M.* (?P<adr>\d*) - Gruppe '
+        r'(?P<mg>\d*)/(?P<em>\d*) - (?P<typ>\S*)\s*'
     ),
     # pattern 6: MW bei Ausdruck in zweiter Kopfzeile
-    re.compile(r'Messwert.*?\s*(?P<MW>\d*)%'),
+    re.compile(r'Messwert.*?\s*(?P<mw>\d*)%'),
 )
 
 COLUMNS = (
-    AtlColumn(
-        name='LogNr',
+    ATLColumn(
+        id='lognr',
         title='LogNr',
-        value_getter='LogNr',
+        value_getter='lognr',
         width=80,
         min_width=40
     ),
-    AtlColumn(
-        name='Wochentag',
+    ATLColumn(
+        id='wochentag',
         title='Wochentag',
-        value_getter='Wochentag',
+        value_getter='wochentag',
         width=40,
         min_width=40
     ),
-    AtlColumn(
-        name='Datum',
+    ATLColumn(
+        id='datum',
         title='Datum',
-        value_getter='Datum',
+        value_getter='datum',
         width=50,
         min_width=40,
         string_converter='%d.%m.%Y',
     ),
-    AtlColumn(
-        name='Uhrzeit',
+    ATLColumn(
+        id='uhrzeit',
         title='Uhrzeit',
-        value_getter='Uhrzeit',
+        value_getter='uhrzeit',
         width=50,
         min_width=40,
         string_converter='%X',
         # sortFunc=sortByTime
     ),
-    AtlColumn(
-        name='event',
+    ATLColumn(
+        id='event',
         title='Ereignis',
         value_getter='event',
         width=140,
         min_width=40
     ),
-    AtlColumn(
-        name='MG',
+    ATLColumn(
+        id='mg',
         title='MG',
-        value_getter='MG',
+        value_getter='mg',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
-        name='EM',
+    ATLColumn(
+        id='em',
         title='EM',
-        value_getter='EM',
+        value_getter='em',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
-        name='Typ',
+    ATLColumn(
+        id='typ',
         title='Typ',
-        value_getter='Typ',
+        value_getter='typ',
         width=50,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
-        name='HWTyp',
+    ATLColumn(
+        id='hwtyp',
         title='HWTyp',
-        value_getter='HWTyp',
+        value_getter='hwtyp',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
-        name='Ring',
+    ATLColumn(
+        id='ring',
         title='Ring',
-        value_getter='Loop',
+        value_getter='loop',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
-        name='Adresse',
+    ATLColumn(
+        id='adresse',
         title='Adresse',
-        value_getter='Adr',
+        value_getter='adr',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
-        name='Gruppentext',
+    ATLColumn(
+        id='gruppentext',
         title='Gruppentext',
-        value_getter='MGText',
+        value_getter='mgtext',
         width=140,
         min_width=40
     ),
-    AtlColumn(
-        name='Meldertext',
+    ATLColumn(
+        id='meldertext',
         title='Meldertext',
-        value_getter='EMText',
+        value_getter='emtext',
         width=140,
         min_width=40
     ),
-    AtlColumn(
-        name='Meßwert',
+    ATLColumn(
+        id='meßwert',
         title='Meßwert',
-        value_getter='MW',
+        value_getter='mw',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
+    ATLColumn(
+        id='hz/uz',
         title='HZ/UZ',
-        value_getter='Node',
+        value_getter='node',
         width=40,
         min_width=40,
-        name='HZ/UZ'
     ),
-    AtlColumn(
-        name='HZ/UZ-Nr',
+    ATLColumn(
+        id='hz/uz-nr',
         title='HZ/UZ-Nr',
-        value_getter='NodeNr',
+        value_getter='nodenr',
         width=40,
         min_width=40,
         align='center'
     ),
-    AtlColumn(
-        name='HZ/UZ-Text',
+    ATLColumn(
+        id='hz/uz-text',
         title='HZ/UZ-Text',
-        value_getter='NodeText',
+        value_getter='nodetext',
         width=80,
         min_width=40
     ),
-    AtlColumn(
-        name='zusätzliche Infos',
+    ATLColumn(
+        id='zusätzliche infos',
         title='zusätzliche Infos',
-        value_getter='Info',
+        value_getter='info',
         width=100,
         min_width=40,
         # font=wx.SystemSettings_GetFont(wx.SYS_ANSI_FIXED_FONT)

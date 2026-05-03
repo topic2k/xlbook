@@ -76,16 +76,16 @@ class Parser(ParserBase):
             evt['substate'] += ' <addinfo %s>' % evt['addinfo']
         if evt['level'] == '0':
             evt['substate'] += ' Wertigkeit 1 1'
-        mg = evt.get('event', None)
+        mg = evt.get('mg', None)
         if mg:
             evt['event'] = int(mg)
-        em = evt['event']
+        em = evt.get('em')
         if em:
             evt['event'] = int(em) if em != '255' else ''
         if evt['func']:
-            evt['Element'] += '/' + evt['func']
+            evt['element'] += '/' + evt['func']
         if evt['subtype']:
-            evt['Element'] += ' (' + evt['subtype'] + ')'
+            evt['element'] += ' (' + evt['subtype'] + ')'
 
     def command(self, eventstring):
         mtch = PATTERN['Command'].match(eventstring)

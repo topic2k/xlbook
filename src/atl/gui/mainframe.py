@@ -62,14 +62,13 @@ from ..images import get_bitmap, get_logo, make_qr_bitmap
 from ..parser_process import ParserProcess
 from ..port_watcher import PortWatcher
 from ..serial_process import SerialProcess
-from ..utils import get_data_dir
+from ..utils import get_data_dir, get_prog_dir
 
 
-# help_provider = wx.html.HtmlHelpController()
-# ret = help_provider.AddBook(r'.\doc\project.hhp')
-# if not ret:
-#     log.debug("Failed adding book helpfiles/testing.hhp")
-#
+DEFAULT_MAINFRAME_SIZE = wx.Size(1124, 768)
+
+
+
 
 class SearchData(wx.FindReplaceData):
     last_searched_for = ''
@@ -82,11 +81,22 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         super().__init__(
             parent=None,
             title=f"{__app__} {__version__} {__copyright__}",
-            size=(1024, 768),
+            size=DEFAULT_MAINFRAME_SIZE,
             name='MainFrame',
             style=wx.DEFAULT_FRAME_STYLE | wx.FRAME_EX_CONTEXTHELP,
         )
         self.SetIcon(wx.Icon(get_logo()))
+
+        _manual_path = os.path.join(get_prog_dir(), 'docs', 'Benutzerhandbuch.html')
+        if not os.path.exists(_manual_path):
+            # Fallback: relativ zu dieser Datei (src/atl/gui/ -> Projektroot)
+            _manual_path = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'docs', 'Benutzerhandbuch.html')
+            _manual_path = os.path.normpath(_manual_path)
+        if os.path.exists(_manual_path):
+            self._manual_path = _manual_path
+        else:
+            self._manual_path = None
+            log.debug(f"Handbuch nicht gefunden: {_manual_path}")
 
         self.port_watcher = PortWatcher(self)
         self.Bind(EVT_PORT_CHANGE, self.on_port_change)
@@ -233,6 +243,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(self.update_serial_port)
         wx.CallAfter(self.check_for_update)
         self.bindings()
+        self.CentreOnScreen()
 
     def get_config(self):
         return self.config
@@ -346,10 +357,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.parser_proc_cmd.send('clear_log')
 
     def on_help(self, event):
-        if event.GetId() == wx.ID_HELP:
+        if event.GetEventType() == wx.EVT_HELP.typeId or event.GetId() == wx.ID_HELP:
             log.debug("activate help")
-            help = wx.ContextHelp(self)
-            return
+            # self._open_manual()
+            # return
         log.debug('pos:', event.GetPosition())
         log.debug('mouse:', wx.GetMousePosition())
         try:
@@ -412,7 +423,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             pass
         log.debug('------------------------------------------------------------------------------------------')
         try:
-            log.debug('help key:', help_key)
+            log.debug(f'help key: {help_key}')
         except UnboundLocalError:
             log.debug('F1 key on Menu pressed?')
         log.debug('------------------------------------------------------------------------------------------')
@@ -425,6 +436,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_detailed_help(self, event):
         log.debug("detailed event:", event)
+        self._open_manual()
+
+    def _open_manual(self):
+        if self._manual_path:
+            wx.LaunchDefaultBrowser('file:///' + self._manual_path.replace('\\', '/'))
+        else:
+            wx.MessageBox('Handbuch nicht gefunden.', 'Hilfe', wx.OK | wx.ICON_INFORMATION)
 
     def on_about(self, _):
         dlg = AboutDialog(self)
@@ -701,7 +719,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_print(self, _):
         wx.MessageBox(
-            "Druckfunktion derzeit nicht verfügbar (ObjectListView2 entfernt)",
+            "Druckfunktion derzeit nicht verfügbar.",
             "Drucken",
             wx.OK | wx.ICON_INFORMATION,
             parent=self,
@@ -709,7 +727,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def on_print_preview(self, _):
         wx.MessageBox(
-            "Druckvorschau derzeit nicht verfügbar (ObjectListView2 entfernt)",
+            "Druckvorschau derzeit nicht verfügbar.",
             "Druckvorschau",
             wx.OK | wx.ICON_INFORMATION,
             parent=self,
@@ -768,10 +786,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         results = ["=== Update-Funktionalität Test ==="]
         changelog_data = None
         
-        # 1. URLs prüfen
-        base_url = self.config.update_url.rstrip('/')
+        # 1. URLs prüfen (kanalabhängig)
+        if self.config.update_beta:
+            base_url = self.config.update_url_beta.rstrip('/')
+        else:
+            base_url = self.config.update_url.rstrip('/')
         metadata_url = f"{base_url}/metadata/"
         targets_url = f"{base_url}/targets/"
+        results.append(f"Kanal: {'Beta' if self.config.update_beta else 'Stable'}")
         results.append(f"Base URL: {base_url}")
         
         # 2. Server-Erreichbarkeit prüfen (HTTP HEAD)
@@ -819,18 +841,22 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         except Exception as e:
             results.append(f"Changelog Server: Verbindung fehlgeschlagen ({e})")
 
-        # 3. root.json Pfad prüfen
-        if hasattr(sys, '_MEIPASS'):
-            embedded_root_path = os.path.join(sys._MEIPASS, 'atl', 'root.json')
+        # 3. root.json Pfad prüfen (kanalabhängig)
+        base_dir = sys._MEIPASS if hasattr(sys, '_MEIPASS') else os.path.join(os.path.dirname(__file__), '..')
+        if self.config.update_beta:
+            embedded_root_path = os.path.join(base_dir, 'atl', 'root_beta.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root_beta.json')
+            if not os.path.exists(embedded_root_path):
+                embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
         else:
-            embedded_root_path = os.path.join(os.path.dirname(__file__), '..', 'root.json')
-        
+            embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
+
         results.append(f"Eingebettete root.json: {embedded_root_path}")
         results.append(f"Vorhanden: {'Ja' if os.path.exists(embedded_root_path) else 'NEIN'}")
 
         # 4. Tufup Client Test
         try:
-            update_dir = os.path.join(get_data_dir(), 'update')
+            channel_subdir = 'update-beta' if self.config.update_beta else 'update'
+            update_dir = os.path.join(get_data_dir(), channel_subdir)
             metadata_dir = os.path.join(update_dir, 'metadata')
             target_dir = os.path.join(update_dir, 'targets')
             os.makedirs(metadata_dir, exist_ok=True)
@@ -897,7 +923,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             try:
                 all_archives = [
                     tm for tm in client.trusted_target_metas 
-                    if tm.is_archive and tm.name == __app__
+                    if tm.is_archive and tm.id == __app__
                 ]
                 all_archives.sort(key=lambda x: x.version, reverse=True)
                 top_versions = [str(tm.version) for tm in all_archives[:5]]
@@ -994,7 +1020,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         _GENERAL_KEYS = {
             'autoscroll', 'debug', 'verbose', 'create_pdf', 'last_device',
             'last_servicefile', 'last_path', 'version', 'update_check',
-            'update_interval', 'update_channel', 'last_update_check',
+            'update_interval', 'update_beta', 'update_url_beta', 'last_update_check',
             'ignored_versions', 'update_url', 'pdf_author',
             'user_filter_active', 'user_filter_inactive',
             'pdf_columns_hidden', 'dialog_show_again',
@@ -1627,7 +1653,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         )
 
     def get_loglist_printer(self):
-        # ObjectListView2 wurde entfernt – kein Drucker verfügbar
         return None
 
     # </editor-fold>
@@ -1870,14 +1895,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             log.debug("Update not due yet.")
             return
 
-        # Update-URLs aus Config
-        base_url = self.config.update_url.rstrip('/')
+        # Update-URLs aus Config (kanalabhängig)
+        if self.config.update_beta:
+            base_url = self.config.update_url_beta.rstrip('/')
+        else:
+            base_url = self.config.update_url.rstrip('/')
         metadata_url = f"{base_url}/metadata/"
         targets_url = f"{base_url}/targets/"
-        log.info(f"Update URLs: metadata={metadata_url}, targets={targets_url}")
+        log.info(f"Update URLs (Kanal={'Beta' if self.config.update_beta else 'Stable'}): metadata={metadata_url}, targets={targets_url}")
 
-        # Update-Verzeichnisse vorbereiten
-        update_dir = os.path.join(get_data_dir(), 'update')
+        # Update-Verzeichnisse vorbereiten (kanalspezifisch)
+        channel_subdir = 'update-beta' if self.config.update_beta else 'update'
+        update_dir = os.path.join(get_data_dir(), channel_subdir)
         metadata_dir = os.path.join(update_dir, 'metadata')
         target_dir = os.path.join(update_dir, 'targets')
         log.debug(f"Update directories: metadata={metadata_dir}, targets={target_dir}")
@@ -1885,10 +1914,15 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         os.makedirs(target_dir, exist_ok=True)
 
         # Pfad zur eingebetteten root.json (TUF Vertrauensanker)
-        if hasattr(sys, '_MEIPASS'):
-            embedded_root_path = os.path.join(sys._MEIPASS, 'atl', 'root.json')
+        # Bei Beta-Kanal wird root_beta.json verwendet, falls vorhanden, sonst Fallback auf root.json
+        base_dir = sys._MEIPASS if hasattr(sys, '_MEIPASS') else os.path.join(os.path.dirname(__file__), '..')
+        if self.config.update_beta:
+            embedded_root_path = os.path.join(base_dir, 'atl', 'root_beta.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root_beta.json')
+            if not os.path.exists(embedded_root_path):
+                log.info("root_beta.json nicht gefunden, verwende root.json als Fallback.")
+                embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
         else:
-            embedded_root_path = os.path.join(os.path.dirname(__file__), '..', 'root.json')
+            embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
         log.debug(f"Embedded root path: {embedded_root_path}")
 
         # Kopiere root.json in das Metadaten-Verzeichnis, falls nötig

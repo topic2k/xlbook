@@ -217,8 +217,8 @@ try:
                         case 'ELEMENT K. ANTWORT':
                             event.update({
                                 'event': f"{matcher['event']}: {zeile_2a}",
-                                'MG': matcher['MG'],
-                                'EM': matcher['EM'],
+                                'mg': matcher['mg'],
+                                'em': matcher['em'],
                                 'em_text': zeile_2b,
                             })
                         case _:
@@ -226,7 +226,7 @@ try:
                             if mtch2:
                                 event.update({
                                     'event': f"{matcher['event']}",
-                                    'MG': matcher['MG'],
+                                    'mg': matcher['mg'],
                                     'mg_text': mtch2['mg_text'],
                                     'loop': mtch2['loop'],
                                     'adr': mtch2['adr'],
@@ -235,19 +235,19 @@ try:
                                 if 'EM' in matcher.groups():
                                     event.update({
                                         'event': f"{matcher['event']}: {zeile_2a}",
-                                        'EM': matcher['EM'],
+                                        'em': matcher['em'],
                                         'device_type': matcher['device_type'],
                                         'evt_time': dtparser(matcher['evt_time'], fuzzy=True),
                                         'em_text': zeile_2b
                                     })
                                     if 'MG' in matcher.groups():
-                                        event.update({'MG': matcher['MG']})
+                                        event.update({'mg': matcher['mg']})
                                     if 'loop' in matcher.groups():
                                         event.update({'loop': matcher['loop']})
                                 else:
                                     event.update({
                                         'event': f"{matcher['event']}: {zeile_2a}",
-                                        'MG': matcher['MG'],
+                                        'mg': matcher['mg'],
                                         'evt_time': dtparser(matcher['evt_time'], fuzzy=True),
                                         'em_text': zeile_2b
                                     })
@@ -255,8 +255,8 @@ try:
                 case 'ALARM':
                     event.update({
                         'event': matcher['event'],
-                        'MG': matcher['MG'],
-                        'EM': matcher['EM'],
+                        'mg': matcher['mg'],
+                        'em': matcher['em'],
                         'device_type': matcher['device_type'],
                         'evt_time': dtparser(matcher['evt_time'], fuzzy=True),
                         'mg_text': zeile_2a,
@@ -267,8 +267,8 @@ try:
                         case 'TEST FEUERALARM':
                             event.update({
                                 'event': 'TEST FEUERALARM',
-                                'MG': matcher['MG'],
-                                'EM': matcher['EM'],
+                                'mg': matcher['mg'],
+                                'em': matcher['em'],
                                 'device_type': matcher['device_type'],
                                 'evt_time': dtparser(matcher['evt_time'], fuzzy=True),
                                 'mg_text': '',
@@ -277,7 +277,7 @@ try:
                         case 'START GRUPPENTEST':
                             event.update({
                                 'event': 'START GRUPPENTEST',
-                                'MG': f"{matcher['MG']} - {matcher['mg2']}",
+                                'mg': f"{matcher['mg']} - {matcher['mg2']}",
                             })
                         case _:
                             print("unbekannter Gruppentest")
@@ -302,13 +302,13 @@ try:
                         case 'GRUPPE ABSCHALTEN':
                             event.update({
                                 'event': "Gruppe abgeschaltet",
-                                'MG': matcher['MG'],
+                                'mg': matcher['mg'],
                             })
                         case _:
                             event.update({
                                 'event': "Element abgeschaltet",
-                                'MG': matcher['MG'],
-                                'EM': matcher['EM'],
+                                'mg': matcher['mg'],
+                                'em': matcher['em'],
                                 'device_type': matcher['device_type'],
                                 'evt_time': dtparser(matcher['evt_time'], fuzzy=True),
                                 'mg_text': zeile_2a,
