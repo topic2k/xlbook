@@ -1543,14 +1543,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         device_key = str(self.devices) if self.devices else ''
         ntfy_filter = list(raw_filter.get(device_key, [])) if isinstance(raw_filter, dict) else []
         return {
-            'ntfy_enabled':  getattr(self.config, 'ntfy_enabled', False),
-            'ntfy_server':   getattr(self.config, 'ntfy_server', 'https://ntfy.sh'),
-            'ntfy_topic':    getattr(self.config, 'ntfy_topic', ''),
-            'ntfy_priority': getattr(self.config, 'ntfy_priority', 'default'),
-            'ntfy_token':    getattr(self.config, 'ntfy_token', ''),
-            'ntfy_username': getattr(self.config, 'ntfy_username', ''),
-            'ntfy_password': getattr(self.config, 'ntfy_password', ''),
-            'ntfy_filter':   ntfy_filter,
+            'ntfy_enabled':      getattr(self.config, 'ntfy_enabled', False),
+            'ntfy_server':       getattr(self.config, 'ntfy_server', 'https://ntfy.sh'),
+            'ntfy_topic':        getattr(self.config, 'ntfy_topic', ''),
+            'ntfy_priority':     getattr(self.config, 'ntfy_priority', 'default'),
+            'ntfy_token':        getattr(self.config, 'ntfy_token', ''),
+            'ntfy_username':     getattr(self.config, 'ntfy_username', ''),
+            'ntfy_password':     getattr(self.config, 'ntfy_password', ''),
+            'ntfy_filter':       ntfy_filter,
+            'ntfy_msg_format':   dict(getattr(self.config, 'ntfy_msg_format', {})),
+            'ntfy_free_texts':   list(getattr(self.config, 'ntfy_free_texts', [])),
+            'ntfy_humanize_dates': getattr(self.config, 'ntfy_humanize_dates', True),
+            'device_key':        device_key,
         }
 
     def set_device(self, device):

@@ -184,7 +184,7 @@ class ConfigDialog(wx.Dialog):
         self.config.device_cfg = self.device_options.get_config()
         self.page_ntfy.get_config(self.config)
         self.config.ntfy_filter = self.page_ntfy_filter.get_config()
-        self.config.ntfy_msg_format, self.config.ntfy_free_texts = self.page_ntfy_msg_format.get_config()
+        self.config.ntfy_msg_format, self.config.ntfy_free_texts, self.config.ntfy_humanize_dates = self.page_ntfy_msg_format.get_config()
 
 
 class BasePage(wx.Panel):
@@ -884,6 +884,15 @@ class NtfyMsgFormatPage(BasePage):
         self._dev_choice.SetStringSelection(self._current_dev)
         self._dev_choice.Bind(wx.EVT_CHOICE, self._on_device_changed)
 
+        # --- Datum-Humanisierung ---
+        self._chk_humanize = wx.CheckBox(self.scroll_panel, wx.ID_ANY,
+                                         label="Relative Datumsangaben verwenden (heute, gestern, vorgestern)")
+        self._chk_humanize.SetValue(getattr(config, 'ntfy_humanize_dates', True))
+        self._chk_humanize.SetToolTip(
+            "Aktiviert: Datum wird als 'heute', 'gestern' oder 'vorgestern' angesagt.\n"
+            "Deaktiviert: Datum wird immer vollständig angesagt, z. B. '3. Mai 2026'."
+        )
+
         # --- Freitext-Box (device-übergreifend) ---
         self._box_freitext = wx.StaticBox(self.scroll_panel, label="Freitext")
         self._freitext_szr = wx.StaticBoxSizer(self._box_freitext, wx.VERTICAL)
@@ -897,6 +906,24 @@ class NtfyMsgFormatPage(BasePage):
         freitext_row.Add(self._txt_free, 1, wx.EXPAND | wx.RIGHT, 5)
         freitext_row.Add(btn_add_free, 0, wx.ALIGN_CENTER_VERTICAL)
         self._freitext_szr.Add(freitext_row, 0, wx.EXPAND | wx.ALL, 4)
+
+        # --- Siri-Pause-Schnellbausteine ---
+        siri_row = wx.BoxSizer(wx.HORIZONTAL)
+        lbl_siri = wx.StaticText(self.scroll_panel, label="Siri-Pause:")
+        lbl_siri.SetToolTip("Sonderzeichen als Freitext-Baustein hinzufügen, um beim Vorlesen durch Siri eine Pause zu erzeugen")
+        siri_row.Add(lbl_siri, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        _siri_chars = [
+            (',',  'Komma  ,',   'Kurze Pause (Komma)'),
+            ('.',  'Punkt  .',   'Satzende-Pause (Punkt)'),
+            ('—',  'Gedankenstrich  —', 'Mittlere Pause (Gedankenstrich)'),
+            ('…',  'Ellipse  …',  'Lange Pause (Ellipse)'),
+        ]
+        for char, btn_label, tooltip in _siri_chars:
+            btn = wx.Button(self.scroll_panel, wx.ID_ANY, label=btn_label)
+            btn.SetToolTip(tooltip)
+            btn.Bind(wx.EVT_BUTTON, lambda evt, c=char: self._on_add_free_text_direct(c))
+            siri_row.Add(btn, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+        self._freitext_szr.Add(siri_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 4)
         self._free_chips_win = wx.Panel(self.scroll_panel)
         self._free_chips_panel = wx.WrapSizer(wx.HORIZONTAL)
         self._free_chips_win.SetSizer(self._free_chips_panel)
@@ -927,6 +954,7 @@ class NtfyMsgFormatPage(BasePage):
 
         # --- Haupt-Layout ---
         self.prefsarea.Add(self._dev_choice, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
+        self.prefsarea.Add(self._chk_humanize, 0, wx.LEFT | wx.BOTTOM, 5)
         self.prefsarea.Add(self._freitext_szr, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
         self.prefsarea.Add(self._bausteine_szr, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
         self.prefsarea.Add(self._msg_szr, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
@@ -943,17 +971,22 @@ class NtfyMsgFormatPage(BasePage):
     # Interne Hilfsmethoden
     # ------------------------------------------------------------------
 
-    def _get_column_titles(self):
+    def _get_column_names(self):
         dev = self.devices[self._current_dev]
         cols = dev.get_columns() if hasattr(dev, 'get_columns') else []
-        return [col.title for col in cols]
+        return [col.name for col in cols]
+
+    def _get_name_to_title_map(self):
+        dev = self.devices[self._current_dev]
+        cols = dev.get_columns() if hasattr(dev, 'get_columns') else []
+        return {col.name: col.title for col in cols}
 
     def _rebuild_bausteine(self):
         self._chips_win.DestroyChildren()
         self._chips_panel.Clear(False)
-        titles = self._get_column_titles()
-        for title in titles:
-            self._add_chip(title)
+        name_to_title = self._get_name_to_title_map()
+        for name in self._get_column_names():
+            self._add_chip(name, display_label=name_to_title.get(name, name))
         self._chips_win.Layout()
         self.scroll_panel.Layout()
 
@@ -1021,10 +1054,13 @@ class NtfyMsgFormatPage(BasePage):
         panel.SetMinSize((best.width, chip_h))
         return panel, lbl_ctrl
 
-    def _add_chip(self, label):
-        """Fügt einen Baustein-Chip zur Bausteine-Box hinzu (mit Drag-Support)."""
-        panel, lbl_ctrl = self._make_pill_panel(self._chips_win, label, with_x=False)
-        panel.SetToolTip(f'"{label}" per Drag in eine Zeile ziehen')
+    def _add_chip(self, label, display_label=None):
+        """Fügt einen Baustein-Chip zur Bausteine-Box hinzu (mit Drag-Support).
+        label: der gespeicherte Name (col.name), display_label: der angezeigte Titel (col.title)."""
+        if display_label is None:
+            display_label = label
+        panel, lbl_ctrl = self._make_pill_panel(self._chips_win, display_label, with_x=False)
+        panel.SetToolTip(f'"{display_label}" per Drag in eine Zeile ziehen')
         for w in (panel, lbl_ctrl):
             w.Bind(wx.EVT_LEFT_DOWN, lambda evt, lbl=label, b=panel: self._on_chip_mouse_down(evt, lbl, b))
         self._chips_panel.Add(panel, 0, wx.ALL, 5)
@@ -1069,8 +1105,10 @@ class NtfyMsgFormatPage(BasePage):
         tokens_szr = wx.WrapSizer(wx.HORIZONTAL)
         tokens_panel.SetSizer(tokens_szr)
 
+        name_to_title = self._get_name_to_title_map()
         for tidx, token in enumerate(tokens):
-            self._add_token_chip(tokens_panel, tokens_szr, idx, tidx, token)
+            display = name_to_title.get(token, token)
+            self._add_token_chip(tokens_panel, tokens_szr, idx, tidx, token, display_label=display)
 
         line_outer_szr.Add(tokens_panel, 1, wx.EXPAND)
 
@@ -1082,9 +1120,12 @@ class NtfyMsgFormatPage(BasePage):
         self._lines_szr.Add(line_panel, 0, wx.EXPAND | wx.BOTTOM, 4)
         self._line_panels.append((line_panel, idx, tokens_panel))
 
-    def _add_token_chip(self, parent, szr, line_idx, token_idx, label):
+    def _add_token_chip(self, parent, szr, line_idx, token_idx, label, display_label=None):
+        """label: gespeicherter Name, display_label: angezeigter Titel."""
+        if display_label is None:
+            display_label = label
         border, lbl = self._make_pill_panel(
-            parent, label, with_x=True,
+            parent, display_label, with_x=True,
             on_x=lambda li=line_idx, ti=token_idx: self._on_remove_token(li, ti)
         )
         szr.Add(border, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 4)
@@ -1351,11 +1392,18 @@ class NtfyMsgFormatPage(BasePage):
         self._rebuild_lines()
         self.do_layout()
 
+    def _on_add_free_text_direct(self, text):
+        """Fügt einen vordefinierten Freitext-Baustein direkt hinzu (ohne Texteingabe)."""
+        if text in self._free_texts:
+            return
+        self._free_texts.append(text)
+        self._rebuild_free_chips()
+
     def _on_add_free_text(self, event):
         text = self._txt_free.GetValue().strip()
         if not text:
             return
-        titles = self._get_column_titles()
+        titles = self._get_column_names()
         if text in titles:
             wx.MessageBox(
                 f'Der Text "{text}" ist bereits als Spalten-Baustein vorhanden.',
@@ -1439,7 +1487,7 @@ class NtfyMsgFormatPage(BasePage):
         result = defaultdict(list)
         for dev, rows in self._formats.items():
             result[dev] = [list(row) for row in rows]
-        return result, list(self._free_texts)
+        return result, list(self._free_texts), self._chk_humanize.IsChecked()
 
 
 class NtfyFilterPage(ItemsPage):

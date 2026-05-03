@@ -95,6 +95,7 @@ class Config(Section):
     ntfy_filter = defaultdict(list)
     ntfy_msg_format = defaultdict(list)
     ntfy_free_texts = list()
+    ntfy_humanize_dates = True
 
     def __init__(self):
         Section.__init__(self)
@@ -126,7 +127,7 @@ class Config(Section):
     def get(self, attr: str, default: Any = None) -> Any:
         if hasattr(self, attr):
             val = getattr(self, attr)
-            return val or default
+            return val if val is not None else default
         return default
 
     # ------------------------------------------------------------------
