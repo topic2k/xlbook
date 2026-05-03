@@ -1,4 +1,5 @@
 {
+  "4.0.92": [],
   "4.0.91": [
     "Use consistent naming for `root-beta.json` across the codebase and documentation."
   ],
