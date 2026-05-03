@@ -1,4 +1,9 @@
 {
+  "4.0.80": [
+    "Add date humanization and enhanced ntfy message formatting",
+    "Add ntfy push message format configuration page",
+    "Add offline changelog display functionality"
+  ],
   "4.0.79": [
     "Adjust year range in sliders to dynamically reflect the current year",
     "Update dependencies and enhance About dialog functionality",
