@@ -66,7 +66,7 @@ Bevor das erste Update verteilt werden kann, muss das TUF-Repository initialisie
     *Hinweis:* Beide Kanäle können denselben Schlüssel verwenden (gleicher `keystore`), oder Sie erstellen separate Schlüssel für mehr Isolation.
 
 2.  **Root-Metadaten integrieren (optional):**
-    Wenn Sie separate Schlüssel für den Beta-Kanal verwenden, kopieren Sie die generierte `root.json` nach `src/atl/root_beta.json`. Ohne diese Datei verwendet die App automatisch `root.json` als Fallback (empfohlen, wenn beide Kanäle denselben Schlüssel nutzen).
+    Wenn Sie separate Schlüssel für den Beta-Kanal verwenden, kopieren Sie die generierte `root.json` nach `src/atl/root-beta.json`. Ohne diese Datei verwendet die App automatisch `root.json` als Fallback (empfohlen, wenn beide Kanäle denselben Schlüssel nutzen).
 
 ---
 

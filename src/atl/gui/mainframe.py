@@ -844,7 +844,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         # 3. root.json Pfad prüfen (kanalabhängig)
         base_dir = sys._MEIPASS if hasattr(sys, '_MEIPASS') else os.path.join(os.path.dirname(__file__), '..')
         if self.config.update_beta:
-            embedded_root_path = os.path.join(base_dir, 'atl', 'root_beta.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root_beta.json')
+            embedded_root_path = os.path.join(base_dir, 'atl', 'root-beta.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root-beta.json')
             if not os.path.exists(embedded_root_path):
                 embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
         else:
@@ -1914,12 +1914,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         os.makedirs(target_dir, exist_ok=True)
 
         # Pfad zur eingebetteten root.json (TUF Vertrauensanker)
-        # Bei Beta-Kanal wird root_beta.json verwendet, falls vorhanden, sonst Fallback auf root.json
+        # Bei Beta-Kanal wird roo-_beta.json verwendet, falls vorhanden, sonst Fallback auf root.json
         base_dir = sys._MEIPASS if hasattr(sys, '_MEIPASS') else os.path.join(os.path.dirname(__file__), '..')
         if self.config.update_beta:
-            embedded_root_path = os.path.join(base_dir, 'atl', 'root_beta.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root_beta.json')
+            embedded_root_path = os.path.join(base_dir, 'atl', 'root-beta.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root-beta.json')
             if not os.path.exists(embedded_root_path):
-                log.info("root_beta.json nicht gefunden, verwende root.json als Fallback.")
+                log.info("root-beta.json nicht gefunden, verwende root.json als Fallback.")
                 embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
         else:
             embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
