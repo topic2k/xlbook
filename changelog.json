@@ -1,4 +1,8 @@
 {
+  "4.0.95": [
+    "Add `push_git_commit` to push commits before pushing tags in release process",
+    "Update `push_git_tags` to explicitly push tags to `origin`"
+  ],
   "4.0.94": [],
   "4.0.93": [
     "Add support for pushing git tags with `git push --tags` and save/load settings in release GUI",
