@@ -82,11 +82,11 @@ def create_git_tag(version: str, dry_run: bool = False) -> None:
 
 
 def push_git_tags(dry_run: bool = False) -> None:
-    print('>>> git push --tags')
+    print('>>> git push origin --tags')
     if dry_run:
         return
     try:
-        subprocess.run(['git', 'push', '--tags'], check=True)
+        subprocess.run(['git', 'push', 'origin', '--tags'], check=True)
         print('>>> Tags erfolgreich gepusht.')
     except subprocess.CalledProcessError as e:
         print(f'!!! Failed to push git tags: {e}')
