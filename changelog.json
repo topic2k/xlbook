@@ -1,4 +1,5 @@
 {
+  "4.0.94": [],
   "4.0.93": [
     "Add support for pushing git tags with `git push --tags` and save/load settings in release GUI",
     "Add support for beta release channel, log submission enhancements, and minor UI updates."
