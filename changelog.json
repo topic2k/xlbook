@@ -1,4 +1,7 @@
 {
+  "4.0.96": [
+    "Add configurable log entry limit and implement server-side setup file deletion in release management"
+  ],
   "4.0.95": [
     "Add `push_git_commit` to push commits before pushing tags in release process",
     "Update `push_git_tags` to explicitly push tags to `origin`"
