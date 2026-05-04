@@ -1,4 +1,8 @@
 {
+  "4.0.93": [
+    "Add support for pushing git tags with `git push --tags` and save/load settings in release GUI",
+    "Add support for beta release channel, log submission enhancements, and minor UI updates."
+  ],
   "4.0.92": [],
   "4.0.91": [
     "Use consistent naming for `root-beta.json` across the codebase and documentation."
