@@ -305,6 +305,29 @@ def run(cmd: list[str], cwd: Path | str | None = None, input_str: str | None = N
         sys.exit(return_code)
 
 
+def ftp_delete_setup_files(versions: list, host: str, user: str, password: str, setup_path: str,
+                           app_name: str, channel: str = 'stable') -> None:
+    """Löscht Setup-Dateien der angegebenen Versionen auf dem FTP-Server."""
+    suffix = '-beta-Setup.exe' if channel == 'beta' else '-Setup.exe'
+    with FTP(host) as ftp:
+        ftp.login(user=user, passwd=password)
+        for part in setup_path.strip('/').split('/'):
+            if not part:
+                continue
+            try:
+                ftp.cwd(part)
+            except error_perm:
+                print(f"Verzeichnis nicht gefunden: {part}")
+                return
+        for version in versions:
+            filename = f'{app_name}-{version}{suffix}'
+            try:
+                ftp.delete(filename)
+                print(f">>> Gelöscht auf Server: {filename}")
+            except error_perm:
+                print(f">>> Nicht gefunden auf Server (übersprungen): {filename}")
+
+
 def ftp_upload_dir(local_dir: Path, host: str, user: str, password: str, remote_path: str) -> None:
     print(f'>>> Uploading {local_dir} to ftp://{user}@{host}{remote_path}')
 

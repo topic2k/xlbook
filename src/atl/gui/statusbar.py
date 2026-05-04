@@ -51,11 +51,13 @@ class CustomStatusBar(wx.StatusBar):
         self.egg_timer.old_status_text = ''
         self.Bind(wx.EVT_SIZE, self.on_size)
         self.Bind(wx.EVT_IDLE, self.on_idle)
-        self.Bind(wx.EVT_TIMER, self.status_text_timed_out)
+        self.Bind(wx.EVT_TIMER, self.status_text_timed_out, self.egg_timer)
 
         self.gauge = wx.Gauge(self, wx.ID_ANY, name="StatusBarGauge")
         self.reposition()
         self.gauge.Hide()
+        self.pulse_timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self._on_pulse_timer, self.pulse_timer)
         self.Bind(wx.EVT_MOTION, self.on_mouse_motion)
 
     def on_mouse_motion(self, event):
@@ -86,8 +88,10 @@ class CustomStatusBar(wx.StatusBar):
     def start_pulse(self):
         self.gauge.Show()
         self.gauge.Pulse()
+        self.pulse_timer.Start(50)
 
     def stop_pulse(self):
+        self.pulse_timer.Stop()
         self.gauge.SetValue(0)
         self.gauge.Hide()
 
@@ -129,6 +133,9 @@ class CustomStatusBar(wx.StatusBar):
         # It is done this way to get around a buglet where GetFieldRect is not
         # accurate during the EVT_SIZE resulting from a frame maximize.
         self.dirty = True
+
+    def _on_pulse_timer(self, _):
+        self.gauge.Pulse()
 
     def on_idle(self, evt):
         evt.Skip()

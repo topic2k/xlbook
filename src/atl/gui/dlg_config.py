@@ -362,6 +362,26 @@ class GeneralPage(BasePage):
         box_dlg_szr = wx.StaticBoxSizer(box_dlg, wx.VERTICAL)
         box_dlg_szr.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
 
+        box_list = wx.StaticBox(self.scroll_panel, label="Ereignisliste")
+        txt_max = wx.StaticText(box_list, label="Maximale Anzahl Einträge in der Liste:")
+        self.spin_max_entries = wx.SpinCtrl(
+            parent=box_list,
+            min=1000,
+            max=500000,
+            initial=getattr(config, 'max_log_entries', 50000),
+            name='MaxLogEntries'
+        )
+        txt_hint = wx.StaticText(
+            box_list,
+            label="(Älteste Einträge werden automatisch entfernt, wenn die Grenze erreicht wird.)"
+        )
+        box_list_szr = wx.StaticBoxSizer(box_list, wx.VERTICAL)
+        row_szr = wx.BoxSizer(wx.HORIZONTAL)
+        row_szr.Add(txt_max, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        row_szr.Add(self.spin_max_entries, 0, wx.ALIGN_CENTER_VERTICAL)
+        box_list_szr.Add(row_szr, 0, wx.ALL, 5)
+        box_list_szr.Add(txt_hint, 0, wx.LEFT | wx.BOTTOM, 5)
+
         box_debug = wx.StaticBox(self.scroll_panel, label="Debug & Entwicklung")
         self.debug_mode = wx.CheckBox(
             parent=box_debug,
@@ -395,6 +415,7 @@ class GeneralPage(BasePage):
         # self.prefsarea.Add(box_upd_szr, 0, wx.ALL, 5)
         # self.prefsarea.Add(box_debug_szr, 0, wx.ALL | wx.EXPAND, 5)
         self.prefsarea.Add(szr, 0, wx.ALL | wx.EXPAND, 5)
+        self.prefsarea.Add(box_list_szr, 0, wx.ALL | wx.EXPAND, 5)
         self.prefsarea.Add(box_dlg_szr, 1, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.AddStretchSpacer()
         self.do_layout()
@@ -437,6 +458,7 @@ class GeneralPage(BasePage):
         # config.update_url_beta = self.upd_url_beta.GetValue().strip()
         config.debug = self.debug_mode.IsChecked()
         config.verbose = self.verbose_mode.IsChecked()
+        config.max_log_entries = self.spin_max_entries.GetValue()
 
         # _config = wx.GetApp()._config
         # for idx in range(self.checklist.GetItemCount()):

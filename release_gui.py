@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from release import (
     read_init, bump, perform_release,
-    list_repo_versions, remove_bundle_version, ftp_upload_dir,
+    list_repo_versions, remove_bundle_version, ftp_upload_dir, ftp_delete_setup_files,
     DEF_HOST, DEF_USER, DEF_PATH, DEF_PATH_BETA, DEF_SETUP_PATH, DEF_KEYSTORE_BETA
 )
 
@@ -490,8 +490,8 @@ class ReleaseGui(wx.Frame):
         for v in versions:
             self.repo_versions_list.Append(v)
 
-    def _do_delete(self, checked, sync_after=False):
-        """Löscht markierte Versionen lokal; optional danach FTP-Sync."""
+    def _do_delete(self, checked, sync_after=False, delete_setup_on_server=False):
+        """Löscht markierte Versionen lokal; optional danach FTP-Sync und Setup-Löschung auf Server."""
         keystore_val = self.repo_keystore_ctrl.GetValue()
         keystore_path = Path(keystore_val).resolve()
         repo_root = keystore_path.parent
@@ -509,6 +509,21 @@ class ReleaseGui(wx.Frame):
                     print(f">>> Lösche Version {version} ...")
                     remove_bundle_version(repo_root, app_name, version, keystore_path, keystore_password)
                 print(">>> Lokales Löschen abgeschlossen.")
+                if delete_setup_on_server:
+                    ftp_password = self.ftp_pw_ctrl.GetValue()
+                    if not ftp_password:
+                        wx.CallAfter(wx.MessageBox,
+                            "Kein FTP-Passwort gesetzt (Tab 'FTP / Details'). Setup-Löschung auf Server übersprungen.",
+                            "Hinweis", wx.OK | wx.ICON_WARNING)
+                    else:
+                        _, app_name, _ = read_init()
+                        ftp_host = self.ftp_host_ctrl.GetValue()
+                        ftp_user = self.ftp_user_ctrl.GetValue()
+                        ftp_setup_path = self.ftp_setup_ctrl.GetValue()
+                        channel = 'beta' if 'beta' in str(repo_root).lower() else 'stable'
+                        print(f">>> Lösche Setup-Dateien auf Server ({ftp_host}{ftp_setup_path}) ...")
+                        ftp_delete_setup_files(list(checked), ftp_host, ftp_user, ftp_password,
+                                               ftp_setup_path, app_name, channel)
                 if sync_after:
                     ftp_password = self.ftp_pw_ctrl.GetValue()
                     if not ftp_password:
@@ -543,10 +558,21 @@ class ReleaseGui(wx.Frame):
         if not checked:
             wx.MessageBox("Keine Versionen markiert.", "Hinweis", wx.OK | wx.ICON_INFORMATION)
             return
-        msg = "Folgende Versionen werden nur lokal gelöscht:\n" + "\n".join(checked) + "\n\nFortfahren?"
-        if wx.MessageBox(msg, "Bestätigung", wx.YES_NO | wx.ICON_WARNING) != wx.YES:
-            return
-        self._do_delete(checked, sync_after=False)
+        ftp_password = self.ftp_pw_ctrl.GetValue()
+        delete_setup = False
+        if ftp_password:
+            ans = wx.MessageBox(
+                "Folgende Versionen werden lokal gelöscht:\n" + "\n".join(checked) +
+                "\n\nSollen die zugehörigen Setup-Dateien auch auf dem Server gelöscht werden?",
+                "Setup auf Server löschen?", wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION)
+            if ans == wx.CANCEL:
+                return
+            delete_setup = (ans == wx.YES)
+        else:
+            msg = "Folgende Versionen werden nur lokal gelöscht:\n" + "\n".join(checked) + "\n\nFortfahren?"
+            if wx.MessageBox(msg, "Bestätigung", wx.YES_NO | wx.ICON_WARNING) != wx.YES:
+                return
+        self._do_delete(checked, sync_after=False, delete_setup_on_server=delete_setup)
 
     def OnRepoDeleteAndSync(self, event):
         checked = self.repo_versions_list.GetCheckedStrings()
@@ -557,11 +583,15 @@ class ReleaseGui(wx.Frame):
         if not ftp_password:
             wx.MessageBox("Bitte FTP-Passwort im Tab 'FTP / Details' eingeben!", "Eingabe fehlt", wx.OK | wx.ICON_WARNING)
             return
-        msg = ("Folgende Versionen werden lokal gelöscht und danach das Repo per FTP synchronisiert:\n"
-               + "\n".join(checked) + "\n\nFortfahren?")
-        if wx.MessageBox(msg, "Bestätigung", wx.YES_NO | wx.ICON_WARNING) != wx.YES:
+        ans = wx.MessageBox(
+            "Folgende Versionen werden lokal gelöscht, das Repo per FTP synchronisiert\n"
+            "und die zugehörigen Setup-Dateien auf dem Server gelöscht:\n" + "\n".join(checked) +
+            "\n\nSetup-Dateien auf Server ebenfalls löschen?",
+            "Bestätigung", wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION)
+        if ans == wx.CANCEL:
             return
-        self._do_delete(checked, sync_after=True)
+        delete_setup = (ans == wx.YES)
+        self._do_delete(checked, sync_after=True, delete_setup_on_server=delete_setup)
 
     def OnRepoFtpUpload(self, event):
         ftp_password = self.ftp_pw_ctrl.GetValue()

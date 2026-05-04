@@ -1463,13 +1463,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         #       self.device.open_log(self.config.temp_logfile)
 
     def check_cmd_pipe(self, cmd_pipe):
-        while cmd_pipe.poll():
+        if cmd_pipe.poll():
             func = None
             args = []
             try:
                 cmd = cmd_pipe.recv()
             except EOFError:
-                break
+                return
             if isinstance(cmd, (list, tuple)):
                 cmd, args = cmd[0], cmd[1:]
             if callable(cmd):
@@ -1492,6 +1492,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def set_status_text(self, text, i=0):
         self.gui_statusbar.SetStatusText(text, i)
+
+    def start_gauge(self):
+        self.gui_statusbar.start_pulse()
 
     def stop_gauge(self):
         self.gui_statusbar.stop_pulse()

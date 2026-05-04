@@ -316,16 +316,13 @@ class ParserBase(CommonBase):
             except (TypeError, AttributeError):
                 total = 0
         
-        show_progress = total > 500 if total else False
-        if show_progress and self.cmd_pipe:
-            self.cmd_pipe.send(('set_gauge_range', total))
-        
+        if self.cmd_pipe:
+            self.cmd_pipe.send('start_gauge')
+
         try:
             for i, item in enumerate(iterable):
                 callback(item)
                 last_idx = i + start_index
-                if show_progress and last_idx % 100 == 0 and self.cmd_pipe:
-                    self.cmd_pipe.send(('set_gauge_value', last_idx))
 
                 if len(self._cache) >= 500:
                     # self.post_new_entry(self._cache)

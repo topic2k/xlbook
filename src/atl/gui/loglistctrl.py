@@ -36,8 +36,7 @@ from ..atlevents import EVT_NEW_ENTRY
 from ..atlevents import NBPageChanged
 from ..atlevents import NBPageUnchanged
 
-# TODO: make MAX_COUNT configurable (respecting os max length)
-MAX_COUNT = 10000  # Maximum number printout_items in list before oldest will be removed
+MAX_COUNT = 50000  # Default; wird zur Laufzeit aus Config überschrieben (config.max_log_entries)
 SECONDS_BETWEEN_UPDATES = 1
 
 ID_HIDE_COL = wx.NewIdRef()
@@ -1008,12 +1007,34 @@ class LoglistDV(dv.DataViewListCtrl):
 
     def _trim_to_max_count(self):
         """Entfernt älteste Einträge wenn MAX_COUNT überschritten wird."""
-        while len(self.all_data) > MAX_COUNT:
-            self.all_data.pop(0)
-            try:
-                self.DeleteItem(0)
-            except Exception:
-                pass
+        max_count = self._get_max_count()
+        if len(self.all_data) <= max_count:
+            return
+        excess = len(self.all_data) - max_count
+        removed = self.all_data[:excess]
+        del self.all_data[:excess]
+        # filtered_data ebenfalls bereinigen
+        removed_set = set(id(o) for o in removed)
+        new_filtered = [o for o in self.filtered_data if id(o) not in removed_set]
+        if len(new_filtered) != len(self.filtered_data):
+            self.filtered_data = new_filtered
+            self.RepopulateList()
+        else:
+            self.filtered_data = new_filtered
+
+    @staticmethod
+    def _get_max_count():
+        """Liest max_log_entries aus der App-Config (Fallback: MAX_COUNT)."""
+        try:
+            app = wx.GetApp()
+            cfg = getattr(app, '_config', None)
+            if cfg is not None:
+                val = getattr(cfg, 'max_log_entries', None)
+                if val is not None and int(val) > 0:
+                    return int(val)
+        except Exception:
+            pass
+        return MAX_COUNT
 
     def _autoscroll(self):
         """Scrollt zur letzten Zeile, wenn Auto-Scroll im Parent-Panel aktiviert ist."""

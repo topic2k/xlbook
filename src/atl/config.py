@@ -102,6 +102,7 @@ class Config(Section):
     })
     ntfy_free_texts = list()
     ntfy_humanize_dates = True
+    max_log_entries = 50000
 
     def __init__(self):
         Section.__init__(self)
