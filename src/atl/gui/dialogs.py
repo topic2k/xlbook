@@ -19,7 +19,7 @@ from .ultimatechecklist import UltimateChecklist
 from .. import ids
 from ..utils import get_data_dir
 from ..images import get_logo
-from .. import __app__, __author__, __copyright_year__, \
+from .. import __app__, __author__, __channel__, __copyright_year__, \
     __vendor_full__, __version__
 
 
@@ -139,7 +139,7 @@ class AboutDialog(wx.Dialog):
 
         szr_prog_info = wx.BoxSizer(wx.VERTICAL)
 
-        st1 = wx.StaticText(pnl_main, wx.ID_ANY, __app__)
+        st1 = wx.StaticText(pnl_main, wx.ID_ANY, __app__ + (' (Beta)' if __channel__ == 'beta' else ''))
         st1.SetFont(wx.Font(
             28,
             wx.FONTFAMILY_DEFAULT,
@@ -153,7 +153,7 @@ class AboutDialog(wx.Dialog):
         st2 = wx.StaticText(
             pnl_main,
             wx.ID_ANY,
-            f'Version {__version__}')
+            f'Version {__version__}' + (' – Beta' if __channel__ == 'beta' else ''))
         st2.SetFont(font_normal)
         szr_prog_info.Add(st2, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
 

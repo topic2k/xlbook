@@ -292,14 +292,14 @@ class GeneralPage(BasePage):
 
         self.infotext.SetValue("Ein paar allgemeine Einstellungen.")
 
-        box_pdf = wx.StaticBox(self.scroll_panel, label="Ordner für PDF-Dateien")
-        self.create_pdf = wx.CheckBox(
-            parent=box_pdf,
-            label="Ereignisspeicher automatisch als PDF sichern \n"
-                  "(tägliche und monatliche Sicherung)"
-        )
-        self.create_pdf.SetValue(config.create_pdf)
-        self.pdf_dir = wx.DirPickerCtrl(parent=box_pdf, path=config.pdf_dir)
+        # box_pdf = wx.StaticBox(self.scroll_panel, label="Ordner für PDF-Dateien")
+        # self.create_pdf = wx.CheckBox(
+        #     parent=box_pdf,
+        #     label="Ereignisspeicher automatisch als PDF sichern \n"
+        #           "(tägliche und monatliche Sicherung)"
+        # )
+        # self.create_pdf.SetValue(config.create_pdf)
+        # self.pdf_dir = wx.DirPickerCtrl(parent=box_pdf, path=config.pdf_dir)
 
         box_upd = wx.StaticBox(self.scroll_panel, label="Programm-Updates")
         self.check_update = wx.CheckBox(
@@ -323,10 +323,10 @@ class GeneralPage(BasePage):
             name='UpdateBeta'
         )
         self.upd_beta.SetValue(config.update_beta)
-        txt_url_stable = wx.StaticText(box_upd, label="Update-URL (Stable):")
-        self.upd_url = wx.TextCtrl(parent=box_upd, value=config.update_url, name='UpdateUrl')
-        txt_url_beta = wx.StaticText(box_upd, label="Update-URL (Beta):")
-        self.upd_url_beta = wx.TextCtrl(parent=box_upd, value=config.update_url_beta, name='UpdateUrlBeta')
+        # txt_url_stable = wx.StaticText(box_upd, label="Update-URL (Stable):")
+        # self.upd_url = wx.TextCtrl(parent=box_upd, value=config.update_url, name='UpdateUrl')
+        # txt_url_beta = wx.StaticText(box_upd, label="Update-URL (Beta):")
+        # self.upd_url_beta = wx.TextCtrl(parent=box_upd, value=config.update_url_beta, name='UpdateUrlBeta')
 
         box_dlg = wx.StaticBox(self.scroll_panel, wx.ID_ANY, label='Dialoge an-/abschalten')
         self.checklist = UltimateChecklist(
@@ -342,9 +342,9 @@ class GeneralPage(BasePage):
                 item_data=dlg,
             )
 
-        box_pdf_szr = wx.StaticBoxSizer(box_pdf, wx.VERTICAL)
-        box_pdf_szr.Add(self.pdf_dir, 1, wx.EXPAND | wx.ALL, 5)
-        box_pdf_szr.Add(self.create_pdf, 0, wx.ALL, 5)
+        # box_pdf_szr = wx.StaticBoxSizer(box_pdf, wx.VERTICAL)
+        # box_pdf_szr.Add(self.pdf_dir, 1, wx.EXPAND | wx.ALL, 5)
+        # box_pdf_szr.Add(self.create_pdf, 0, wx.ALL, 5)
 
         box_upd_szr = wx.StaticBoxSizer(box_upd, wx.VERTICAL)
         box_upd_szr.Add(self.check_update, 0, wx.ALL, 5)
@@ -353,11 +353,11 @@ class GeneralPage(BasePage):
         box_upd_szr.Add(self.upd_interval, 0, wx.ALL, 5)
         box_upd_szr.AddSpacer(5)
         box_upd_szr.Add(self.upd_beta, 0, wx.ALL, 5)
-        box_upd_szr.AddSpacer(5)
-        box_upd_szr.Add(txt_url_stable, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
-        box_upd_szr.Add(self.upd_url, 0, wx.ALL | wx.EXPAND, 5)
-        box_upd_szr.Add(txt_url_beta, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
-        box_upd_szr.Add(self.upd_url_beta, 0, wx.ALL | wx.EXPAND, 5)
+        # box_upd_szr.AddSpacer(5)
+        # box_upd_szr.Add(txt_url_stable, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
+        # box_upd_szr.Add(self.upd_url, 0, wx.ALL | wx.EXPAND, 5)
+        # box_upd_szr.Add(txt_url_beta, 0, wx.LEFT | wx.TOP | wx.RIGHT, 5)
+        # box_upd_szr.Add(self.upd_url_beta, 0, wx.ALL | wx.EXPAND, 5)
 
         box_dlg_szr = wx.StaticBoxSizer(box_dlg, wx.VERTICAL)
         box_dlg_szr.Add(self.checklist, 1, wx.ALL | wx.EXPAND, 5)
@@ -375,18 +375,44 @@ class GeneralPage(BasePage):
         self.verbose_mode.SetValue(config.verbose)
         self.btn_open_log = wx.Button(box_debug, label="Log-Verzeichnis öffnen")
         self.btn_open_log.Bind(wx.EVT_BUTTON, self.on_open_log)
+        self.btn_send_log = wx.Button(box_debug, label="Log-Datei(en) senden...")
+        self.btn_send_log.Bind(wx.EVT_BUTTON, self.on_send_log)
+
+        btn_log_szr = wx.BoxSizer(wx.HORIZONTAL)
+        btn_log_szr.Add(self.btn_open_log, 0, wx.RIGHT, 5)
+        btn_log_szr.Add(self.btn_send_log, 0)
 
         box_debug_szr = wx.StaticBoxSizer(box_debug, wx.VERTICAL)
         box_debug_szr.Add(self.debug_mode, 0, wx.ALL, 5)
         box_debug_szr.Add(self.verbose_mode, 0, wx.ALL, 5)
-        box_debug_szr.Add(self.btn_open_log, 0, wx.ALL, 5)
+        box_debug_szr.Add(btn_log_szr, 0, wx.ALL, 5)
 
-        self.prefsarea.Add(box_pdf_szr, 0, wx.ALL | wx.EXPAND, 5)
-        self.prefsarea.Add(box_upd_szr, 0, wx.ALL, 5)
-        self.prefsarea.Add(box_debug_szr, 0, wx.ALL | wx.EXPAND, 5)
+        # self.prefsarea.Add(box_pdf_szr, 0, wx.ALL | wx.EXPAND, 5)
+        szr = wx.BoxSizer(wx.HORIZONTAL)
+        szr.Add(box_upd_szr, 0, wx.ALL | wx.EXPAND, 5)
+        szr.AddSpacer(10)
+        szr.Add(box_debug_szr, 0, wx.ALL | wx.EXPAND, 5)
+        # self.prefsarea.Add(box_upd_szr, 0, wx.ALL, 5)
+        # self.prefsarea.Add(box_debug_szr, 0, wx.ALL | wx.EXPAND, 5)
+        self.prefsarea.Add(szr, 0, wx.ALL | wx.EXPAND, 5)
         self.prefsarea.Add(box_dlg_szr, 1, wx.ALL | wx.EXPAND, 5)
         # self.prefsarea.AddStretchSpacer()
         self.do_layout()
+
+    def on_send_log(self, event):
+        # Mainframe über die Parent-Kette ermitteln und send_log_file_email aufrufen
+        win = self
+        while win is not None:
+            if hasattr(win, 'send_log_file_email'):
+                wx.CallAfter(win.send_log_file_email)
+                return
+            win = win.GetParent()
+        wx.MessageBox(
+            'Diese Funktion ist nur im Hauptfenster verfügbar.',
+            'Nicht verfügbar',
+            wx.OK | wx.ICON_INFORMATION,
+            self
+        )
 
     def on_open_log(self, event):
         from ..utils import get_data_dir
@@ -402,13 +428,13 @@ class GeneralPage(BasePage):
                     subprocess.Popen(['xdg-open', log_dir])
 
     def get_config(self, config):
-        config.create_pdf = self.create_pdf.IsChecked()
-        config.pdf_dir = self.pdf_dir.GetPath()
+        # config.create_pdf = self.create_pdf.IsChecked()
+        # config.pdf_dir = self.pdf_dir.GetPath()
         config.update_interval = self.upd_interval.GetStringSelection()
         config.update_check = self.check_update.IsChecked()
         config.update_beta = self.upd_beta.IsChecked()
-        config.update_url = self.upd_url.GetValue().strip()
-        config.update_url_beta = self.upd_url_beta.GetValue().strip()
+        # config.update_url = self.upd_url.GetValue().strip()
+        # config.update_url_beta = self.upd_url_beta.GetValue().strip()
         config.debug = self.debug_mode.IsChecked()
         config.verbose = self.verbose_mode.IsChecked()
 

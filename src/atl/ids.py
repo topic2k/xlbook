@@ -45,6 +45,7 @@ _all_ = [
     'ID_CONFIG',
     'ID_DEVICE',
     'ID_EMAIL_APP_MSG',
+    'ID_EMAIL_LOG_FILE',
     'ID_FILL_SERVICE',
     'ID_FILTER_DATE',
     'ID_FILTER_DATE_FROM',

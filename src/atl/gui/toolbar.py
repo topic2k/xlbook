@@ -68,6 +68,12 @@ class UIToolbars:
             bitmap=get_bitmap('wizard-256.png'),
             short_help_string='Test'
         )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_EMAIL_LOG_FILE,
+            label='Log-Datei(en) senden',
+            bitmap=get_bitmap('email_attach.png'),
+            short_help_string='Log-Datei(en) an Entwickler senden'
+        )
         tb.AddControl(control=hlpbtn, label='Hilfe-Button')
 
         tb.Realize()

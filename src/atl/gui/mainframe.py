@@ -48,6 +48,7 @@ from .servicefilectrl import ServiceFileCtrl
 from .statusbar import CustomStatusBar
 from .toolbar import UIToolbars
 from .. import __app__
+from .. import __channel__
 from .. import __copyright__
 from .. import __version__
 from .. import ids
@@ -68,8 +69,6 @@ from ..utils import get_data_dir, get_prog_dir
 DEFAULT_MAINFRAME_SIZE = wx.Size(1124, 768)
 
 
-
-
 class SearchData(wx.FindReplaceData):
     last_searched_for = ''
     last_searched_from = (0, 0, 0)
@@ -80,7 +79,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def __init__(self):
         super().__init__(
             parent=None,
-            title=f"{__app__} {__version__} {__copyright__}",
+            title=f"{__app__}{' (Beta)' if __channel__ == 'beta' else ''} {__version__} {__copyright__}",
             size=DEFAULT_MAINFRAME_SIZE,
             name='MainFrame',
             style=wx.DEFAULT_FRAME_STYLE | wx.FRAME_EX_CONTEXTHELP,
@@ -135,6 +134,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             log.set_loglevel(logging.INFO)
         else:
             log.set_loglevel(logging.WARNING)
+        log.init_file_logging()
 
         if cli_args.create_pdf:
             config.create_pdf = True
@@ -294,6 +294,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
         self.Bind(wx.EVT_MENU, self.on_app_changelog, id=ids.ID_HISTORY)
         self.Bind(wx.EVT_MENU, self.on_email_app_msg, id=ids.ID_EMAIL_APP_MSG)
+        self.Bind(wx.EVT_MENU, self.on_email_log_file, id=ids.ID_EMAIL_LOG_FILE)
         self.Bind(wx.EVT_MENU, self.on_update_check, id=ids.ID_APPUPDATE)
         self.Bind(wx.EVT_MENU, self.on_reset_layout, id=ids.ID_RESET_LAYOUT)
         self.Bind(wx.EVT_MENU, self.on_reset_config, id=ids.ID_RESET_CONFIG)
@@ -498,6 +499,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 log.set_loglevel(logging.INFO)
             else:
                 log.set_loglevel(logging.WARNING)
+            log.init_file_logging()
 
             self.gui_comport_choice_ctrl.SetStringSelection(self.config.serialcfg['port'])
             self.update_serial_port()
@@ -540,6 +542,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_email_app_msg(self, event):
         event.Skip()
         wx.CallAfter(self.send_support_email)
+
+    def on_email_log_file(self, event):
+        event.Skip()
+        wx.CallAfter(self.send_log_file_email)
 
     def on_idle(self, event):
         """ will be called on idle """
@@ -1842,6 +1848,74 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         except MAPIError:
             pass  # TODO: show dialog with error
 
+    def send_log_file_email(self):
+        from ..send_mail import send_mail, MAPIError
+        from ..utils import get_data_dir
+        import logging.handlers
+
+        # Alle RotatingFileHandler flushen, damit die Datei aktuell ist
+        import multiprocessing
+        _mp_logger = multiprocessing.get_logger()
+        for _h in _mp_logger.handlers:
+            if isinstance(_h, logging.handlers.RotatingFileHandler):
+                _h.flush()
+
+        log_dir = get_data_dir()
+        log_file = os.path.join(log_dir, 'ATLogger.log')
+
+        # Alle vorhandenen Log-Dateien sammeln (ATLogger.log, ATLogger.log.1, ...)
+        attach = []
+        if os.path.isfile(log_file):
+            attach.append(log_file)
+        for i in range(1, 4):
+            rotated = f'{log_file}.{i}'
+            if os.path.isfile(rotated):
+                attach.append(rotated)
+
+        if not attach:
+            wx.MessageBox(
+                'Es wurden keine Log-Dateien gefunden.\n\n'
+                'Bitte stellen Sie sicher, dass Debug- oder Verbose-Modus '
+                'in den Einstellungen aktiviert ist.',
+                'Log-Dateien nicht gefunden',
+                wx.OK | wx.ICON_INFORMATION,
+                self
+            )
+            return
+
+        msg = (
+            "<html><body>"
+            "Im Anhang befinden sich die Debug-Log-Datei(en) von ATLogger.<br/>"
+            "<br/>"
+            "Die Dateien werden nur zur Fehleranalyse und Weiterentwicklung des "
+            "Programmes verwendet.<br/>"
+            "<br/>"
+            "Weitere Infos:"
+            "<pre>"
+            f"\tATLogger Version: {__version__}\n"
+            f"\tBetriebsystem: {wx.GetOsDescription()}"
+            "</pre>"
+            "<br/>"
+            "Sollten Sie mit der Übermittlung nicht einverstanden sein, so verwerfen "
+            "Sie bitte diesen Mailentwurf."
+            "<br/><br/>"
+            "Mit freundlichen Grüßen,<br/>"
+            "die Entwickler von ATLogger<br/>"
+            "</body></html>"
+        )
+        recp = "ErrorReporter@ATLogger.de"
+        subj = "[ATLogger] Debug-Log-Dateien"
+
+        try:
+            send_mail(
+                to=recp,
+                subject=subj,
+                body=msg,
+                attach=attach
+            )
+        except MAPIError:
+            pass  # TODO: show dialog with error
+
     def is_update_due(self):
         if self.config.update_interval == 'Bei jedem Start':
             return True
@@ -1885,6 +1959,80 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         except Exception as e:
             log.error(f"Fehler beim Zugriff auf Metadaten-Verzeichnis: {e}")
 
+    def _check_single_channel(self, base_url, channel_subdir, embedded_root_name, install_dir):
+        """Prüft einen einzelnen Update-Kanal und gibt (client, new_update, base_url) zurück oder None bei Fehler."""
+        metadata_url = f"{base_url}/metadata/"
+        targets_url = f"{base_url}/targets/"
+
+        update_dir = os.path.join(get_data_dir(), channel_subdir)
+        metadata_dir = os.path.join(update_dir, 'metadata')
+        target_dir = os.path.join(update_dir, 'targets')
+        os.makedirs(metadata_dir, exist_ok=True)
+        os.makedirs(target_dir, exist_ok=True)
+
+        # Alte heruntergeladene Update-Dateien bereinigen
+        try:
+            removed = 0
+            for f in pathlib.Path(target_dir).glob('*'):
+                if f.is_file():
+                    try:
+                        f.unlink()
+                        removed += 1
+                    except Exception as ex:
+                        log.warning(f"tufup cleanup: Konnte {f.name} nicht löschen: {ex}")
+            if removed:
+                log.info(f"tufup target cache bereinigt ({channel_subdir}, {removed} Datei(en) entfernt).")
+        except Exception as e:
+            log.warning(f"tufup cleanup fehlgeschlagen (nicht kritisch): {e}")
+
+        # Pfad zur eingebetteten root.json
+        base_dir = sys._MEIPASS if hasattr(sys, '_MEIPASS') else os.path.join(os.path.dirname(__file__), '..')
+        if hasattr(sys, '_MEIPASS'):
+            embedded_root_path = os.path.join(base_dir, 'atl', embedded_root_name)
+        else:
+            embedded_root_path = os.path.join(base_dir, embedded_root_name)
+        # Fallback auf root.json falls spezifische Datei nicht existiert
+        if not os.path.exists(embedded_root_path):
+            if embedded_root_name != 'root.json':
+                log.info(f"{embedded_root_name} nicht gefunden, verwende root.json als Fallback.")
+            embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
+
+        local_root_path = os.path.join(metadata_dir, 'root.json')
+        if os.path.exists(embedded_root_path):
+            if not os.path.exists(local_root_path) or os.path.getmtime(embedded_root_path) > os.path.getmtime(local_root_path):
+                log.info(f"Copying {embedded_root_name} from {embedded_root_path} to {local_root_path}")
+                shutil.copy2(embedded_root_path, local_root_path)
+        else:
+            log.warning(f"Embedded root.json not found at {embedded_root_path}")
+
+        def do_check(clear_cache=False):
+            if clear_cache:
+                self._clear_metadata_cache(metadata_dir)
+                if os.path.exists(embedded_root_path):
+                    shutil.copy2(embedded_root_path, local_root_path)
+            client = Client(
+                app_name=__app__,
+                app_install_dir=install_dir,
+                current_version=__version__,
+                metadata_dir=pathlib.Path(metadata_dir),
+                metadata_base_url=metadata_url,
+                target_dir=pathlib.Path(target_dir),
+                target_base_url=targets_url
+            )
+            return client, client.check_for_updates()
+
+        try:
+            client, new_update = do_check()
+        except Exception as e:
+            tuf_error = any(x in str(e) for x in ["BadVersionNumberError", "UnsignedMetadataError", "RepositoryError", "ExpiredMetadataError"])
+            if tuf_error or (BadVersionNumberError and isinstance(e, BadVersionNumberError)):
+                log.warning(f"Update-Prüfung ({channel_subdir}) fehlgeschlagen ({type(e).__name__}), versuche Cache-Reset...")
+                client, new_update = do_check(clear_cache=True)
+            else:
+                raise e
+
+        return client, new_update, base_url, metadata_dir, target_dir
+
     def check_for_update(self, forced=False):
         log.info(f"Checking for updates (forced={forced})...")
         if not self.config.update_check and not forced:
@@ -1895,49 +2043,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             log.debug("Update not due yet.")
             return
 
-        # Update-URLs aus Config (kanalabhängig)
-        if self.config.update_beta:
-            base_url = self.config.update_url_beta.rstrip('/')
-        else:
-            base_url = self.config.update_url.rstrip('/')
-        metadata_url = f"{base_url}/metadata/"
-        targets_url = f"{base_url}/targets/"
-        log.info(f"Update URLs (Kanal={'Beta' if self.config.update_beta else 'Stable'}): metadata={metadata_url}, targets={targets_url}")
-
-        # Update-Verzeichnisse vorbereiten (kanalspezifisch)
-        channel_subdir = 'update-beta' if self.config.update_beta else 'update'
-        update_dir = os.path.join(get_data_dir(), channel_subdir)
-        metadata_dir = os.path.join(update_dir, 'metadata')
-        target_dir = os.path.join(update_dir, 'targets')
-        log.debug(f"Update directories: metadata={metadata_dir}, targets={target_dir}")
-        os.makedirs(metadata_dir, exist_ok=True)
-        os.makedirs(target_dir, exist_ok=True)
-
-        # Pfad zur eingebetteten root.json (TUF Vertrauensanker)
-        # Bei Beta-Kanal wird roo-_beta.json verwendet, falls vorhanden, sonst Fallback auf root.json
-        base_dir = sys._MEIPASS if hasattr(sys, '_MEIPASS') else os.path.join(os.path.dirname(__file__), '..')
-        if self.config.update_beta:
-            embedded_root_path = os.path.join(base_dir, 'atl', 'root-beta.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root-beta.json')
-            if not os.path.exists(embedded_root_path):
-                log.info("root-beta.json nicht gefunden, verwende root.json als Fallback.")
-                embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
-        else:
-            embedded_root_path = os.path.join(base_dir, 'atl', 'root.json') if hasattr(sys, '_MEIPASS') else os.path.join(base_dir, 'root.json')
-        log.debug(f"Embedded root path: {embedded_root_path}")
-
-        # Kopiere root.json in das Metadaten-Verzeichnis, falls nötig
-        local_root_path = os.path.join(metadata_dir, 'root.json')
-        if os.path.exists(embedded_root_path):
-            if not os.path.exists(local_root_path) or os.path.getmtime(embedded_root_path) > os.path.getmtime(local_root_path):
-                log.info(f"Copying root.json from {embedded_root_path} to {local_root_path}")
-                shutil.copy2(embedded_root_path, local_root_path)
-        else:
-            log.warning(f"Embedded root.json not found at {embedded_root_path}")
-
         try:
             install_dir = pathlib.Path(os.path.dirname(sys.executable)) if hasattr(sys, 'frozen') else pathlib.Path.cwd()
             log.debug(f"Install dir for update: {install_dir}")
-            
+
             # Schreibrechte prüfen für eventuelle Admin-Anforderung
             is_writable = os.access(install_dir, os.W_OK)
             if is_writable:
@@ -1948,38 +2057,32 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                     os.remove(test_file)
                 except:
                     is_writable = False
-            
+
             needs_admin = not is_writable
             if needs_admin:
                 log.info("Installation directory is not writable. Update will request admin privileges.")
 
-            def do_check(clear_cache=False):
-                if clear_cache:
-                    self._clear_metadata_cache(metadata_dir)
-                    if os.path.exists(embedded_root_path):
-                        shutil.copy2(embedded_root_path, local_root_path)
+            # Stable-Kanal immer prüfen
+            stable_base_url = self.config.update_url.rstrip('/')
+            log.info(f"Prüfe Stable-Kanal: {stable_base_url}")
+            stable_result = self._check_single_channel(stable_base_url, 'update', 'root.json', install_dir)
+            client, new_update, base_url = stable_result[0], stable_result[1], stable_result[2]
 
-                client = Client(
-                    app_name=__app__,
-                    app_install_dir=install_dir,
-                    current_version=__version__,
-                    metadata_dir=pathlib.Path(metadata_dir),
-                    metadata_base_url=metadata_url,
-                    target_dir=pathlib.Path(target_dir),
-                    target_base_url=targets_url
-                )
-                return client, client.check_for_updates()
-
-            try:
-                client, new_update = do_check()
-            except Exception as e:
-                # Prüfe auf TUF-Fehler (Inkonsistenz, Signatur, Rollback)
-                tuf_error = any(x in str(e) for x in ["BadVersionNumberError", "UnsignedMetadataError", "RepositoryError", "ExpiredMetadataError"])
-                if tuf_error or (BadVersionNumberError and isinstance(e, BadVersionNumberError)):
-                    log.warning(f"Update-Prüfung fehlgeschlagen ({type(e).__name__}), versuche Cache-Reset...")
-                    client, new_update = do_check(clear_cache=True)
-                else:
-                    raise e
+            # Bei aktiviertem Beta-Kanal zusätzlich Beta prüfen und neuere Version bevorzugen
+            if self.config.update_beta:
+                beta_base_url = self.config.update_url_beta.rstrip('/')
+                log.info(f"Prüfe Beta-Kanal: {beta_base_url}")
+                try:
+                    beta_result = self._check_single_channel(beta_base_url, 'update-beta', 'root-beta.json', install_dir)
+                    beta_client, beta_update = beta_result[0], beta_result[1]
+                    # Neuere Version gewinnt (stable vs. beta)
+                    if beta_update and (not new_update or beta_update.version > new_update.version):
+                        log.info(f"Beta-Update ({beta_update.version}) ist neuer als Stable-Update ({new_update.version if new_update else 'keins'}).")
+                        client, new_update, base_url = beta_client, beta_update, beta_result[2]
+                    elif new_update and (not beta_update or new_update.version >= beta_update.version):
+                        log.info(f"Stable-Update ({new_update.version}) ist neuer oder gleich Beta ({beta_update.version if beta_update else 'keins'}).")
+                except Exception as e:
+                    log.warning(f"Beta-Kanal-Prüfung fehlgeschlagen (nicht kritisch): {e}")
 
             # Zeitstempel der Prüfung speichern
             self.config.last_update_check = datetime.datetime.now().isoformat()

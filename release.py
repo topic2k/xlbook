@@ -25,6 +25,7 @@ from pathlib import Path
 
 INIT_FILE = Path('src/atl/__init__.py')
 VERSION_RE = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.MULTILINE)
+CHANNEL_RE = re.compile(r'^__channel__\s*=\s*["\']([^"\']+)["\']', re.MULTILINE)
 APP_RE = re.compile(r'^__app__\s*=\s*["\']([^"\']+)["\']', re.MULTILINE)
 URI_RE = re.compile(r'^__uri__\s*=\s*r?["\']([^"\']+)["\']', re.MULTILINE)
 ISCC = r'c:\Program Files (x86)\Inno Setup 6\iscc.exe'
@@ -156,9 +157,13 @@ def bump(version: str, part: str) -> str:
     return f'{major}.{minor}.{patch}'
 
 
-def write_version(new_version: str) -> None:
+def write_version(new_version: str, channel: str = 'stable') -> None:
     text = INIT_FILE.read_text(encoding='utf-8')
     new_text = VERSION_RE.sub(f'__version__ = "{new_version}"', text)
+    if CHANNEL_RE.search(new_text):
+        new_text = CHANNEL_RE.sub(f"__channel__ = '{channel}'", new_text)
+    else:
+        new_text += f"\n__channel__ = '{channel}'  # 'stable' or 'beta'\n"
     INIT_FILE.write_text(new_text, encoding='utf-8')
 
 
@@ -170,13 +175,15 @@ def zip_bundle(version: str, name: str) -> Path:
     return Path(zip_path_str)
 
 
-def build_installer(version: str) -> None:
+def build_installer(version: str, channel: str = 'stable') -> None:
     _, name, base_url = read_init()
     output_dir = str(Path(__file__).parent / 'dist')
+    is_beta = channel == 'beta'
+    setup_filename = f'{name}-{version}-beta-Setup' if is_beta else f'{name}-{version}-Setup'
     cmd = [
         ISCC,
         f'/O{output_dir}',
-        f'/F{name}-{version}-Setup',
+        f'/F{setup_filename}',
         f'/dMyAppName={name}',
         f'/dMyAppExeName={name}.exe',
         f'/dMyAppPublisher=Torsten Pieper & ALARM-TEC GmbH',
@@ -184,8 +191,10 @@ def build_installer(version: str) -> None:
         f'/dMyAppVersionNumbersOnly={version}',
         f'/dMyAppPath=Version {version}',
         f'/dMyAppURL={base_url}',
-        'installer.iss',
     ]
+    if is_beta:
+        cmd.append('/dMyAppVersionType=beta')
+    cmd.append('installer.iss')
     print(f'>>> {ISCC} (Inno Setup)')
     run(cmd)
 
@@ -439,13 +448,67 @@ def patch_tufup(password: str | None) -> None:
     tufup.repo.make_gztar_archive = patched_make_gztar
 
 
+def list_repo_versions(repo_root: Path, app_name: str) -> list[str]:
+    """Listet alle Versionen im TUF-Repository auf (nur Archive, keine Patches)."""
+    targets_dir = repo_root / 'tufup-repo' / 'targets'
+    if not targets_dir.exists():
+        return []
+    versions = []
+    for f in sorted(targets_dir.iterdir()):
+        name = f.name
+        # Nur Archive (*.tar.gz), keine Patches (*.patch)
+        if name.startswith(app_name + '-') and name.endswith('.tar.gz'):
+            # Version extrahieren: AppName-VERSION.tar.gz
+            ver = name[len(app_name) + 1:-len('.tar.gz')]
+            versions.append(ver)
+    return versions
+
+
+def remove_bundle_version(repo_root: Path, app_name: str, version: str,
+                          keystore_path: Path, keystore_password: str | None = None) -> None:
+    """Entfernt eine bestimmte Version (Archiv + Patch) aus dem lokalen TUF-Repository."""
+    from tufup.repo import Repository
+    patch_tufup(keystore_password)
+
+    old_cwd = os.getcwd()
+    os.chdir(repo_root)
+    try:
+        repository = Repository.from_config()
+        if not repository:
+            raise RuntimeError(f"Konnte TUF-Konfiguration in {repo_root} nicht laden.")
+
+        targets_dir = repository.targets_dir
+        archive_name = f"{app_name}-{version}.tar.gz"
+        patch_name = f"{app_name}-{version}.patch"
+
+        removed_any = False
+        for fname in [archive_name, patch_name]:
+            fpath = targets_dir / fname
+            if fpath.exists():
+                removed = repository.roles.remove_target(local_path=fpath)
+                print(f">>> {'Entfernt' if removed else 'Nicht gefunden'}: {fname}")
+                if removed:
+                    removed_any = True
+            else:
+                print(f">>> Datei nicht gefunden (übersprungen): {fname}")
+
+        if removed_any:
+            repository.publish_changes(private_key_dirs=[keystore_path])
+            print(f">>> TUF-Metadaten neu signiert und gespeichert.")
+        else:
+            print(f">>> Keine Dateien entfernt, publish_changes übersprungen.")
+    finally:
+        os.chdir(old_cwd)
+
+
 def perform_release(part: str, dry_run: bool = False, tufup: bool = False, upload: bool = False,
                     keystore: str = '../ATLogger4-upd-repo/keystore', ftp_host: str = DEF_HOST,
                     ftp_user: str = DEF_USER, ftp_path: str = DEF_PATH,
                     ftp_setup_path: str = DEF_SETUP_PATH,
                     ftp_password: str = None,
                     keystore_password: str = None, overwrite: bool = False,
-                    git_tag: bool = False, changelog: bool = False) -> None:
+                    git_tag: bool = False, changelog: bool = False,
+                    channel: str = 'stable') -> None:
     current, name, _ = read_init()
     new = bump(current, part)
     print(f'Version: {current}  →  {new}')
@@ -461,8 +524,8 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
         commits = get_git_commits(last_tag)
         print(f'>>> Found {len(commits)} commits since {last_tag or "beginning"}')
 
-    write_version(new)
-    print(f'Updated __version__ in {INIT_FILE}')
+    write_version(new, channel=channel)
+    print(f'Updated __version__ and __channel__ in {INIT_FILE}')
 
     files_to_commit = [INIT_FILE]
 
@@ -490,7 +553,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
     zip_bundle(new, name)
 
     # Create the Inno Setup installer
-    build_installer(new)
+    build_installer(new, channel=channel)
 
     # Optionally add to tufup
     if tufup:
@@ -568,7 +631,8 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
             ftp_upload_dir(repo_dir, ftp_host, ftp_user, ftp_password, ftp_path)
 
         # 2. Setup upload (requested by user)
-        setup_file = Path('dist') / f'{name}-{new}-Setup.exe'
+        setup_suffix = '-beta-Setup.exe' if channel == 'beta' else '-Setup.exe'
+        setup_file = Path('dist') / f'{name}-{new}{setup_suffix}'
         if setup_file.exists():
             print(f">>> Uploading setup {setup_file.name} to {ftp_host}:{ftp_setup_path}")
             if not ftp_password:
@@ -592,17 +656,17 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
         else:
             print(f"WARNUNG: Setup-Datei {setup_file} nicht gefunden, Upload übersprungen.")
 
-        # 3. Changelog upload
+        # 3. Changelog upload (always to ftp_setup_path = /v4/, so index.html can find it)
         cl_file = Path('changelog.json')
         if cl_file.exists():
-            print(f">>> Uploading {cl_file} to {ftp_host}:{ftp_path}")
+            print(f">>> Uploading {cl_file} to {ftp_host}:{ftp_setup_path}")
             if not ftp_password:
                 ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
             
             with FTP(ftp_host) as ftp:
                 ftp.login(user=ftp_user, passwd=ftp_password)
-                # Navigiere zum Pfad
-                for part in ftp_path.strip('/').split('/'):
+                # Navigiere zum Setup-Pfad (/v4/)
+                for part in ftp_setup_path.strip('/').split('/'):
                     if not part: continue
                     try:
                         ftp.cwd(part)
@@ -660,6 +724,7 @@ def main() -> None:
         ftp_setup_path=args.ftp_setup_path,
         keystore_password=args.keystore_password,
         overwrite=args.overwrite,
+        channel=args.channel,
         git_tag=args.git_tag,
         changelog=args.changelog
     )

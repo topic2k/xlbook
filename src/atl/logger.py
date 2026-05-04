@@ -56,7 +56,7 @@ def get_logger():
 
 
 def init_file_logging():
-    if not cli_args.debug_log:
+    if not cli_args.debug_log and LOGLEVEL not in (logging.DEBUG, logging.INFO):
         return
     logger = multiprocessing.get_logger()
     # Prüfen, ob bereits ein RotatingFileHandler vorhanden ist, um Dopplungen zu vermeiden

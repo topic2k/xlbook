@@ -285,8 +285,13 @@ def create_menu_help():
     )
     mnu.Append(
         id=ids.ID_EMAIL_APP_MSG,
-        item='Programm-Meldungen an Entwickler senden...',
+        item='Programm-&Meldungen an Entwickler senden...',
         helpString='Den Inhalt der Seite Programm-Meldungen an den Entwickler senden.'
+    )
+    mnu.Append(
+        id=ids.ID_EMAIL_LOG_FILE,
+        item='&Log-Datei(en) an Entwickler senden...',
+        helpString='Die Debug-Log-Datei(en) per eMail an den Entwickler senden.'
     )
     mnu.Append(
         id=ids.ID_HISTORY,
@@ -301,12 +306,12 @@ def create_menu_help():
     mnu.AppendSeparator()
     mnu.Append(
         id=ids.ID_RESET_LAYOUT,
-        item='Fenster-Layout zurücksetzen',
+        item='&Fenster-Layout zurücksetzen',
         helpString='Fenster-Layout zurücksetzen und Programm neu starten.'
     )
     mnu.Append(
         id=ids.ID_RESET_CONFIG,
-        item='Einstellungen zurücksetzen',
+        item='&Einstellungen zurücksetzen',
         helpString='Einstellungen zurücksetzen und Programm neu starten.'
     )
     mnu.Append(

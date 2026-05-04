@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 import wx
-import wx.lib.scrolledpanel as scrolled
 import sys
 import threading
 import json
 from pathlib import Path
 from release import (
     read_init, bump, perform_release,
+    list_repo_versions, remove_bundle_version, ftp_upload_dir,
     DEF_HOST, DEF_USER, DEF_PATH, DEF_PATH_BETA, DEF_SETUP_PATH, DEF_KEYSTORE_BETA
 )
 
@@ -15,7 +15,6 @@ class RedirectText:
         self.output = text_ctrl
 
     def write(self, string):
-        # Remove carriage returns to avoid double newlines in wx.TextCtrl on Windows
         string = string.replace('\r', '')
         wx.CallAfter(self.output.AppendText, string)
 
@@ -24,39 +23,74 @@ class RedirectText:
 
 class ReleaseGui(wx.Frame):
     def __init__(self, parent, title):
-        super(ReleaseGui, self).__init__(parent, title=title, size=wx.Size(800, 1000))
+        super(ReleaseGui, self).__init__(parent, title=title, size=wx.Size(800, 700))
 
         self.InitUI()
         self.Centre()
-        
-        # Redirect stdout to text control
+
         self.redir = RedirectText(self.log_ctrl)
         sys.stdout = self.redir
         sys.stderr = self.redir
 
     def InitUI(self):
-        # Main Panel as ScrolledPanel
-        self.main_panel = scrolled.ScrolledPanel(self)
+        panel = wx.Panel(self)
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        self.notebook = wx.Notebook(panel)
+
+        # ── Tab 1: Release ──────────────────────────────────────────────────
+        self.tab_release = wx.Panel(self.notebook)
+        self.notebook.AddPage(self.tab_release, "Release")
+        self._build_release_tab()
+
+        # ── Tab 2: FTP / Details ────────────────────────────────────────────
+        self.tab_details = wx.Panel(self.notebook)
+        self.notebook.AddPage(self.tab_details, "FTP / Details")
+        self._build_details_tab()
+
+        # ── Tab 3: Repo-Verwaltung ──────────────────────────────────────────
+        self.tab_repo = wx.Panel(self.notebook)
+        self.notebook.AddPage(self.tab_repo, "Repo-Verwaltung (TUF)")
+        self._build_repo_tab()
+
+        main_sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
+
+        # Log-Bereich (gemeinsam, unterhalb des Notebooks)
+        log_box = wx.StaticBox(panel, label="Log")
+        log_sizer = wx.StaticBoxSizer(log_box, wx.VERTICAL)
+        self.log_ctrl = wx.TextCtrl(panel, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.HSCROLL, size=(-1, 180))
+        font = wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
+        self.log_ctrl.SetFont(font)
+        log_sizer.Add(self.log_ctrl, 1, wx.EXPAND | wx.ALL, 5)
+        main_sizer.Add(log_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
+
+        panel.SetSizer(main_sizer)
+
+        self.UpdateNextVersion()
+        self.OnToggleTufup()
+        self.OnToggleUpload()
+        self.OnRepoRefresh()
+
+    # ── Tab-Builder ─────────────────────────────────────────────────────────
+
+    def _build_release_tab(self):
+        p = self.tab_release
         vbox = wx.BoxSizer(wx.VERTICAL)
 
         # Version Info
         current_ver, app_name, _ = read_init()
-        ver_box = wx.StaticBox(self.main_panel, label="Version Info")
+        ver_box = wx.StaticBox(p, label="Version Info")
         ver_sizer = wx.StaticBoxSizer(ver_box, wx.VERTICAL)
-        
         self.curr_ver_txt = wx.StaticText(ver_box, label=f"Aktuelle Version: {current_ver}")
         ver_sizer.Add(self.curr_ver_txt, 0, wx.ALL | wx.EXPAND, 5)
-        
         self.next_ver_txt = wx.StaticText(ver_box, label="Nächste Version: -")
         ver_sizer.Add(self.next_ver_txt, 0, wx.ALL, 5)
-        
         vbox.Add(ver_sizer, 0, wx.EXPAND | wx.ALL, 10)
 
         # Release Options
-        opt_box = wx.StaticBox(self.main_panel, label="Release Optionen")
+        opt_box = wx.StaticBox(p, label="Release Optionen")
         opt_sizer = wx.StaticBoxSizer(opt_box, wx.VERTICAL)
 
-        # Bump Part
         bump_sizer = wx.BoxSizer(wx.HORIZONTAL)
         bump_sizer.Add(wx.StaticText(opt_box, label="Bump Type:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
         self.bump_choice = wx.Choice(opt_box, choices=["patch", "minor", "major"])
@@ -64,6 +98,14 @@ class ReleaseGui(wx.Frame):
         self.bump_choice.Bind(wx.EVT_CHOICE, self.UpdateNextVersion)
         bump_sizer.Add(self.bump_choice, 1, wx.EXPAND)
         opt_sizer.Add(bump_sizer, 0, wx.EXPAND | wx.ALL, 5)
+
+        channel_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        channel_sizer.Add(wx.StaticText(opt_box, label="Release-Kanal:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.channel_choice = wx.Choice(opt_box, choices=['Stable', 'Beta'])
+        self.channel_choice.SetSelection(0)
+        self.channel_choice.Bind(wx.EVT_CHOICE, self.OnChannelChanged)
+        channel_sizer.Add(self.channel_choice, 1, wx.EXPAND)
+        opt_sizer.Add(channel_sizer, 0, wx.EXPAND | wx.ALL, 5)
 
         self.dry_run_cb = wx.CheckBox(opt_box, label="Dry Run (keine Änderungen)")
         opt_sizer.Add(self.dry_run_cb, 0, wx.ALL, 5)
@@ -90,21 +132,22 @@ class ReleaseGui(wx.Frame):
         self.changelog_cb.SetValue(True)
         opt_sizer.Add(self.changelog_cb, 0, wx.ALL, 5)
 
-        channel_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        channel_sizer.Add(wx.StaticText(opt_box, label="Release-Kanal:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
-        self.channel_choice = wx.Choice(opt_box, choices=['Stable', 'Beta'])
-        self.channel_choice.SetSelection(0)
-        self.channel_choice.Bind(wx.EVT_CHOICE, self.OnChannelChanged)
-        channel_sizer.Add(self.channel_choice, 1, wx.EXPAND)
-        opt_sizer.Add(channel_sizer, 0, wx.EXPAND | wx.ALL, 5)
-
         vbox.Add(opt_sizer, 0, wx.EXPAND | wx.ALL, 10)
 
-        # Details
-        details_box = wx.StaticBox(self.main_panel, label="Details")
+        # Start-Button
+        self.start_btn = wx.Button(p, label="Release starten")
+        self.start_btn.Bind(wx.EVT_BUTTON, self.OnStartRelease)
+        vbox.Add(self.start_btn, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        p.SetSizer(vbox)
+
+    def _build_details_tab(self):
+        p = self.tab_details
+        vbox = wx.BoxSizer(wx.VERTICAL)
+
+        details_box = wx.StaticBox(p, label="Details")
         self.details_sizer = wx.StaticBoxSizer(details_box, wx.VERTICAL)
-        
-        # Use FlexGridSizer for better alignment of labels and inputs
+
         fgs = wx.FlexGridSizer(rows=0, cols=2, vgap=10, hgap=10)
         fgs.AddGrowableCol(1, 1)
 
@@ -147,29 +190,61 @@ class ReleaseGui(wx.Frame):
         self.details_sizer.Add(fgs, 1, wx.EXPAND | wx.ALL, 5)
         vbox.Add(self.details_sizer, 0, wx.EXPAND | wx.ALL, 10)
 
-        # Log Output (Fixed height or proportion)
-        log_box = wx.StaticBox(self.main_panel, label="Log")
-        log_sizer = wx.StaticBoxSizer(log_box, wx.VERTICAL)
-        self.log_ctrl = wx.TextCtrl(log_box, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.HSCROLL, size=(-1, 200))
-        font = wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
-        self.log_ctrl.SetFont(font)
-        log_sizer.Add(self.log_ctrl, 1, wx.EXPAND | wx.ALL, 5)
-        vbox.Add(log_sizer, 1, wx.EXPAND | wx.ALL, 10)
+        p.SetSizer(vbox)
 
-        # Buttons
-        btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        self.start_btn = wx.Button(self.main_panel, label="Release starten")
-        self.start_btn.Bind(wx.EVT_BUTTON, self.OnStartRelease)
-        btn_sizer.Add(self.start_btn, 1, wx.EXPAND | wx.ALL, 5)
-        
-        vbox.Add(btn_sizer, 0, wx.EXPAND | wx.BOTTOM | wx.LEFT | wx.RIGHT, 10)
+    def _build_repo_tab(self):
+        p = self.tab_repo
+        vbox = wx.BoxSizer(wx.VERTICAL)
 
-        self.main_panel.SetSizer(vbox)
-        self.main_panel.SetupScrolling()
-        
-        self.UpdateNextVersion()
-        self.OnToggleTufup()
-        self.OnToggleUpload()
+        repo_box = wx.StaticBox(p, label="Repo-Verwaltung (TUF)")
+        repo_sizer = wx.StaticBoxSizer(repo_box, wx.VERTICAL)
+
+        # Kanal + Keystore
+        repo_channel_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        repo_channel_sizer.Add(wx.StaticText(repo_box, label="Kanal:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.repo_channel_choice = wx.Choice(repo_box, choices=['Stable', 'Beta'])
+        self.repo_channel_choice.SetSelection(0)
+        self.repo_channel_choice.Bind(wx.EVT_CHOICE, self.OnRepoChannelChanged)
+        repo_channel_sizer.Add(self.repo_channel_choice, 0, wx.RIGHT, 15)
+        repo_channel_sizer.Add(wx.StaticText(repo_box, label="Keystore:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.repo_keystore_ctrl = wx.TextCtrl(repo_box, value='../ATLogger4-upd-repo/keystore', size=(250, -1))
+        self.repo_keystore_ctrl.Bind(wx.EVT_TEXT, self.OnRepoKeystoreChanged)
+        repo_channel_sizer.Add(self.repo_keystore_ctrl, 1, wx.EXPAND | wx.RIGHT, 5)
+        self.repo_keystore_pw_label = wx.StaticText(repo_box, label="Passwort:")
+        repo_channel_sizer.Add(self.repo_keystore_pw_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.repo_keystore_pw_ctrl = wx.TextCtrl(repo_box, style=wx.TE_PASSWORD, size=(120, -1))
+        repo_channel_sizer.Add(self.repo_keystore_pw_ctrl, 0)
+        repo_sizer.Add(repo_channel_sizer, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Versionsliste
+        versions_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.repo_versions_list = wx.CheckListBox(repo_box, size=(-1, 150))
+        versions_sizer.Add(self.repo_versions_list, 1, wx.EXPAND | wx.RIGHT, 5)
+        versions_btn_sizer = wx.BoxSizer(wx.VERTICAL)
+        self.repo_refresh_btn = wx.Button(repo_box, label="Aktualisieren")
+        self.repo_refresh_btn.Bind(wx.EVT_BUTTON, self.OnRepoRefresh)
+        versions_btn_sizer.Add(self.repo_refresh_btn, 0, wx.EXPAND | wx.BOTTOM, 5)
+        self.repo_delete_btn = wx.Button(repo_box, label="Markierte löschen (lokal)")
+        self.repo_delete_btn.Bind(wx.EVT_BUTTON, self.OnRepoDelete)
+        versions_btn_sizer.Add(self.repo_delete_btn, 0, wx.EXPAND | wx.BOTTOM, 5)
+        self.repo_delete_sync_btn = wx.Button(repo_box, label="Löschen + Remote sync")
+        self.repo_delete_sync_btn.Bind(wx.EVT_BUTTON, self.OnRepoDeleteAndSync)
+        versions_btn_sizer.Add(self.repo_delete_sync_btn, 0, wx.EXPAND | wx.BOTTOM, 5)
+        versions_sizer.Add(versions_btn_sizer, 0, wx.ALIGN_TOP)
+        repo_sizer.Add(versions_sizer, 1, wx.EXPAND | wx.ALL, 5)
+
+        # FTP-Upload
+        repo_ftp_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.repo_ftp_upload_btn = wx.Button(repo_box, label="Remote synchronisieren (FTP)")
+        self.repo_ftp_upload_btn.Bind(wx.EVT_BUTTON, self.OnRepoFtpUpload)
+        repo_ftp_sizer.Add(self.repo_ftp_upload_btn, 0, wx.RIGHT, 10)
+        repo_ftp_sizer.Add(wx.StaticText(repo_box, label="(nutzt FTP-Einstellungen aus 'FTP / Details')"), 0, wx.ALIGN_CENTER_VERTICAL)
+        repo_sizer.Add(repo_ftp_sizer, 0, wx.ALL, 5)
+
+        vbox.Add(repo_sizer, 1, wx.EXPAND | wx.ALL, 10)
+        p.SetSizer(vbox)
+
+    # ── Event-Handler ────────────────────────────────────────────────────────
 
     def UpdateNextVersion(self, event=None):
         current_ver, _, _ = read_init()
@@ -185,7 +260,6 @@ class ReleaseGui(wx.Frame):
         enabled = self.tufup_cb.GetValue()
         self.keystore_label.Enable(enabled)
         self.keystore_ctrl.Enable(enabled)
-        # CheckKeystoreEncryption updates the enable state of the password field and label
         self.CheckKeystoreEncryption()
         self.overwrite_cb.Enable(enabled)
         if not enabled:
@@ -220,40 +294,29 @@ class ReleaseGui(wx.Frame):
         keystore_val = self.keystore_ctrl.GetValue()
         if not keystore_val:
             return
-            
         keystore_path = Path(keystore_val)
         is_encrypted = False
-        
-        # 1. Versuche .tufup-repo-config im Parent-Verzeichnis zu finden
         config_path = keystore_path.parent / '.tufup-repo-config'
         if config_path.exists():
             try:
                 with open(config_path, 'r', encoding='utf-8') as f:
                     config = json.load(f)
-                    encrypted_keys = config.get('encrypted_keys', [])
-                    if encrypted_keys:
+                    if config.get('encrypted_keys', []):
                         is_encrypted = True
             except:
                 pass
-        
-        # 2. Falls nicht gefunden oder leer, stichprobenartig in Schlüsseldatei schauen
         if not is_encrypted:
-            # Prüfe 'targets', 'snapshot' oder 'timestamp' (private keys)
             for key_name in ['targets', 'snapshot', 'timestamp']:
                 key_path = keystore_path / key_name
                 if key_path.exists():
                     try:
                         with open(key_path, 'r', encoding='utf-8') as f:
                             data = json.load(f)
-                            private_key = data.get('keyval', {}).get('private', '')
-                            # Verschlüsselte Keys haben diesen Header
-                            if "-----BEGIN ENCRYPTED PRIVATE KEY-----" in str(private_key):
+                            if "-----BEGIN ENCRYPTED PRIVATE KEY-----" in str(data.get('keyval', {}).get('private', '')):
                                 is_encrypted = True
                                 break
                     except:
                         pass
-        
-        # UI aktualisieren (nur wenn tufup aktiviert ist)
         if self.tufup_cb.GetValue():
             self.keystore_pw_ctrl.Enable(is_encrypted)
             self.keystore_pw_label.Enable(is_encrypted)
@@ -278,6 +341,7 @@ class ReleaseGui(wx.Frame):
         overwrite = self.overwrite_cb.GetValue()
         git_tag = self.git_tag_cb.GetValue()
         changelog = self.changelog_cb.GetValue()
+        channel = self.channel_choice.GetStringSelection().lower()
 
         if upload and not ftp_password and not dry_run:
             wx.MessageBox("Bitte FTP-Passwort eingeben!", "Eingabe fehlt", wx.OK | wx.ICON_WARNING)
@@ -285,11 +349,11 @@ class ReleaseGui(wx.Frame):
 
         self.start_btn.Disable()
         self.log_ctrl.Clear()
-        
-        # Run in thread to keep GUI responsive
+
         thread = threading.Thread(target=self.RunRelease, args=(
-            part, dry_run, tufup, upload, keystore, ftp_host, ftp_user, ftp_path, 
-            ftp_setup_path, ftp_password, keystore_password, overwrite, git_tag, changelog
+            part, dry_run, tufup, upload, keystore, ftp_host, ftp_user, ftp_path,
+            ftp_setup_path, ftp_password, keystore_password, overwrite, git_tag, changelog,
+            channel
         ))
         thread.daemon = True
         thread.start()
@@ -299,11 +363,9 @@ class ReleaseGui(wx.Frame):
             perform_release(*args)
             wx.CallAfter(wx.MessageBox, "Release erfolgreich abgeschlossen!", "Erfolg", wx.OK | wx.ICON_INFORMATION)
         except (Exception, SystemExit) as e:
-            # SystemExit(0) is not an error
             if isinstance(e, SystemExit) and (e.code == 0 or e.code is None):
                 wx.CallAfter(wx.MessageBox, "Release erfolgreich abgeschlossen!", "Erfolg", wx.OK | wx.ICON_INFORMATION)
                 return
-
             print(f"\nFEHLER: {e}")
             import traceback
             traceback.print_exc()
@@ -314,6 +376,164 @@ class ReleaseGui(wx.Frame):
         finally:
             wx.CallAfter(self.start_btn.Enable)
             wx.CallAfter(self.UpdateNextVersion)
+
+    def OnRepoChannelChanged(self, event=None):
+        channel = self.repo_channel_choice.GetStringSelection()
+        if channel == 'Beta':
+            self.repo_keystore_ctrl.SetValue(DEF_KEYSTORE_BETA)
+        else:
+            self.repo_keystore_ctrl.SetValue('../ATLogger4-upd-repo/keystore')
+        self.OnRepoKeystoreChanged()
+        self.OnRepoRefresh()
+
+    def OnRepoKeystoreChanged(self, event=None):
+        keystore_val = self.repo_keystore_ctrl.GetValue()
+        if not keystore_val:
+            return
+        keystore_path = Path(keystore_val)
+        is_encrypted = False
+        config_path = keystore_path.parent / '.tufup-repo-config'
+        if config_path.exists():
+            try:
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                    if config.get('encrypted_keys', []):
+                        is_encrypted = True
+            except:
+                pass
+        if not is_encrypted:
+            for key_name in ['targets', 'snapshot', 'timestamp']:
+                key_path = keystore_path / key_name
+                if key_path.exists():
+                    try:
+                        with open(key_path, 'r', encoding='utf-8') as f:
+                            data = json.load(f)
+                            if "-----BEGIN ENCRYPTED PRIVATE KEY-----" in str(data.get('keyval', {}).get('private', '')):
+                                is_encrypted = True
+                                break
+                    except:
+                        pass
+        self.repo_keystore_pw_ctrl.Enable(is_encrypted)
+        self.repo_keystore_pw_label.Enable(is_encrypted)
+        if not is_encrypted:
+            self.repo_keystore_pw_ctrl.SetValue('')
+
+    def OnRepoRefresh(self, event=None):
+        keystore_val = self.repo_keystore_ctrl.GetValue()
+        if not keystore_val:
+            return
+        repo_root = Path(keystore_val).resolve().parent
+        _, app_name, _ = read_init()
+        try:
+            versions = list_repo_versions(repo_root, app_name)
+        except Exception as e:
+            versions = []
+            print(f"Fehler beim Laden der Versionen: {e}")
+        self.repo_versions_list.Clear()
+        for v in versions:
+            self.repo_versions_list.Append(v)
+
+    def _do_delete(self, checked, sync_after=False):
+        """Löscht markierte Versionen lokal; optional danach FTP-Sync."""
+        keystore_val = self.repo_keystore_ctrl.GetValue()
+        keystore_path = Path(keystore_val).resolve()
+        repo_root = keystore_path.parent
+        keystore_password = self.repo_keystore_pw_ctrl.GetValue() or None
+        _, app_name, _ = read_init()
+        self.repo_delete_btn.Disable()
+        self.repo_delete_sync_btn.Disable()
+        self.repo_refresh_btn.Disable()
+        if sync_after:
+            self.repo_ftp_upload_btn.Disable()
+        self.log_ctrl.Clear()
+        def run_delete():
+            try:
+                for version in checked:
+                    print(f">>> Lösche Version {version} ...")
+                    remove_bundle_version(repo_root, app_name, version, keystore_path, keystore_password)
+                print(">>> Lokales Löschen abgeschlossen.")
+                if sync_after:
+                    ftp_password = self.ftp_pw_ctrl.GetValue()
+                    if not ftp_password:
+                        wx.CallAfter(wx.MessageBox,
+                            "Kein FTP-Passwort gesetzt (Tab 'FTP / Details'). Remote-Sync übersprungen.",
+                            "Hinweis", wx.OK | wx.ICON_WARNING)
+                    else:
+                        repo_dir = repo_root / 'tufup-repo'
+                        ftp_host = self.ftp_host_ctrl.GetValue()
+                        ftp_user = self.ftp_user_ctrl.GetValue()
+                        ftp_path = self.ftp_path_ctrl.GetValue()
+                        print(f">>> Starte Remote-Sync nach {ftp_host}{ftp_path} ...")
+                        ftp_upload_dir(repo_dir, ftp_host, ftp_user, ftp_password, ftp_path)
+                        print(">>> Remote-Sync abgeschlossen.")
+                wx.CallAfter(wx.MessageBox,
+                    "Versionen erfolgreich gelöscht" + (" und Remote synchronisiert!" if sync_after else "!"),
+                    "Erfolg", wx.OK | wx.ICON_INFORMATION)
+            except Exception as e:
+                print(f"FEHLER: {e}")
+                import traceback; traceback.print_exc()
+                wx.CallAfter(wx.MessageBox, f"Fehler:\n{e}", "Fehler", wx.OK | wx.ICON_ERROR)
+            finally:
+                wx.CallAfter(self.repo_delete_btn.Enable)
+                wx.CallAfter(self.repo_delete_sync_btn.Enable)
+                wx.CallAfter(self.repo_refresh_btn.Enable)
+                wx.CallAfter(self.repo_ftp_upload_btn.Enable)
+                wx.CallAfter(self.OnRepoRefresh)
+        threading.Thread(target=run_delete, daemon=True).start()
+
+    def OnRepoDelete(self, event):
+        checked = self.repo_versions_list.GetCheckedStrings()
+        if not checked:
+            wx.MessageBox("Keine Versionen markiert.", "Hinweis", wx.OK | wx.ICON_INFORMATION)
+            return
+        msg = "Folgende Versionen werden nur lokal gelöscht:\n" + "\n".join(checked) + "\n\nFortfahren?"
+        if wx.MessageBox(msg, "Bestätigung", wx.YES_NO | wx.ICON_WARNING) != wx.YES:
+            return
+        self._do_delete(checked, sync_after=False)
+
+    def OnRepoDeleteAndSync(self, event):
+        checked = self.repo_versions_list.GetCheckedStrings()
+        if not checked:
+            wx.MessageBox("Keine Versionen markiert.", "Hinweis", wx.OK | wx.ICON_INFORMATION)
+            return
+        ftp_password = self.ftp_pw_ctrl.GetValue()
+        if not ftp_password:
+            wx.MessageBox("Bitte FTP-Passwort im Tab 'FTP / Details' eingeben!", "Eingabe fehlt", wx.OK | wx.ICON_WARNING)
+            return
+        msg = ("Folgende Versionen werden lokal gelöscht und danach das Repo per FTP synchronisiert:\n"
+               + "\n".join(checked) + "\n\nFortfahren?")
+        if wx.MessageBox(msg, "Bestätigung", wx.YES_NO | wx.ICON_WARNING) != wx.YES:
+            return
+        self._do_delete(checked, sync_after=True)
+
+    def OnRepoFtpUpload(self, event):
+        ftp_password = self.ftp_pw_ctrl.GetValue()
+        if not ftp_password:
+            wx.MessageBox("Bitte FTP-Passwort im Tab 'FTP / Details' eingeben!", "Eingabe fehlt", wx.OK | wx.ICON_WARNING)
+            return
+        keystore_val = self.repo_keystore_ctrl.GetValue()
+        repo_root = Path(keystore_val).resolve().parent
+        repo_dir = repo_root / 'tufup-repo'
+        if not repo_dir.exists():
+            wx.MessageBox(f"Repo-Verzeichnis nicht gefunden:\n{repo_dir}", "Fehler", wx.OK | wx.ICON_ERROR)
+            return
+        ftp_host = self.ftp_host_ctrl.GetValue()
+        ftp_user = self.ftp_user_ctrl.GetValue()
+        ftp_path = self.ftp_path_ctrl.GetValue()
+        self.repo_ftp_upload_btn.Disable()
+        self.log_ctrl.Clear()
+        def run_upload():
+            try:
+                ftp_upload_dir(repo_dir, ftp_host, ftp_user, ftp_password, ftp_path)
+                wx.CallAfter(wx.MessageBox, "FTP-Upload erfolgreich!", "Erfolg", wx.OK | wx.ICON_INFORMATION)
+            except Exception as e:
+                print(f"FEHLER: {e}")
+                import traceback; traceback.print_exc()
+                wx.CallAfter(wx.MessageBox, f"Fehler beim FTP-Upload:\n{e}", "Fehler", wx.OK | wx.ICON_ERROR)
+            finally:
+                wx.CallAfter(self.repo_ftp_upload_btn.Enable)
+        threading.Thread(target=run_upload, daemon=True).start()
+
 
 if __name__ == '__main__':
     app = wx.App()

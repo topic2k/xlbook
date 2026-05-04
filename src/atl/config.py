@@ -77,7 +77,7 @@ class Config(Section):
     service_filter = defaultdict(list)
     update_check = True
     update_interval = 'Täglich'
-    update_beta = False
+    update_beta = True
     last_update_check = ''
     ignored_versions = list()
     update_url = 'https://atlogger.de/upd-repo'

@@ -4,6 +4,7 @@
 ;#define MyAppName "ATLogger"
 ;#define MyAppVersion "4.0.0"
 ;#define MyAppVersionNumbersOnly "4.0.0.0"
+;#define MyAppVersionType "" ; set to "beta" for beta releases
 #define MyAppPublisher "Torsten Pieper + ALARM-TEC GmbH"
 #define MyAppURL "https://www.atlogger.de/"
 #define MyAppExeName "ATLogger.exe"
@@ -15,11 +16,20 @@
 ; Do not use the same AppId value in installers for other applications.
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
 ;AppVerName={#MyAppName} {#MyAppVersion}
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 AllowNoIcons=yes
 AppId={{64426127-EA9D-4DCB-B322-F8DDCE2AA198}
-AppName={#MyAppName}
+#ifdef MyAppVersionType
+  #if MyAppVersionType == "beta"
+    #define MyAppDisplayName MyAppName + " (Beta)"
+  #else
+    #define MyAppDisplayName MyAppName
+  #endif
+#else
+  #define MyAppDisplayName MyAppName
+#endif
+AppName={#MyAppDisplayName}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
@@ -28,7 +38,16 @@ AppVersion={#MyAppVersion}
 Compression=lzma
 DefaultDirName={autopf}\{#MyAppName}4
 DefaultGroupName={#MyAppName} 4
-OutputBaseFilename={#MyAppName}-{#MyAppVersion}-setup
+#ifdef MyAppVersionType
+  #if MyAppVersionType == "beta"
+    #define MyAppOutputBase MyAppName + "-" + MyAppVersion + "-beta-Setup"
+  #else
+    #define MyAppOutputBase MyAppName + "-" + MyAppVersion + "-Setup"
+  #endif
+#else
+  #define MyAppOutputBase MyAppName + "-" + MyAppVersion + "-Setup"
+#endif
+OutputBaseFilename={#MyAppOutputBase}
 OutputDir=.\.dist
 SetupIconFile=src\atl\images\Newsfire.ico
 ShowLanguageDialog=auto
@@ -37,7 +56,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoCopyright={#MyAppPublisher}
 VersionInfoDescription=Install {#MyAppName}
-VersionInfoProductName={#MyAppName}
+VersionInfoProductName={#MyAppDisplayName}
 VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoProductVersion={#MyAppVersionNumbersOnly}
 VersionInfoTextVersion={#MyAppVersion}
@@ -56,13 +75,16 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "dist\ATLogger\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "src\Template.xlsx"; DestDir: "{app}"; Flags: ignoreversion
+Source: "docs\Benutzerhandbuch.html"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "docs\manual.css"; DestDir: "{app}\docs"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]
-Name: "{group}\{#MyAppName}  4"; Filename: "{app}\{#MyAppExeName}"
-Name: "{group}\{#MyAppName}  4 (Debug)"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--debug"
+Name: "{group}\{#MyAppDisplayName}  4"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\{#MyAppDisplayName}  4 (Debug)"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--debug"
 Name: "{group}\{cm:ProgramOnTheWeb,{#MyAppName}}"; Filename: "{#MyAppURL}"
 Name: "{group}\{cm:ProgramOnTheWeb,{#MyCompany}}"; Filename: "{#MyCompanyURL}"
+Name: "{group}\Benutzerhandbuch"; Filename: "{app}\docs\Benutzerhandbuch.html"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
