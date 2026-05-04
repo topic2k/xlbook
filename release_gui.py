@@ -33,6 +33,7 @@ class ReleaseGui(wx.Frame):
         sys.stderr = self.redir
 
     def InitUI(self):
+        self.Bind(wx.EVT_CLOSE, self._on_close)
         panel = wx.Panel(self)
         main_sizer = wx.BoxSizer(wx.VERTICAL)
 
@@ -66,10 +67,54 @@ class ReleaseGui(wx.Frame):
 
         panel.SetSizer(main_sizer)
 
+        self._load_settings()
         self.UpdateNextVersion()
         self.OnToggleTufup()
         self.OnToggleUpload()
+        self.OnToggleGitTag()
         self.OnRepoRefresh()
+
+    # ── Einstellungen speichern/laden ────────────────────────────────────────
+
+    def _load_settings(self):
+        cfg = wx.Config('ReleaseGui')
+        self.bump_choice.SetStringSelection(cfg.Read('bump_type', 'patch'))
+        self.channel_choice.SetStringSelection(cfg.Read('channel', 'Stable'))
+        self.dry_run_cb.SetValue(cfg.ReadBool('dry_run', False))
+        self.tufup_cb.SetValue(cfg.ReadBool('tufup', True))
+        self.upload_cb.SetValue(cfg.ReadBool('upload', True))
+        self.overwrite_cb.SetValue(cfg.ReadBool('overwrite', False))
+        self.git_tag_cb.SetValue(cfg.ReadBool('git_tag', True))
+        self.git_push_tag_cb.SetValue(cfg.ReadBool('git_push_tag', False))
+        self.changelog_cb.SetValue(cfg.ReadBool('changelog', True))
+        self.keystore_ctrl.SetValue(cfg.Read('keystore', '../ATLogger4-upd-repo/keystore'))
+        self.ftp_host_ctrl.SetValue(cfg.Read('ftp_host', DEF_HOST))
+        self.ftp_user_ctrl.SetValue(cfg.Read('ftp_user', DEF_USER))
+        self.ftp_path_ctrl.SetValue(cfg.Read('ftp_path', DEF_PATH))
+        self.ftp_setup_ctrl.SetValue(cfg.Read('ftp_setup_path', DEF_SETUP_PATH))
+        self.repo_keystore_ctrl.SetValue(cfg.Read('repo_keystore', '../ATLogger4-upd-repo/keystore'))
+
+    def _save_settings(self):
+        cfg = wx.Config('ReleaseGui')
+        cfg.Write('bump_type', self.bump_choice.GetStringSelection())
+        cfg.Write('channel', self.channel_choice.GetStringSelection())
+        cfg.WriteBool('dry_run', self.dry_run_cb.GetValue())
+        cfg.WriteBool('tufup', self.tufup_cb.GetValue())
+        cfg.WriteBool('upload', self.upload_cb.GetValue())
+        cfg.WriteBool('overwrite', self.overwrite_cb.GetValue())
+        cfg.WriteBool('git_tag', self.git_tag_cb.GetValue())
+        cfg.WriteBool('git_push_tag', self.git_push_tag_cb.GetValue())
+        cfg.WriteBool('changelog', self.changelog_cb.GetValue())
+        cfg.Write('keystore', self.keystore_ctrl.GetValue())
+        cfg.Write('ftp_host', self.ftp_host_ctrl.GetValue())
+        cfg.Write('ftp_user', self.ftp_user_ctrl.GetValue())
+        cfg.Write('ftp_path', self.ftp_path_ctrl.GetValue())
+        cfg.Write('ftp_setup_path', self.ftp_setup_ctrl.GetValue())
+        cfg.Write('repo_keystore', self.repo_keystore_ctrl.GetValue())
+
+    def _on_close(self, event):
+        self._save_settings()
+        event.Skip()
 
     # ── Tab-Builder ─────────────────────────────────────────────────────────
 
@@ -126,7 +171,12 @@ class ReleaseGui(wx.Frame):
 
         self.git_tag_cb = wx.CheckBox(opt_box, label="Git Tag erstellen")
         self.git_tag_cb.SetValue(True)
+        self.git_tag_cb.Bind(wx.EVT_CHECKBOX, self.OnToggleGitTag)
         opt_sizer.Add(self.git_tag_cb, 0, wx.ALL, 5)
+
+        self.git_push_tag_cb = wx.CheckBox(opt_box, label="Git Tag pushen (git push --tags)")
+        self.git_push_tag_cb.SetValue(False)
+        opt_sizer.Add(self.git_push_tag_cb, 0, wx.ALL, 5)
 
         self.changelog_cb = wx.CheckBox(opt_box, label="Changelog aus Git-Commits generieren")
         self.changelog_cb.SetValue(True)
@@ -267,6 +317,12 @@ class ReleaseGui(wx.Frame):
             self.OnToggleUpload()
         self.upload_cb.Enable(enabled)
 
+    def OnToggleGitTag(self, event=None):
+        enabled = self.git_tag_cb.GetValue()
+        self.git_push_tag_cb.Enable(enabled)
+        if not enabled:
+            self.git_push_tag_cb.SetValue(False)
+
     def OnChannelChanged(self, event=None):
         channel = self.channel_choice.GetStringSelection()
         if channel == 'Beta':
@@ -340,6 +396,7 @@ class ReleaseGui(wx.Frame):
         keystore_password = self.keystore_pw_ctrl.GetValue()
         overwrite = self.overwrite_cb.GetValue()
         git_tag = self.git_tag_cb.GetValue()
+        git_push_tag = self.git_push_tag_cb.GetValue()
         changelog = self.changelog_cb.GetValue()
         channel = self.channel_choice.GetStringSelection().lower()
 
@@ -352,8 +409,8 @@ class ReleaseGui(wx.Frame):
 
         thread = threading.Thread(target=self.RunRelease, args=(
             part, dry_run, tufup, upload, keystore, ftp_host, ftp_user, ftp_path,
-            ftp_setup_path, ftp_password, keystore_password, overwrite, git_tag, changelog,
-            channel
+            ftp_setup_path, ftp_password, keystore_password, overwrite, git_tag, git_push_tag,
+            changelog, channel
         ))
         thread.daemon = True
         thread.start()

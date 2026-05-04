@@ -81,6 +81,17 @@ def create_git_tag(version: str, dry_run: bool = False) -> None:
         print(f'!!! Failed to create git tag: {e}')
 
 
+def push_git_tags(dry_run: bool = False) -> None:
+    print('>>> git push --tags')
+    if dry_run:
+        return
+    try:
+        subprocess.run(['git', 'push', '--tags'], check=True)
+        print('>>> Tags erfolgreich gepusht.')
+    except subprocess.CalledProcessError as e:
+        print(f'!!! Failed to push git tags: {e}')
+
+
 def git_commit(version: str, files: list[Path], dry_run: bool = False) -> bool:
     """Commit specified files to git repository."""
     print(f'>>> Git Commit: Release {version}')
@@ -507,7 +518,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
                     ftp_setup_path: str = DEF_SETUP_PATH,
                     ftp_password: str = None,
                     keystore_password: str = None, overwrite: bool = False,
-                    git_tag: bool = False, changelog: bool = False,
+                    git_tag: bool = False, git_push_tag: bool = False, changelog: bool = False,
                     channel: str = 'stable') -> None:
     current, name, _ = read_init()
     new = bump(current, part)
@@ -545,6 +556,8 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
     # Git Tagging
     if git_tag:
         create_git_tag(new, dry_run=dry_run)
+        if git_push_tag:
+            push_git_tags(dry_run=dry_run)
 
     # Build the bundle with PyInstaller
     run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', 'ATLogger.spec'])
