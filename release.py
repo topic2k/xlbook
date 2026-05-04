@@ -81,6 +81,17 @@ def create_git_tag(version: str, dry_run: bool = False) -> None:
         print(f'!!! Failed to create git tag: {e}')
 
 
+def push_git_commit(dry_run: bool = False) -> None:
+    print('>>> git push origin')
+    if dry_run:
+        return
+    try:
+        subprocess.run(['git', 'push', 'origin'], check=True)
+        print('>>> Commit erfolgreich gepusht.')
+    except subprocess.CalledProcessError as e:
+        print(f'!!! Failed to push git commit: {e}')
+
+
 def push_git_tags(dry_run: bool = False) -> None:
     print('>>> git push origin --tags')
     if dry_run:
@@ -557,6 +568,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
     if git_tag:
         create_git_tag(new, dry_run=dry_run)
         if git_push_tag:
+            push_git_commit(dry_run=dry_run)
             push_git_tags(dry_run=dry_run)
 
     # Build the bundle with PyInstaller
