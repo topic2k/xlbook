@@ -150,24 +150,28 @@ Die Spalten können über **Tools → Spalten der Ereignisliste...** angepasst w
 
 > 📸 **Screenshot erforderlich:** Dialog „Spalten der Ereignisliste" mit Auswahl und Reihenfolge.
 
-### 4.2 Auto-Scroll
+### 4.2 Maximale Eintragsanzahl
+
+Die Ereignisliste speichert standardmäßig bis zu **50.000 Einträge**. Wird diese Grenze erreicht, werden die ältesten Einträge automatisch entfernt, um Speicher und Performance zu schonen. Der Grenzwert kann in den **Einstellungen → Allgemein → Ereignisliste** angepasst werden (Bereich: 1.000–500.000).
+
+### 4.3 Auto-Scroll
 
 Oberhalb der Ereignisliste befindet sich die Checkbox **Auto-Scroll**. Wenn aktiviert (Standard), scrollt die Liste automatisch zum neuesten Eintrag, sobald neue Ereignisse empfangen werden.
 
 - **Aktiviert:** Die Liste springt immer zum letzten Eintrag.
 - **Deaktiviert:** Die Scrollposition bleibt unverändert – nützlich, wenn Sie ältere Einträge untersuchen, während neue Daten eintreffen.
 
-### 4.3 Datumsfilter
+### 4.4 Datumsfilter
 
 Rechts neben der Auto-Scroll-Checkbox befindet sich der **Datumsfilter**. Aktivieren Sie die Checkbox des Datumsfilters und wählen Sie einen Zeitraum, um nur Ereignisse innerhalb dieses Zeitraums anzuzeigen.
 
 > 📸 **Screenshot erforderlich:** Detailansicht der Leiste mit Auto-Scroll-Checkbox, Trennstrich und Datumsfilter.
 
-### 4.4 Einträge kopieren
+### 4.5 Einträge kopieren
 
 Markierte Zeilen können mit **Strg+C** in die Zwischenablage kopiert werden (als Text, tabulatorgetrennt).
 
-### 4.5 Ereignisliste speichern
+### 4.6 Ereignisliste speichern
 
 Über **Datei → Ereignisliste speichern unter...** wird die aktuell angezeigte (gefilterte) Liste als Datei gespeichert.
 
@@ -318,6 +322,7 @@ Der Einstellungsdialog wird über **Tools → Einstellungen** geöffnet.
 | Update-Kanal | Stabil oder Test |
 | Debug-Modus | Aktiviert die Debugger-Toolbar (für Entwickler) |
 | Ausführliches Logging | Verbose-Modus für detaillierte Programmprotokolle |
+| Maximale Anzahl Einträge | Maximale Anzahl der in der Ereignisliste gehaltenen Einträge (Standard: 50.000, Bereich: 1.000–500.000). Wird die Grenze erreicht, werden die ältesten Einträge automatisch entfernt. |
 
 ### 11.2 COM-Port
 
@@ -434,7 +439,7 @@ Die folgenden Screenshots müssen noch eingefügt werden:
 | 4 | Toolbar „Schnittstelle" mit aktivem Logging | 3.2 |
 | 5 | Ereignisliste mit Einträgen, Auto-Scroll und Datumsfilter | 4 |
 | 6 | Dialog „Spalten der Ereignisliste" | 4.1 |
-| 7 | Detailansicht Auto-Scroll-Checkbox + Datumsfilter | 4.3 |
+| 7 | Detailansicht Auto-Scroll-Checkbox + Datumsfilter | 4.4 |
 | 8 | Datei-Öffnen-Dialog für Ereignisspeicher | 5.1 |
 | 9 | Geöffnete Wartungstabelle mit Einträgen | 6 |
 | 10 | Suchdialog | 7.1 |

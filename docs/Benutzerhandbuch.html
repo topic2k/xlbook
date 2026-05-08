@@ -250,7 +250,13 @@ Ereignisliste…</strong> angepasst werden (Auswahl, Reihenfolge).</p>
 <p>📸 <strong>Screenshot erforderlich:</strong> Dialog „Spalten der
 Ereignisliste” mit Auswahl und Reihenfolge.</p>
 </blockquote>
-<h3 id="auto-scroll">4.2 Auto-Scroll</h3>
+<h3 id="maximale-eintragsanzahl">4.2 Maximale Eintragsanzahl</h3>
+<p>Die Ereignisliste speichert standardmäßig bis zu <strong>50.000
+Einträge</strong>. Wird diese Grenze erreicht, werden die ältesten
+Einträge automatisch entfernt, um Speicher und Performance zu schonen.
+Der Grenzwert kann in den <strong>Einstellungen → Allgemein →
+Ereignisliste</strong> angepasst werden (Bereich: 1.000–500.000).</p>
+<h3 id="auto-scroll">4.3 Auto-Scroll</h3>
 <p>Oberhalb der Ereignisliste befindet sich die Checkbox
 <strong>Auto-Scroll</strong>. Wenn aktiviert (Standard), scrollt die
 Liste automatisch zum neuesten Eintrag, sobald neue Ereignisse empfangen
@@ -262,7 +268,7 @@ Eintrag.</li>
 – nützlich, wenn Sie ältere Einträge untersuchen, während neue Daten
 eintreffen.</li>
 </ul>
-<h3 id="datumsfilter">4.3 Datumsfilter</h3>
+<h3 id="datumsfilter">4.4 Datumsfilter</h3>
 <p>Rechts neben der Auto-Scroll-Checkbox befindet sich der
 <strong>Datumsfilter</strong>. Aktivieren Sie die Checkbox des
 Datumsfilters und wählen Sie einen Zeitraum, um nur Ereignisse innerhalb
@@ -271,10 +277,10 @@ dieses Zeitraums anzuzeigen.</p>
 <p>📸 <strong>Screenshot erforderlich:</strong> Detailansicht der Leiste
 mit Auto-Scroll-Checkbox, Trennstrich und Datumsfilter.</p>
 </blockquote>
-<h3 id="einträge-kopieren">4.4 Einträge kopieren</h3>
+<h3 id="einträge-kopieren">4.5 Einträge kopieren</h3>
 <p>Markierte Zeilen können mit <strong>Strg+C</strong> in die
 Zwischenablage kopiert werden (als Text, tabulatorgetrennt).</p>
-<h3 id="ereignisliste-speichern">4.5 Ereignisliste speichern</h3>
+<h3 id="ereignisliste-speichern">4.6 Ereignisliste speichern</h3>
 <p>Über <strong>Datei → Ereignisliste speichern unter…</strong> wird die
 aktuell angezeigte (gefilterte) Liste als Datei gespeichert.</p>
 <hr />
@@ -507,6 +513,12 @@ Einstellungen</strong> geöffnet.</p>
 <td>Ausführliches Logging</td>
 <td>Verbose-Modus für detaillierte Programmprotokolle</td>
 </tr>
+<tr>
+<td>Maximale Anzahl Einträge</td>
+<td>Maximale Anzahl der in der Ereignisliste gehaltenen Einträge
+(Standard: 50.000, Bereich: 1.000–500.000). Wird die Grenze erreicht,
+werden die ältesten Einträge automatisch entfernt.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="com-port">11.2 COM-Port</h3>
@@ -687,7 +699,7 @@ direkt an den Entwickler senden.</p>
 <tr>
 <td>7</td>
 <td>Detailansicht Auto-Scroll-Checkbox + Datumsfilter</td>
-<td>4.3</td>
+<td>4.4</td>
 </tr>
 <tr>
 <td>8</td>
