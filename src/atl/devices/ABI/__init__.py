@@ -70,12 +70,12 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    ATLColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter='%d.%m.%Y'),
-    ATLColumn(title=u'Uhrzeit', value_getter='zeit', align='left', width=80, min_width=40, string_converter='%X'),
-    ATLColumn(title=u'Ereignis', value_getter='meldungsart', align='left', width=80, min_width=40),
-    ATLColumn(title=u'Meldungskennung', value_getter='meldungskennung', align='left', width=80, min_width=40),
-    ATLColumn(title=u'Meldungsnummer', value_getter='meldungsnummer', align='left', width=80, min_width=40),
-    ATLColumn(title=u'Sicherungsbereich', value_getter='sicherungsbereich', align='left', width=80, min_width=40),
-    ATLColumn(title=u'IMT-Nr', value_getter='imt-nr', align='left', width=80, min_width=40),
-    ATLColumn(title=u'Besitzer', value_getter='besitzer', align='left', width=80, min_width=40),
+    ATLColumn(id='datum', title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter='%d.%m.%Y'),
+    ATLColumn(id='zeit', title=u'Uhrzeit', value_getter='zeit', align='left', width=80, min_width=40, string_converter='%X'),
+    ATLColumn(id='meldungsart', title=u'Ereignis', value_getter='meldungsart', align='left', width=80, min_width=40),
+    ATLColumn(id='meldungskennung', title=u'Meldungskennung', value_getter='meldungskennung', align='left', width=80, min_width=40),
+    ATLColumn(id='meldungsnummer', title=u'Meldungsnummer', value_getter='meldungsnummer', align='left', width=80, min_width=40),
+    ATLColumn(id='sicherungsbereich', title=u'Sicherungsbereich', value_getter='sicherungsbereich', align='left', width=80, min_width=40),
+    ATLColumn(id='imt-nr', title=u'IMT-Nr', value_getter='imt-nr', align='left', width=80, min_width=40),
+    ATLColumn(id='besitzer', title=u'Besitzer', value_getter='besitzer', align='left', width=80, min_width=40),
 )

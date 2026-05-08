@@ -16,6 +16,7 @@ class Device(BaseDevice):
     short_name = "Integral_XML"
     columns = COLUMNS
     events = DEVICE_EVENTS
+    default_service_filter = []
     column_for_event_filter = 5
     wildcard = "ServiceAssistant v6 (*.xml)|*.xml|Alle Dateien (*.*)|*.*"
     _can_fill_service: bool = False

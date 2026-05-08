@@ -16,6 +16,7 @@ class Device(BaseDevice):
     short_name = "Comfire"
     columns = COLUMNS
     events = DEVICE_EVENTS
+    default_service_filter = []
     column_for_event_filter = 2
     _can_fill_service: bool = True
     _can_create_mg_list: bool = False

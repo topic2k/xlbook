@@ -67,12 +67,14 @@ PATTERN = (
 
 COLUMNS = (
     ATLColumn(
+        id='lognr',
         title='LogNr',
         value_getter='lognr',
         width=80,
         min_width=40
     ),
     ATLColumn(
+        id='datum',
         title='datum',
         value_getter='datum',
         width=50,
@@ -80,6 +82,7 @@ COLUMNS = (
         string_converter='%d.%m.%Y'
     ),
     ATLColumn(
+        id='uhrzeit',
         title='uhrzeit',
         value_getter='uhrzeit',
         width=50,
@@ -88,6 +91,7 @@ COLUMNS = (
         # sortFunc=sortByTime
     ),
     ATLColumn(
+        id='event',
         title='Ereignis',
         value_getter='event',
         width=140,
@@ -108,72 +112,84 @@ COLUMNS = (
     #     align='center'
     # ),
     ATLColumn(
+        id='part1',
         title='Ereignis 2',
         value_getter='part1',
         width=140,
         min_width=40,
     ),
     ATLColumn(
+        id='part2',
         title='Ereignis 3',
         value_getter='part2',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='sb_text1',
         title='SB Text 1',
         value_getter='sb_text1',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='sb_text2',
         title='SB Text 2',
         value_getter='sb_text2',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='at_text1',
         title='AT Text 1',
         value_getter='at_text1',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='at_text2',
         title='AT Text 2',
         value_getter='at_text2',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='allg_text1',
         title='Allg. Text 1',
         value_getter='allg_text1',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='allg_text2',
         title='Allg. Text 2',
         value_getter='allg_text2',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='allg_text3',
         title='Allg. Text 3',
         value_getter='allg_text3',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='user_text1',
         title='Benutzer Text 1',
         value_getter='user_text1',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='user_text2',
         title='Benutzer Text 2',
         value_getter='user_text2',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='code',
         title='Code',
         value_getter='code',
         width=140,

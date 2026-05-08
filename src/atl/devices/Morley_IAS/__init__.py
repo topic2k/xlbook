@@ -115,6 +115,7 @@ DEVICE_EVENTS = {
 
 COLUMNS = (
     ATLColumn(
+        id='datum',
         title='datum',
         value_getter='datum',
         width=50,
@@ -122,6 +123,7 @@ COLUMNS = (
         string_converter='%d.%m.%Y',
     ),
     ATLColumn(
+        id='evt_time',
         title='uhrzeit',
         value_getter='evt_time',
         width=50,
@@ -129,12 +131,14 @@ COLUMNS = (
         string_converter='%X',
     ),
     ATLColumn(
+        id='event',
         title='Ereignis',
         value_getter='event',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='mg',
         title='MG',
         value_getter='mg',
         width=40,
@@ -142,6 +146,7 @@ COLUMNS = (
         align='center'
     ),
     ATLColumn(
+        id='em',
         title='EM',
         value_getter='em',
         width=40,
@@ -149,6 +154,7 @@ COLUMNS = (
         align='center'
     ),
     ATLColumn(
+        id='device_type',
         title='Typ',
         value_getter='device_type',
         width=50,
@@ -156,6 +162,7 @@ COLUMNS = (
         align='center'
     ),
     ATLColumn(
+        id='loop',
         title='Ring',
         value_getter='loop',
         width=40,
@@ -163,6 +170,7 @@ COLUMNS = (
         align='center'
     ),
     ATLColumn(
+        id='adr',
         title='Adresse',
         value_getter='adr',
         width=40,
@@ -170,12 +178,14 @@ COLUMNS = (
         align='center'
     ),
     ATLColumn(
+        id='mg_text',
         title='Gruppentext',
         value_getter='mg_text',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='em_text',
         title='Meldertext',
         value_getter='em_text',
         width=140,

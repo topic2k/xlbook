@@ -37,11 +37,11 @@ PATTERN = re.compile(
 )
 
 COLUMNS = (
-    ATLColumn(title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
-    ATLColumn(title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
-    ATLColumn(title=u'event', value_getter='mg', align='left', width=80, min_width=40),
-    ATLColumn(title=u'event', value_getter='em', align='left', width=80, min_width=40),
-    ATLColumn(title=u'Typ', value_getter='typ', align='left', width=80, min_width=40),
-    ATLColumn(title=u'Ereignis', value_getter='event', align='left', width=80, min_width=40),
+    ATLColumn(id='datum', title=u'Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
+    ATLColumn(id='uhrzeit', title=u'Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
+    ATLColumn(id='mg', title=u'event', value_getter='mg', align='left', width=80, min_width=40),
+    ATLColumn(id='em', title=u'event', value_getter='em', align='left', width=80, min_width=40),
+    ATLColumn(id='typ', title=u'Typ', value_getter='typ', align='left', width=80, min_width=40),
+    ATLColumn(id='event', title=u'Ereignis', value_getter='event', align='left', width=80, min_width=40),
     # ATLColumn(title=u'TopAdresse', value_getter='TopAdresse', align='left', width=80, min_width=40),
 )

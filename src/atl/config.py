@@ -5,7 +5,11 @@
 # All Rights Reserved.
 #
 
+import importlib
+import importlib.util
+import locale
 import os
+import pkgutil
 import tomllib
 import tomli_w
 from collections import defaultdict
@@ -56,6 +60,57 @@ _DEFAULTDICT_FACTORIES = {
     'ntfy_filter':         list,
     'ntfy_msg_format':     list,
 }
+
+
+def _get_device_events(device) -> list[str]:
+    events = getattr(device, 'events', None)
+    if not isinstance(events, dict):
+        return []
+    return sorted(
+        dict.fromkeys(events[evt][0] for evt in events),
+        key=locale.strxfrm,
+    )
+
+
+def _discover_device_event_filters() -> dict[str, list[str]]:
+    """Ermittelt alle Geräte mit ihren auswählbaren Ereignistypen."""
+    from .devices import __path__ as devices_path
+
+    event_filters = {}
+    for _importer, modname, ispkg in pkgutil.iter_modules(devices_path):
+        if not ispkg or modname.startswith('_'):
+            continue
+        if importlib.util.find_spec(f'atl.devices.{modname}.device') is None:
+            continue
+        device_module = importlib.import_module(f'.{modname}.device', 'atl.devices')
+        device = device_module.Device
+        events = _get_device_events(device)
+        if not events:
+            continue
+        event_filters[device.long_name] = events
+    return event_filters
+
+
+def _discover_device_service_filters() -> dict[str, list[str]]:
+    """Ermittelt die Vorauswahl für die Wartungstabelle pro Gerät."""
+    from .devices import __path__ as devices_path
+
+    service_filters = {}
+    for _importer, modname, ispkg in pkgutil.iter_modules(devices_path):
+        if not ispkg or modname.startswith('_'):
+            continue
+        if importlib.util.find_spec(f'atl.devices.{modname}.device') is None:
+            continue
+        device_module = importlib.import_module(f'.{modname}.device', 'atl.devices')
+        device = device_module.Device
+        service_filter = getattr(device, 'default_service_filter', None)
+        if not isinstance(service_filter, (list, tuple, set)):
+            continue
+        service_filters[device.long_name] = sorted(
+            dict.fromkeys(service_filter),
+            key=locale.strxfrm,
+        )
+    return service_filters
 
 
 class Config(Section):
@@ -123,6 +178,8 @@ class Config(Section):
                 f'Datei "{self.config_file_path}" existiert nicht.\n'
                 f'Erstelle neue Config-Datei.'
             )
+            self.event_filter.update(_discover_device_event_filters())
+            self.service_filter.update(_discover_device_service_filters())
             self.save()
 
     def save(self):

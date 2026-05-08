@@ -82,13 +82,13 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ATLColumn(title=u'Datum', value_getter='datum', align='center', width=80, min_width=40, string_converter="%d.%m.%Y"),
-    ATLColumn(title=u'Uhrzeit', value_getter='uhrzeit', align='center', width=80, min_width=40, string_converter="%X"),
-    ATLColumn(title=u'Ereignis', value_getter='event', align='left', width=80, min_width=40),
-    ATLColumn(title=u'AW', value_getter='aw', align='center', width=80, min_width=40),
-    ATLColumn(title=u'Ort', value_getter='ort', align='left', width=80, min_width=40),
-    ATLColumn(title=u'Gruppe', value_getter='event', align='center', width=80, min_width=40),
-    ATLColumn(title=u'Melder', value_getter='event', align='center', width=80, min_width=40),
-    ATLColumn(title=u'S', value_getter='s', align='center', width=80, min_width=40),
-    ATLColumn(title=u'A', value_getter='a', align='center', width=80, min_width=40),
+    ATLColumn(id='datum', title=u'Datum', value_getter='datum', align='center', width=80, min_width=40, string_converter="%d.%m.%Y"),
+    ATLColumn(id='uhrzeit', title=u'Uhrzeit', value_getter='uhrzeit', align='center', width=80, min_width=40, string_converter="%X"),
+    ATLColumn(id='event', title=u'Ereignis', value_getter='event', align='left', width=80, min_width=40),
+    ATLColumn(id='aw', title=u'AW', value_getter='aw', align='center', width=80, min_width=40),
+    ATLColumn(id='ort', title=u'Ort', value_getter='ort', align='left', width=80, min_width=40),
+    ATLColumn(id='gruppe', title=u'Gruppe', value_getter='event', align='center', width=80, min_width=40),
+    ATLColumn(id='melder', title=u'Melder', value_getter='event', align='center', width=80, min_width=40),
+    ATLColumn(id='s', title=u'S', value_getter='s', align='center', width=80, min_width=40),
+    ATLColumn(id='a', title=u'A', value_getter='a', align='center', width=80, min_width=40),
 )

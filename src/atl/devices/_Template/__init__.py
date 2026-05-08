@@ -28,18 +28,21 @@ PATTERN = (
 
 COLUMNS = (
     ATLColumn(
+        id='LogNr',
         title='LogNr',
         value_getter='LogNr',
         width=80,
         min_width=40
     ),
     ATLColumn(
+        id='Wochentag',
         title='Wochentag',
         value_getter='Wochentag',
         width=40,
         min_width=40
     ),
     ATLColumn(
+        id='datum',
         title='Datum',
         value_getter='datum',
         width=50,
@@ -47,6 +50,7 @@ COLUMNS = (
         string_converter='%d.%m.%Y'
     ),
     ATLColumn(
+        id='uhrzeit',
         title='uhrzeit',
         value_getter='uhrzeit',
         width=50,
@@ -55,12 +59,14 @@ COLUMNS = (
         # sortFunc=sortByTime
     ),
     ATLColumn(
+        id='event',
         title='Ereignis',
         value_getter='event',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='event_2',
         title='event',
         value_getter='event',
         width=40,
@@ -68,6 +74,7 @@ COLUMNS = (
         align='center'
     ),
     ATLColumn(
+        id='event_3',
         title='event',
         value_getter='event',
         width=40,
@@ -75,6 +82,7 @@ COLUMNS = (
         align='center'
     ),
     ATLColumn(
+        id='Typ',
         title='Typ',
         value_getter='Typ',
         width=50,
@@ -82,12 +90,14 @@ COLUMNS = (
         align='center'
     ),
     ATLColumn(
+        id='MGText',
         title='Gruppentext',
         value_getter='MGText',
         width=140,
         min_width=40
     ),
     ATLColumn(
+        id='EMText',
         title='Meldertext',
         value_getter='EMText',
         width=140,

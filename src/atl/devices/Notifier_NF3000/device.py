@@ -43,6 +43,14 @@ class Device(BaseDevice):
     short_name = "NF3000"
     columns = COLUMNS
     events = DEVICE_EVENTS
+    default_service_filter = [
+        'FEUER',
+        'THERMO-ALARM',
+        'FEUER abgeschalteter Melder',
+        'Voralarm abgeschalteter Melder',
+        'VORALARM',
+        'Test: Feuer',
+    ]
     column_for_event_filter = 4
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True

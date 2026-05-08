@@ -49,6 +49,8 @@ class BaseDevice:
     openlog_codepage = ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16')
     relativ_to_date = wx.DateTime().Now()
     column_for_event_filter = 0
+    # Per Device überschreiben, um die Wartungstabellen-Auswahl beim Erststart vorzubelegen.
+    default_service_filter = None
     wildcard = "Alle Dateien (*.*)|*.*"
     _can_fill_service: bool = False
     _can_create_mg_list: bool = False

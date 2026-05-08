@@ -18,16 +18,6 @@ from ...utils import get_data_dir
 
 
 class Device:
-    # TODO: default_service_filter
-    # self.default_service_filter = [
-    #     'FEUER abgeschalteter Melder',
-    #     'FEUER',
-    #     'Test-Feuer',
-    #     'THERMO-ALARM',
-    #     'Voralarm abgeschalteter Melder',
-    #     'VORALARM',
-    # ]
-
     def on_printout(self, items):
         if not self.config.device_cfg[self.__str__()].get(
             'extract_from_printout', False

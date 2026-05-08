@@ -146,6 +146,7 @@ class Device(BaseDevice):
     openlog_codepage = ('utf16', 'utf-8', 'cp1252', 'latin_1', 'cp850')
     columns = COLUMNS
     events = DEVICE_EVENTS
+    default_service_filter = []
     column_for_event_filter = 2
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True
