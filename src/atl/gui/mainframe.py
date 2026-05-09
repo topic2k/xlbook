@@ -1171,7 +1171,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         tb.Realize()
         self.aui_mgr.DoFrameLayout()
         self.aui_mgr.Update()
-        # self.aui_mgr.Update()  # TODO: check why a second Update() is needed
 
     def update_comport_choice_ctrl(self):
         tb = self.FindWindowByName('Toolbar_Comport')
@@ -1181,7 +1180,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         tb.Realize()
         self.aui_mgr.DoFrameLayout()
         self.aui_mgr.Update()
-        # self.aui_mgr.Update()  # TODO: check why a second Update() is needed
 
     def update_gui_event_filter(self):
         self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
