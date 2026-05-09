@@ -90,6 +90,26 @@ class Sheet(wx.grid.Grid):
                 self._autofilter_enabled = False
         except RuntimeError:
             pass
+        # Defensive Bereinigung: wxGrid cached Editor-Instanzen pro Zelltyp.
+        # Beim Page-/Grid-Destroy werden deren Controls als Kind-Fenster des
+        # GridWindows zerstört, ohne dass die Python-Override Destroy() der
+        # XL*Editor zuverlässig aufgerufen wird. Dadurch bleiben die von
+        # wxGrid via PushEventHandler gepushten wxGridCellEditorEvtHandler
+        # am Control hängen und ~wxWindowBase löst die Assertion
+        # "any pushed event handlers must have been removed" aus.
+        # Hier alle gepushten Handler poppen (ohne zu löschen — wxGrid
+        # besitzt sie), bevor die Page tatsächlich zerstört wird.
+        try:
+            grid_window = self.GetGridWindow()
+            if grid_window:
+                for child in list(grid_window.GetChildren()):
+                    try:
+                        while child.GetEventHandler() is not child:
+                            child.PopEventHandler(deleteHandler=False)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
         if event:
             event.Skip()
 
