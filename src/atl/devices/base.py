@@ -323,24 +323,20 @@ class ParserBase(CommonBase):
         if self.cmd_pipe:
             self.cmd_pipe.send('start_gauge')
 
+        completed = False
         try:
-            for i, item in enumerate(iterable):
+            for item in iterable:
                 callback(item)
-                last_idx = i + start_index
-
-                if len(self._cache) >= 500:
-                    # self.post_new_entry(self._cache)
-                    self.check_and_notify_missing_event_coverage(self._cache)
-                    self.event_queue.put(self._cache)
-                    self._cache = []
+            completed = True
         finally:
             self.post_new_entry = original_post
-            if stop_at_end and self.cmd_pipe:
-                self.cmd_pipe.send('stop_gauge')
-        
-        if self._cache:
-            self.post_new_entry(self._cache)
-        self._cache = []
+            try:
+                if completed and self._cache:
+                    self.post_new_entry(self._cache)
+            finally:
+                self._cache = []
+                if stop_at_end and self.cmd_pipe:
+                    self.cmd_pipe.send('stop_gauge')
 
     def _internal_cache_post(self, new_entry):
         self._cache.append(new_entry)

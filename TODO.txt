@@ -1,3 +1,2 @@
-- GUI-refresh (toolbar open button )
 - 'Eigene Filter' auf Spalte(n) beschränken
-- tests für parser
+

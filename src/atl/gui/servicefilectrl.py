@@ -1033,7 +1033,6 @@ class ServiceFileCtrl(wx.Window):
         wx.CallAfter(self._do_fill_servicefile, dat1, dat2)
 
     def _do_fill_servicefile(self, dat1, dat2):
-        # self.parent.gui_StatusBar.start_pulse()
         # self.parent.set_timed_status_text(u"Die Wartungs-Tabelle wird ausgefüllt...")
 
         device = self.devices
@@ -1047,13 +1046,8 @@ class ServiceFileCtrl(wx.Window):
         loglist = gui_loglist.GetObjects()
         sheet = self.get_default_page()
         self._book.Freeze()
-        # self.parent.gui_StatusBar.set_gauge_range(len(logbook))
-        # gauge_size = 0
         service_filter = config.service_filter[str(device)]
         for entry in loglist:
-            # gauge_size += 1
-            # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
-
             if entry['event'] in service_filter:
                 mg, em = device.get_mg_em_from_entry(entry)
                 if mg is not None:
@@ -1105,7 +1099,6 @@ class ServiceFileCtrl(wx.Window):
                             # print 'keine MG-EM.'
 
         self._book.Thaw()
-        # self.parent.gui_StatusBar.stop_pulse()
         dat = wx.DateTime().Now()
         daystr = dat.Format()  # '%d.%m.%Y')
 
@@ -1144,15 +1137,11 @@ class ServiceFileCtrl(wx.Window):
             )
             if dlg.ShowModal() == wx.ID_OK:
                 selections = dlg.get_selections()
-                # gauge_size = 0
-                # self.parent.gui_StatusBar.set_gauge_range(len(selections))
                 # self.parent.set_timed_status_text(u"Wartungstabelle ergänzen...")
 
                 self._book.Freeze()
                 extra_items = self.get_extra_items(sheet, device.get_extra_items())
                 for key in selections:
-                    # gauge_size += 1
-                    # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
                     entry = notfound[key][0]
                     mg, em = device.get_mg_em_from_entry(entry)
                     self.add_and_set_checked(sheet, mg, em, entry['datum'], entry, extra_items)
@@ -1161,7 +1150,6 @@ class ServiceFileCtrl(wx.Window):
                         # mg, em = device.get_mg_em_from_entry(entry)
                         # self.set_checked(sheet, mg, em, entry['datum'])
                 self._book.Thaw()
-                # self.parent.gui_StatusBar.stop_pulse()
             dlg.Destroy()
         # self.parent.set_timed_status_text("Fertig.")
 

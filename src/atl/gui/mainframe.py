@@ -1485,20 +1485,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 func(*args)
 
     def set_gauge_range(self, range_val):
-        self.gui_statusbar.set_gauge_range(range_val)
+        pass
 
     def set_gauge_value(self, value):
-        self.gui_statusbar.set_gauge_value(value)
+        pass
 
     def set_status_text(self, text, i=0):
         self.gui_statusbar.SetStatusText(text, i)
 
     def start_gauge(self):
-        self.gui_statusbar.start_pulse()
+        pass
 
     def stop_gauge(self):
-        self.gui_statusbar.stop_pulse()
-        self.gui_statusbar.hide_gauge()
         # Leere permanenten Status (Feld 0)
         self.set_status_text('')
         self.gui_statusbar.set_timed_status_text("Fertig.", 3000)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from atl.devices.Hekatron_Integral_b5evt_log import parser as b5evt_parser
+from atl.devices._Hekatron_Integral_b5evt_log import parser as b5evt_parser
 
 
 class B5evtTestParser(b5evt_parser.Parser):

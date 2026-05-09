@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from atl.devices.Hekatron_Integral_revi import parser as revi_parser
+from atl.devices._Hekatron_Integral_revi import parser as revi_parser
 
 
 class ReviTestParser(revi_parser.Parser):

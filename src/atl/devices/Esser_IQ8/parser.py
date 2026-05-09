@@ -213,9 +213,6 @@ class Parser(ParserBase):
                     if msg:
                         self.post_app_msg(msg, reset_parser=False)
                     cache.append(entry)
-                    if len(cache) >= 500:
-                        self.event_queue.put(cache)
-                        cache = []
             if cache:
                 self.post_new_entry(cache)
         finally:

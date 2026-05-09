@@ -128,9 +128,6 @@ class Parser(ParserBase):
                     if warning:
                         logger.warning(warning)
                     cache.append(entry)
-                    if len(cache) >= 500:
-                        self.event_queue.put(cache)
-                        cache = []
             if cache:
                 self.post_new_entry(cache)
         finally:
