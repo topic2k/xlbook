@@ -330,12 +330,24 @@ class Sheet(wx.grid.Grid):
         fmt_str = dlg.get_format_str()
         font = dlg.get_font()
         txt_colour = dlg.get_text_colour()
+        font_changed = dlg.is_font_changed()
+        colour_changed = dlg.is_colour_changed()
         halign = dlg.get_halign()
         valign = dlg.get_valign()
         wrap = dlg.get_wrap()
         border_state = dlg.get_border_state()
         line_style = dlg.get_line_style()
         line_colour = dlg.get_line_colour()
+        # Pristine-/Dirty-Flags der einzelnen Felder. Bei Mehrfachauswahl werden
+        # nur die Felder auf alle Zielzellen angewendet, die der Benutzer
+        # tatsächlich angefasst hat — andere Zell-Eigenschaften bleiben
+        # unverändert (vermeidet ungewollte Vereinheitlichung).
+        fmt_type_changed = dlg.is_format_type_changed()
+        fmt_str_changed = dlg.is_format_str_changed()
+        halign_changed = dlg.is_halign_changed()
+        valign_changed = dlg.is_valign_changed()
+        wrap_changed = dlg.is_wrap_changed()
+        border_changed = dlg.is_border_changed()
         dlg.Destroy()
 
         # Alle betroffenen Zellen ermitteln
@@ -408,51 +420,78 @@ class Sheet(wx.grid.Grid):
 
             before = _snapshot(row, col)
 
-            # Format
-            self.GetTable().SetFormatType(row, col, fmt_type)
-            self.GetTable().SetFormatStr(row, col, fmt_str)
-            if fmt_type in (XLBOOK_FORMAT_DATE, XLBOOK_FORMAT_TIME):
-                self.GetTable().SetType(row, col, XLBOOK_CELL_DATE)
+            # Format – nur schreiben, wenn der Benutzer das Feld angefasst hat.
+            if fmt_type_changed:
+                self.GetTable().SetFormatType(row, col, fmt_type)
+                if fmt_type in (XLBOOK_FORMAT_DATE, XLBOOK_FORMAT_TIME):
+                    self.GetTable().SetType(row, col, XLBOOK_CELL_DATE)
+            if fmt_str_changed:
+                self.GetTable().SetFormatStr(row, col, fmt_str)
 
-            # Schrift
-            if font.IsOk():
+            # Schrift – nur schreiben, wenn der Benutzer den Font tatsächlich
+            # angefasst hat oder die Zelle bereits einen explizit gesetzten
+            # Font hatte (sonst würde die System-GUI-Default-Font implizit
+            # gesetzt).
+            if font_changed and font.IsOk():
                 self.SetCellFont(row, col, font)
-            self.SetCellTextColour(row, col, txt_colour)
+            # Textfarbe analog zur Schrift behandeln
+            if colour_changed:
+                self.SetCellTextColour(row, col, txt_colour)
 
-            # Ausrichtung
-            self.SetCellAlignment(row, col, halign, valign)
-            c.attr.align_h = halign
-            c.attr.align_v = valign
-            c.attr.text_wrapped = 1 if wrap else 0
+            # Ausrichtung – pro Achse nur schreiben, wenn vom Benutzer geändert.
+            cur_h = c.attr.align_h
+            cur_v = c.attr.align_v
+            new_h = halign if halign_changed else cur_h
+            new_v = valign if valign_changed else cur_v
+            if halign_changed or valign_changed:
+                self.SetCellAlignment(row, col, new_h, new_v)
+                c.attr.align_h = new_h
+                c.attr.align_v = new_v
+            if wrap_changed:
+                c.attr.text_wrapped = 1 if wrap else 0
 
-            # Rahmen – Außenrahmen und Diagonalen direkt auf jede Zelle
-            a = c.attr
-            _no = XLBOOK_LINE_STYLE_NO_LINE
+            # Rahmen – nur anwenden, wenn der Benutzer den Border-Tab angefasst
+            # hat. Pro Rahmen vergleichen wir den aktuellen mit dem gewünschten
+            # Zustand und schreiben nur bei tatsächlicher Änderung, damit
+            # bestehende line_style/line_colour-Werte erhalten bleiben.
+            if border_changed:
+                a = c.attr
+                _no = XLBOOK_LINE_STYLE_NO_LINE
 
-            def _set(border, active):
-                if active:
-                    a.SetBorder(border, line_style, line_colour)
-                else:
-                    # Rahmen löschen: direkt Attribut setzen
-                    if border == XLBOOK_BORDER_TOP:
-                        a.border_top_line_style = _no
-                    elif border == XLBOOK_BORDER_RIGHT:
-                        a.border_right_line_style = _no
-                    elif border == XLBOOK_BORDER_BOTTOM:
-                        a.border_bottom_line_style = _no
-                    elif border == XLBOOK_BORDER_LEFT:
-                        a.border_left_line_style = _no
-                    elif border == XLBOOK_BORDER_DIAG_UP:
-                        a.border_diag_up = False
-                    elif border == XLBOOK_BORDER_DIAG_DOWN:
-                        a.border_diag_down = False
+                def _set(border, active):
+                    cur_active = a.HasBorder(border)
+                    cur_style, cur_col = a.GetBorder(border)
+                    if active:
+                        # Wenn Rahmen schon aktiv war UND Stil + Farbe identisch
+                        # mit der Dialog-Vorgabe sind → nichts ändern
+                        same_col = (cur_col is not None and cur_col.IsOk()
+                                    and tuple(cur_col.Get()) == tuple(line_colour.Get()))
+                        if cur_active and cur_style == line_style and same_col:
+                            return
+                        a.SetBorder(border, line_style, line_colour)
+                    else:
+                        if not cur_active:
+                            return
+                        # Rahmen löschen: direkt Attribut setzen
+                        if border == XLBOOK_BORDER_TOP:
+                            a.border_top_line_style = _no
+                        elif border == XLBOOK_BORDER_RIGHT:
+                            a.border_right_line_style = _no
+                        elif border == XLBOOK_BORDER_BOTTOM:
+                            a.border_bottom_line_style = _no
+                        elif border == XLBOOK_BORDER_LEFT:
+                            a.border_left_line_style = _no
+                        elif border == XLBOOK_BORDER_DIAG_UP:
+                            a.border_diag_up = False
+                        elif border == XLBOOK_BORDER_DIAG_DOWN:
+                            a.border_diag_down = False
 
-            _set(XLBOOK_BORDER_TOP,       border_state['outer_top'])
-            _set(XLBOOK_BORDER_RIGHT,     border_state['outer_right'])
-            _set(XLBOOK_BORDER_BOTTOM,    border_state['outer_bottom'])
-            _set(XLBOOK_BORDER_LEFT,      border_state['outer_left'])
-            _set(XLBOOK_BORDER_DIAG_UP,   border_state['diag_up'])
-            _set(XLBOOK_BORDER_DIAG_DOWN, border_state['diag_down'])
+                _set(XLBOOK_BORDER_TOP,       border_state['outer_top'])
+                _set(XLBOOK_BORDER_RIGHT,     border_state['outer_right'])
+                _set(XLBOOK_BORDER_BOTTOM,    border_state['outer_bottom'])
+                _set(XLBOOK_BORDER_LEFT,      border_state['outer_left'])
+                _set(XLBOOK_BORDER_DIAG_UP,   border_state['diag_up'])
+                _set(XLBOOK_BORDER_DIAG_DOWN, border_state['diag_down'])
 
             # Nur als geändert vermerken, wenn sich der Snapshot tatsächlich
             # unterscheidet.

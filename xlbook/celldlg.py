@@ -88,8 +88,9 @@ _HALIGN_NAMES = [
 ]
 
 _VALIGN_NAMES = [
+    ("Standard", XLBOOK_ALIGN_INVALID),
     ("Oben", XLBOOK_ALIGN_TOP),
-    ("Mitte", wx.ALIGN_CENTER_VERTICAL),
+    ("Mitte", wx.ALIGN_CENTER),
     ("Unten", XLBOOK_ALIGN_BOTTOM),
 ]
 
@@ -101,7 +102,7 @@ _VALIGN_NAMES = [
 class BorderPreviewPanel(wx.Panel):
     """Zeigt eine 2x2-Zellen-Vorschau mit anklickbaren Rahmenlinien."""
 
-    def __init__(self, parent):
+    def __init__(self, parent, on_change=None):
         super().__init__(parent, size=(180, 160))
         self.SetMinSize((180, 160))
         self.SetBackgroundColour(wx.WHITE)
@@ -117,6 +118,9 @@ class BorderPreviewPanel(wx.Panel):
             'diag_down': False,
             'diag_up': False,
         }
+        # Optionaler Callback, der bei Benutzer-Klick aufgerufen wird, damit
+        # das umschließende Panel ein "dirty"-Flag setzen kann.
+        self._on_change = on_change
 
         self.Bind(wx.EVT_PAINT, self._on_paint)
         self.Bind(wx.EVT_LEFT_UP, self._on_click)
@@ -190,9 +194,13 @@ class BorderPreviewPanel(wx.Panel):
                 dy_up = abs((y - (y0 + h)) * w - (x - x0) * (-h)) / (w * h) ** 0.5
                 if dy_down < tol * 2 and x0 <= x <= x0 + w:
                     self._borders['diag_down'] = not self._borders['diag_down']
+                    toggled = True
                 elif dy_up < tol * 2 and x0 <= x <= x0 + w:
                     self._borders['diag_up'] = not self._borders['diag_up']
+                    toggled = True
 
+        if toggled and self._on_change:
+            self._on_change()
         self.Refresh()
 
     def set_borders(self, state: dict):
@@ -211,6 +219,10 @@ class _FormatPanel(wx.Panel):
     def __init__(self, parent, cell):
         super().__init__(parent)
         self._cell = cell
+
+        # Pristine-Flags: True solange der Benutzer das Feld nicht angefasst hat
+        self._type_pristine = True
+        self._str_pristine = True
 
         sizer = wx.BoxSizer(wx.VERTICAL)
 
@@ -239,6 +251,7 @@ class _FormatPanel(wx.Panel):
 
         self._fmt_choice.Bind(wx.EVT_CHOICE, self._on_type_changed)
         self._preset_choice.Bind(wx.EVT_CHOICE, self._on_preset_changed)
+        self._fmt_str.Bind(wx.EVT_TEXT, self._on_str_changed)
 
         # Initialen Zustand setzen
         self._update_presets(cur_fmt)
@@ -267,16 +280,27 @@ class _FormatPanel(wx.Panel):
             parent.Layout()
 
     def _on_type_changed(self, _event):
+        self._type_pristine = False
         fmt_type = self.get_format_type()
         self._update_presets(fmt_type)
 
     def _on_preset_changed(self, _event):
+        self._str_pristine = False
         fmt_type = self.get_format_type()
         presets = _FORMAT_PRESETS.get(fmt_type, [])
         idx = self._preset_choice.GetSelection()
         if idx > 0 and (idx - 1) < len(presets):
             _, fmt_str = presets[idx - 1]
             self._fmt_str.SetValue(fmt_str)
+
+    def _on_str_changed(self, _event):
+        self._str_pristine = False
+
+    def is_format_type_changed(self):
+        return not self._type_pristine
+
+    def is_format_str_changed(self):
+        return not self._str_pristine
 
     def get_format_type(self):
         idx = self._fmt_choice.GetSelection()
@@ -296,6 +320,15 @@ class _FontPanel(wx.Panel):
     def __init__(self, parent, attr):
         super().__init__(parent)
         self._attr = attr
+
+        # "Pristine"-Flags: True, solange der Benutzer den Wert noch nicht
+        # angefasst hat. Wird in OnFormatCells ausgewertet, um nicht
+        # explizit gesetzte Schrift/Schriftfarbe nicht zu überschreiben.
+        self._font_pristine = True
+        self._colour_pristine = True
+        # Merken, ob die Zelle überhaupt einen gültigen Font/Farbe hatte
+        self._had_font = bool(attr and attr.GetFont().IsOk()) if attr else False
+        self._had_colour = bool(attr and attr.GetTextColour().IsOk()) if attr else False
 
         sizer = wx.BoxSizer(wx.VERTICAL)
 
@@ -327,6 +360,10 @@ class _FontPanel(wx.Panel):
             self._cb_underline.SetValue(fnt.GetUnderlined())
             self._cb_strike.SetValue(fnt.GetStrikethrough())
 
+        # Bei jeder Änderung der Stil-Checkboxen den Font als "berührt" markieren
+        for _cb in (self._cb_bold, self._cb_italic, self._cb_underline, self._cb_strike):
+            _cb.Bind(wx.EVT_CHECKBOX, self._on_font_style_changed)
+
         # Schriftfarbe
         colour_sizer = wx.BoxSizer(wx.HORIZONTAL)
         colour_sizer.Add(wx.StaticText(self, label="Schriftfarbe:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
@@ -334,18 +371,37 @@ class _FontPanel(wx.Panel):
         if not txt_colour.IsOk():
             txt_colour = wx.BLACK
         self._colour_btn = wx.ColourPickerCtrl(self, colour=txt_colour)
+        self._colour_btn.Bind(wx.EVT_COLOURPICKER_CHANGED, self._on_colour_changed)
         colour_sizer.Add(self._colour_btn, 0)
         sizer.Add(colour_sizer, 0, wx.ALL, 6)
 
         self.SetSizer(sizer)
 
     def _on_font_changed(self, event):
+        self._font_pristine = False
         fnt = event.GetFont()
         if fnt.IsOk():
             self._cb_bold.SetValue(fnt.GetWeight() == wx.FONTWEIGHT_BOLD)
             self._cb_italic.SetValue(fnt.GetStyle() == wx.FONTSTYLE_ITALIC)
             self._cb_underline.SetValue(fnt.GetUnderlined())
             self._cb_strike.SetValue(fnt.GetStrikethrough())
+
+    def _on_font_style_changed(self, _event):
+        self._font_pristine = False
+
+    def _on_colour_changed(self, _event):
+        self._colour_pristine = False
+
+    def is_font_changed(self):
+        """True, wenn Font/Stil vom Benutzer angefasst wurde ODER die Zelle
+        bereits einen explizit gesetzten Font hatte (dann darf zurückgeschrieben
+        werden, weil Wert beim Öffnen korrekt vorbelegt wurde)."""
+        return (not self._font_pristine) or self._had_font
+
+    def is_colour_changed(self):
+        """True, wenn die Textfarbe vom Benutzer angefasst wurde ODER die Zelle
+        bereits eine explizit gesetzte Farbe hatte."""
+        return (not self._colour_pristine) or self._had_colour
 
     def get_font(self):
         fnt = self._font_picker.GetSelectedFont()
@@ -367,11 +423,29 @@ class _AlignPanel(wx.Panel):
     def __init__(self, parent, attr):
         super().__init__(parent)
 
+        # Pristine-Flags pro Feld
+        self._h_pristine = True
+        self._v_pristine = True
+        self._wrap_pristine = True
+
         sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Aktuelle Ausrichtung ermitteln: bevorzugt aus den Custom-Feldern,
+        # andernfalls Fallback auf wx.grid.GridCellAttr.GetAlignment().
+        cur_h = attr.align_h if attr else XLBOOK_ALIGN_INVALID
+        cur_v = attr.align_v if attr else XLBOOK_ALIGN_INVALID
+        if attr is not None and (cur_h == XLBOOK_ALIGN_INVALID or cur_v == XLBOOK_ALIGN_INVALID):
+            try:
+                gh, gv = attr.GetAlignment()
+                if cur_h == XLBOOK_ALIGN_INVALID and gh:
+                    cur_h = gh
+                if cur_v == XLBOOK_ALIGN_INVALID and gv:
+                    cur_v = gv
+            except Exception:
+                pass
 
         sizer.Add(wx.StaticText(self, label="Horizontale Ausrichtung:"), 0, wx.ALL, 6)
         self._halign = wx.Choice(self, choices=[n for n, _ in _HALIGN_NAMES])
-        cur_h = attr.align_h if attr else XLBOOK_ALIGN_INVALID
         for i, (_, v) in enumerate(_HALIGN_NAMES):
             if v == cur_h:
                 self._halign.SetSelection(i)
@@ -382,7 +456,6 @@ class _AlignPanel(wx.Panel):
 
         sizer.Add(wx.StaticText(self, label="Vertikale Ausrichtung:"), 0, wx.ALL, 6)
         self._valign = wx.Choice(self, choices=[n for n, _ in _VALIGN_NAMES])
-        cur_v = attr.align_v if attr else XLBOOK_ALIGN_TOP
         for i, (_, v) in enumerate(_VALIGN_NAMES):
             if v == cur_v:
                 self._valign.SetSelection(i)
@@ -398,13 +471,35 @@ class _AlignPanel(wx.Panel):
 
         self.SetSizer(sizer)
 
+        self._halign.Bind(wx.EVT_CHOICE, self._on_h_changed)
+        self._valign.Bind(wx.EVT_CHOICE, self._on_v_changed)
+        self._cb_wrap.Bind(wx.EVT_CHECKBOX, self._on_wrap_changed)
+
+    def _on_h_changed(self, _event):
+        self._h_pristine = False
+
+    def _on_v_changed(self, _event):
+        self._v_pristine = False
+
+    def _on_wrap_changed(self, _event):
+        self._wrap_pristine = False
+
+    def is_halign_changed(self):
+        return not self._h_pristine
+
+    def is_valign_changed(self):
+        return not self._v_pristine
+
+    def is_wrap_changed(self):
+        return not self._wrap_pristine
+
     def get_halign(self):
         idx = self._halign.GetSelection()
         return _HALIGN_NAMES[idx][1] if idx >= 0 else XLBOOK_ALIGN_INVALID
 
     def get_valign(self):
         idx = self._valign.GetSelection()
-        return _VALIGN_NAMES[idx][1] if idx >= 0 else XLBOOK_ALIGN_TOP
+        return _VALIGN_NAMES[idx][1] if idx >= 0 else XLBOOK_ALIGN_INVALID
 
     def get_wrap(self):
         return self._cb_wrap.GetValue()
@@ -417,6 +512,13 @@ class _AlignPanel(wx.Panel):
 class _BorderPanel(wx.Panel):
     def __init__(self, parent, attr):
         super().__init__(parent)
+
+        # "Dirty"-Flag: True, sobald der Benutzer im Border-Tab irgend etwas
+        # angefasst hat (Linienstil, -farbe, Schnellauswahl-Buttons, oder
+        # Klick in der Vorschau). Bei Mehrfachauswahl wird der Border-Block
+        # nur dann auf alle Zielzellen geschrieben, wenn dieses Flag gesetzt
+        # ist — sonst bleiben die existierenden Rahmen unangetastet.
+        self._dirty = False
 
         main_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
@@ -434,13 +536,37 @@ class _BorderPanel(wx.Panel):
         left_sizer.Add(btn_outer, 0, wx.ALL | wx.EXPAND, 2)
         left_sizer.Add(btn_all, 0, wx.ALL | wx.EXPAND, 2)
 
+        # Aktuelle Linien-Werte aus dem ersten existierenden Rahmen (inkl.
+        # Diagonalen) der Zelle vorbelegen, damit beim Schließen des Dialogs
+        # bestehende Rahmen nicht versehentlich auf "dünn/schwarz" normiert
+        # werden.
+        init_style = XLBOOK_LINE_STYLE_THIN
+        init_colour = wx.BLACK
+        if attr is not None:
+            for _bord in (XLBOOK_BORDER_TOP, XLBOOK_BORDER_RIGHT,
+                          XLBOOK_BORDER_BOTTOM, XLBOOK_BORDER_LEFT,
+                          XLBOOK_BORDER_DIAG_UP, XLBOOK_BORDER_DIAG_DOWN):
+                _s, _c = attr.GetBorder(_bord)
+                if _s and _s != XLBOOK_LINE_STYLE_NO_LINE:
+                    init_style = _s
+                    if _c and _c.IsOk():
+                        init_colour = _c
+                    break
+
         left_sizer.Add(wx.StaticText(self, label="Linienstil:"), 0, wx.ALL | wx.TOP, 8)
         self._style_choice = wx.Choice(self, choices=[n for n, _ in _LINE_STYLE_NAMES])
-        self._style_choice.SetSelection(1)  # Dünn als Standard
+        _sel = 1  # Dünn als Fallback-Standard
+        for _i, (_, _v) in enumerate(_LINE_STYLE_NAMES):
+            if _v == init_style:
+                _sel = _i
+                break
+        self._style_choice.SetSelection(_sel)
+        self._style_choice.Bind(wx.EVT_CHOICE, self._on_dirty)
         left_sizer.Add(self._style_choice, 0, wx.ALL | wx.EXPAND, 4)
 
         left_sizer.Add(wx.StaticText(self, label="Linienfarbe:"), 0, wx.ALL, 4)
-        self._colour_btn = wx.ColourPickerCtrl(self, colour=wx.BLACK)
+        self._colour_btn = wx.ColourPickerCtrl(self, colour=init_colour)
+        self._colour_btn.Bind(wx.EVT_COLOURPICKER_CHANGED, self._on_dirty)
         left_sizer.Add(self._colour_btn, 0, wx.ALL, 4)
 
         main_sizer.Add(left_sizer, 0, wx.ALL, 6)
@@ -448,7 +574,7 @@ class _BorderPanel(wx.Panel):
         # Rechte Seite: Vorschau
         right_sizer = wx.BoxSizer(wx.VERTICAL)
         right_sizer.Add(wx.StaticText(self, label="Vorschau (anklicken):"), 0, wx.ALL, 4)
-        self._preview = BorderPreviewPanel(self)
+        self._preview = BorderPreviewPanel(self, on_change=self._on_dirty)
         right_sizer.Add(self._preview, 1, wx.ALL | wx.EXPAND, 4)
         main_sizer.Add(right_sizer, 1, wx.ALL | wx.EXPAND, 6)
 
@@ -474,10 +600,18 @@ class _BorderPanel(wx.Panel):
             return XLBOOK_LINE_STYLE_THIN
         return _LINE_STYLE_NAMES[idx][1]
 
+    def _on_dirty(self, *_):
+        self._dirty = True
+
+    def is_changed(self):
+        return self._dirty
+
     def _on_none(self, _):
+        self._dirty = True
         self._preview.set_borders({k: False for k in self._preview.get_borders()})
 
     def _on_outer(self, _):
+        self._dirty = True
         b = self._preview.get_borders()
         b['outer_top'] = True
         b['outer_right'] = True
@@ -486,6 +620,7 @@ class _BorderPanel(wx.Panel):
         self._preview.set_borders(b)
 
     def _on_all(self, _):
+        self._dirty = True
         b = self._preview.get_borders()
         b['outer_top'] = True
         b['outer_right'] = True
@@ -551,11 +686,23 @@ class CellFormatDialog(wx.Dialog):
     def get_format_str(self):
         return self._fmt_panel.get_format_str()
 
+    def is_format_type_changed(self):
+        return self._fmt_panel.is_format_type_changed()
+
+    def is_format_str_changed(self):
+        return self._fmt_panel.is_format_str_changed()
+
     def get_font(self):
         return self._font_panel.get_font()
 
     def get_text_colour(self):
         return self._font_panel.get_text_colour()
+
+    def is_font_changed(self):
+        return self._font_panel.is_font_changed()
+
+    def is_colour_changed(self):
+        return self._font_panel.is_colour_changed()
 
     def get_halign(self):
         return self._align_panel.get_halign()
@@ -566,6 +713,15 @@ class CellFormatDialog(wx.Dialog):
     def get_wrap(self):
         return self._align_panel.get_wrap()
 
+    def is_halign_changed(self):
+        return self._align_panel.is_halign_changed()
+
+    def is_valign_changed(self):
+        return self._align_panel.is_valign_changed()
+
+    def is_wrap_changed(self):
+        return self._align_panel.is_wrap_changed()
+
     def get_border_state(self):
         return self._border_panel.get_border_state()
 
@@ -574,3 +730,6 @@ class CellFormatDialog(wx.Dialog):
 
     def get_line_colour(self):
         return self._border_panel.get_line_colour()
+
+    def is_border_changed(self):
+        return self._border_panel.is_changed()

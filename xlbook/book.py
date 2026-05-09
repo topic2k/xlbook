@@ -380,10 +380,11 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                                 colour
                             )
                 if cell.alignment:
-                    attr.SetAlignment(
-                        align_h.get(cell.alignment.horizontal, wx.ALIGN_LEFT),
-                        align_v.get(cell.alignment.vertical, wx.ALIGN_BOTTOM)
-                    )
+                    h_val = align_h.get(cell.alignment.horizontal, wx.ALIGN_LEFT)
+                    v_val = align_v.get(cell.alignment.vertical, wx.ALIGN_BOTTOM)
+                    attr.SetAlignment(h_val, v_val)
+                    attr.align_h = h_val
+                    attr.align_v = v_val
                 if cell.fill:
                     if cell.fill.fill_type == 'solid':
                         # TODO: other fill types (needs to be implemented in CellRenderer?)
@@ -710,6 +711,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         halign = align_h_map.get(halign_str, wx.ALIGN_INVALID)
                         valign = align_v_map.get(valign_str, wx.ALIGN_BOTTOM)
                         attr.SetAlignment(halign, valign)
+                        attr.align_h = halign
+                        attr.align_v = valign
 
                     # Merged cells (cell spanning)
                     col_span = int(cell.get_attribute('table:number-columns-spanned') or 1)
