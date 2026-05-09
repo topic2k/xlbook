@@ -8,8 +8,6 @@ from colorsys import hls_to_rgb
 from colorsys import rgb_to_hls
 from math import floor
 
-import win32gui
-import win32print
 import wx
 import wx.grid
 import xlrd.formatting
@@ -377,25 +375,16 @@ def theme_and_tint_to_rgb(wb, theme, tint):
 # https://stackoverflow.com/a/61041831/5952807
 
 def get_screen_dpi():
-    dc = win32gui.GetDC(0)
-    logpixelsx, logpixelsy = 88, 90
-    dpi = [win32print.GetDeviceCaps(dc, i) for i in (logpixelsx, logpixelsy)]
-    win32gui.ReleaseDC(0, dc)
-    return dpi
+    dc = wx.ScreenDC()
+    return dc.GetPPI()
 
 
 def get_text_metrics(fontname, fontsize):
     """ Measures '0' char size for the specified font name and size in pt """
-    dpi = get_screen_dpi()
-    dc = win32gui.GetDC(0)
-    font = win32gui.LOGFONT()
-    font.lfFaceName = fontname
-    font.lfHeight = int(-fontsize * dpi[1] / 72)
-    hfont = win32gui.CreateFontIndirect(font)
-    win32gui.SelectObject(dc, hfont)
-    metrics = win32gui.GetTextExtentPoint32(dc, "0")
-    win32gui.ReleaseDC(0, dc)
-    return metrics
+    dc = wx.ScreenDC()
+    font = wx.Font(wx.FontInfo(fontsize).FaceName(fontname))
+    dc.SetFont(font)
+    return dc.GetTextExtent("0")
 
 
 def ch_px(v, unit="ch"):

@@ -2,9 +2,11 @@
 
 # Copyright (C) 2023 Torsten Pieper <t.pieper@alarm-tec.de>
 
+import datetime
 import logging
 
 import wx
+import wx.adv
 import wx.grid
 
 from .defs import *
@@ -43,11 +45,34 @@ class Sheet(wx.grid.Grid):
 
         self.merged_cells = {}  # (row, col) -> (num_rows, num_cols)
 
+        # Autofilter state
+        self._autofilter_enabled = False
+        self._autofilter_row = 0  # Zeile, in der die Filter-Buttons erscheinen
+        # col -> set(allowed_string_values) | None (None = alle erlaubt)
+        self._col_filters = {}
+        self._autofilter_hidden_rows = set()  # durch Filter ausgeblendete Zeilen
+
+        self.Bind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, self._on_left_click_autofilter)
+
 
     def delete(self, event=None):
         try:
             if self.IsCellEditControlEnabled():
-                self.HideCellEditControl()
+                # DisableCellEditControl beendet den aktiven Editor sauber
+                # (inkl. RemoveEventHandler in den XL*Editor.Destroy()-Methoden);
+                # HideCellEditControl allein lässt pushed Event-Handler stehen
+                # und führt beim anschließenden Window-Destroy zur Assertion
+                # "any pushed event handlers must have been removed".
+                self.DisableCellEditControl()
+        except RuntimeError:
+            pass
+        # Autofilter zurücksetzen: ausgeblendete Zeilen wieder einblenden,
+        # damit der Grid in einem konsistenten Zustand zerstört wird.
+        try:
+            if self._autofilter_enabled or self._autofilter_hidden_rows:
+                self._show_all_filtered_rows()
+                self._col_filters.clear()
+                self._autofilter_enabled = False
         except RuntimeError:
             pass
         if event:
@@ -325,6 +350,38 @@ class Sheet(wx.grid.Grid):
         if not target_cells:
             target_cells.add((cursor_row, cursor_col))
 
+        def _snapshot(row, col):
+            """Erfasst die für den Format-Dialog relevanten Attribute einer
+            Zelle als vergleichbares Tuple."""
+            c = self.GetCell(row, col)
+            if c is None:
+                return None
+            a = c.attr
+            fnt = self.GetCellFont(row, col)
+            fnt_desc = fnt.GetNativeFontInfoDesc() if fnt and fnt.IsOk() else ''
+            txt = self.GetCellTextColour(row, col)
+            txt_t = tuple(txt.Get()) if txt and txt.IsOk() else None
+
+            def _b(border):
+                s, col_ = a.GetBorder(border)
+                col_t = tuple(col_.Get()) if col_ and col_.IsOk() else None
+                return s, col_t
+
+            diag_col = a.border_diag_line_colour
+            diag_col_t = tuple(diag_col.Get()) if diag_col and diag_col.IsOk() else None
+            return (
+                c.format_type, c.format_str, c.type,
+                fnt_desc, txt_t,
+                a.align_h, a.align_v, a.text_wrapped,
+                _b(XLBOOK_BORDER_TOP),
+                _b(XLBOOK_BORDER_RIGHT),
+                _b(XLBOOK_BORDER_BOTTOM),
+                _b(XLBOOK_BORDER_LEFT),
+                a.border_diag_up, a.border_diag_down,
+                a.border_diag_line_style, diag_col_t,
+            )
+
+        changed_cells = []
         for row, col in target_cells:
             # Zelle ggf. anlegen
             c = self.GetCell(row, col)
@@ -333,6 +390,8 @@ class Sheet(wx.grid.Grid):
                 c = self.GetCell(row, col)
             if c is None:
                 continue
+
+            before = _snapshot(row, col)
 
             # Format
             self.GetTable().SetFormatType(row, col, fmt_type)
@@ -379,6 +438,21 @@ class Sheet(wx.grid.Grid):
             _set(XLBOOK_BORDER_LEFT,      border_state['outer_left'])
             _set(XLBOOK_BORDER_DIAG_UP,   border_state['diag_up'])
             _set(XLBOOK_BORDER_DIAG_DOWN, border_state['diag_down'])
+
+            # Nur als geändert vermerken, wenn sich der Snapshot tatsächlich
+            # unterscheidet.
+            after = _snapshot(row, col)
+            if after != before:
+                changed_cells.append((row, col))
+
+        # EVT_XLBOOK_CELL_CHANGED nur für tatsächlich geänderte Zellen posten,
+        # damit Listener (z.B. Property-Grid) auf Format-/Attribut-Änderungen reagieren können.
+        if changed_cells:
+            xlgrid = self.GetParent()
+            for row, col in changed_cells:
+                evt = GridXlCellChanged(row=row, col=col, value=self.GetCell(row, col).value, id=0)
+                evt.SetEventObject(xlgrid)
+                wx.PostEvent(xlgrid, evt)
 
         self.Refresh()
 
@@ -516,3 +590,583 @@ class Sheet(wx.grid.Grid):
         Returns a base pointer to the current table object.
         """
         return self._table
+
+    # --- Autofilter ----------------------------------------------------------
+
+    def is_autofilter_enabled(self):
+        return self._autofilter_enabled
+
+    def get_autofilter_row(self):
+        return self._autofilter_row
+
+    def enable_autofilter(self, enabled=True, row=0):
+        """De-/aktiviert den Autofilter für dieses Sheet.
+
+        Bei Aktivierung wird in der angegebenen Zeile (Default: erste Zeile)
+        ein Dropdown-Dreieck pro Spalte gezeichnet, über das eine
+        Filter-Auswahl per Popup möglich ist.
+
+        Bei Deaktivierung werden alle durch den Filter ausgeblendeten Zeilen
+        wieder eingeblendet und sämtliche Filterkriterien verworfen.
+        """
+        if enabled:
+            self._autofilter_enabled = True
+            self._autofilter_row = row
+        else:
+            self._autofilter_enabled = False
+            self._col_filters.clear()
+            self._show_all_filtered_rows()
+        self.ForceRefresh()
+
+    def toggle_autofilter(self, row=0):
+        self.enable_autofilter(not self._autofilter_enabled, row=row)
+
+    def clear_autofilter(self):
+        """Hebt alle gesetzten Filterkriterien auf, ohne den Autofilter
+        zu deaktivieren."""
+        self._col_filters.clear()
+        self._show_all_filtered_rows()
+        self.ForceRefresh()
+
+    def get_column_filter(self, col):
+        """Liefert den aktuellen Filter der Spalte ``col`` oder ``None``,
+        wenn kein Filter gesetzt ist.
+
+        Rückgabewerte:
+        - ``None``: kein Filter aktiv
+        - ``set`` von Strings: Werteliste-Filter (sichtbare Werte)
+        - ``dict`` mit Schlüssel ``kind``
+          (``'date_range'``/``'time_range'``/``'datetime_range'``),
+          ``from`` und ``to``: Bereichsfilter
+        """
+        return self._col_filters.get(col)
+
+    def get_filtered_columns(self):
+        """Liefert eine Liste der Spalten-Indizes mit aktiv gesetztem
+        Filter."""
+        return list(self._col_filters.keys())
+
+    def set_column_filter(self, col, values):
+        """Setzt einen Werteliste-Filter für die Spalte ``col``.
+
+        ``values`` ist ein Iterable der sichtbar zu haltenden Stringwerte.
+        Werte, die nicht in ``values`` enthalten sind, werden ausgeblendet.
+        ``None`` oder eine leere Auswahl, die alle Spaltenwerte umfasst,
+        entfernt den Filter (siehe ``clear_column_filter``).
+        Aktiviert den Autofilter automatisch, falls noch nicht aktiv.
+        """
+        if values is None:
+            self.clear_column_filter(col)
+            return
+        allowed = {str(v) for v in values}
+        unique = set(self._column_unique_values(col))
+        # wenn alle Werte erlaubt sind, ist der Filter überflüssig
+        if unique and unique.issubset(allowed):
+            self.clear_column_filter(col)
+            return
+        if not self._autofilter_enabled:
+            self.enable_autofilter(True)
+        self._col_filters[col] = allowed
+        self._apply_filters()
+        self.ForceRefresh()
+
+    def set_column_date_range_filter(self, col, date_from=None, date_to=None):
+        """Setzt einen Datumsbereich-Filter für die Spalte ``col``.
+
+        ``date_from``/``date_to`` sind ``datetime.date``/``datetime.datetime``
+        oder ``None`` (offene Schranke). Sind beide ``None``, wird der
+        Filter entfernt. Aktiviert den Autofilter automatisch.
+        """
+        self._set_range_filter(col, 'date_range', date_from, date_to)
+
+    def set_column_time_range_filter(self, col, time_from=None, time_to=None):
+        """Setzt einen Zeitbereich-Filter für die Spalte ``col``.
+
+        ``time_from``/``time_to`` sind ``datetime.time`` oder ``None``.
+        Sind beide ``None``, wird der Filter entfernt. Aktiviert den
+        Autofilter automatisch.
+        """
+        self._set_range_filter(col, 'time_range', time_from, time_to)
+
+    def set_column_datetime_range_filter(self, col, dt_from=None, dt_to=None):
+        """Setzt einen Datum-/Zeitbereich-Filter für die Spalte ``col``.
+
+        ``dt_from``/``dt_to`` sind ``datetime.datetime`` oder ``None``.
+        Sind beide ``None``, wird der Filter entfernt. Aktiviert den
+        Autofilter automatisch.
+        """
+        self._set_range_filter(col, 'datetime_range', dt_from, dt_to)
+
+    def _set_range_filter(self, col, kind, lo, hi):
+        # Normalisierung passend zu _row_matches_filter
+        def _norm(v):
+            if v is None:
+                return None
+            if kind == 'date_range':
+                if isinstance(v, datetime.datetime):
+                    return v.date()
+                if isinstance(v, datetime.date):
+                    return v
+                if isinstance(v, wx.DateTime) and v.IsValid():
+                    return datetime.date(v.GetYear(), v.GetMonth() + 1, v.GetDay())
+            elif kind == 'time_range':
+                if isinstance(v, datetime.datetime):
+                    return v.time().replace(microsecond=0)
+                if isinstance(v, datetime.time):
+                    return v.replace(microsecond=0)
+                if isinstance(v, wx.DateTime) and v.IsValid():
+                    return datetime.time(v.GetHour(), v.GetMinute(), v.GetSecond())
+            else:  # datetime_range
+                if isinstance(v, datetime.datetime):
+                    return v
+                if isinstance(v, datetime.date):
+                    return datetime.datetime(v.year, v.month, v.day)
+                if isinstance(v, wx.DateTime) and v.IsValid():
+                    return datetime.datetime(
+                        v.GetYear(), v.GetMonth() + 1, v.GetDay(),
+                        v.GetHour(), v.GetMinute(), v.GetSecond()
+                    )
+            raise TypeError(
+                "Unsupported value type for %s: %r" % (kind, type(v))
+            )
+
+        lo_n = _norm(lo)
+        hi_n = _norm(hi)
+        if lo_n is None and hi_n is None:
+            self.clear_column_filter(col)
+            return
+        if not self._autofilter_enabled:
+            self.enable_autofilter(True)
+        self._col_filters[col] = {'kind': kind, 'from': lo_n, 'to': hi_n}
+        self._apply_filters()
+        self.ForceRefresh()
+
+    def clear_column_filter(self, col):
+        """Entfernt den Filter der Spalte ``col`` (ohne den Autofilter
+        insgesamt zu deaktivieren). Zuvor durch diesen Filter ausgeblendete
+        Zeilen werden ggf. wieder eingeblendet (sofern keine andere Spalte
+        sie noch ausschließt)."""
+        if self._col_filters.pop(col, None) is None:
+            return
+        self._apply_filters()
+        self.ForceRefresh()
+
+    def _show_all_filtered_rows(self):
+        for r in list(self._autofilter_hidden_rows):
+            try:
+                self.ShowRow(r)
+            except Exception:
+                pass
+        self._autofilter_hidden_rows.clear()
+
+    def _column_unique_values(self, col):
+        """Liefert eine sortierte Liste eindeutiger Stringwerte der Spalte
+        unterhalb der Filter-Zeile."""
+        values = set()
+        nrows = self.GetNumberRows()
+        first = self._autofilter_row + 1
+        for r in range(first, nrows):
+            try:
+                v = self.GetTable().GetValueAsString(r, col)
+            except Exception:
+                v = ''
+            if v is None:
+                v = ''
+            values.add(str(v))
+        return sorted(values, key=lambda s: (s == '', s.lower()))
+
+    def _column_temporal_kind(self, col):
+        """Liefert 'date', 'time', 'datetime' oder ``None``.
+
+        Auswertung erfolgt über die Zellen unterhalb der Filter-Zeile:
+        sind alle nicht-leeren Zellen vom Typ DATE, wird anhand des
+        ``format_type`` bzw. ``dt_format_str`` zwischen Datum, Uhrzeit
+        und Datum+Uhrzeit unterschieden.
+        """
+        nrows = self.GetNumberRows()
+        first = self._autofilter_row + 1
+        table = self.GetTable()
+        any_date = False
+        any_non_date = False
+        has_date_part = False
+        has_time_part = False
+        for r in range(first, nrows):
+            try:
+                cell = table.GetCell(r, col)
+            except Exception:
+                continue
+            if cell is None:
+                continue
+            if cell.type in (XLBOOK_CELL_EMPTY, XLBOOK_CELL_BLANK):
+                continue
+            if cell.value in (None, ''):
+                continue
+            if cell.type == XLBOOK_CELL_DATE:
+                any_date = True
+                fmt_type = getattr(cell, 'format_type', XLBOOK_FORMAT_UNKNOWN)
+                dt_fmt = getattr(cell, 'dt_format_str', '') or ''
+                if fmt_type == XLBOOK_FORMAT_TIME:
+                    has_time_part = True
+                elif fmt_type == XLBOOK_FORMAT_DATE:
+                    has_date_part = True
+                    if any(tok in dt_fmt for tok in ('%H', '%I', '%M', '%S', '%p')):
+                        has_time_part = True
+                else:
+                    # Heuristik anhand dt_format_str
+                    if any(tok in dt_fmt for tok in ('%Y', '%m', '%d', '%y', '%b', '%B', '%a', '%A', '%x')):
+                        has_date_part = True
+                    if any(tok in dt_fmt for tok in ('%H', '%I', '%M', '%S', '%p', '%X')):
+                        has_time_part = True
+            else:
+                any_non_date = True
+        if not any_date or any_non_date:
+            return None
+        if has_date_part and has_time_part:
+            return 'datetime'
+        if has_time_part and not has_date_part:
+            return 'time'
+        return 'date'
+
+    @staticmethod
+    def _value_to_pydatetime(value):
+        """Konvertiert Zellwerte (``wx.DateTime``/``datetime``) in
+        ``datetime.datetime``. Liefert ``None``, wenn nicht konvertierbar."""
+        if value is None or value == '':
+            return None
+        if isinstance(value, datetime.datetime):
+            return value
+        if isinstance(value, datetime.date):
+            return datetime.datetime(value.year, value.month, value.day)
+        if isinstance(value, datetime.time):
+            return datetime.datetime(1970, 1, 1, value.hour, value.minute, value.second)
+        if isinstance(value, wx.DateTime):
+            if not value.IsValid():
+                return None
+            return datetime.datetime(
+                value.GetYear(), value.GetMonth() + 1, value.GetDay(),
+                value.GetHour(), value.GetMinute(), value.GetSecond()
+            )
+        return None
+
+    def _row_matches_filter(self, row, col, flt):
+        """Prüft, ob ``row`` den Filter ``flt`` der Spalte ``col`` erfüllt."""
+        if flt is None:
+            return True
+        # Bereichsfilter (dict)
+        if isinstance(flt, dict) and flt.get('kind') in ('date_range', 'time_range', 'datetime_range'):
+            try:
+                cell = self.GetTable().GetCell(row, col)
+            except Exception:
+                return False
+            if cell is None:
+                return False
+            dt = self._value_to_pydatetime(cell.value)
+            if dt is None:
+                return False
+            kind = flt['kind']
+            if kind == 'date_range':
+                v = dt.date()
+            elif kind == 'time_range':
+                v = dt.time().replace(microsecond=0)
+            else:
+                v = dt
+            lo = flt.get('from')
+            hi = flt.get('to')
+            if lo is not None and v < lo:
+                return False
+            if hi is not None and v > hi:
+                return False
+            return True
+        # Werteliste (set)
+        try:
+            v = self.GetTable().GetValueAsString(row, col)
+        except Exception:
+            v = ''
+        if v is None:
+            v = ''
+        return str(v) in flt
+
+    def _apply_filters(self):
+        """Wendet die aktuellen Filterkriterien an, indem nicht passende
+        Zeilen ausgeblendet werden."""
+        if not self._autofilter_enabled:
+            return
+        nrows = self.GetNumberRows()
+        first = self._autofilter_row + 1
+        # Zuerst zuvor ausgeblendete Zeilen wieder einblenden, neu bewerten
+        self._show_all_filtered_rows()
+        if not self._col_filters:
+            return
+        for r in range(first, nrows):
+            visible = True
+            for col, flt in self._col_filters.items():
+                if not self._row_matches_filter(r, col, flt):
+                    visible = False
+                    break
+            if not visible:
+                try:
+                    self.HideRow(r)
+                    self._autofilter_hidden_rows.add(r)
+                except Exception:
+                    pass
+
+    def _on_left_click_autofilter(self, event):
+        if not self._autofilter_enabled:
+            event.Skip()
+            return
+        row = event.GetRow()
+        col = event.GetCol()
+        if row != self._autofilter_row or col < 0:
+            event.Skip()
+            return
+        # Treffer auf Filter-Button (rechtes Cell-Ende) prüfen
+        rect = self.CellToRect(row, col)
+        gw = self.GetGridWindow()
+        try:
+            mx, my = gw.ScreenToClient(wx.GetMousePosition())
+            x, _y = self.CalcUnscrolledPosition(mx, my)
+        except Exception:
+            event.Skip()
+            return
+        btn_w = XLBOOK_AUTOFILTER_BTN_WIDTH
+        if rect.x + rect.width - btn_w <= x <= rect.x + rect.width:
+            self._show_autofilter_popup(col)
+            # Auswahl/Edit verhindern
+            try:
+                event.Veto()
+            except Exception:
+                pass
+            return
+        event.Skip()
+
+    def _show_autofilter_popup(self, col):
+        values = self._column_unique_values(col)
+        current = self._col_filters.get(col)
+        kind = self._column_temporal_kind(col)
+        dlg = _AutofilterDialog(self, values, current, temporal_kind=kind)
+        try:
+            if dlg.ShowModal() == wx.ID_OK:
+                result = dlg.get_filter_result()
+                if result is None:
+                    # kein Filter
+                    self._col_filters.pop(col, None)
+                else:
+                    self._col_filters[col] = result
+                self._apply_filters()
+                self.ForceRefresh()
+        finally:
+            dlg.Destroy()
+
+
+# noinspection PyPep8Naming
+class _AutofilterDialog(wx.Dialog):
+    """Filterauswahl-Dialog: Werteliste plus optional Datums-/Zeitbereich.
+
+    Für Spalten, die nur Datums-/Zeitwerte enthalten, wird zusätzlich ein
+    Tab ``Bereich`` angeboten, der je nach Spaltentyp Datum-, Zeit- oder
+    Datum+Zeit-Picker (von/bis) enthält. Der zuletzt aktive Tab beim OK
+    bestimmt den resultierenden Filter.
+    """
+
+    def __init__(self, parent, values, current_filter, temporal_kind=None):
+        super().__init__(
+            parent,
+            title="Autofilter",
+            size=(320, 380),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self._values = list(values)
+        self._temporal_kind = temporal_kind
+
+        sizer = wx.BoxSizer(wx.VERTICAL)
+
+        self._notebook = wx.Notebook(self)
+        # --- Tab Werte ---
+        values_panel = wx.Panel(self._notebook)
+        v_sizer = wx.BoxSizer(wx.VERTICAL)
+        display = [v if v != '' else '(leer)' for v in self._values]
+        self._lb = wx.CheckListBox(values_panel, choices=display)
+        # Bei dict-Filter (Bereich) sind alle Werte sichtbar markiert
+        is_set_filter = isinstance(current_filter, set) or current_filter is None
+        for i, v in enumerate(self._values):
+            if not is_set_filter or current_filter is None or v in current_filter:
+                self._lb.Check(i)
+        v_sizer.Add(self._lb, 1, wx.EXPAND | wx.ALL, 4)
+        sel_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        btn_all = wx.Button(values_panel, label="Alle")
+        btn_none = wx.Button(values_panel, label="Keine")
+        sel_sizer.Add(btn_all, 0, wx.RIGHT, 4)
+        sel_sizer.Add(btn_none, 0)
+        v_sizer.Add(sel_sizer, 0, wx.ALL, 4)
+        values_panel.SetSizer(v_sizer)
+        btn_all.Bind(wx.EVT_BUTTON, self._on_all)
+        btn_none.Bind(wx.EVT_BUTTON, self._on_none)
+        self._notebook.AddPage(values_panel, "Werte")
+
+        # --- Tab Bereich (optional) ---
+        self._range_panel = None
+        self._range_kind = None
+        self._chk_from = None
+        self._chk_to = None
+        self._date_from = None
+        self._date_to = None
+        self._time_from = None
+        self._time_to = None
+        if temporal_kind in ('date', 'time', 'datetime'):
+            self._range_panel = self._build_range_panel(
+                self._notebook, temporal_kind, current_filter
+            )
+            label = {
+                'date': "Datumsbereich",
+                'time': "Zeitbereich",
+                'datetime': "Datum-/Zeitbereich",
+            }[temporal_kind]
+            self._notebook.AddPage(self._range_panel, label)
+            # Wenn aktueller Filter ein Bereichsfilter ist, diesen Tab aktivieren
+            if isinstance(current_filter, dict) and current_filter.get('kind') in (
+                    'date_range', 'time_range', 'datetime_range'):
+                self._notebook.SetSelection(1)
+
+        sizer.Add(self._notebook, 1, wx.EXPAND | wx.ALL, 4)
+        btn_sizer = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
+        sizer.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 4)
+        self.SetSizer(sizer)
+
+    def _build_range_panel(self, parent, kind, current_filter):
+        panel = wx.Panel(parent)
+        self._range_kind = kind
+
+        cur_from = None
+        cur_to = None
+        if isinstance(current_filter, dict):
+            cur_from = current_filter.get('from')
+            cur_to = current_filter.get('to')
+
+        self._chk_from = wx.CheckBox(panel, label="von:")
+        self._chk_to = wx.CheckBox(panel, label="bis:")
+        self._chk_from.SetValue(cur_from is not None)
+        self._chk_to.SetValue(cur_to is not None)
+
+        def _wxdt_from_py(d):
+            if d is None:
+                return wx.DateTime.Now()
+            if isinstance(d, datetime.datetime):
+                return wx.DateTime(d.day, d.month - 1, d.year, d.hour, d.minute, d.second)
+            if isinstance(d, datetime.date):
+                return wx.DateTime(d.day, d.month - 1, d.year)
+            if isinstance(d, datetime.time):
+                now = wx.DateTime.Now()
+                now.SetHour(d.hour)
+                now.SetMinute(d.minute)
+                now.SetSecond(d.second)
+                return now
+            return wx.DateTime.Now()
+
+        if kind in ('date', 'datetime'):
+            self._date_from = wx.adv.DatePickerCtrl(
+                panel, dt=_wxdt_from_py(cur_from),
+                style=wx.adv.DP_DROPDOWN | wx.adv.DP_SHOWCENTURY)
+            self._date_to = wx.adv.DatePickerCtrl(
+                panel, dt=_wxdt_from_py(cur_to),
+                style=wx.adv.DP_DROPDOWN | wx.adv.DP_SHOWCENTURY)
+        if kind in ('time', 'datetime'):
+            self._time_from = wx.adv.TimePickerCtrl(panel, dt=_wxdt_from_py(cur_from))
+            self._time_to = wx.adv.TimePickerCtrl(panel, dt=_wxdt_from_py(cur_to))
+
+        # Layout: Zeile pro Picker (von/bis); bei datetime: Datum + Uhrzeit nebeneinander
+        rows = []
+        if kind == 'date':
+            rows.append((self._chk_from, self._date_from, None))
+            rows.append((self._chk_to, self._date_to, None))
+        elif kind == 'time':
+            rows.append((self._chk_from, self._time_from, None))
+            rows.append((self._chk_to, self._time_to, None))
+        else:  # datetime
+            rows.append((self._chk_from, self._date_from, self._time_from))
+            rows.append((self._chk_to, self._date_to, self._time_to))
+
+        # FlexGridSizer mit 3 Spalten
+        grid = wx.FlexGridSizer(rows=2, cols=3, vgap=6, hgap=6)
+        for chk, c1, c2 in rows:
+            grid.Add(chk, 0, wx.ALIGN_CENTER_VERTICAL)
+            if c1 is not None:
+                grid.Add(c1, 0, wx.EXPAND)
+            else:
+                grid.AddSpacer(0)
+            if c2 is not None:
+                grid.Add(c2, 0, wx.EXPAND)
+            else:
+                grid.AddSpacer(0)
+
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(grid, 0, wx.EXPAND | wx.ALL, 8)
+        panel.SetSizer(outer)
+        return panel
+
+    def _on_all(self, _event):
+        for i in range(self._lb.GetCount()):
+            self._lb.Check(i, True)
+
+    def _on_none(self, _event):
+        for i in range(self._lb.GetCount()):
+            self._lb.Check(i, False)
+
+    @staticmethod
+    def _wxdt_to_pydate(wxdt):
+        if wxdt is None or not wxdt.IsValid():
+            return None
+        return datetime.date(wxdt.GetYear(), wxdt.GetMonth() + 1, wxdt.GetDay())
+
+    @staticmethod
+    def _wxdt_to_pytime(wxdt):
+        if wxdt is None or not wxdt.IsValid():
+            return None
+        return datetime.time(wxdt.GetHour(), wxdt.GetMinute(), wxdt.GetSecond())
+
+    def get_filter_result(self):
+        """Liefert das Filterergebnis basierend auf dem aktiven Tab.
+
+        - aktiver Tab "Werte": ``set`` der gewählten Strings, oder ``None``
+          wenn alle Werte gewählt sind (= kein Filter).
+        - aktiver Tab "Bereich": ``dict`` mit ``kind``/``from``/``to`` oder
+          ``None``, wenn weder Von noch Bis aktiv ist.
+        """
+        sel = self._notebook.GetSelection()
+        if sel == 0 or self._range_panel is None:
+            checked = {self._values[i] for i in range(self._lb.GetCount())
+                       if self._lb.IsChecked(i)}
+            if len(checked) == len(self._values):
+                return None
+            return checked
+        # Bereichs-Tab
+        kind = self._range_kind
+        use_from = self._chk_from.GetValue()
+        use_to = self._chk_to.GetValue()
+        if not use_from and not use_to:
+            return None
+        lo = None
+        hi = None
+        if kind == 'date':
+            if use_from:
+                lo = self._wxdt_to_pydate(self._date_from.GetValue())
+            if use_to:
+                hi = self._wxdt_to_pydate(self._date_to.GetValue())
+            return {'kind': 'date_range', 'from': lo, 'to': hi}
+        if kind == 'time':
+            if use_from:
+                lo = self._wxdt_to_pytime(self._time_from.GetValue())
+            if use_to:
+                hi = self._wxdt_to_pytime(self._time_to.GetValue())
+            return {'kind': 'time_range', 'from': lo, 'to': hi}
+        # datetime
+        if use_from:
+            d = self._wxdt_to_pydate(self._date_from.GetValue())
+            t = self._wxdt_to_pytime(self._time_from.GetValue()) or datetime.time(0, 0, 0)
+            if d is not None:
+                lo = datetime.datetime.combine(d, t)
+        if use_to:
+            d = self._wxdt_to_pydate(self._date_to.GetValue())
+            t = self._wxdt_to_pytime(self._time_to.GetValue()) or datetime.time(23, 59, 59)
+            if d is not None:
+                hi = datetime.datetime.combine(d, t)
+        return {'kind': 'datetime_range', 'from': lo, 'to': hi}

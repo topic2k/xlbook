@@ -166,6 +166,44 @@ class XLCellRenderer(XLBaseRenderer):
             dc.DrawText(text, int(x), int(y))
             dc.DestroyClippingRegion()
 
+    @staticmethod
+    def _draw_autofilter_button(dc, rect, active=False):
+        """Zeichnet das Autofilter-Dropdown-Dreieck am rechten Rand der Zelle.
+
+        ``active=True`` markiert eine Spalte mit gesetztem Filter (weißes
+        Dreieck auf blauem Hintergrund), damit erkennbar ist, wo Filter
+        aktuell wirken.
+        """
+        btn_w = XLBOOK_AUTOFILTER_BTN_WIDTH
+        btn_h = XLBOOK_AUTOFILTER_BTN_HEIGHT
+        bx = rect.x + rect.width - btn_w
+        by = rect.y + (rect.height - btn_h) // 2
+        # Button-Hintergrund
+        if active:
+            bg_colour = wx.Colour(0, 102, 204)
+            border_colour = wx.Colour(0, 64, 160)
+            tri_colour = wx.WHITE
+        else:
+            bg_colour = wx.Colour(230, 230, 230)
+            border_colour = wx.Colour(128, 128, 128)
+            tri_colour = wx.BLACK
+        dc.SetPen(wx.Pen(border_colour))
+        dc.SetBrush(wx.Brush(bg_colour))
+        dc.DrawRectangle(bx, by, btn_w, btn_h)
+        # Dreieck (Spitze nach unten)
+        cx = bx + btn_w // 2
+        cy = by + btn_h // 2
+        tri_w = 4
+        tri_h = 3
+        points = [
+            wx.Point(cx - tri_w, cy - tri_h + 1),
+            wx.Point(cx + tri_w, cy - tri_h + 1),
+            wx.Point(cx, cy + tri_h + 1),
+        ]
+        dc.SetPen(wx.Pen(tri_colour))
+        dc.SetBrush(wx.Brush(tri_colour))
+        dc.DrawPolygon(points)
+
     def Draw(self, grid: wx.grid.Grid, attr, dc, rect, row, col, is_selected):
         _gridData = grid.GetTable()
         attr: XLCellAttr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
@@ -174,11 +212,22 @@ class XLCellRenderer(XLBaseRenderer):
         own_text = _gridData.GetValueAsString(row, col)
         if not isinstance(own_text, str):
             own_text = str(own_text)
+        # Autofilter-Dreieck zeichnen, falls aktiv und Filter-Zeile
+        af_active = (
+            getattr(grid, '_autofilter_enabled', False)
+            and row == getattr(grid, '_autofilter_row', 0)
+        )
         # Eigenen Text zeichnen; bei Overflow die Clip-Region bis zur nächsten
         # nicht-leeren Zelle rechts erweitern.
         w = rect.GetWidth()
         dc.SetFont(attr.GetFont())
         tw, _ = dc.GetTextExtent(own_text)
+        if af_active:
+            # Reservierte Breite für Button beim Overflow-Check abziehen,
+            # damit der Button nicht überzeichnet wird.
+            w_eff = w - XLBOOK_AUTOFILTER_BTN_WIDTH
+            if tw > w_eff:
+                tw = w_eff  # Overflow trotzdem in Grenzen halten
         if tw > w and grid.GetCellOverflow(row, col):
             # Clip-Breite bis zur nächsten nicht-leeren Zelle rechts ermitteln
             num_cols = grid.GetNumberCols()
@@ -199,6 +248,11 @@ class XLCellRenderer(XLBaseRenderer):
             dc.DestroyClippingRegion()
         else:
             self._draw_cell_text(grid, dc, rect, row, col, clip=True)
+
+        if af_active:
+            col_filters = getattr(grid, '_col_filters', {})
+            is_filtered = col in col_filters and col_filters.get(col)
+            self._draw_autofilter_button(dc, rect, active=bool(is_filtered))
 
     def GetBestSize(self, grid, attr, dc, row, col):
         grid_data = grid.GetTable()
@@ -288,15 +342,22 @@ class XLDateEditor(wx.grid.GridCellEditor):
                                rect.width + 2, rect.height + 2, wx.SIZE_AUTO)
 
     def BeginEdit(self, row, col, grid):
-        self._startValue = grid.GetTable().GetValueAsDateTime(row, col)
-        self._dtpicker.SetValue(self._startValue)
+        val = grid.GetTable().GetValueAsDateTime(row, col)
+        self._startValue = val
+        if isinstance(val, wx.DateTime) and val.IsValid():
+            self._dtpicker.SetValue(val)
+        else:
+            self._dtpicker.SetValue(wx.DateTime.Now())
         self._dtpicker.SetFocus()
 
     def EndEdit(self, row, col, grid, old_val):
+        # Hinweis: Den gepushten Event-Handler hier NICHT entfernen.
+        # wxGrid pop't den Handler intern beim endgültigen Zerstören des
+        # Editors; vorzeitiges RemoveEventHandler hinterlässt nur das
+        # Control selbst als "Handler" und löst die Assertion
+        # "cannot pop the wxWindow itself" aus, sobald der gecachte Editor
+        # später (z.B. bei Typwechsel der Zelle durch Entf) zerstört wird.
         val = self._dtpicker.GetValue()
-        if self._handler:
-            self._dtpicker.RemoveEventHandler(self._handler)
-            self._handler = None
         if val != self._startValue:
             return val
         else:
@@ -308,10 +369,65 @@ class XLDateEditor(wx.grid.GridCellEditor):
         self._startValue = wx.DefaultDateTime
 
     def Reset(self):
-        self._dtpicker.SetValue(self._startValue)
+        if isinstance(self._startValue, wx.DateTime) and self._startValue.IsValid():
+            self._dtpicker.SetValue(self._startValue)
 
     def Clone(self):
         return XLDateEditor()
+
+
+class XLTimeEditor(wx.grid.GridCellEditor):
+
+    def __init__(self):
+        super(XLTimeEditor, self).__init__()
+        self._handler = None
+        self._timeCtrl = None
+        self._startValue = None
+
+    def Create(self, parent, wxid, evt_handler):
+        self._timeCtrl = wx.lib.masked.TimeCtrl(parent, wxid, fmt24hr=True,
+                                                useFixedWidthFont=False)
+        self.SetControl(self._timeCtrl)
+        if evt_handler:
+            self._handler = evt_handler
+            self._timeCtrl.PushEventHandler(evt_handler)
+
+    def Destroy(self):
+        if self._handler:
+            self._timeCtrl.RemoveEventHandler(self._handler)
+            self._handler = None
+        wx.grid.GridCellEditor.Destroy(self)
+
+    def SetSize(self, rect):
+        self._timeCtrl.SetSize(rect.x, rect.y,
+                               rect.width + 2, rect.height + 2, wx.SIZE_AUTO)
+
+    def BeginEdit(self, row, col, grid):
+        val = grid.GetTable().GetValueAsDateTime(row, col)
+        self._startValue = val
+        if isinstance(val, wx.DateTime) and val.IsValid():
+            self._timeCtrl.SetValue(val)
+        self._timeCtrl.SetFocus()
+
+    def EndEdit(self, row, col, grid, old_val):
+        # Siehe Hinweis in XLDateEditor.EndEdit: Handler hier nicht entfernen.
+        val = self._timeCtrl.GetValue(as_wxDateTime=True)
+        if val != self._startValue:
+            return val
+        else:
+            return None
+
+    def ApplyEdit(self, row, col, grid):
+        val = self._timeCtrl.GetValue(as_wxDateTime=True)
+        grid.GetTable().SetValue(row, col, val)
+        self._startValue = wx.DefaultDateTime
+
+    def Reset(self):
+        if isinstance(self._startValue, wx.DateTime) and self._startValue.IsValid():
+            self._timeCtrl.SetValue(self._startValue)
+
+    def Clone(self):
+        return XLTimeEditor()
 
 
 class XLNumberEditor(wx.grid.GridCellEditor):
@@ -345,10 +461,8 @@ class XLNumberEditor(wx.grid.GridCellEditor):
         self._nmbCtrl.SetFocus()
 
     def EndEdit(self, row, col, grid, old_val):
+        # Siehe Hinweis in XLDateEditor.EndEdit: Handler hier nicht entfernen.
         val = self._nmbCtrl.GetValue()
-        if self._handler:
-            self._nmbCtrl.RemoveEventHandler(self._handler)
-            self._handler = None
         if val != self._startValue:
             return val
         else:
@@ -405,12 +519,26 @@ class XLValidator(wx.Validator):
         #   Formate
         #   Beides
 
+        # Aktiven Editor sauber beenden, bevor Zellwerte/-typen geändert werden.
+        # Andernfalls wird das Editor-Control während des Löschens zerstört und
+        # der gepushte Event-Handler kann nicht mehr korrekt entfernt werden
+        # ("cannot pop the wxWindow itself" Assertion in PopEventHandler).
+        try:
+            if grid.IsCellEditControlEnabled():
+                grid.DisableCellEditControl()
+        except RuntimeError:
+            pass
+
         if grid.IsSelection():
             self.DeleteMany(grid)
         else:
             row = grid.GetGridCursorRow()
             col = grid.GetGridCursorCol()
             self.DeleteOne(grid, row, col)
+
+        # Sofortiges Neuzeichnen erzwingen, damit die geleerten Zellen
+        # nicht erst nach Verlassen der Zelle aktualisiert werden.
+        grid.ForceRefresh()
 
     def DeleteMany(self, grid):
         cols = grid.GetSelectedCols()
@@ -445,5 +573,7 @@ class XLValidator(wx.Validator):
 
     @staticmethod
     def DeleteOne(grid, row, col):
-        grid.SetValueAutoType(row, col, None)
+        # Wert + alle Attribute (Typ, Format, Borders, Alignment, Font,
+        # Farben) auf Defaults zurücksetzen.
+        grid.GetTable().ResetCell(row, col)
         grid.GetParent().set_changed(True)

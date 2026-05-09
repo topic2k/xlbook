@@ -12,7 +12,7 @@ from defaultlist import defaultlist
 
 from .xlcell import XLCell, XLCellAttr
 from .defs import *
-from .gridmisc import XLCellRenderer, XLDateEditor, XLNumberEditor
+from .gridmisc import XLCellRenderer, XLDateEditor, XLTimeEditor, XLNumberEditor
 from .utils import format_value, get_xl_format_str_from_dt_format_str, get_dt_format_str_from_xl_format_str
 
 
@@ -209,6 +209,22 @@ class XLTable(wx.grid.GridTableBase):
         # TODO; prüfen ob 'value' wirklich 'DateTime' ist.
         return self.cells[row][col].value
 
+    def ResetCell(self, row, col):
+        """Setzt Wert UND alle Attribute (Typ, Format, Border, Alignment,
+        Font, Farben) der Zelle auf die Defaults zurück, indem die XLCell
+        durch eine frische Instanz ersetzt wird."""
+        try:
+            self.cells[row][col] = XLCell()
+        except IndexError:
+            self.AddCell(row, col)
+            self.cells[row][col] = XLCell()
+        sheet = self.GetView()
+        if sheet:
+            xlgrid = sheet.GetParent()
+            evt = GridXlCellChanged(row=row, col=col, value='', id=0)
+            evt.SetEventObject(xlgrid)
+            wx.PostEvent(xlgrid, evt)
+
     def SetValueAutoType(self, row, col, value):
         # TODO: format_str beachten
         new_type = XLBOOK_CELL_EMPTY
@@ -252,7 +268,10 @@ class XLTable(wx.grid.GridTableBase):
             # dt_format = self.cells[row][col].dt_format_str
             # if self.GetFormatStr(row, col) == u'@':
             # self.SetFormatStr(row, col, 'DD/MM/YYYY')
-            attr.SetEditor(XLDateEditor())
+            if self.cells[row][col].format_type == XLBOOK_FORMAT_TIME:
+                attr.SetEditor(XLTimeEditor())
+            else:
+                attr.SetEditor(XLDateEditor())
             attr.SetRenderer(None)
             # attr.SetRenderer(wx.grid.GridCellDateTimeRenderer('%x'))
         elif cell_type == XLBOOK_CELL_BOOLEAN:
@@ -281,6 +300,12 @@ class XLTable(wx.grid.GridTableBase):
 
     def SetFormatType(self, row, col, format_type):
         self.cells[row][col].format_type = format_type
+        if self.cells[row][col].type == XLBOOK_CELL_DATE:
+            attr = self.GetAttr(row, col, wx.grid.GridCellAttr.Any)
+            if format_type == XLBOOK_FORMAT_TIME:
+                attr.SetEditor(XLTimeEditor())
+            else:
+                attr.SetEditor(XLDateEditor())
 
     def GetFormatType(self, row, col):
         return self.cells[row][col].format_type

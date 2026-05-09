@@ -1,0 +1,50 @@
+# Abhängigkeiten und Lizenzen
+
+Übersicht aller von **xlbook** verwendeten Pakete und deren Lizenzen.
+
+---
+
+## Laufzeit-Abhängigkeiten (`dependencies`)
+
+| Paket | Version (Mindest) | Lizenz | Lizenztyp | Quelle / Projekt |
+|---|---|---|---|---|
+| [defaultlist](https://pypi.org/project/defaultlist/) | ≥ 1.2.0 | MIT | Permissiv | https://github.com/c0fec0de/defaultlist |
+| [lxml](https://pypi.org/project/lxml/) | – | BSD-3-Clause | Permissiv | https://lxml.de/ |
+| [odfdo](https://pypi.org/project/odfdo/) | ≥ 3.22.6 | Apache-2.0 | Permissiv | https://github.com/jdum/odfdo |
+| [openpyxl](https://pypi.org/project/openpyxl/) | ≥ 3.1.5 | MIT | Permissiv | https://openpyxl.readthedocs.io/ |
+| [wxPython](https://pypi.org/project/wxPython/) | ≥ 4.2.5 | wxWindows Library Licence | LGPL + Ausnahme¹ | https://wxpython.org/ |
+
+¹ Die wxWindows Library Licence basiert auf der LGPL, enthält jedoch eine ausdrückliche Ausnahme, die es erlaubt, abgeleitete Werke in binärer Form unter eigenen Bedingungen zu vertreiben – auch in proprietären Produkten.
+
+---
+
+## Entwicklungs-Abhängigkeiten (`dev`)
+
+| Paket | Version | Lizenz | Lizenztyp | Quelle / Projekt |
+|---|---|---|---|---|
+| [pytest](https://pypi.org/project/pytest/) | – | MIT | Permissiv | https://pytest.org/ |
+
+---
+
+## Transitive Abhängigkeiten (indirekt)
+
+| Paket | Wird benötigt von | Lizenz | Lizenztyp |
+|---|---|---|---|
+| [lxml](https://pypi.org/project/lxml/) | odfdo | BSD-3-Clause | Permissiv |
+
+> **Hinweis:** `lxml` ist sowohl direkte als auch transitive Abhängigkeit (via `odfdo`).
+
+---
+
+## Lizenz-Kurzübersicht
+
+| Lizenz | Bedeutung |
+|---|---|
+| **MIT** | Sehr permissiv; Nutzung, Änderung und Weitergabe (auch kommerziell) erlaubt; Lizenztext muss beigelegt werden. |
+| **BSD-3-Clause** | Permissiv; ähnlich MIT; zusätzlich darf der Name des Urhebers nicht für Werbezwecke verwendet werden. |
+| **Apache-2.0** | Permissiv; erlaubt kommerzielle Nutzung; enthält explizite Patent-Lizenzgewährung und Haftungsausschluss. |
+| **wxWindows Library Licence** | LGPL-basiert mit Ausnahme für proprietäre Binärverteilung; OSI-anerkannt. |
+
+---
+
+*Erstellt: 2026-05-01 – Angaben ohne Gewähr, maßgeblich sind die jeweiligen Lizenztexte der Pakete.*
