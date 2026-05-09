@@ -18,6 +18,21 @@ from .gridtable import XLTable
 logger = logging.getLogger('xlbook.sheet')
 
 
+# Sentinel-Einträge für die Werteliste des Autofilters.
+# Diese Strings stehen in der Filtermenge stellvertretend für "Zelle ist leer"
+# bzw. "Zelle ist nicht leer" und werden im Dialog als zusätzliche Einträge
+# am Anfang der CheckListBox angezeigt.
+AUTOFILTER_EMPTY = '<leere Zelle>'
+AUTOFILTER_NON_EMPTY = '<nicht leere Zelle>'
+# Aktions-Einträge: in der CheckListBox als Listeneinträge angeboten (statt
+# als Buttons) und beim Anklicken als Aktion ausgeführt; sie landen niemals
+# im Ergebnis-Filter.
+AUTOFILTER_ALL = '<Alle>'
+AUTOFILTER_NONE = '<Keine>'
+# Visueller Trenner zwischen Spezial-Einträgen und realen Werten.
+AUTOFILTER_SEPARATOR = '─' * 30
+
+
 # noinspection PyPep8Naming
 class Sheet(wx.grid.Grid):
 
@@ -659,9 +674,31 @@ class Sheet(wx.grid.Grid):
             self.clear_column_filter(col)
             return
         allowed = {str(v) for v in values}
+        # Sentinel-Behandlung: enthält ``values`` einen leeren String,
+        # interpretieren wir das als "leere Zellen sichtbar". Sentinels
+        # werden ergänzt, damit das Match in ``_row_matches_filter`` greift.
+        if '' in allowed:
+            allowed.discard('')
+            allowed.add(AUTOFILTER_EMPTY)
+        # nicht-leere Zellen sind sichtbar, sobald irgendein konkreter Wert
+        # in der Auswahl steht -> NON_EMPTY-Sentinel automatisch setzen.
+        if any(v not in (AUTOFILTER_EMPTY, AUTOFILTER_NON_EMPTY)
+               for v in allowed):
+            allowed.add(AUTOFILTER_NON_EMPTY)
         unique = set(self._column_unique_values(col))
-        # wenn alle Werte erlaubt sind, ist der Filter überflüssig
-        if unique and unique.issubset(allowed):
+        # wenn alle Werte (inkl. evtl. leerer Zelle) erlaubt sind,
+        # ist der Filter überflüssig.
+        all_visible = True
+        for u in unique:
+            if u == '':
+                if AUTOFILTER_EMPTY not in allowed:
+                    all_visible = False
+                    break
+            else:
+                if AUTOFILTER_NON_EMPTY not in allowed or u not in allowed:
+                    all_visible = False
+                    break
+        if unique and all_visible:
             self.clear_column_filter(col)
             return
         if not self._autofilter_enabled:
@@ -669,6 +706,54 @@ class Sheet(wx.grid.Grid):
         self._col_filters[col] = allowed
         self._apply_filters()
         self.ForceRefresh()
+
+    def set_column_empty_filter(self, col):
+        """Setzt den Spezialfilter "nur leere Zellen anzeigen" für die
+        Spalte ``col`` (entspricht dem Listen-Eintrag ``<leere Zelle>``
+        im Filter-Dialog).
+
+        Aktiviert den Autofilter automatisch, falls noch nicht aktiv.
+        Enthält die Spalte keinerlei leere Zellen, werden nach Anwendung
+        alle Datenzeilen ausgeblendet.
+        """
+        if not self._autofilter_enabled:
+            self.enable_autofilter(True)
+        self._col_filters[col] = {AUTOFILTER_EMPTY}
+        self._apply_filters()
+        self.ForceRefresh()
+
+    def set_column_non_empty_filter(self, col):
+        """Setzt den Spezialfilter "nur nicht-leere Zellen anzeigen" für
+        die Spalte ``col`` (entspricht dem Button ``nicht leere Zellen``
+        bzw. dem Sentinel ``<nicht leere Zelle>`` im Filter-Dialog).
+
+        Aktiviert den Autofilter automatisch, falls noch nicht aktiv.
+        """
+        if not self._autofilter_enabled:
+            self.enable_autofilter(True)
+        self._col_filters[col] = {AUTOFILTER_NON_EMPTY}
+        self._apply_filters()
+        self.ForceRefresh()
+
+    def set_column_hide_all_filter(self, col):
+        """Setzt den Spezialfilter "alle Zeilen ausblenden" für die
+        Spalte ``col`` (entspricht dem Button ``Keine`` im
+        Filter-Dialog: keine Werte gewählt → keine Zeile sichtbar).
+
+        Aktiviert den Autofilter automatisch, falls noch nicht aktiv.
+        """
+        if not self._autofilter_enabled:
+            self.enable_autofilter(True)
+        # Leeres Set → weder leere noch nicht-leere Zellen werden
+        # akzeptiert → alle Datenzeilen werden ausgeblendet.
+        self._col_filters[col] = set()
+        self._apply_filters()
+        self.ForceRefresh()
+
+    def set_column_show_all_filter(self, col):
+        """Hebt den Filter der Spalte ``col`` auf (entspricht dem Button
+        ``Alle`` im Filter-Dialog). Synonym für ``clear_column_filter``."""
+        self.clear_column_filter(col)
 
     def set_column_date_range_filter(self, col, date_from=None, date_to=None):
         """Setzt einen Datumsbereich-Filter für die Spalte ``col``.
@@ -884,7 +969,23 @@ class Sheet(wx.grid.Grid):
             v = ''
         if v is None:
             v = ''
-        return str(v) in flt
+        v = str(v)
+        if v == '':
+            # leere Zelle: nur sichtbar, wenn der Sentinel-Eintrag gesetzt ist
+            return AUTOFILTER_EMPTY in flt
+        # nicht-leere Zelle: sichtbar, wenn der konkrete Wert in der Auswahl
+        # enthalten ist ODER ausschließlich der NON_EMPTY-Sentinel gesetzt ist
+        # (Master-Toggle "alle nicht-leeren Zellen anzeigen", ohne dass
+        # einzelne Werte explizit ausgewählt wurden).
+        if v in flt:
+            return True
+        if AUTOFILTER_NON_EMPTY in flt:
+            # nur sentinel(s) gesetzt -> alle nicht-leeren sichtbar
+            real = [x for x in flt
+                    if x not in (AUTOFILTER_EMPTY, AUTOFILTER_NON_EMPTY)]
+            if not real:
+                return True
+        return False
 
     def _apply_filters(self):
         """Wendet die aktuellen Filterkriterien an, indem nicht passende
@@ -975,7 +1076,13 @@ class _AutofilterDialog(wx.Dialog):
             size=(320, 380),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
-        self._values = list(values)
+        # In der Liste erscheint nur der Sentinel <leere Zelle> als zusätzlicher
+        # Eintrag oberhalb der realen Spaltenwerte. Die Aktionen
+        # "Alle"/"Keine"/"nicht leere Zellen" werden als Buttons unterhalb
+        # der Liste angeboten.
+        real_values = [v for v in values if v != '']
+        self._values = [AUTOFILTER_EMPTY]
+        self._values.extend(real_values)
         self._temporal_kind = temporal_kind
 
         sizer = wx.BoxSizer(wx.VERTICAL)
@@ -984,23 +1091,31 @@ class _AutofilterDialog(wx.Dialog):
         # --- Tab Werte ---
         values_panel = wx.Panel(self._notebook)
         v_sizer = wx.BoxSizer(wx.VERTICAL)
-        display = [v if v != '' else '(leer)' for v in self._values]
-        self._lb = wx.CheckListBox(values_panel, choices=display)
+        self._lb = wx.CheckListBox(values_panel, choices=list(self._values))
         # Bei dict-Filter (Bereich) sind alle Werte sichtbar markiert
         is_set_filter = isinstance(current_filter, set) or current_filter is None
         for i, v in enumerate(self._values):
-            if not is_set_filter or current_filter is None or v in current_filter:
+            if current_filter is None or not is_set_filter:
+                # ohne aktiven Werteliste-Filter: alle Werte markiert
+                self._lb.Check(i)
+            elif v in current_filter:
                 self._lb.Check(i)
         v_sizer.Add(self._lb, 1, wx.EXPAND | wx.ALL, 4)
-        sel_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        btn_all = wx.Button(values_panel, label="Alle")
-        btn_none = wx.Button(values_panel, label="Keine")
-        sel_sizer.Add(btn_all, 0, wx.RIGHT, 4)
-        sel_sizer.Add(btn_none, 0)
-        v_sizer.Add(sel_sizer, 0, wx.ALL, 4)
+
+        # Aktions-Buttons unterhalb der Liste
+        btn_row = wx.BoxSizer(wx.HORIZONTAL)
+        self._btn_all = wx.Button(values_panel, label="Alle")
+        self._btn_none = wx.Button(values_panel, label="Keine")
+        self._btn_non_empty = wx.Button(values_panel, label="nicht leere Zellen")
+        btn_row.Add(self._btn_all, 0, wx.RIGHT, 4)
+        btn_row.Add(self._btn_none, 0, wx.RIGHT, 4)
+        btn_row.Add(self._btn_non_empty, 0)
+        v_sizer.Add(btn_row, 0, wx.ALL, 4)
+        self._btn_all.Bind(wx.EVT_BUTTON, lambda e: self._check_all(True))
+        self._btn_none.Bind(wx.EVT_BUTTON, lambda e: self._check_all(False))
+        self._btn_non_empty.Bind(wx.EVT_BUTTON, self._on_btn_non_empty)
+
         values_panel.SetSizer(v_sizer)
-        btn_all.Bind(wx.EVT_BUTTON, self._on_all)
-        btn_none.Bind(wx.EVT_BUTTON, self._on_none)
         self._notebook.AddPage(values_panel, "Werte")
 
         # --- Tab Bereich (optional) ---
@@ -1103,13 +1218,16 @@ class _AutofilterDialog(wx.Dialog):
         panel.SetSizer(outer)
         return panel
 
-    def _on_all(self, _event):
-        for i in range(self._lb.GetCount()):
-            self._lb.Check(i, True)
+    def _check_all(self, state):
+        """Setzt alle Einträge der Liste auf den gegebenen Status."""
+        for i in range(len(self._values)):
+            self._lb.Check(i, state)
 
-    def _on_none(self, _event):
-        for i in range(self._lb.GetCount()):
-            self._lb.Check(i, False)
+    def _on_btn_non_empty(self, _event):
+        """Aktion "nicht leere Zellen": markiert alle realen Werte und
+        entmarkiert den Sentinel <leere Zelle>."""
+        for i, v in enumerate(self._values):
+            self._lb.Check(i, v != AUTOFILTER_EMPTY)
 
     @staticmethod
     def _wxdt_to_pydate(wxdt):
@@ -1137,6 +1255,11 @@ class _AutofilterDialog(wx.Dialog):
                        if self._lb.IsChecked(i)}
             if len(checked) == len(self._values):
                 return None
+            # NON_EMPTY-Sentinel ergänzen, sobald irgendein realer Wert
+            # markiert ist — konsistent zu set_column_filter und damit
+            # _row_matches_filter "alle nicht-leeren anzeigen" liefern kann.
+            if any(v != AUTOFILTER_EMPTY for v in checked):
+                checked.add(AUTOFILTER_NON_EMPTY)
             return checked
         # Bereichs-Tab
         kind = self._range_kind
