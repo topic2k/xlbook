@@ -1,0 +1,34 @@
+Telenot Complex - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+Akku ok                                                      | Fehlt           | Kein Realdaten-Test vorhanden.
+Akkustoerung                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
+Alarm                                                        | Fehlt           | Kein Realdaten-Test vorhanden.
+Code entsperrt                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Code geaendert                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Code gesperrt                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+DK-Slave                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Einmannrevision                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+entsperrt                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+ext.scharf                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Fern ESP empf.                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Fern PSP empf.                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Fernbedien.  ein                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Fernbedien.  aus                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Gehtest ein                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+gesperrt                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+int.scharf                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Klarmeldung                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Netz ok                                                      | Fehlt           | Kein Realdaten-Test vorhanden.
+Netzstoerung                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
+Neustart                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Neustart Master                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Ruecksetzen                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Sabo ruecksetzen                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Schaltfunkt.                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
+Scharf-Versuch M                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Service ein                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+unbekannt                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+unscharf                                                     | Fehlt           | Kein Realdaten-Test vorhanden.

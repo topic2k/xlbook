@@ -1,4 +1,5 @@
 import pytest
+import atl.devices.Esser_IQ8.parser as esser_parser
 from atl.devices.Esser_IQ8.parser import Parser
 
 class EsserTestParser(Parser):
@@ -421,3 +422,47 @@ def test_unbekanntes_ereignis(parser, capsys):
     # Unbekannte Ereignisse werden nun trotzdem gepostet
     assert len(parser.posted_entries) == 1
     assert parser.posted_entries[0]['ereignis'] == 'UNBEKANNT'
+
+
+@pytest.mark.parametrize("cpu_count, chunk_count, expected_workers", [
+    (1, 10, 1),
+    (2, 10, 1),
+    (4, 10, 3),
+    (8, 10, 7),
+    (32, 99, esser_parser.PARALLEL_MAX_WORKERS_CAP),
+    (8, 3, 3),
+])
+def test_parallel_worker_count_depends_on_cpu(monkeypatch, cpu_count, chunk_count, expected_workers):
+    monkeypatch.setattr(esser_parser.os, 'process_cpu_count', lambda: cpu_count)
+    monkeypatch.setattr(esser_parser.os, 'cpu_count', lambda: cpu_count)
+
+    assert esser_parser._get_parallel_worker_count(chunk_count) == expected_workers
+
+
+def test_parallel_parse_preserves_event_order(monkeypatch):
+    class ReversedResultExecutor:
+        def __init__(self, max_workers=None):
+            self.max_workers = max_workers
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_val, exc_tb):
+            return False
+
+        def map(self, func, chunks):
+            return [func(chunk) for chunk in reversed(list(chunks))]
+
+    parser = EsserTestParser()
+    monkeypatch.setattr(parser, '_can_parse_parallel', lambda total: True)
+    monkeypatch.setattr(esser_parser, 'PARALLEL_CHUNK_SIZE', 2)
+    monkeypatch.setattr(esser_parser, 'ProcessPoolExecutor', ReversedResultExecutor)
+
+    lines = [HEADER]
+    for i in range(6):
+        lines.append(f"20.04.2026;20:00:0{i};FEUER;Gruppe: {i};Melder: {i};;;;;;;;")
+
+    parser.parse_list(lines)
+
+    assert [entry['uhrzeit'] for entry in parser.posted_entries] == [f"20:00:0{i}" for i in range(6)]
+    assert [entry['gruppe'] for entry in parser.posted_entries] == [str(i) for i in range(6)]

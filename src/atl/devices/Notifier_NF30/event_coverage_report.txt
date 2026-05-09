@@ -1,0 +1,61 @@
+Notifier NF30 - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+AKKUS FEHLEN                                                 | Vorhanden       | -
+AKKUSPANNUNG ZU NIEDRIG                                      | Vorhanden       | -
+AKUSTIK AB                                                   | Vorhanden       | -
+AKUSTIK AN                                                   | Vorhanden       | -
+ALLE AE-AUSGÄNGE ABSCHALTEN                                  | Vorhanden       | -
+ALLE AE-AUSGÄNGE EINSCHALTEN                                 | Vorhanden       | -
+ALLE RELAISAUSGÄNGE ABSCHALTEN                               | Vorhanden       | -
+ALLE RELAISAUSGÄNGE EINSCHALT.                               | Vorhanden       | -
+ANFANG TAGBETRIEB                                            | Vorhanden       | -
+Ausdruck Ereignisspeicher                                    | Vorhanden       | -
+DOPPELTE ADRESSE                                             | Vorhanden       | -
+DRAHTBRUCH AUSGANG                                           | Vorhanden       | -
+DRAHTBRUCH EINGANG                                           | Vorhanden       | -
+EBENE 1                                                      | Vorhanden       | -
+EBENE 2                                                      | Vorhanden       | -
+EBENE 3                                                      | Vorhanden       | -
+ELEMENT ABSCHALTEN                                           | Vorhanden       | -
+ELEMENT EINSCHALTEN                                          | Vorhanden       | -
+ELEMENT HINZUGEFÜGT                                          | Vorhanden       | -
+ELEMENT-TYP GEÄNDERT                                         | Vorhanden       | -
+ENDE GRUPPENTEST                                             | Vorhanden       | -
+ENDE TAGBETRIEB                                              | Vorhanden       | -
+ERDSCHLUSS                                                   | Vorhanden       | -
+FALSCHE ANTWORT RING-TREIBER                                 | Vorhanden       | -
+FEHLER CHECKSUMME KONFIG.                                    | Vorhanden       | -
+FEHLERHAFTE ANTWORT V. ELEMENT                               | Vorhanden       | -
+FEUER                                                        | Vorhanden       | -
+FEUER IM TEST                                                | Vorhanden       | -
+GRUPPE ABSCHALTEN                                            | Vorhanden       | -
+GRUPPE EINSCHALTEN                                           | Vorhanden       | -
+KEINE ANTWORT VON ELEMENT                                    | Vorhanden       | -
+KURZSCHLUSS AUSGANG                                          | Vorhanden       | -
+KURZSCHLUSS RINGLEITUNG                                      | Vorhanden       | -
+MELDERADRESSE 0 VORHANDEN                                    | Vorhanden       | -
+MODULADRESSE 0 VORHANDEN                                     | Vorhanden       | -
+NETZSPANNUNG FEHLT                                           | Vorhanden       | -
+NEUSTART CPU                                                 | Vorhanden       | -
+NON-PROGRAMMED DEVICE                                        | Vorhanden       | -
+RÜCKSETZEN                                                   | Vorhanden       | -
+RÜCKSETZEN GRUPPENTEST                                       | Vorhanden       | -
+SST ABSCHALTEN                                               | Vorhanden       | -
+SST EINSCHALTEN                                              | Vorhanden       | -
+START GRUPPENTEST                                            | Vorhanden       | -
+STÖRUNG ELEMENT BEI WARTUNG                                  | Vorhanden       | -
+STÖRUNG MESSWERT ELEMENT                                     | Vorhanden       | -
+STöRUNG NETZ ODER NETZTEIL                                   | Vorhanden       | -
+STöRUNG VERBINDUNG PSU                                       | Vorhanden       | -
+STÖRUNG ZUSATZNETZTEIL                                       | Vorhanden       | -
+STÖRUNGSRELAIS ABSCHALTEN                                    | Vorhanden       | -
+STÖRUNGSRELAIS EINSCHALTEN                                   | Vorhanden       | -
+SUMMER AUS                                                   | Vorhanden       | -
+UNTERBRECHUNG RINGLEITUNG                                    | Vorhanden       | -
+ÜE EINSCHALTEN                                               | Vorhanden       | -
+ÜE ABSCHALTEN                                                | Vorhanden       | -
+VERZÖGERUNGEN ABSCHALTEN                                     | Vorhanden       | -
+WARTUNG                                                      | Vorhanden       | -

@@ -8,6 +8,7 @@
 import locale
 import os
 import re
+import sys
 from multiprocessing import Queue
 
 import wx
@@ -286,6 +287,7 @@ class CommonBase:
 
 
 class ParserBase(CommonBase):
+    _missing_events = None
     # @logger.log_it
     def __init__(self, mcp_cmd_pipe, event_queue):
         super().__init__(mcp_cmd_pipe, event_queue)
@@ -328,6 +330,7 @@ class ParserBase(CommonBase):
 
                 if len(self._cache) >= 500:
                     # self.post_new_entry(self._cache)
+                    self.check_and_notify_missing_event_coverage(self._cache)
                     self.event_queue.put(self._cache)
                     self._cache = []
         finally:
@@ -342,12 +345,100 @@ class ParserBase(CommonBase):
     def _internal_cache_post(self, new_entry):
         self._cache.append(new_entry)
 
+    @staticmethod
+    def _normalize_event_name(event_name):
+        if not event_name:
+            return ''
+        event_name = event_name.replace('Ö', 'O').replace('Ü', 'U').replace('Ä', 'A')
+        event_name = event_name.replace('ö', 'o').replace('ü', 'u').replace('ä', 'a')
+        event_name = event_name.replace('ß', 'ss').replace('ẞ', 'SS')
+        return ''.join(c for c in event_name if c.isalnum()).upper()
+
+    @classmethod
+    def _load_missing_events(cls):
+        if '_missing_events' in cls.__dict__ and cls._missing_events is not None:
+            return
+
+        cls._missing_events = set()
+        report_file = None
+        for parser_cls in cls.__mro__:
+            module = sys.modules.get(parser_cls.__module__)
+            module_file = getattr(module, '__file__', None)
+            if not module_file:
+                continue
+            candidate = os.path.join(os.path.dirname(module_file), 'event_coverage_report.txt')
+            if os.path.exists(candidate):
+                report_file = candidate
+                break
+
+        if report_file is None:
+            return
+
+        try:
+            with open(report_file, 'r', encoding='utf-8') as f:
+                for line in f:
+                    parts = [part.strip() for part in line.split('|')]
+                    if len(parts) >= 2 and parts[1] == 'Fehlt':
+                        cls._missing_events.add(cls._normalize_event_name(parts[0]))
+        except Exception as e:
+            logger.error(f"Fehler beim Laden von event_coverage_report.txt: {e}")
+
+    def _get_event_coverage_realdaten(self):
+        raw_lines = getattr(self, 'raw_lines', None)
+        if raw_lines:
+            return '\n'.join(str(line) for line in raw_lines if str(line).strip()).strip()
+
+        lines = []
+        for attr in ('zeile1', 'zeile2'):
+            line = getattr(self, attr, None)
+            if line:
+                lines.append(str(line))
+        return '\n'.join(lines).strip()
+
+    def check_and_notify_missing_event_coverage(self, entry=None):
+        if 'check_and_notify_missing_event' in type(self).__dict__:
+            return
+
+        self._load_missing_events()
+        if not self._missing_events:
+            return
+
+        entries = entry if isinstance(entry, list) else [entry]
+        realdaten = self._get_event_coverage_realdaten()
+
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+
+            event_name = (
+                    item.get('event_key')
+                    or item.get('event')
+                    or item.get('valueevent')
+                    or item.get('ereignis')
+                    or item.get('meldungsart')
+            )
+            if not event_name:
+                continue
+
+            norm_key = self._normalize_event_name(str(event_name))
+            if norm_key not in self._missing_events:
+                continue
+
+            msg = (
+                f"HINWEIS: Ungetestetes Ereignis '{event_name}' aufgetreten.\n"
+                f"Bitte senden Sie folgende Daten an den Entwickler (Hilfe-Menu -> Support-Email):\n"
+                f"Ereignis-Bezeichnung: {event_name}\n"
+                f"Realdaten:\n{realdaten}\n"
+            )
+            self.post_app_msg(msg, reset_parser=False)
+
     def parse_line(self, eventstring):
         """ This will be called by the parser process for single events. """
         return
 
     # @logger.log_it
     def post_new_entry(self, new_entry):
+        self.check_and_notify_missing_event_coverage(new_entry)
         self.event_queue.put(new_entry)
         if self._ntfy_config is not None:
             entries = new_entry if isinstance(new_entry, list) else [new_entry]

@@ -576,11 +576,41 @@ class LoglistDV(dv.DataViewListCtrl):
         self._drag_scroll_timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, self._on_drag_scroll_timer, self._drag_scroll_timer)
         try:
+            header = getattr(self, 'GetHeaderCtrl', None)
+            hdr = header() if callable(header) else None
+
+            try:
+                self.Bind(wx.EVT_MOTION, self._on_drag_motion)
+            except Exception:
+                pass
+            try:
+                self.Bind(wx.EVT_LEFT_UP, self._on_drag_left_up)
+            except Exception:
+                pass
+            try:
+                self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self._on_mouse_capture_lost)
+            except Exception:
+                pass
+
             def _bind_recursive(win):
                 try:
                     win.Bind(wx.EVT_KEY_DOWN, self.on_key_down)
                 except Exception:
                     pass
+                if win is hdr:
+                    try:
+                        win.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self._on_mouse_capture_lost)
+                    except Exception:
+                        pass
+                    try:
+                        win.Bind(wx.EVT_MOTION, self._on_header_drag_motion)
+                    except Exception:
+                        pass
+                    try:
+                        win.Bind(wx.EVT_LEFT_UP, self._on_header_drag_left_up)
+                    except Exception:
+                        pass
+                    return
                 try:
                     win.Bind(wx.EVT_LEFT_DOWN, self._on_drag_left_down)
                 except Exception:
@@ -594,6 +624,10 @@ class LoglistDV(dv.DataViewListCtrl):
                 except Exception:
                     pass
                 try:
+                    win.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self._on_mouse_capture_lost)
+                except Exception:
+                    pass
+                try:
                     for child in win.GetChildren():
                         _bind_recursive(child)
                 except Exception:
@@ -603,7 +637,85 @@ class LoglistDV(dv.DataViewListCtrl):
         except Exception:
             pass
 
+    def _is_header_event(self, event):
+        try:
+            header = getattr(self, 'GetHeaderCtrl', None)
+            hdr = header() if callable(header) else None
+            win = event.GetEventObject()
+            while win is not None:
+                if win is hdr:
+                    return True
+                win = win.GetParent()
+            if hdr is not None:
+                try:
+                    screen_pos = event.GetEventObject().ClientToScreen(event.GetPosition())
+                    header_rect = hdr.GetScreenRect()
+                    if header_rect.Contains(screen_pos):
+                        return True
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        return False
+
+    def _event_position_in_self(self, event):
+        return self.ScreenToClient(event.GetEventObject().ClientToScreen(event.GetPosition()))
+
+    def _stop_drag_selection(self):
+        self._drag_selecting = False
+        self._drag_scroll_dir = 0
+        try:
+            if self._drag_scroll_timer.IsRunning():
+                self._drag_scroll_timer.Stop()
+        except Exception:
+            pass
+        try:
+            if self.HasCapture():
+                self.ReleaseMouse()
+        except Exception:
+            pass
+
+    def _capture_drag_mouse(self):
+        try:
+            if not self.HasCapture():
+                self.CaptureMouse()
+        except Exception:
+            pass
+
+    def _on_mouse_capture_lost(self, event):
+        self._drag_selecting = False
+        self._drag_scroll_dir = 0
+        try:
+            if self._drag_scroll_timer.IsRunning():
+                self._drag_scroll_timer.Stop()
+        except Exception:
+            pass
+
+    def _is_mouse_over_header(self):
+        try:
+            header = getattr(self, 'GetHeaderCtrl', None)
+            hdr = header() if callable(header) else None
+            if hdr is None:
+                return False
+            return hdr.GetScreenRect().Contains(wx.GetMousePosition())
+        except Exception:
+            return False
+
+    def _on_header_drag_motion(self, event):
+        if self._drag_selecting:
+            self._stop_drag_selection()
+        event.Skip()
+
+    def _on_header_drag_left_up(self, event):
+        if self._drag_selecting:
+            self._stop_drag_selection()
+        event.Skip()
+
     def _on_drag_left_down(self, event):
+        if self._is_header_event(event):
+            self._stop_drag_selection()
+            event.Skip()
+            return
         self._drag_selecting = False
         self._drag_anchor_row = -1
         self._drag_last_row = -1
@@ -614,8 +726,7 @@ class LoglistDV(dv.DataViewListCtrl):
         except Exception:
             pass
         try:
-            pos = event.GetEventObject().ClientToScreen(event.GetPosition())
-            pos = self.ScreenToClient(pos)
+            pos = self._event_position_in_self(event)
             item, _ = self.HitTest(pos)
             if item.IsOk():
                 row = self.ItemToRow(item)
@@ -623,17 +734,25 @@ class LoglistDV(dv.DataViewListCtrl):
                     self._drag_anchor_row = row
                     self._drag_last_row = row
                     self._drag_selecting = True
+                    self._capture_drag_mouse()
         except Exception:
             pass
         event.Skip()
 
     def _on_drag_motion(self, event):
-        if not self._drag_selecting or not event.LeftIsDown():
+        if self._is_header_event(event):
+            self._stop_drag_selection()
+            event.Skip()
+            return
+        if not self._drag_selecting:
+            event.Skip()
+            return
+        if not event.LeftIsDown():
+            self._stop_drag_selection()
             event.Skip()
             return
         try:
-            pos = event.GetEventObject().ClientToScreen(event.GetPosition())
-            pos = self.ScreenToClient(pos)
+            pos = self._event_position_in_self(event)
             client_rect = self.GetClientRect()
             scroll_margin = 20  # Pixel-Abstand vom Rand, ab dem gescrollt wird
 
@@ -682,6 +801,12 @@ class LoglistDV(dv.DataViewListCtrl):
             self._drag_scroll_timer.Stop()
             return
         try:
+            if not wx.GetMouseState().LeftIsDown() or self._is_mouse_over_header():
+                self._stop_drag_selection()
+                return
+        except Exception:
+            pass
+        try:
             row_count = self.GetItemCount()
             if row_count == 0:
                 return
@@ -704,13 +829,7 @@ class LoglistDV(dv.DataViewListCtrl):
             pass
 
     def _on_drag_left_up(self, event):
-        self._drag_selecting = False
-        self._drag_scroll_dir = 0
-        try:
-            if self._drag_scroll_timer.IsRunning():
-                self._drag_scroll_timer.Stop()
-        except Exception:
-            pass
+        self._stop_drag_selection()
         event.Skip()
 
     # API-Teilmenge

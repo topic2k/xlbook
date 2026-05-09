@@ -289,16 +289,6 @@ class UIToolbars:
         )
         tb.SetName('Toolbar_Service')
 
-        row_colour = ColourChoice(
-            parent=tb,
-            wxid=ids.ID_MG_COLOUR,
-            # choices=palette,
-            size=(50, 24),
-            name='ServiceMGColor'
-        )
-        row_colour.SetToolTip(wx.ToolTip('Farbe für MG-Markierung'))
-        # row_colour.SetValue(palette[0])
-
         tool = tb.AddSimpleTool(
             tool_id=ids.ID_NEW_SHEET,
             label='Neue Tabelle',
@@ -338,14 +328,24 @@ class UIToolbars:
             bitmap=get_bitmap('Spreadsheet.png'),
             short_help_string='Wartungstabelle ausfüllen...'
         )
-        tb.AddSeparator()
-        tb.AddControl(control=row_colour, label='Farbe für MG-Markierung')
-        tb.AddSimpleTool(
-            tool_id=ids.ID_COLOURIZE_MG,
-            label='MG farblich markieren',
-            bitmap=get_bitmap('table_colored_rows.png'),
-            short_help_string='MG farblich markieren'
-        )
+
+        # row_colour = ColourChoice(
+        #     parent=tb,
+        #     wxid=ids.ID_MG_COLOUR,
+        #     # choices=palette,
+        #     size=(50, 24),
+        #     name='ServiceMGColor'
+        # )
+        # row_colour.SetToolTip(wx.ToolTip('Farbe für MG-Markierung'))
+        # row_colour.SetValue(palette[0])
+        # tb.AddSeparator()
+        # tb.AddControl(control=row_colour, label='Farbe für MG-Markierung')
+        # tb.AddSimpleTool(
+        #     tool_id=ids.ID_COLOURIZE_MG,
+        #     label='MG farblich markieren',
+        #     bitmap=get_bitmap('table_colored_rows.png'),
+        #     short_help_string='MG farblich markieren'
+        # )
 
         tb.Realize()
         tb.EnableTool(ids.ID_SAVE_SERVICE_AS, False)

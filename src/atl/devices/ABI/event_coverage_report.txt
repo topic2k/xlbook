@@ -1,0 +1,54 @@
+ABI - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+Abstellen                                                    | Vorhanden       | -
+Extern Alarm Einbruch                                        | Vorhanden       | -
+Extern Alarm Sabotage                                        | Vorhanden       | -
+Extern Alarm Überfall                                        | Vorhanden       | -
+Extern Scharf                                                | Vorhanden       | -
+Gehtest Aus                                                  | Vorhanden       | -
+Gehtest Ein                                                  | Vorhanden       | -
+Ident-Nr 1                                                   | Vorhanden       | -
+IMT                                                          | Vorhanden       | -
+Meldelinie Aus                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Meldelinie Ein                                               | Vorhanden       | -
+Meldergruppe Aus                                             | Vorhanden       | -
+Meldergruppe Auslösung                                       | Vorhanden       | -
+Meldergruppe Ein                                             | Vorhanden       | -
+Meldergruppe Nicht Bereit                                    | Vorhanden       | -
+Meldergruppe Offen                                           | Vorhanden       | -
+Meldergruppe Ruhe                                            | Vorhanden       | -
+Meldergruppe Rückstellung                                    | Vorhanden       | -
+Meldergruppe Sabotage Auslösung                              | Vorhanden       | -
+Meldergruppe Service Auslösung                               | Vorhanden       | -
+Negativquittung Ein                                          | Vorhanden       | -
+Neustart                                                     | Vorhanden       | -
+Parameter Geändert                                           | Vorhanden       | -
+Parametrierung Aus                                           | Vorhanden       | -
+Parametrierung Ein                                           | Vorhanden       | -
+Revision Beginn                                              | Vorhanden       | -
+Revision Ende                                                | Vorhanden       | -
+Routinemeldung Ein                                           | Vorhanden       | -
+Rückstellen (exklusive nicht rückstellbarer Meldungen )       | Vorhanden       | -
+Rückstellen (inklusive nicht rückstellbarer Meldungen )       | Vorhanden       | -
+Sabotage Auslösung                                           | Vorhanden       | -
+Sabotage Offen                                               | Vorhanden       | -
+Sabotage Ruhe                                                | Vorhanden       | -
+Sabotage Rückstellung                                        | Vorhanden       | -
+Schaltfunktion Aus                                           | Vorhanden       | -
+Schaltfunktion Ein                                           | Vorhanden       | -
+Schaltversuch                                                | Vorhanden       | -
+Schaltzeit                                                   | Vorhanden       | -
+Service Beginn                                               | Vorhanden       | -
+Service Ende                                                 | Vorhanden       | -
+Sicherungsbereich Nicht Bereit                               | Vorhanden       | -
+Störung Aus                                                  | Vorhanden       | -
+Störung Auslösung                                            | Vorhanden       | -
+Störung Ein                                                  | Vorhanden       | -
+Störung Rückstellung                                         | Vorhanden       | -
+Tageswechsel                                                 | Vorhanden       | -
+Transponder ungültig                                         | Vorhanden       | -
+Uhr gestellt                                                 | Vorhanden       | -
+Unscharf                                                     | Vorhanden       | -

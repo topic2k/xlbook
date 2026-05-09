@@ -49,7 +49,7 @@ regex_str = r"""
     \/
     (?P<entries_count>\d+)
     \s*?
-    G(?P<mg>\d+)
+    [GZ](?P<mg>\d+)
     \s*?
     (-|(?P<element_type>\w*?))
     \s*?
@@ -59,7 +59,7 @@ regex_str = r"""
 pat_variante_3_zeile_1 = re.compile(regex_str, re.MULTILINE | re.IGNORECASE | re.VERBOSE | re.UNICODE)
 # noinspection RegExpRedundantEscape
 pat_variante_3_zeile_2 = re.compile(
-    r"^(?P<mg_text>.*?)\s*?R(?P<loop>\d+)\s*?A(?P<adr>\d+)\s*?$"
+    r"^(?P<mg_text>.*?)\s*?[RL](?P<loop>\d+)\s*?A(?P<adr>\d+)\s*?$"
 )
 
 # Variante 4
@@ -94,6 +94,7 @@ DEVICE_EVENTS = {
     'ELEMENT K. ANTWORT': ('ELEMENT K. ANTWORT',),
     'EVAKUIERUNG': ('EVAKUIERUNG',),
     'FAULT': ('FAULT',),
+    'FAULT: NO MAINS SUPPLY': ('FAULT: NO MAINS SUPPLY',),
     'GRUPPE ABSCHALTEN': ("Gruppe abgeschaltet",),
     'GRUPPENTEST': ('GRUPPENTEST',),
     'KURZSCHLUSS RING': ('KURZSCHLUSS RING',),

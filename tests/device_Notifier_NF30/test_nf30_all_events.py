@@ -87,3 +87,47 @@ def test_event_parsing(parser, event_key, lines, expected_data):
     
     for key, value in expected_data.items():
         assert entry.get(key) == value
+
+
+def test_parallel_csv_parse_preserves_event_order(monkeypatch):
+    class ReversedResultExecutor:
+        def __init__(self, max_workers=None):
+            self.max_workers = max_workers
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_val, exc_tb):
+            return False
+
+        def map(self, func, chunks):
+            return [func(chunk) for chunk in reversed(list(chunks))]
+
+    parser = NotifierTestParser()
+    monkeypatch.setattr(parser, '_can_parse_parallel', lambda total: True)
+    monkeypatch.setattr(nf30_parser, 'PARALLEL_CHUNK_SIZE', 2)
+    monkeypatch.setattr(nf30_parser, 'ProcessPoolExecutor', ReversedResultExecutor)
+
+    lines = ["Index,Date/Time,Identity,Zone Text,Device Text,Event Description"]
+    for i in range(6):
+        lines.append(f"{i},Mon 01/01/2026 12:00:0{i},G{i + 1:02d} S05 Typ,MG {i},EM {i},FEUER")
+
+    parser.parse_list(lines)
+
+    assert [entry['uhrzeit'] for entry in parser.posted_entries] == [f"12:00:0{i}" for i in range(6)]
+    assert [entry['mg'] for entry in parser.posted_entries] == [str(i + 1) for i in range(6)]
+
+
+@pytest.mark.parametrize("cpu_count, chunk_count, expected_workers", [
+    (1, 10, 1),
+    (2, 10, 1),
+    (4, 10, 3),
+    (8, 10, 7),
+    (32, 99, nf30_parser.PARALLEL_MAX_WORKERS_CAP),
+    (8, 3, 3),
+])
+def test_parallel_worker_count_depends_on_cpu(monkeypatch, cpu_count, chunk_count, expected_workers):
+    monkeypatch.setattr(nf30_parser.os, 'process_cpu_count', lambda: cpu_count)
+    monkeypatch.setattr(nf30_parser.os, 'cpu_count', lambda: cpu_count)
+
+    assert nf30_parser._get_parallel_worker_count(chunk_count) == expected_workers

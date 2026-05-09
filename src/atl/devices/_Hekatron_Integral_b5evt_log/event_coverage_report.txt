@@ -1,0 +1,54 @@
+Hekatron Integral B5 EVT Log - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+Abgelaufen Ende                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Abgelaufen                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Abschalten                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Abschaltung Ende                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Abschaltung                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Adresse übernehmen                                           | Fehlt           | Kein Realdaten-Test vorhanden.
+Aktiv Ende                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Aktiv                                                        | Fehlt           | Kein Realdaten-Test vorhanden.
+Akustik abschalten                                           | Fehlt           | Kein Realdaten-Test vorhanden.
+Akustik einschalten                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+Akustik rücksetzen                                           | Fehlt           | Kein Realdaten-Test vorhanden.
+Alarm Ende                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Alarm simulieren                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Alarm                                                        | Fehlt           | Kein Realdaten-Test vorhanden.
+Ansteuerung Ende                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Ansteuerung                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+auf Revision schalten                                        | Fehlt           | Kein Realdaten-Test vorhanden.
+Brandfallsteuerung abschalten                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Brandfallsteuerung einschalten                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Einschalten                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Erkundung Ende                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Erkundung                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+Frei ... Ende                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Frei ...                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Harter Alarm Ende                                            | Fehlt           | Kein Realdaten-Test vorhanden.
+Harter Alarm                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
+Prüfen                                                       | Fehlt           | Kein Realdaten-Test vorhanden.
+Revision Ende                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Revision                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Revisionsalarm Ende                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+Revisionsalarm                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Revisionsstörung                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Revisionsstörung Ende                                        | Fehlt           | Kein Realdaten-Test vorhanden.
+Rücksetzen                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Rücksetzung Ende                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Rücksetzung                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Selektiv/Anlage rücksetzen                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Setzen (Kritische Elemente)                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Setzen                                                       | Fehlt           | Kein Realdaten-Test vorhanden.
+Störung Ende                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
+Störung simulieren                                           | Fehlt           | Kein Realdaten-Test vorhanden.
+Störung                                                      | Fehlt           | Kein Realdaten-Test vorhanden.
+Verschmutzung Ende                                           | Fehlt           | Kein Realdaten-Test vorhanden.
+Verschmutzung rücksetzen                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Verschmutzung                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Voraktiv Ende                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Voraktiv                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Warnung Ende                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
+Warnung                                                      | Fehlt           | Kein Realdaten-Test vorhanden.

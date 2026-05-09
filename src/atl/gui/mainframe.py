@@ -104,6 +104,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.search_data = SearchData()
 
         self.config = config = Config()
+        self._first_start = not os.path.exists(config.config_file_path)
         config.load()
 
         # Bereinige ignorierte Versionen (entferne Versionen <= aktuelle Version)
@@ -171,7 +172,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         # start the thread for device_parser event parsing
         self.parser_proc_cmd, parser2mcp_cmd_pipe = multiprocessing.Pipe()
         self.parser_proc = ParserProcess(self.serial_queue, self.event_queue, parser2mcp_cmd_pipe)
-        self.parser_proc.daemon = True
+        self.parser_proc.daemon = False
         self.parser_proc_cmd.send(['set_device', self.devices.get_module_name()])
         self.parser_proc.start()
 
@@ -213,6 +214,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             )
         )
         self.register_and_restore()
+        if self._first_start:
+            self.CentreOnScreen()
         self.update_gui_event_filter()
         self.set_device(last_device)
         self.gui_user_filter.SetChecked(config.user_filter_active)
@@ -243,7 +246,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         wx.CallAfter(self.update_serial_port)
         wx.CallAfter(self.check_for_update)
         self.bindings()
-        self.CentreOnScreen()
 
     def get_config(self):
         return self.config

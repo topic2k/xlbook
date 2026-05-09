@@ -6,6 +6,9 @@
 #
 
 import csv
+import multiprocessing
+import os
+from concurrent.futures import ProcessPoolExecutor
 
 from . import DEVICE_EVENTS, PATTERN
 from ..base import ParserBase
@@ -17,6 +20,78 @@ HWTyp = {
     'S': u'Sensor',
     'M': u'Modul'
 }
+
+PARALLEL_PARSE_THRESHOLD = 500
+PARALLEL_CHUNK_SIZE = 100
+PARALLEL_MAX_WORKERS_CAP = 16
+
+
+def _get_parallel_worker_count(chunk_count=None):
+    cpu_count = os.process_cpu_count() or os.cpu_count() or 1
+    if cpu_count <= 2:
+        return 1
+
+    worker_count = min(cpu_count - 1, PARALLEL_MAX_WORKERS_CAP)
+    if chunk_count is not None:
+        worker_count = min(worker_count, chunk_count)
+    return max(1, worker_count)
+
+
+def _finalize_nf30_entry(entry: dict) -> dict:
+    # MG ohne führende Nullen
+    try:
+        entry['mg'] = entry.get('mg', '').lstrip('0')
+    except AttributeError:
+        entry['mg'] = ''
+
+    # NF 30 hat keine Einzelmeldernummer,
+    # deshalb EM auf Element-Adresse setzen
+    if 'adr' in entry:
+        if entry['adr']:
+            em = str(int(entry['adr']))
+            entry.update({
+                'em': em,
+                'adr': em
+            })
+
+    if 'hwtyp' in entry:
+        entry['hwtyp'] = HWTyp.get(entry['hwtyp'], entry['hwtyp'])
+
+    return entry
+
+
+def _parse_nf30_csv_row(item, fieldnames):
+    evnt = item[fieldnames[5]]
+    if evnt not in DEVICE_EVENTS:
+        if item.get(fieldnames[5], ''):
+            return None, f"Unbekanntes Ereignis: {evnt} ({item})"
+        return None, None
+    entry = {
+        'event': DEVICE_EVENTS[item[fieldnames[5]]][0],
+        'mgtext': item[fieldnames[3]],
+        'emtext': item[fieldnames[4]],
+        'wochentag': item[fieldnames[1]].split()[0],
+        'datum': item[fieldnames[1]].split()[1],
+        'uhrzeit': item[fieldnames[1]].split()[2]
+    }
+    mtch = PATTERN[3].match(item[fieldnames[2]])
+    if mtch:
+        entry.update(mtch.groupdict())
+
+    return _finalize_nf30_entry(entry), None
+
+
+def _parse_nf30_csv_chunk(args):
+    chunk_index, rows, fieldnames = args
+    entries = []
+    warnings = []
+    for row_index, item in rows:
+        entry, warning = _parse_nf30_csv_row(item, fieldnames)
+        if warning:
+            warnings.append((row_index, warning))
+        if entry is not None:
+            entries.append((row_index, entry))
+    return chunk_index, entries, warnings
 
 '''
 csv head
@@ -58,32 +133,63 @@ class Parser(ParserBase):
             if total is None:
                 total = len(eventlist) - (1 if start_index == 0 else 0)
 
-            def callback(item):
-                evnt = item[self.fieldnames[5]]
-                if evnt not in DEVICE_EVENTS:
-                    if item.get(self.fieldnames[5], ''):
-                        print(f"Unbekanntes Ereignis: {evnt} ({item})")
-                        return
-                entry = {
-                    'event': DEVICE_EVENTS[item[self.fieldnames[5]]][0],
-                    'mgtext': item[self.fieldnames[3]],
-                    'emtext': item[self.fieldnames[4]],
-                    'wochentag': item[self.fieldnames[1]].split()[0],
-                    'datum': item[self.fieldnames[1]].split()[1],
-                    'uhrzeit': item[self.fieldnames[1]].split()[2]
-                }
-                mtch = PATTERN[3].match(item[self.fieldnames[2]])
-                if mtch:
-                    entry.update(mtch.groupdict())
-
-                entry = self.finalize_entry(entry)
-                self.post_new_entry(entry)
-
-            self.process_iterable(reader, callback, total=total, start_index=start_index)
+            if self._can_parse_parallel(total):
+                self._parse_csv_reader_parallel(reader, start_index=start_index)
+            else:
+                self._parse_csv_reader_serial(reader, total=total, start_index=start_index)
         else:
             # probably not a .csv file. Try parsing is as direct input
             self.fieldnames = None
             super().parse_list(eventlist, total=total, start_index=start_index)
+
+    def _can_parse_parallel(self, total):
+        if total < PARALLEL_PARSE_THRESHOLD:
+            return False
+        if multiprocessing.current_process().daemon:
+            return False
+        return _get_parallel_worker_count() > 1
+
+    def _parse_csv_reader_serial(self, reader, total, start_index):
+        def callback(item):
+            entry, warning = _parse_nf30_csv_row(item, self.fieldnames)
+            if warning:
+                print(warning)
+                return
+            if entry is not None:
+                self.post_new_entry(entry)
+
+        self.process_iterable(reader, callback, total=total, start_index=start_index)
+
+    def _parse_csv_reader_parallel(self, reader, start_index):
+        if self.cmd_pipe:
+            self.cmd_pipe.send('start_gauge')
+
+        try:
+            rows = list(enumerate(reader, start=start_index))
+            chunks = [
+                (chunk_index, rows[pos:pos + PARALLEL_CHUNK_SIZE], self.fieldnames)
+                for chunk_index, pos in enumerate(range(0, len(rows), PARALLEL_CHUNK_SIZE))
+            ]
+            try:
+                with ProcessPoolExecutor(max_workers=_get_parallel_worker_count(len(chunks))) as executor:
+                    results = sorted(executor.map(_parse_nf30_csv_chunk, chunks), key=lambda item: item[0])
+            except Exception:
+                results = [_parse_nf30_csv_chunk((0, rows, self.fieldnames))]
+
+            cache = []
+            for _, entries, warnings in results:
+                for _, warning in warnings:
+                    print(warning)
+                for _, entry in entries:
+                    cache.append(entry)
+                    if len(cache) >= 500:
+                        self.event_queue.put(cache)
+                        cache = []
+            if cache:
+                self.post_new_entry(cache)
+        finally:
+            if self.cmd_pipe:
+                self.cmd_pipe.send('stop_gauge')
 
     def parse_line(self, eventstring):
         """ Parse a received line. """
@@ -130,23 +236,4 @@ class Parser(ParserBase):
 
     @staticmethod
     def finalize_entry(entry: dict) -> dict:
-        # MG ohne führende Nullen
-        try:
-            entry['mg'] = entry.get('mg', '').lstrip('0')
-        except AttributeError:
-            entry['mg'] = ''
-
-        # NF 30 hat keine Einzelmeldernummer,
-        # deshalb EM auf Element-Adresse setzen
-        if 'adr' in entry:
-            if entry['adr']:
-                em = str(int(entry['adr']))
-                entry.update({
-                    'em': em,
-                    'adr': em
-                })
-
-        if 'hwtyp' in entry:
-            entry['hwtyp'] = HWTyp.get(entry['hwtyp'], entry['hwtyp'])
-
-        return entry
+        return _finalize_nf30_entry(entry)
