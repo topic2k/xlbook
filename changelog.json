@@ -1,4 +1,8 @@
 {
+  "4.0.98": [
+    "Remove unused Morley_IAS and Notifier_NF3000 device files, add inclusion of event coverage reports to build scripts and configurations",
+    "Add unit tests for `release` using `run` for git actions and improve GUI test coverage."
+  ],
   "4.0.97": [
     "Integrate Sentry diagnostics with persistent transport and outbox support, add opt-in dialog for error reporting, and include comprehensive unit tests.",
     "Add column `id` attribute for all `ATLColumn` definitions and implement `default_service_filter` for device-specific service filters",
