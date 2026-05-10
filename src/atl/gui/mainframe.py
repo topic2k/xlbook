@@ -47,7 +47,7 @@ from .quickfilter import UIQuickFilter
 from .servicefilectrl import ServiceFileCtrl
 from .statusbar import CustomStatusBar
 from .toolbar import UIToolbars
-from .update_installer import build_update_install_callback, build_windows_update_install_kwargs
+from .update_installer import build_changelog_url, build_update_install_callback, build_windows_update_install_kwargs
 from .. import __app__
 from .. import __channel__
 from .. import __copyright__
@@ -866,7 +866,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         # 2b. Changelog prüfen
         try:
-            cl_url = f"{base_url}/changelog.json"
+            cl_url = build_changelog_url(base_url)
             resp = requests.get(cl_url, timeout=5)
             if resp.status_code == 200:
                 changelog_data = resp.json()
@@ -2181,7 +2181,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                 # Changelog laden
                 changelog_text = ""
                 try:
-                    cl_url = f"{base_url}/changelog.json"
+                    cl_url = build_changelog_url(base_url)
                     log.info(f"Loading changelog from {cl_url}...")
                     resp = requests.get(cl_url, timeout=5)
                     if resp.status_code == 200:
