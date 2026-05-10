@@ -30,7 +30,7 @@ def run_release_tests() -> None:
     project_root = Path(__file__).resolve().parent
     print(">>> Führe Tests vor dem Release aus ...")
     try:
-        run([sys.executable, '-m', 'pytest'], cwd=project_root, extra_env=_pytest_env(project_root))
+        run([sys.executable, '-m', 'pytest', 'tests'], cwd=project_root, extra_env=_pytest_env(project_root))
     except SystemExit as e:
         if e.code == 0 or e.code is None:
             return
@@ -81,16 +81,16 @@ class ReleaseGui(wx.Frame):
         self.notebook.AddPage(self.tab_repo, "Repo-Verwaltung (TUF)")
         self._build_repo_tab()
 
-        main_sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
+        main_sizer.Add(self.notebook, 0, wx.EXPAND | wx.ALL, 5)
 
         # Log-Bereich (gemeinsam, unterhalb des Notebooks)
         log_box = wx.StaticBox(panel, label="Log")
         log_sizer = wx.StaticBoxSizer(log_box, wx.VERTICAL)
-        self.log_ctrl = wx.TextCtrl(panel, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.HSCROLL, size=(-1, 180))
+        self.log_ctrl = wx.TextCtrl(panel, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.HSCROLL, size=wx.Size(-1, 180))
         font = wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
         self.log_ctrl.SetFont(font)
         log_sizer.Add(self.log_ctrl, 1, wx.EXPAND | wx.ALL, 5)
-        main_sizer.Add(log_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
+        main_sizer.Add(log_sizer, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
 
         panel.SetSizer(main_sizer)
 
@@ -547,7 +547,6 @@ class ReleaseGui(wx.Frame):
                             "Kein FTP-Passwort gesetzt (Tab 'FTP / Details'). Setup-Löschung auf Server übersprungen.",
                             "Hinweis", wx.OK | wx.ICON_WARNING)
                     else:
-                        _, app_name, _ = read_init()
                         ftp_host = self.ftp_host_ctrl.GetValue()
                         ftp_user = self.ftp_user_ctrl.GetValue()
                         ftp_setup_path = self.ftp_setup_ctrl.GetValue()

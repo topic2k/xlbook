@@ -31,7 +31,7 @@ def test_run_release_tests_runs_pytest_before_release(monkeypatch):
 
     assert len(calls) == 1
     cmd, cwd, input_str, extra_env = calls[0]
-    assert cmd == ['python-test', '-m', 'pytest']
+    assert cmd == ['python-test', '-m', 'pytest', 'tests']
     assert cwd == release_gui.Path(release_gui.__file__).resolve().parent
     assert input_str is None
     assert extra_env == {'PYTHONPATH': str(cwd / 'src')}
@@ -117,3 +117,66 @@ def test_run_release_does_not_release_when_tests_fail(monkeypatch):
 
     assert 'release' not in calls
     assert ('message', ('Tests fehlgeschlagen (Exit-Code 1). Release wurde abgebrochen.', 'Tests fehlgeschlagen')) in calls
+
+
+def test_do_delete_uses_app_name_for_local_bundle_removal(monkeypatch):
+    release_gui = _import_release_gui(monkeypatch)
+    calls = []
+    messages = []
+
+    class Ctrl:
+        def __init__(self, value=''):
+            self.value = value
+
+        def GetValue(self):
+            return self.value
+
+        def Clear(self):
+            calls.append('clear')
+
+    class Button:
+        def Disable(self):
+            calls.append('disable')
+
+        def Enable(self):
+            calls.append('enable')
+
+    class ImmediateThread:
+        def __init__(self, target, daemon=False):
+            self.target = target
+            self.daemon = daemon
+
+        def start(self):
+            self.target()
+
+    class Gui:
+        repo_keystore_ctrl = Ctrl('C:/repo/keystore')
+        repo_keystore_pw_ctrl = Ctrl('')
+        repo_delete_btn = Button()
+        repo_delete_sync_btn = Button()
+        repo_refresh_btn = Button()
+        repo_ftp_upload_btn = Button()
+        log_ctrl = Ctrl()
+        ftp_pw_ctrl = Ctrl('')
+
+        def OnRepoRefresh(self):
+            calls.append('refresh')
+
+    def fake_remove_bundle_version(repo_root, app_name, version, keystore_path, keystore_password):
+        calls.append(('remove', repo_root, app_name, version, keystore_path, keystore_password))
+
+    monkeypatch.setattr(release_gui.threading, 'Thread', ImmediateThread)
+    monkeypatch.setattr(release_gui.wx, 'CallAfter', lambda func, *args, **kwargs: func(*args, **kwargs), raising=False)
+    monkeypatch.setattr(release_gui.wx, 'MessageBox', lambda *args, **kwargs: messages.append(args[:2]), raising=False)
+    monkeypatch.setattr(release_gui.wx, 'OK', 1, raising=False)
+    monkeypatch.setattr(release_gui.wx, 'ICON_INFORMATION', 2, raising=False)
+    monkeypatch.setattr(release_gui.wx, 'ICON_ERROR', 4, raising=False)
+    monkeypatch.setattr(release_gui, 'read_init', lambda: ('4.0.97', 'ATLogger', 'https://example.invalid'))
+    monkeypatch.setattr(release_gui, 'remove_bundle_version', fake_remove_bundle_version)
+
+    release_gui.ReleaseGui._do_delete(Gui(), ['4.0.96'])
+
+    assert ('remove', release_gui.Path('C:/repo').resolve(), 'ATLogger', '4.0.96',
+            release_gui.Path('C:/repo/keystore').resolve(), None) in calls
+    assert ('Versionen erfolgreich gelöscht!', 'Erfolg') in messages
+    assert not any(title == 'Fehler' for _, title in messages)

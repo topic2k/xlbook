@@ -75,9 +75,9 @@ def create_git_tag(version: str, dry_run: bool = False) -> None:
     if dry_run:
         return
     try:
-        subprocess.run(['git', 'tag', '-a', tag, '-m', f'Release {version}'], check=True)
+        run(['git', 'tag', '-a', tag, '-m', f'Release {version}'])
         print(f'>>> Created tag {tag}')
-    except subprocess.CalledProcessError as e:
+    except (SystemExit, FileNotFoundError) as e:
         print(f'!!! Failed to create git tag: {e}')
 
 
@@ -86,9 +86,9 @@ def push_git_commit(dry_run: bool = False) -> None:
     if dry_run:
         return
     try:
-        subprocess.run(['git', 'push', 'origin'], check=True)
+        run(['git', 'push', 'origin'])
         print('>>> Commit erfolgreich gepusht.')
-    except subprocess.CalledProcessError as e:
+    except (SystemExit, FileNotFoundError) as e:
         print(f'!!! Failed to push git commit: {e}')
 
 
@@ -97,9 +97,9 @@ def push_git_tags(dry_run: bool = False) -> None:
     if dry_run:
         return
     try:
-        subprocess.run(['git', 'push', 'origin', '--tags'], check=True)
+        run(['git', 'push', 'origin', '--tags'])
         print('>>> Tags erfolgreich gepusht.')
-    except subprocess.CalledProcessError as e:
+    except (SystemExit, FileNotFoundError) as e:
         print(f'!!! Failed to push git tags: {e}')
 
 
@@ -110,12 +110,12 @@ def git_commit(version: str, files: list[Path], dry_run: bool = False) -> bool:
         return True
     try:
         # git add
-        subprocess.run(['git', 'add'] + [str(f) for f in files], check=True)
+        run(['git', 'add'] + [str(f) for f in files])
         # git commit
-        subprocess.run(['git', 'commit', '-m', f'Release {version}'], check=True)
+        run(['git', 'commit', '-m', f'Release {version}'])
         print(f'>>> Created commit for {version}')
         return True
-    except subprocess.CalledProcessError as e:
+    except (SystemExit, FileNotFoundError) as e:
         # Check if there is anything to commit (it might be that there were no changes,
         # though write_version should always change something)
         print(f'!!! Failed to commit: {e}')
