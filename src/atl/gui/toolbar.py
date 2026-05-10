@@ -28,9 +28,9 @@ class UIToolbars:
         self.create_toolbar_ntfy()
         self.create_toolbar_service()
         self.create_toolbar_tools()
-        # self.create_toolbar_search()
+        self.create_toolbar_search()
         # self.create_toolbar_editxl_font()
-        # self.create_toolbar_editxl_align()
+        self.create_toolbar_editxl_align()
         self.create_toolbar_debug()
         if not (self.config.debug or self.config.verbose):
             self.aui_mgr.GetPane('Pane_Debug').Hide()

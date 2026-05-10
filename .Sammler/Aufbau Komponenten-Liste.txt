@@ -1,0 +1,78 @@
+
+- Netzteile:
+  - Netzteil 1:
+    - Anzahl Akkus
+    - Hersteller
+    - Typ
+    - Einbau-Datum
+    - Ruhestrom
+    - Alarmstrom
+    - Ladespannung
+    - Akkuspannung
+    - Spannung nach 10 Minuten
+  - Netzteil BMZ 1
+    - Anzahl Akkus
+    - Hersteller
+    - Typ
+    - Einbau-Datum
+    - Ruhestrom
+    - Alarmstrom
+    - Ladespannung
+    - Akkuspannung
+    - Spannung nach 10 Minuten
+
+- BMZ's
+  BMZ 1:
+    - Hersteller
+    - Modell
+    - Einbau-Datum
+    - vernetzt (ja/nein)
+    (- link zum Netzteil)
+    - Ring 1:
+      - Melder:
+        - Melder 1:
+          - Typ
+          - Einbau-Datum
+          - zuletzt geprüft am (evtl die letzten 5 male)
+          - Gruppennummer
+          - Meldernummer
+      - Module:
+        - Modul 1:
+          - Typ
+          - Einbau-Datum
+          - zuletzt geprüft am (evtl die letzten 5 male)
+          - Gruppennummer
+          - Meldernummer
+          - Eingang 1:
+            - Funktion
+            - zuletzt geprüft am (evtl die letzten 5 male)
+            - Gruppennummer
+            - Meldernummer
+          - Ausgang 1:
+            - Funktion
+            - zuletzt geprüft am (evtl die letzten 5 male)
+            - Gruppennummer
+            - Meldernummer
+
+Feuerwehr-Peripherie:
+  - Hauptmelder:
+    - vorhanden (ja/nein)
+    - Konzessionär (Bosch/Siemens/Büttner)
+    - MIN (FPI-510xxx, FSE-xxx, etc)
+    - Kennwort
+  - FIBS:
+    - vorhanden (ja/nein)
+    - Hersteller
+    - Modell
+    - Einbau-Datum
+    - Laufkartengröße: A4/A3
+  - Schlüsseldepot
+    - vorhanden (ja/nein)
+    - Hersteller
+    - Modell
+    - Einbau-Datum
+  - Freischaltelement
+    - vorhanden (ja/nein)
+    - Hersteller
+    - Modell
+    - Einbau-Datum

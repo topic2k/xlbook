@@ -108,7 +108,24 @@ class ServiceFileCtrl(wx.Window):
         self.default_sheet = None
         self.col_idx = EMPTY_COLUMN_IDX.copy()
 
-        szr = wx.BoxSizer()
+        # Filter-Panel am oberen Rand
+        self.filter_panel = wx.Panel(self)
+        self.btn_toggle_autofilter = wx.ToggleButton(
+            self.filter_panel, label="AutoFilter ein/aus"
+        )
+        self.btn_show_all = wx.Button(self.filter_panel, label="Alle anzeigen")
+        self.btn_show_unchecked = wx.Button(self.filter_panel, label="ungeprüfte")
+        fp_szr = wx.BoxSizer(wx.HORIZONTAL)
+        fp_szr.Add(self.btn_toggle_autofilter, 0, wx.ALL, 5)
+        fp_szr.Add(self.btn_show_all, 0, wx.ALL, 5)
+        fp_szr.Add(self.btn_show_unchecked, 0, wx.ALL, 5)
+        self.filter_panel.SetSizer(fp_szr)
+        self.btn_toggle_autofilter.Bind(wx.EVT_TOGGLEBUTTON, self.on_toggle_autofilter)
+        self.btn_show_all.Bind(wx.EVT_BUTTON, self.on_show_all)
+        self.btn_show_unchecked.Bind(wx.EVT_BUTTON, self.on_show_unchecked)
+
+        szr = wx.BoxSizer(wx.VERTICAL)
+        szr.Add(self.filter_panel, 0, wx.CENTER)
         szr.Add(self._book, 1, wx.EXPAND)
         self.SetSizer(szr)
 
@@ -246,6 +263,44 @@ class ServiceFileCtrl(wx.Window):
         #     choices.append(colour)
         #     self.gui_bg_colour.SetItems(choices)
         # self.gui_bg_colour.SetStringSelection(colour)
+
+    def _get_active_sheet(self) -> Union[Sheet, None]:
+        """ Aktuelles Blatt zurückgeben (für Filter-Aktionen). """
+        if not self._book.is_loaded():
+            return None
+        sheet = self._book.GetCurrentPage()
+        return sheet
+
+    def on_toggle_autofilter(self, _: wx.Event) -> None:
+        sheet = self._get_active_sheet()
+        if sheet is None:
+            self.btn_toggle_autofilter.SetValue(False)
+            return
+        enabled = self.btn_toggle_autofilter.GetValue()
+        sheet.enable_autofilter(enabled)
+
+    def on_show_all(self, _: wx.Event) -> None:
+        sheet = self._get_active_sheet()
+        if sheet is None:
+            return
+        sheet.clear_autofilter()
+
+    def on_show_unchecked(self, _: wx.Event) -> None:
+        """ AutoFilter setzen und Q1..Q4 auf "leere Zellen" filtern. """
+        if not self._book.is_loaded() or self.default_sheet is None:
+            return
+        sheet = self.get_default_page()
+        if sheet is None:
+            return
+        # Auf das Wartungs-Blatt umschalten
+        if self._book.GetCurrentPage() is not sheet:
+            self._book.SetSelection(self.default_sheet)
+        sheet.enable_autofilter(True)
+        self.btn_toggle_autofilter.SetValue(True)
+        for key in ('Q1', 'Q2', 'Q3', 'Q4'):
+            col = self.col_idx.get(key, [-1, -1])[0]
+            if col is not None and col >= 0:
+                sheet.set_column_empty_filter(col)
 
     def load_servicefile(self, filename: str) -> None:
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
@@ -430,10 +485,10 @@ class ServiceFileCtrl(wx.Window):
         self.find_and_set_default_sheet()
         colours = tuple(repr(i) for i in self._book.get_colours())  # or DEFAULT_COLOUR_CHOICES
 
-        old_val = self.gui_mg_colour.GetStringSelection()
-        self.gui_mg_colour.SetItems(colours)
-        if old_val in colours:
-            self.gui_mg_colour.SetStringSelection(old_val)
+        # old_val = self.gui_mg_colour.GetStringSelection()
+        # self.gui_mg_colour.SetItems(colours)
+        # if old_val in colours:
+        #     self.gui_mg_colour.SetStringSelection(old_val)
 
         # old_val = self.gui_txt_colour.GetStringSelection()
         # self.gui_txt_colour.SetItems(colours)

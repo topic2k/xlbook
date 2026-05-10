@@ -60,6 +60,8 @@ To add a test for a new device parser:
 3. Use a `pytest.fixture` to initialize the parser.
 4. Call `parser.parse_list([header, line])` to simulate log parsing.
 
+**Konvention für KI-/Smoke-Tests:** Verifikations- und Smoke-Tests immer als reguläre `pytest`-Datei unter `tests/` anlegen und über `$env:PYTHONPATH="src"; pytest tests/...` ausführen — **nicht** als Inline-`python -c "..."`-Aufrufe. Das macht Tests reproduzierbar, abbruchsicher und liefert sauberen Output.
+
 ### Test Example (ABI Device)
 ```python
 import pytest
@@ -107,6 +109,21 @@ def test_abi_simple_parsing(parser):
   - Beim Aufbau der Ansicht (`SetColumns`) werden zunächst alle `list_index`-Werte auf 0..N-1 gesetzt (Master-Reihenfolge), dann werden nur die nicht-versteckten Spalten als sichtbare Spalten eingefügt und erhalten fortlaufende sichtbare Indizes.
   - `_visible_to_model(idx)` mappt einen sichtbaren Spaltenindex auf den Model-Index in `self.columns`. Da `list_index=0` gültig ist, darf die Prüfung **nicht** `li or -1` verwenden (Python: `0 or -1 == -1`), sondern muss explizit auf `None` prüfen.
   - `list_index` wird nur durch den Benutzer im **SpaltenBearbeitenDialog** explizit festgelegt. Ist noch kein `list_index` vorhanden (z. B. beim ersten Start mit einem neuen Gerät), ergibt sich die Reihenfolge aus der Reihenfolge, in der die Spalten vom Device an die LogList übergeben wurden.
+- **`ComponentsPage` Tree mit Spalten** (`src/atl/gui/componentspage.py`):
+  - Der Komponenten-Baum verwendet `wx.dataview.TreeListCtrl` (nicht mehr `customtreectrl.CustomTreeCtrl`, nicht `wx.gizmos.TreeListCtrl` — letzteres ist in wxPython 4.x entfernt).
+  - Spalten (fix, V1): `Komponente` (Tree-Spalte 0), `Gruppen-Nr.`, `Melder-Nr.`, `Typ`, `Meldertext`, `Gruppentext`. Spaltenwerte werden zentral in `_row_values(cid, kind)` aus `self._db.get_props(cid)` ermittelt und über `_set_row_columns` / `_refresh_tree_row` gesetzt.
+  - **Em-Dash-Regel**: Bei `melder`/`modul`/`eingang`/`ausgang` ohne Gruppen-/Meldernummer wird `'—'` (U+2014) angezeigt — nicht leer, nicht `'-'`.
+  - **Umbenennen** erfolgt ausschließlich über das rechte Formular; Inline-Edit (F2/`EVT_TREE_BEGIN_LABEL_EDIT`) ist bewusst entfernt, da `TreeListCtrl` kein natives `EditLabel` hat.
+  - Selection-Event: `wx.dataview.EVT_TREELIST_SELECTION_CHANGED` (nicht `EVT_TREE_SEL_CHANGED`).
+  - Iteration: `GetFirstChild(item)` + `GetNextSibling(child)` (kein `cookie`-Tupel mehr); Helper `_iter_children` / `_has_children` kapseln das.
+  - Sortierung & Spaltenbreiten-Persistenz sind **nicht** implementiert — Reihenfolge folgt `position`. Bei Bedarf später analog `AtlColumn`/`LoglistDV` ergänzen.
+- **Netzteil↔Modul-Eingang-Verknüpfung** (`src/atl/components/db.py`, `componentspage.py`):
+  - Ein `netzteil` kann **entweder** an eine BMZ (`bmz_id`) **oder** an einen Modul-`eingang` (`eingang_id`, Feldtyp `ref_modul_eingang`) gebunden sein, nie beides — `_filter_props` blendet `eingang_id` aus, sobald `bmz_id` gesetzt ist. Es sind ausschließlich Eingänge zulässig, deren Parent ein `modul` ist (kein Direktverweis auf das Modul selbst).
+  - DB-API: `list_modul_eingaenge()` (liefert `(id, gnr, mnr, meldertext, modul_name)`), `get_linked_eingang_id(netzteil_id)`, `get_linked_netzteil_id_for_eingang(eingang_id)`.
+  - Auswahlliste im Netzteil-Form: Anzeigeformat `[GruppenNr]-[MelderNr] [Meldertext]` (Präfix nur wenn beide Nummern vorhanden, sonst nur `Meldertext` bzw. Modulname als Fallback).
+  - Bei verknüpftem Netzteil werden die Spalten 1–5 vom verknüpften Eingang **gespiegelt** angezeigt; in beiden Formularen (Netzteil und Eingang) gibt es einen Hyperlink, der per `_goto_component(...)` auf die Gegenseite springt.
+  - `_on_delete` räumt die Gegenreferenz auf — beim Löschen eines Moduls werden zusätzlich für alle Eingang-Kinder die Netzteil-Verweise gelöst (analog zur bestehenden BMZ↔Netzteil-Logik).
+  - Migration: Der alte Schlüssel `modul_id` am Netzteil ist in `_OBSOLETE_KEYS['netzteil']` gelistet und wird beim Öffnen alter DBs entfernt.
 - **Logging**:
   - Use the custom `logger` decorator from `atl` for tracking function calls if needed (`@logger.log_it`).
 

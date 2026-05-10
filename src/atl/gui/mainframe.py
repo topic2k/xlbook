@@ -1197,6 +1197,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def register_and_restore(self):
         self.persist_mgr.RegisterAndRestore(self)
         self.persist_mgr.RegisterAndRestore(self.gui_mainbook)
+        # Nach Restore sicherstellen, dass alle Seiten sichtbar sind. Eine
+        # gespeicherte Perspective enthält neu hinzugefügte Seiten (z.B.
+        # "Komponenten") nicht und blendet sie damit unbeabsichtigt aus.
+        try:
+            self.gui_mainbook.ensure_all_pages_visible()
+        except Exception:
+            pass
         self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
         # Wichtiger Schritt: Spaltenlayout der Logliste direkt wiederherstellen
         # (Reihenfolge, Sichtbarkeit, Breiten, Titel, ...)
