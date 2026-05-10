@@ -1,0 +1,53 @@
+# -*- coding: utf-8 -*-
+
+from atl.gui.update_installer import build_windows_update_install_kwargs
+
+
+def test_windows_update_batch_waits_for_process_and_file_unlock():
+    kwargs = build_windows_update_install_kwargs(
+        app_exe=r"C:\Program Files\ATLogger 4\ATLogger.exe",
+        app_pid=1234,
+        app_name="ATLogger",
+        new_version="4.1.2",
+        reg_key=r"HKEY_LOCAL_MACHINE\Software\ATLogger",
+    )
+
+    template = kwargs['batch_template']
+    extra = kwargs['batch_template_extra_kwargs']
+
+    assert 'Wait-Process -Id %ATL_APP_PID% -Timeout 120' in template
+    assert ':wait_for_exe_unlock' in template
+    assert "[System.IO.File]::Open('{app_exe_ps}'" in template
+    assert 'robocopy "{src_dir}" "{dst_dir}" {robocopy_options}' in template
+    rendered = template.format(
+        log_lines='',
+        src_dir=r'C:\Temp\tufup\ATLogger',
+        dst_dir=r'C:\Program Files\ATLogger 4',
+        robocopy_options=' '.join(kwargs['robocopy_options_override']),
+        delete_self='del "%~f0"',
+        **extra,
+    )
+    assert 'ATLogger.exe' in rendered
+    assert r'robocopy "C:\Temp\tufup\ATLogger" "C:\Program Files\ATLogger 4" /e /move /v /r:10 /w:2' in rendered
+    assert extra['app_pid'] == 1234
+    assert extra['v_major'] == '4'
+    assert extra['v_minor'] == '1'
+
+
+def test_windows_update_kwargs_limit_robocopy_retries_and_escape_powershell_path():
+    kwargs = build_windows_update_install_kwargs(
+        app_exe=r"C:\Apps\ATLogger's Test\ATLogger.exe",
+        app_pid=None,
+        app_name="ATLogger",
+        new_version="4",
+        reg_key=r"HKEY_LOCAL_MACHINE\Software\ATLogger",
+    )
+
+    extra = kwargs['batch_template_extra_kwargs']
+
+    assert kwargs['robocopy_options_override'] == ['/e', '/move', '/v', '/r:10', '/w:2']
+    assert kwargs['log_file_name'] == 'tufup-update.log'
+    assert extra['app_pid'] == 0
+    assert extra['app_exe_ps'] == r"C:\Apps\ATLogger''s Test\ATLogger.exe"
+    assert extra['v_major'] == '4'
+    assert extra['v_minor'] == '0'

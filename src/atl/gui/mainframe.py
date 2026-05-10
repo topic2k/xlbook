@@ -47,6 +47,7 @@ from .quickfilter import UIQuickFilter
 from .servicefilectrl import ServiceFileCtrl
 from .statusbar import CustomStatusBar
 from .toolbar import UIToolbars
+from .update_installer import build_windows_update_install_kwargs
 from .. import __app__
 from .. import __channel__
 from .. import __copyright__
@@ -2209,36 +2210,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                         # Registry-Pfad für Inno Setup Deinstallations-Eintrag
                         app_id = "{64426127-EA9D-4DCB-B322-F8DDCE2AA198}"
                         reg_key = f"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{app_id}_is1"
-                        
-                        v_parts = str(new_version).split('.')
-                        v_major = v_parts[0] if len(v_parts) > 0 else "0"
-                        v_minor = v_parts[1] if len(v_parts) > 1 else "0"
-
-                        restart_template = """@echo off
-{log_lines}
-echo Waiting for app to exit...
-timeout /t 3 /nobreak > nul
-echo Moving app files...
-robocopy "{src_dir}" "{dst_dir}" {robocopy_options}
-echo Updating registry entries to version {new_version}...
-reg add "{reg_key}" /v "DisplayName" /d "{app_name} Version {new_version}" /f > nul 2>&1
-reg add "{reg_key}" /v "DisplayVersion" /d "{new_version}" /f > nul 2>&1
-reg add "{reg_key}" /v "VersionMajor" /t REG_DWORD /d {v_major} /f > nul 2>&1
-reg add "{reg_key}" /v "VersionMinor" /t REG_DWORD /d {v_minor} /f > nul 2>&1
-echo Done.
-echo Restarting app...
-start "" "{app_exe}"
-{delete_self}
-"""
-                        extra_kwargs['batch_template'] = restart_template
-                        extra_kwargs['batch_template_extra_kwargs'] = {
-                            'app_exe': sys.executable, 
-                            'app_name': __app__,
-                            'new_version': new_version,
-                            'reg_key': reg_key,
-                            'v_major': v_major,
-                            'v_minor': v_minor
-                        }
+                        extra_kwargs.update(build_windows_update_install_kwargs(
+                            app_exe=sys.executable,
+                            app_pid=os.getpid(),
+                            app_name=__app__,
+                            new_version=new_version,
+                            reg_key=reg_key,
+                        ))
                         log.debug(f"Using restart template for Windows with app_exe: {sys.executable}, version: {new_version}")
 
                     client.download_and_apply_update(
