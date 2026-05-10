@@ -1,4 +1,7 @@
 {
+  "4.0.100": [
+    "Enhance update installation process by adding `_prepare_update_install` for graceful shutdown, modularizing worker/queue cleanup methods, and introducing `build_update_install_callback` for streamlined update callbacks with tests."
+  ],
   "4.0.99": [
     "Refactor Windows update installer by centralizing batch script generation in `build_windows_update_install_kwargs` and adding comprehensive unit tests. Update mainframe logic to leverage the new installer utility."
   ],
