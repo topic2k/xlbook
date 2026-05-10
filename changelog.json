@@ -1,4 +1,7 @@
 {
+  "4.0.99": [
+    "Refactor Windows update installer by centralizing batch script generation in `build_windows_update_install_kwargs` and adding comprehensive unit tests. Update mainframe logic to leverage the new installer utility."
+  ],
   "4.0.98": [
     "Integrate Sentry diagnostics with persistent transport and outbox support, add opt-in dialog for error reporting, and include comprehensive unit tests.",
     "Add column `id` attribute for all `ATLColumn` definitions and implement `default_service_filter` for device-specific service filters",
