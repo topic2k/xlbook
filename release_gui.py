@@ -3,12 +3,39 @@ import wx
 import sys
 import threading
 import json
+import os
 from pathlib import Path
 from release import (
-    read_init, bump, perform_release,
+    read_init, bump, perform_release, run,
     list_repo_versions, remove_bundle_version, ftp_upload_dir, ftp_delete_setup_files,
     DEF_HOST, DEF_USER, DEF_PATH, DEF_PATH_BETA, DEF_SETUP_PATH, DEF_KEYSTORE_BETA
 )
+
+
+class ReleaseTestError(Exception):
+    def __init__(self, code):
+        super().__init__(f"Tests fehlgeschlagen (Exit-Code {code}). Release wurde abgebrochen.")
+        self.code = code
+
+
+def _pytest_env(project_root: Path) -> dict[str, str]:
+    src_path = str(project_root / 'src')
+    pythonpath = os.environ.get('PYTHONPATH')
+    if pythonpath:
+        src_path = f'{src_path}{os.pathsep}{pythonpath}'
+    return {'PYTHONPATH': src_path}
+
+
+def run_release_tests() -> None:
+    project_root = Path(__file__).resolve().parent
+    print(">>> Führe Tests vor dem Release aus ...")
+    try:
+        run([sys.executable, '-m', 'pytest'], cwd=project_root, extra_env=_pytest_env(project_root))
+    except SystemExit as e:
+        if e.code == 0 or e.code is None:
+            return
+        raise ReleaseTestError(e.code) from e
+    print(">>> Tests erfolgreich abgeschlossen.")
 
 class RedirectText:
     def __init__(self, text_ctrl):
@@ -417,8 +444,12 @@ class ReleaseGui(wx.Frame):
 
     def RunRelease(self, *args):
         try:
+            run_release_tests()
             perform_release(*args)
             wx.CallAfter(wx.MessageBox, "Release erfolgreich abgeschlossen!", "Erfolg", wx.OK | wx.ICON_INFORMATION)
+        except ReleaseTestError as e:
+            print(f"\nFEHLER: {e}")
+            wx.CallAfter(wx.MessageBox, str(e), "Tests fehlgeschlagen", wx.OK | wx.ICON_ERROR)
         except (Exception, SystemExit) as e:
             if isinstance(e, SystemExit) and (e.code == 0 or e.code is None):
                 wx.CallAfter(wx.MessageBox, "Release erfolgreich abgeschlossen!", "Erfolg", wx.OK | wx.ICON_INFORMATION)

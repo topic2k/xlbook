@@ -30,6 +30,7 @@ from ..components import (
     FIELD_SCHEMA,
     KIND_LABEL,
     MODUL_TYPE_SPECS,
+    component_preset_values,
     init_sample_database,
     modul_type_spec,
 )
@@ -46,13 +47,38 @@ _VIRTUAL_FIELD_LABELS: dict[str, str] = {
 }
 
 _IMPORT_DEVICE_BY_SUFFIX: dict[str, str] = {
+    '.cpo': 'Morley',
     '.mdb': 'NF3000',
+    '.udf': 'NF30',
+    '.xml': 'IQ8',
 }
 
 _IMPORT_FILE_WILDCARD = (
-    'Unterstützte Konfigurationsdateien (*.mdb)|*.mdb|'
+    'Unterstützte Konfigurationsdateien (*.mdb;*.udf;*.cpo;*.xml)|*.mdb;*.udf;*.cpo;*.xml|'
+    'Notifier NF3000 (*.mdb)|*.mdb|'
+    'Notifier NF30 (*.udf)|*.udf|'
+    'Morley IAS DXc (*.cpo)|*.cpo|'
+    'Esser IQ8control Topologie (*.xml)|*.xml|'
     'Alle Dateien (*.*)|*.*'
 )
+
+_TEXT_COMBOBOX_KEYS = {'hersteller', 'modell', 'typ', 'akku_hersteller', 'akku_typ'}
+_DEPENDENT_TEXT_COMBOBOX_KEYS = {'modell', 'typ', 'akku_typ'}
+_LINKED_NETZTEIL_BMZ_FIELDS = {'hersteller', 'modell', 'einbaudatum', 'sicherung'}
+_NETZTEIL_AKKU_SECTION_FIRST_KEY = 'anzahl_akkus'
+_PROTECTED_ROOT_GROUP_NAMES = {'netzteile', "bmz's", 'bmzs', 'feuerwehr-peripherie'}
+_ROOT_ADDABLE_KINDS = [
+    'bmz', 'netzteil', 'hauptmelder', 'fibs',
+    'schluesseldepot', 'freischaltelement',
+]
+_ROOT_CONTAINER_BY_KIND = {
+    'bmz': "BMZ's",
+    'netzteil': 'Netzteile',
+    'hauptmelder': 'Feuerwehr-Peripherie',
+    'fibs': 'Feuerwehr-Peripherie',
+    'schluesseldepot': 'Feuerwehr-Peripherie',
+    'freischaltelement': 'Feuerwehr-Peripherie',
+}
 
 
 def _detect_import_device(path: str) -> Optional[str]:
@@ -65,6 +91,10 @@ def _label_for(kind: str, key: str) -> str:
         if k == key:
             return label
     return _VIRTUAL_FIELD_LABELS.get(key, key)
+
+
+def _root_group_key(name: str) -> str:
+    return str(name or '').strip().casefold().replace('’', "'")
 
 
 # Erlaubte Kindarten je Eltern-`kind` (aus dem allgemeinen Schema).
@@ -204,11 +234,14 @@ class ComponentsPage(wx.Panel):
         self._COL_TYP = 4
         self._COL_MTEXT = 5
         self._COL_GTEXT = 6
+        self._tree_column_titles = {
+            self._COL_ADR: 'Adr',
+            self._COL_GNR: 'MG',
+            self._COL_TYP: 'Typ',
+        }
+        self._set_tree_sort_indicator()
         self._tree.Bind(
             dv.EVT_TREELIST_SELECTION_CHANGED, self._on_tree_select,
-        )
-        self._tree.Bind(
-            dv.EVT_TREELIST_COLUMN_SORTED, self._on_tree_column_sorted,
         )
         self._tree.Bind(
             dv.EVT_DATAVIEW_COLUMN_HEADER_CLICK,
@@ -463,6 +496,17 @@ class ComponentsPage(wx.Panel):
                 mtext.casefold(),
                 cid,
             )
+        if self._sort_column == self._COL_TYP:
+            return (
+                0,
+                self._sort_text_key(typ),
+                self._sort_text_key(gnr),
+                self._sort_text_key(mnr),
+                self._sort_text_key(adr),
+                kind,
+                mtext.casefold(),
+                cid,
+            )
         return (0, pos, cid)
 
     def _sort_children(
@@ -474,7 +518,7 @@ class ComponentsPage(wx.Panel):
             kind_order = {'eingang': 0, 'ausgang': 1}
             children.sort(key=lambda c: (kind_order.get(c[1], 99), c[3]))
             return
-        if self._sort_column not in (self._COL_ADR, self._COL_GNR):
+        if self._sort_column not in (self._COL_ADR, self._COL_GNR, self._COL_TYP):
             return
         if not any(c[1] in ('melder', 'modul') for c in children):
             return
@@ -498,7 +542,7 @@ class ComponentsPage(wx.Panel):
     # ------------------------------------------------------------------
     @staticmethod
     def _format_nr(value: Optional[str], width: int) -> str:
-        """Formatiert eine Nummer (Gruppen-/Melder-Nr.) mit Zero-Padding.
+        """Formatiert eine Nummer (Gruppen-/Melder-Nr.) optional mit Zero-Padding.
 
         Leere oder ungültige Werte werden als Em-Dash angezeigt.
         """
@@ -537,7 +581,7 @@ class ComponentsPage(wx.Panel):
         adr = ''
         if kind in ('melder', 'modul'):
             adr = (values.get('hardwareadresse') or '').strip()
-        gnr = self._format_nr(values.get('gruppennummer'), 5)
+        gnr = self._format_nr(values.get('gruppennummer'), 0)
         mnr = self._format_nr(values.get('meldernummer'), 2)
         typ = (values.get('typ') or '').strip()
         mtext = (values.get('meldertext') or '').strip()
@@ -610,25 +654,51 @@ class ComponentsPage(wx.Panel):
         cid, kind = data
         self._show_form(cid, kind)
 
+    def _set_tree_sort_indicator(self) -> None:
+        """Aktualisiert die Sortiermarkierung rein textuell im Header."""
+        titles = getattr(self, '_tree_column_titles', {
+            self._COL_ADR: 'Adr',
+            self._COL_GNR: 'MG',
+            self._COL_TYP: 'Typ',
+        })
+        try:
+            data_view = self._tree.GetDataView()
+        except Exception:
+            return
+        for column, title in titles.items():
+            marker = ''
+            if column == self._sort_column:
+                marker = ' ▲' if self._sort_ascending else ' ▼'
+            try:
+                data_view.GetColumn(column).SetTitle(f'{title}{marker}')
+            except Exception:
+                pass
+
     def _on_tree_column_header_click(self, event) -> None:
         column = event.GetColumn()
-        if column not in (self._COL_ADR, self._COL_GNR):
+        if column not in (self._COL_ADR, self._COL_GNR, self._COL_TYP):
             event.Skip()
             return
         if self._sort_column == column:
-            self._sort_ascending = not self._sort_ascending
+            if self._sort_ascending:
+                self._sort_ascending = False
+            else:
+                self._sort_column = None
+                self._sort_ascending = True
         else:
             self._sort_column = column
             self._sort_ascending = True
+        self._set_tree_sort_indicator()
         current_id = self._current_id
         wx.CallAfter(self._refresh_tree, current_id, True)
 
     def _on_tree_column_sorted(self, event) -> None:
         column = event.GetColumn()
-        if column not in (self._COL_ADR, self._COL_GNR):
+        if column not in (self._COL_ADR, self._COL_GNR, self._COL_TYP):
             event.Skip()
             return
         self._sort_column = column
+        self._set_tree_sort_indicator()
         current_id = self._current_id
         wx.CallAfter(self._refresh_tree, current_id, True)
 
@@ -676,6 +746,64 @@ class ComponentsPage(wx.Panel):
         if spec.get('has_own_number', True):
             return list(props)
         return [p for p in props if p[0] not in ('gruppennummer', 'meldernummer')]
+
+    @staticmethod
+    def _sync_linked_netzteil_from_bmz(db: ComponentsDB, bmz_id: int) -> None:
+        """Uebernimmt BMZ-Stammdaten in das verknuepfte Netzteil."""
+        try:
+            sync = getattr(db, 'sync_linked_netzteil_from_bmz')
+        except Exception:
+            sync = None
+        if sync is not None:
+            try:
+                sync(bmz_id)
+                return
+            except Exception:
+                pass
+        try:
+            nt_id = db.get_linked_netzteil_id(bmz_id)
+        except Exception:
+            return
+        if nt_id is None:
+            return
+        try:
+            bmz_props = {
+                key: value
+                for key, _dtype, value, _choices, _pos in db.get_props(bmz_id)
+            }
+        except Exception:
+            return
+        for key in _LINKED_NETZTEIL_BMZ_FIELDS:
+            try:
+                db.set_prop(nt_id, key, bmz_props.get(key, ''))
+            except Exception:
+                pass
+
+    def _add_form_field_grid(
+        self,
+        parent_sizer: wx.Sizer,
+        rows: int,
+    ) -> wx.FlexGridSizer:
+        grid = wx.FlexGridSizer(rows=rows, cols=2, vgap=6, hgap=10)
+        grid.AddGrowableCol(1, 1)
+        parent_sizer.Add(grid, 0, wx.EXPAND)
+        return grid
+
+    def _linked_netzteil_disabled_fields(
+        self,
+        kind: Optional[str],
+        component_id: Optional[int],
+    ) -> set[str]:
+        if kind != 'netzteil' or component_id is None:
+            return set()
+        try:
+            linked_bmz = self._db.get_linked_bmz_id(component_id)
+        except Exception:
+            linked_bmz = None
+        if linked_bmz is None:
+            return set()
+        self._sync_linked_netzteil_from_bmz(self._db, linked_bmz)
+        return set(_LINKED_NETZTEIL_BMZ_FIELDS)
 
     def _show_form(self, component_id: Optional[int], kind: Optional[str]) -> None:
         # Freeze, damit beim Neuaufbau nicht zwischendurch gezeichnet wird
@@ -809,6 +937,7 @@ class ComponentsPage(wx.Panel):
             )
             self._form_sizer.Add(link, 0, wx.LEFT | wx.BOTTOM, 12)
 
+        disabled_fields = self._linked_netzteil_disabled_fields(kind, component_id)
         props = self._db.get_props(component_id)
         props = self._filter_props(kind, props, component_id)
         # Virtuelles Feld 'gruppentext' für Melder/Modul: Wert wird zentral
@@ -837,17 +966,26 @@ class ComponentsPage(wx.Panel):
             )
             self._form_sizer.Add(info, 0, wx.ALL, 8)
         else:
-            grid = wx.FlexGridSizer(rows=len(props), cols=2, vgap=6, hgap=10)
-            grid.AddGrowableCol(1, 1)
+            fields_sizer = wx.BoxSizer(wx.VERTICAL)
+            grid = self._add_form_field_grid(fields_sizer, rows=0)
 
             for key, dtype, value, choices, _pos in props:
+                if kind == 'netzteil' and key == _NETZTEIL_AKKU_SECTION_FIRST_KEY:
+                    line = wx.StaticLine(self._form_panel)
+                    fields_sizer.Add(line, 0, wx.EXPAND | wx.ALL, 16)
+                    grid = self._add_form_field_grid(fields_sizer, rows=0)
                 label = wx.StaticText(self._form_panel, label=_label_for(kind, key) + ':')
                 grid.Add(label, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
                 ctrl = self._make_editor(self._form_panel, key, dtype, value, choices)
+                if key in disabled_fields:
+                    ctrl.Enable(False)
+                    ctrl.SetToolTip(
+                        'Wird automatisch von der verknüpften BMZ übernommen.',
+                    )
                 grid.Add(ctrl, 1, wx.EXPAND | wx.RIGHT, 8)
                 self._editors[key] = (ctrl, dtype)
 
-            self._form_sizer.Add(grid, 0, wx.EXPAND | wx.ALL, 4)
+            self._form_sizer.Add(fields_sizer, 0, wx.EXPAND | wx.ALL, 4)
 
         # Statistik-Block je nach Komponente
         if kind == 'bmz':
@@ -856,8 +994,7 @@ class ComponentsPage(wx.Panel):
             self._add_subcomponent_statistics(
                 component_id,
                 title='Statistik',
-                specs=[('Melder', 'melder', 'typ'),
-                       ('Module', 'modul', 'typ')],
+                specs=self._ring_statistics_specs(component_id),
             )
         elif kind == 'group':
             comp = self._db.get_component(component_id)
@@ -919,14 +1056,28 @@ class ComponentsPage(wx.Panel):
         parts = [f'{t}: {n}' for t, n in sorted(counter.items())]
         return ', '.join(parts)
 
-    def _add_bmz_statistics(self, bmz_id: int) -> None:
-        """Fügt eine Statistik-Tabelle mit Melder-/Modul-Anzahlen hinzu.
+    def _is_esser_bmz(self, bmz_id: int) -> bool:
+        for key, _dt, value, _choices, _pos in self._db.get_props(bmz_id):
+            if key == 'hersteller':
+                return str(value or '').strip().casefold() == 'esser'
+        return False
 
-        Aufbau:
-          - Spalten: ``Kategorie | Typ | Gesamt | Ring 1 | Ring 2 | ...``
-          - Zeilen: Summenzeile "Melder gesamt", dann je Melder-Typ;
-            Summenzeile "Module gesamt", dann je Modul-Typ.
-        """
+    def _is_component_in_esser_bmz(self, component_id: int) -> bool:
+        bmz_id = self._db.get_bmz_for_component(component_id)
+        return bmz_id is not None and self._is_esser_bmz(bmz_id)
+
+    def _ring_statistics_specs(self, ring_id: int) -> list[tuple[str, str, str]]:
+        if self._is_component_in_esser_bmz(ring_id):
+            return [('Teilnehmer', 'melder', 'typ'),
+                    ('Teilnehmer', 'modul', 'typ')]
+        return [('Melder', 'melder', 'typ'),
+                ('Module', 'modul', 'typ')]
+
+    def _build_bmz_statistics_data(
+        self,
+        bmz_id: int,
+    ) -> tuple[list[str], list[tuple[str, str, int, list[int]]]]:
+        """Erzeugt Spalten und Zeilen fuer die BMZ-Statistik."""
         # Direkte Ringe der BMZ (Reihenfolge erhalten).
         rings: list[tuple[int, str]] = [
             (cid, name)
@@ -949,14 +1100,11 @@ class ComponentsPage(wx.Panel):
         def _typ(t: Optional[str]) -> str:
             return t if t else '(ohne Typ)'
 
-        melder_types = sorted({_typ(t) for _i, t in all_melder})
-        modul_types = sorted({_typ(t) for _i, t in all_modul})
-
         # Spalten-Definition.
         ring_names = [name for _cid, name in rings]
         col_labels = ['Kategorie', 'Typ', 'Gesamt'] + ring_names
 
-        # Zeilen aufbauen: (kategorie, typ, gesamt, [pro_ring_zähler]).
+        # Zeilen aufbauen: (kategorie, typ, gesamt, [pro_ring-zähler]).
         rows: list[tuple[str, str, int, list[int]]] = []
 
         def _row_for(kategorie: str, typ_label: str,
@@ -974,6 +1122,23 @@ class ComponentsPage(wx.Panel):
                 ]
             return (kategorie, typ_label, gesamt, pr)
 
+        if self._is_esser_bmz(bmz_id):
+            per_ring_teilnehmer = [
+                melder + modul
+                for melder, modul in zip(per_ring_melder, per_ring_modul)
+            ]
+            all_teilnehmer = [it for r in per_ring_teilnehmer for it in r]
+            teilnehmer_types = sorted({_typ(t) for _i, t in all_teilnehmer})
+            rows.append(_row_for('Teilnehmer', 'gesamt', all_teilnehmer,
+                                 per_ring_teilnehmer, None))
+            for tt in teilnehmer_types:
+                rows.append(_row_for('Teilnehmer', tt, all_teilnehmer,
+                                     per_ring_teilnehmer, tt))
+            return col_labels, rows
+
+        melder_types = sorted({_typ(t) for _i, t in all_melder})
+        modul_types = sorted({_typ(t) for _i, t in all_modul})
+
         rows.append(_row_for('Melder', 'gesamt', all_melder,
                              per_ring_melder, None))
         for mt in melder_types:
@@ -984,11 +1149,22 @@ class ComponentsPage(wx.Panel):
         for mt in modul_types:
             rows.append(_row_for('Module', mt, all_modul,
                                  per_ring_modul, mt))
+        return col_labels, rows
+
+    def _add_bmz_statistics(self, bmz_id: int) -> None:
+        """Fügt eine Statistik-Tabelle mit Komponenten-Anzahlen hinzu.
+
+        Aufbau:
+          - Spalten: ``Kategorie | Typ | Gesamt | Ring 1 | Ring 2 | ...``
+          - Zeilen: Summenzeilen und Typ-Zeilen je Kategorie.
+            Esser-BMZ zählen Melder und Module gemeinsam als Teilnehmer.
+        """
+        col_labels, rows = self._build_bmz_statistics_data(bmz_id)
 
         box = wx.StaticBox(self._form_panel, label='Statistik')
         box_sizer = wx.StaticBoxSizer(box, wx.VERTICAL)
 
-        if not rings:
+        if len(col_labels) == 3:
             box_sizer.Add(
                 wx.StaticText(box, label='(Keine Ringe vorhanden.)'),
                 0, wx.ALL, 6,
@@ -1077,18 +1253,7 @@ class ComponentsPage(wx.Panel):
         box = wx.StaticBox(self._form_panel, label=title)
         box_sizer = wx.StaticBoxSizer(box, wx.VERTICAL)
 
-        # Daten sammeln.
-        rows: list[tuple[str, str, int]] = []
-        for kategorie, target_kind, prop_key in specs:
-            items = self._collect_kind_with_typ(
-                component_id, target_kind, prop_key=prop_key)
-            rows.append((kategorie, 'gesamt', len(items)))
-            from collections import Counter
-            counter: Counter = Counter()
-            for _cid, val in items:
-                counter[val if val else '(ohne Typ)'] += 1
-            for label, n in sorted(counter.items()):
-                rows.append((kategorie, label, n))
+        rows = self._build_subcomponent_statistics_data(component_id, specs)
 
         if not rows:
             text = empty_text or '(Keine untergeordneten Komponenten.)'
@@ -1146,6 +1311,146 @@ class ComponentsPage(wx.Panel):
         box_sizer.Add(grid, 0, wx.EXPAND | wx.ALL, 4)
         self._form_sizer.Add(box_sizer, 0, wx.EXPAND | wx.ALL, 8)
 
+    def _build_subcomponent_statistics_data(
+        self,
+        component_id: int,
+        specs: list[tuple[str, str, str]],
+    ) -> list[tuple[str, str, int]]:
+        items_by_category: dict[str, list[tuple[int, Optional[str]]]] = {}
+        category_order: list[str] = []
+        for kategorie, target_kind, prop_key in specs:
+            if kategorie not in items_by_category:
+                items_by_category[kategorie] = []
+                category_order.append(kategorie)
+            items_by_category[kategorie].extend(
+                self._collect_kind_with_typ(
+                    component_id, target_kind, prop_key=prop_key))
+
+        rows: list[tuple[str, str, int]] = []
+        for kategorie in category_order:
+            items = items_by_category[kategorie]
+            rows.append((kategorie, 'gesamt', len(items)))
+            from collections import Counter
+            counter: Counter = Counter()
+            for _cid, val in items:
+                counter[val if val else '(ohne Typ)'] += 1
+            for label, n in sorted(counter.items()):
+                rows.append((kategorie, label, n))
+        return rows
+
+    def _text_combobox_choices(
+        self,
+        key: str,
+        value: Optional[str],
+        choices: Optional[str],
+    ) -> list[str]:
+        values: list[str] = []
+        if choices:
+            values.extend(choices.split('|'))
+        presets = self._context_combobox_presets(key)
+        values.extend(presets)
+        if not self._combobox_choices_are_context_restricted(key):
+            try:
+                values.extend(self._db.list_prop_values(key))
+            except Exception:
+                pass
+        if value:
+            values.append(value)
+
+        result: list[str] = []
+        seen: set[str] = set()
+        for item in values:
+            text = str(item or '').strip()
+            if not text or text in seen:
+                continue
+            seen.add(text)
+            result.append(text)
+        result.sort(key=str.casefold)
+        return result
+
+    def _prop_value_for_component(
+        self,
+        component_id: Optional[int],
+        key: str,
+    ) -> Optional[str]:
+        if component_id is None:
+            return None
+        try:
+            props = self._db.get_props(component_id)
+        except Exception:
+            return None
+        for prop_key, _dtype, prop_value, _choices, _pos in props:
+            if prop_key == key:
+                return prop_value
+        return None
+
+    def _bmz_context_for_current_component(self) -> tuple[Optional[str], Optional[str]]:
+        current_id = getattr(self, '_current_id', None)
+        current_kind = getattr(self, '_current_kind', None)
+        if current_kind == 'bmz':
+            bmz_id = current_id
+        else:
+            try:
+                bmz_id = self._db.get_bmz_for_component(current_id)
+            except Exception:
+                bmz_id = None
+        if bmz_id is None:
+            return None, None
+        return (
+            self._prop_value_for_component(bmz_id, 'hersteller'),
+            self._prop_value_for_component(bmz_id, 'modell'),
+        )
+
+    def _context_combobox_presets(self, key: str) -> list[str]:
+        current_id = getattr(self, '_current_id', None)
+        current_kind = getattr(self, '_current_kind', None)
+        hersteller: Optional[str] = None
+        bmz_modell: Optional[str] = None
+        if key == 'modell':
+            hersteller = self._prop_value_for_component(current_id, 'hersteller')
+        elif key == 'typ':
+            hersteller, bmz_modell = self._bmz_context_for_current_component()
+        elif key == 'akku_typ':
+            hersteller = self._prop_value_for_component(current_id, 'akku_hersteller')
+        return component_preset_values(
+            key,
+            current_kind,
+            hersteller=hersteller,
+            bmz_modell=bmz_modell,
+        )
+
+    def _combobox_choices_are_context_restricted(self, key: str) -> bool:
+        if key not in _DEPENDENT_TEXT_COMBOBOX_KEYS:
+            return False
+        current_id = getattr(self, '_current_id', None)
+        if key == 'modell':
+            return bool(self._prop_value_for_component(current_id, 'hersteller'))
+        if key == 'typ':
+            hersteller, bmz_modell = self._bmz_context_for_current_component()
+            return bool(hersteller or bmz_modell)
+        if key == 'akku_typ':
+            return bool(self._prop_value_for_component(current_id, 'akku_hersteller'))
+        return False
+
+    def _refresh_text_combobox_choices(self, key: str) -> None:
+        ctrl, dtype = self._editors.get(key, (None, ''))
+        if dtype != 'text' or not isinstance(ctrl, wx.ComboBox):
+            return
+        value = ctrl.GetValue()
+        ctrl.SetItems(self._text_combobox_choices(key, value, None))
+        ctrl.SetValue(value)
+
+    def _refresh_dependent_text_comboboxes(self, changed_key: str) -> None:
+        dependent_keys: tuple[str, ...] = ()
+        if changed_key == 'hersteller':
+            dependent_keys = ('modell', 'typ')
+        elif changed_key == 'modell':
+            dependent_keys = ('typ',)
+        elif changed_key == 'akku_hersteller':
+            dependent_keys = ('akku_typ',)
+        for key in dependent_keys:
+            self._refresh_text_combobox_choices(key)
+
     # ------------------------------------------------------------------
     # Editoren-Erzeugung pro dtype
     # ------------------------------------------------------------------
@@ -1189,6 +1494,17 @@ class ComponentsPage(wx.Panel):
                 ch.SetSelection(opts.index(value))
             ch.Bind(wx.EVT_CHOICE, lambda _e, k=key: self._on_editor_changed(k))
             return ch
+
+        if dtype == 'text' and key in _TEXT_COMBOBOX_KEYS:
+            cb = wx.ComboBox(
+                parent,
+                value=value or '',
+                choices=self._text_combobox_choices(key, value, choices),
+                style=wx.TE_PROCESS_ENTER,
+            )
+            cb.Bind(wx.EVT_TEXT, lambda _e, k=key: self._on_editor_changed(k))
+            cb.Bind(wx.EVT_COMBOBOX, lambda _e, k=key: self._on_editor_changed(k))
+            return cb
 
         if dtype == 'ref_netzteil':
             # Choice mit allen Netzteilen + Leerwert (kein Netzteil verlinkt).
@@ -1353,12 +1669,17 @@ class ComponentsPage(wx.Panel):
                             ctrl.SetSelection(opts.index(old_typ))
                         else:
                             ctrl.SetSelection(wx.NOT_FOUND)
+                    elif isinstance(ctrl, wx.ComboBox):
+                        ctrl.SetValue(old_typ or '')
                     return
                 # Üerzählige Eingänge/Ausgänge entfernen und
                 # fehlende automatisch ergänzen.
                 self._adjust_modul_children(self._current_id, value)
 
         self._db.set_prop(self._current_id, key, value)
+        self._refresh_dependent_text_comboboxes(key)
+        if self._current_kind == 'bmz' and key in _LINKED_NETZTEIL_BMZ_FIELDS:
+            self._sync_linked_netzteil_from_bmz(self._db, self._current_id)
         self._mark_dirty()
         # Bei Modulen: Änderung des Typs wirkt sich auf die Sichtbarkeit
         # von Gruppen-/Meldernummer aus -> Form neu aufbauen.
@@ -1466,49 +1787,26 @@ class ComponentsPage(wx.Panel):
         if short == 'NF3000':
             self._import_nf3000(path)
             return
+        if short == 'NF30':
+            self._import_nf30(path)
+            return
+        if short == 'Morley':
+            self._import_morley(path)
+            return
+        if short == 'IQ8':
+            self._import_iq8(path)
+            return
 
         suffix = Path(path).suffix or '(keine Endung)'
         wx.MessageBox(
             f'Die Datei-Endung {suffix!r} wird nicht unterstützt.\n\n'
-            'Unterstützt wird derzeit: .mdb (Notifier NF300-NF5000).',
+            'Unterstützt werden derzeit: .mdb (Notifier NF3000-NF5000) '
+            '.udf (Notifier NF30), .cpo (Morley IAS DXc) und '
+            '.xml (Esser IQ8control Topologie).',
             'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
         )
 
-    def _import_nf3000(self, mdb: str) -> None:
-        # Komponenten aus mdb auslesen (mit existierendem NF3000Config).
-        try:
-            from atl.devices.Notifier_NF3000.db_reader import NF3000Config
-        except Exception as exc:
-            wx.MessageBox(
-                f'NF3000-Reader konnte nicht geladen werden:\n{exc}',
-                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
-            )
-            return
-
-        sheets = NF3000Config().get_elements(mdb, show_one_sheet_choice=False)
-        if not sheets or sheets == wx.ID_CANCEL or sheets == wx.NOT_FOUND:
-            return
-
-        from atl.components.importers.nf3000 import import_panels
-
-        def merge_callback(
-            bmz_name: str,
-            diff_rows: list['BMZDiffRow'],
-        ) -> Optional[dict[tuple, 'MergeChoice']]:
-            with _BMZImportDiffDialog(self, bmz_name, diff_rows) as dlg:
-                if dlg.ShowModal() != wx.ID_OK:
-                    return None
-                return dlg.get_choices()
-
-        try:
-            stats = import_panels(self._db, sheets, merge_callback=merge_callback)
-        except Exception as exc:
-            wx.MessageBox(
-                f'Beim Import ist ein Fehler aufgetreten:\n{exc}',
-                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
-            )
-            return
-
+    def _show_import_result(self, stats: dict) -> None:
         unchanged_count = stats.get('unchanged', 0)
         if not stats['bmz']:
             unchanged_names = stats.get('unchanged_names') or []
@@ -1555,6 +1853,129 @@ class ComponentsPage(wx.Panel):
             'Mit "Speichern" persistieren.',
             'Import', wx.OK | wx.ICON_INFORMATION, self,
         )
+
+    def _import_nf3000(self, mdb: str) -> None:
+        # Komponenten aus mdb auslesen (mit existierendem NF3000Config).
+        try:
+            from atl.devices.Notifier_NF3000.db_reader import NF3000Config
+        except Exception as exc:
+            wx.MessageBox(
+                f'NF3000-Reader konnte nicht geladen werden:\n{exc}',
+                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+            )
+            return
+
+        sheets = NF3000Config().get_elements(mdb, show_one_sheet_choice=False)
+        if not sheets or sheets == wx.ID_CANCEL or sheets == wx.NOT_FOUND:
+            return
+
+        from atl.components.importers.nf3000 import import_panels
+
+        def merge_callback(
+            bmz_name: str,
+            diff_rows: list['BMZDiffRow'],
+        ) -> Optional[dict[tuple, 'MergeChoice']]:
+            with _BMZImportDiffDialog(self, bmz_name, diff_rows) as dlg:
+                if dlg.ShowModal() != wx.ID_OK:
+                    return None
+                return dlg.get_choices()
+
+        try:
+            stats = import_panels(self._db, sheets, merge_callback=merge_callback)
+        except Exception as exc:
+            wx.MessageBox(
+                f'Beim Import ist ein Fehler aufgetreten:\n{exc}',
+                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+            )
+            return
+        self._show_import_result(stats)
+
+    def _import_nf30(self, udf: str) -> None:
+        try:
+            from atl.components.importers.nf30 import import_udf
+        except Exception as exc:
+            wx.MessageBox(
+                f'NF30-Importer konnte nicht geladen werden:\n{exc}',
+                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+            )
+            return
+
+        def merge_callback(
+            bmz_name: str,
+            diff_rows: list['BMZDiffRow'],
+        ) -> Optional[dict[tuple, 'MergeChoice']]:
+            with _BMZImportDiffDialog(self, bmz_name, diff_rows) as dlg:
+                if dlg.ShowModal() != wx.ID_OK:
+                    return None
+                return dlg.get_choices()
+
+        try:
+            stats = import_udf(self._db, udf, merge_callback=merge_callback)
+        except Exception as exc:
+            wx.MessageBox(
+                f'Beim Import ist ein Fehler aufgetreten:\n{exc}',
+                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+            )
+            return
+        self._show_import_result(stats)
+
+    def _import_morley(self, cpo: str) -> None:
+        try:
+            from atl.components.importers.morley import import_cpo
+        except Exception as exc:
+            wx.MessageBox(
+                f'Morley-Importer konnte nicht geladen werden:\n{exc}',
+                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+            )
+            return
+
+        def merge_callback(
+            bmz_name: str,
+            diff_rows: list['BMZDiffRow'],
+        ) -> Optional[dict[tuple, 'MergeChoice']]:
+            with _BMZImportDiffDialog(self, bmz_name, diff_rows) as dlg:
+                if dlg.ShowModal() != wx.ID_OK:
+                    return None
+                return dlg.get_choices()
+
+        try:
+            stats = import_cpo(self._db, cpo, merge_callback=merge_callback)
+        except Exception as exc:
+            wx.MessageBox(
+                f'Beim Import ist ein Fehler aufgetreten:\n{exc}',
+                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+            )
+            return
+        self._show_import_result(stats)
+
+    def _import_iq8(self, xml_file: str) -> None:
+        try:
+            from atl.components.importers.iq8 import import_xml
+        except Exception as exc:
+            wx.MessageBox(
+                f'IQ8-Importer konnte nicht geladen werden:\n{exc}',
+                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+            )
+            return
+
+        def merge_callback(
+            bmz_name: str,
+            diff_rows: list['BMZDiffRow'],
+        ) -> Optional[dict[tuple, 'MergeChoice']]:
+            with _BMZImportDiffDialog(self, bmz_name, diff_rows) as dlg:
+                if dlg.ShowModal() != wx.ID_OK:
+                    return None
+                return dlg.get_choices()
+
+        try:
+            stats = import_xml(self._db, xml_file, merge_callback=merge_callback)
+        except Exception as exc:
+            wx.MessageBox(
+                f'Beim Import ist ein Fehler aufgetreten:\n{exc}',
+                'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+            )
+            return
+        self._show_import_result(stats)
 
     # ------------------------------------------------------------------
     # Modul-Typ-Wechsel-Helfer
@@ -1683,10 +2104,40 @@ class ComponentsPage(wx.Panel):
             return max(0, cap - current)
         return None
 
+    def _is_protected_root_group(self, comp) -> bool:
+        """True fuer feste Hauptknoten, die nicht gelöscht werden duerfen."""
+        if not comp:
+            return False
+        _cid, parent_id, kind, name, _pos = comp
+        return (
+            parent_id is None
+            and kind == 'group'
+            and _root_group_key(name) in _PROTECTED_ROOT_GROUP_NAMES
+        )
+
+    def _find_or_create_root_group(self, name: str) -> int:
+        """Liefert die ID eines Hauptknotens und legt ihn bei Bedarf an."""
+        target_key = _root_group_key(name)
+        roots = self._db.get_roots()
+        for cid, kind, root_name, _pos in roots:
+            if kind == 'group' and _root_group_key(root_name) == target_key:
+                return int(cid)
+        return self._db.add_component('group', name, position=len(roots))
+
+    def _parent_id_for_add(self, kind: str) -> Optional[int]:
+        if self._current_id is not None:
+            return self._current_id
+        root_group_name = _ROOT_CONTAINER_BY_KIND.get(kind)
+        if root_group_name:
+            return self._find_or_create_root_group(root_group_name)
+        return None
+
     def _allowed_kinds_for_selection(self) -> list[str]:
         """Liefert die zulässigen Kindarten für die aktuelle Auswahl."""
         parent_id = self._current_id
         parent_kind = self._current_kind  # None = Root-Ebene
+        if parent_kind is None:
+            return list(_ROOT_ADDABLE_KINDS)
         kinds = list(_PARENT_KIND_TO_CHILD_KINDS.get(parent_kind, []))
         if parent_kind == 'modul' and parent_id is not None:
             # Anhand des Modul-Typs auf erlaubte Eingang-/Ausgang-Anzahl
@@ -1749,7 +2200,7 @@ class ComponentsPage(wx.Panel):
             name_prefix = dlg.get_name()
             modul_typ = dlg.get_modul_typ() if kind == 'modul' else None
 
-        parent_id = self._current_id  # None = Root
+        parent_id = self._parent_id_for_add(kind)  # None = Root
         # Bei Modulen die Anzahl auf das durch den Modul-Typ erlaubte
         # Maximum begrenzen.
         max_count = self._max_addable_count(parent_id, self._current_kind, kind)
@@ -1812,6 +2263,12 @@ class ComponentsPage(wx.Panel):
         comp = self._db.get_component(self._current_id)
         cname = comp[3] if comp else ''
         ckind = comp[2] if comp else ''
+        if self._is_protected_root_group(comp):
+            wx.MessageBox(
+                f'Der Hauptknoten "{cname}" kann nicht gelöscht werden.',
+                'Löschen', wx.OK | wx.ICON_INFORMATION, self,
+            )
+            return
         children = self._db.get_children(self._current_id)
 
         # BMZ <-> Netzteil sind verlinkt: beim Löschen wird der Partner

@@ -484,6 +484,14 @@ PARALLELANZEIGE = {
 }
 
 
+def _byte_to_int(value):
+    if isinstance(value, int):
+        return value
+    if not value:
+        raise EOFError()
+    return value[0]
+
+
 # noinspection PyUnusedLocal
 class NF30Config:
     def __init__(self, udf_file):
@@ -495,7 +503,7 @@ class NF30Config:
                 return tmp.decode('latin1').strip().strip('\x00')
 
             def rdint(ln):
-                return ord(fh.read(ln))
+                return _byte_to_int(fh.read(ln))
 
             def rdbool():
                 return bool(rdint(1))
@@ -573,8 +581,8 @@ class NF30Config:
             s_led_color = S_LED_COLOUR[fh.read(1)]
             m_led_color = M_LED_COLOUR[fh.read(1)]  # 66
             _ = fh.read(7)
-            day_mode = ord(fh.read(1)) + (ord(fh.read(1)) << 8)
-            t = ord(fh.read(1))
+            day_mode = rdint(1) + (rdint(1) << 8)
+            t = rdint(1)
             day_mode += ((t & ~64) << 16)
             tag_modus_start = day_mode & 0b11111111111
             tag_modus_ende = day_mode >> 11
@@ -747,8 +755,8 @@ class NF30Config:
 
             if prot == 'CLIP':
                 if typ in ('OPT', 'TH', 'ION'):
-                    feuer = '%d%%' % ord(item['Feuer'])
-                    tag = '%d%%' % ord(item['Tag'])
+                    feuer = '%d%%' % _byte_to_int(item['Feuer'])
+                    tag = '%d%%' % _byte_to_int(item['Tag'])
                 elif typ in ('MLT', 'TEM', 'SM2', 'SM3', 'SM4'):
                     feuer = E_FIRE[prot][typ].get(item['Feuer'], '-')
                     tag = E_FIRE[prot][typ].get(item['Tag'], '-')
@@ -761,10 +769,10 @@ class NF30Config:
                 feuer = E_FIRE[prot][typ].get(item['Feuer'], '-')
                 tag = E_FIRE[prot][typ].get(item['Tag'], '-')
             else:
-                feuer = hex(ord(item['Feuer']))
-                tag = hex(ord(item['Tag']))
-                wa = hex(ord(item['WA']))
-                wt = hex(ord(item['WT']))
+                feuer = hex(_byte_to_int(item['Feuer']))
+                tag = hex(_byte_to_int(item['Tag']))
+                wa = hex(_byte_to_int(item['WA']))
+                wt = hex(_byte_to_int(item['WT']))
 
             if typ == 'SMT4':
                 app = str(item['App.Num.']) if item['App.Num.'] > 0 else '255'
@@ -785,7 +793,7 @@ class NF30Config:
                 for i in range(8):
                     block = item['Steuerm.-Eintrag'][i]
                     for j in range(8):
-                        if ord(block) & (2 ** j):
+                        if _byte_to_int(block) & (2 ** j):
                             matrix_liste.append(j + (i * 8) + 1)
                 item['Steuerm.-Liste'] = matrix_liste
             self.sensors.append(item)
@@ -804,7 +812,7 @@ class NF30Config:
                 for i in range(8):
                     block = item['Steuerm.-Eintrag'][i]
                     for j in range(8):
-                        if ord(block) & (2 ** j):
+                        if _byte_to_int(block) & (2 ** j):
                             matrix_liste.add(j + (i * 8) + 1)
                 item['Steuerm.-Liste'] = matrix_liste
 

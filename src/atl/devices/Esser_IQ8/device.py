@@ -4,7 +4,7 @@
 # Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import locale
 from typing import Callable
 from collections import defaultdict
 

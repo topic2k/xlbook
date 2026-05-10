@@ -39,25 +39,30 @@ FieldDef = Tuple[str, str, str, Optional[str]]
 FIELD_SCHEMA: dict[str, List[FieldDef]] = {
     'netzteil': [
         ('standort', 'Standort', 'text', None),
-        ('anzahl_akkus', 'Anzahl Akkus', 'int', None),
         ('hersteller', 'Hersteller', 'text', None),
-        ('typ', 'Typ', 'text', None),
+        ('modell', 'Modell', 'text', None),
         ('einbaudatum', 'Einbau-Datum', 'date', None),
+        ('sicherung', 'Sicherung', 'text', None),
+        # Optionale Verknuepfung an einen Modul-Eingang (alternativ zur
+        # BMZ-Bindung). Wird nur genutzt, wenn das Netzteil keiner BMZ
+        # zugeordnet ist.
+        ('eingang_id', 'verknüpft mit Modul-Eingang', 'ref_modul_eingang', None),
+        ('anzahl_akkus', 'Anzahl Akkus', 'int', None),
+        ('akku_hersteller', 'Akku-Hersteller', 'text', None),
+        ('akku_typ', 'Akku-Typ', 'text', None),
+        ('akku_datum', 'Akku-Datum', 'date', None),
         ('ruhestrom', 'Ruhestrom', 'text', None),
         ('alarmstrom', 'Alarmstrom', 'text', None),
         ('ladespannung', 'Ladespannung', 'text', None),
         ('akkuspannung', 'Akkuspannung', 'text', None),
         ('spannung_10min', 'Spannung nach 10 Minuten', 'text', None),
-        # Optionale Verknuepfung an einen Modul-Eingang (alternativ zur
-        # BMZ-Bindung). Wird nur genutzt, wenn das Netzteil keiner BMZ
-        # zugeordnet ist.
-        ('eingang_id', 'verknüpft mit Modul-Eingang', 'ref_modul_eingang', None),
     ],
     'bmz': [
         ('standort', 'Standort', 'text', None),
         ('hersteller', 'Hersteller', 'text', None),
         ('modell', 'Modell', 'text', None),
         ('einbaudatum', 'Einbau-Datum', 'date', None),
+        ('sicherung', 'Sicherung', 'text', None),
         ('vernetzt', 'vernetzt', 'bool', None),
         ('netzteil_id', 'Netzteil', 'ref_netzteil', None),
     ],
@@ -95,14 +100,12 @@ FIELD_SCHEMA: dict[str, List[FieldDef]] = {
         ('meldernummer', 'Meldernummer', 'int', None),
     ],
     'hauptmelder': [
-        ('vorhanden', 'vorhanden', 'bool', None),
         ('standort', 'Standort', 'text', None),
-        ('konzessionaer', 'Konzessionaer', 'choice', 'Bosch|Siemens|Buettner'),
+        ('konzessionaer', 'Konzessionär', 'choice', 'Bosch|Siemens|Büttner'),
         ('min', 'MIN', 'text', None),
         ('kennwort', 'Kennwort', 'text', None),
     ],
     'fibs': [
-        ('vorhanden', 'vorhanden', 'bool', None),
         ('standort', 'Standort', 'text', None),
         ('hersteller', 'Hersteller', 'text', None),
         ('modell', 'Modell', 'text', None),
@@ -110,14 +113,12 @@ FIELD_SCHEMA: dict[str, List[FieldDef]] = {
         ('laufkartengroesse', 'Laufkartengroesse', 'choice', 'A4|A3'),
     ],
     'schluesseldepot': [
-        ('vorhanden', 'vorhanden', 'bool', None),
         ('standort', 'Standort', 'text', None),
         ('hersteller', 'Hersteller', 'text', None),
         ('modell', 'Modell', 'text', None),
         ('einbaudatum', 'Einbau-Datum', 'date', None),
     ],
     'freischaltelement': [
-        ('vorhanden', 'vorhanden', 'bool', None),
         ('standort', 'Standort', 'text', None),
         ('hersteller', 'Hersteller', 'text', None),
         ('modell', 'Modell', 'text', None),
@@ -135,14 +136,18 @@ _DEFAULT_VALUES: dict[str, dict[str, str]] = {
     },
 }
 
-# Veraltete Schema-Schluessel, die bei der Migration aus alten DBs entfernt
+# Veraltete Schema-Schlüssel, die bei der Migration aus alten DBs entfernt
 # werden duerfen. Pro `kind`.
 _OBSOLETE_KEYS: dict[str, set[str]] = {
     'modul': {'hat_eigene_nummer', 'gruppentext'},
     'melder': {'gruppentext'},
+    'hauptmelder': {'vorhanden'},
+    'fibs': {'vorhanden'},
+    'schluesseldepot': {'vorhanden'},
+    'freischaltelement': {'vorhanden'},
     # 'modul_id' am Netzteil wurde durch 'eingang_id' (Verknuepfung mit
-    # Modul-Eingang statt Modul) ersetzt.
-    'netzteil': {'modul_id'},
+    # Modul-Eingang statt Modul) ersetzt. 'typ' wurde in 'modell' umbenannt.
+    'netzteil': {'modul_id', 'typ'},
 }
 
 # ---------------------------------------------------------------------------
@@ -166,6 +171,54 @@ MODUL_TYPE_SPECS: dict[str, dict] = {
 
 _DEFAULT_MODUL_SPEC = {'has_own_number': True, 'max_inputs': 8, 'max_outputs': 8}
 
+_HERSTELLER_PRESETS: tuple[str, ...] = (
+    'Esser',
+    'FG',
+    'Morley IAS',
+    'Notifier',
+    'Telenot',
+)
+
+_BMZ_MODELL_PRESETS: dict[str, tuple[str, ...]] = {
+    'Esser': ('IQ8Control', 'FlexES Control', 'BMC-8000-C', 'BMC-8000-M'),
+    'Morley IAS': ('ZX', 'DXc'),
+    'Notifier': ('NF30', 'NF50', 'NF300', 'NF500', 'NF3000', 'NF5000'),
+    'Telenot': ('complex', 'hiplex'),
+}
+
+_NETZTEIL_MODELL_PRESETS: dict[str, tuple[str, ...]] = {
+    'Esser': ('IQ8-PSU',),
+    'FG': ('FG24204',),
+    'Notifier': ('NF-PSU',),
+}
+
+_MELDER_TYP_NF300_BIS_NF5000 = ('OPT', 'THERMO', 'SMT2', 'SMT3', 'SMT4', 'ION', 'MULTI', 'VIEW')
+_MELDER_TYP_NF30_NF50 = ('Optisch', 'Thermo', 'Multi')
+_MELDER_TYP_PRESETS: dict[tuple[str, str], tuple[str, ...]] = {
+    ('Esser', 'IQ8Control'): ('IQ8Quad O', 'IQ8Quad OT', 'IQ8Quad O2T'),
+    ('Notifier', 'NF30'): _MELDER_TYP_NF30_NF50,
+    ('Notifier', 'NF50'): _MELDER_TYP_NF30_NF50,
+    ('Notifier', 'NF300'): _MELDER_TYP_NF300_BIS_NF5000,
+    ('Notifier', 'NF3000'): _MELDER_TYP_NF300_BIS_NF5000,
+    ('Notifier', 'NF500'): _MELDER_TYP_NF300_BIS_NF5000,
+    ('Notifier', 'NF5000'): _MELDER_TYP_NF300_BIS_NF5000,
+}
+
+_MODUL_TYP_NF300_BIS_NF5000 = ('BOOSTER', 'ZMX', 'AKUSTIK', 'AUX', 'DKM', 'Steuer', 'ÜBW')
+_MODUL_TYP_PRESETS: dict[tuple[str, str], tuple[str, ...]] = {
+    ('Esser', 'IQ8Control'): ('M701', 'M710', 'M720', 'M721', 'eK 4/2'),
+    ('Notifier', 'NF300'): _MODUL_TYP_NF300_BIS_NF5000,
+    ('Notifier', 'NF3000'): _MODUL_TYP_NF300_BIS_NF5000,
+    ('Notifier', 'NF500'): _MODUL_TYP_NF300_BIS_NF5000,
+    ('Notifier', 'NF5000'): _MODUL_TYP_NF300_BIS_NF5000,
+}
+
+_AKKU_TYP_PRESETS: dict[str, tuple[str, ...]] = {
+    'Yuasa': ('NP7-12', 'NP12-12', 'NP17-12'),
+    'Panasonic': ('LC-R127R2PG', 'LC-RA1212PG'),
+    'Fiamm': ('FG20721', 'FG21202'),
+}
+
 
 def modul_type_spec(typ: Optional[str]) -> dict:
     """Liefert die Spezifikation fuer einen Modul-Typ.
@@ -176,6 +229,87 @@ def modul_type_spec(typ: Optional[str]) -> dict:
     if not typ:
         return dict(_DEFAULT_MODUL_SPEC)
     return dict(MODUL_TYPE_SPECS.get(typ, _DEFAULT_MODUL_SPEC))
+
+
+def _same_text(left: Optional[str], right: Optional[str]) -> bool:
+    return (left or '').strip().casefold() == (right or '').strip().casefold()
+
+
+def _unique_sorted(values: Iterable[str]) -> List[str]:
+    result: List[str] = []
+    seen: set[str] = set()
+    for item in values:
+        text = str(item or '').strip()
+        if not text or text.casefold() in seen:
+            continue
+        seen.add(text.casefold())
+        result.append(text)
+    result.sort(key=str.casefold)
+    return result
+
+
+def _manufacturer_values(
+    mapping: dict[str, tuple[str, ...]],
+    hersteller: Optional[str],
+) -> List[str]:
+    if hersteller:
+        for manufacturer, values in mapping.items():
+            if _same_text(manufacturer, hersteller):
+                return list(values)
+        return []
+    values: List[str] = []
+    for items in mapping.values():
+        values.extend(items)
+    return values
+
+
+def _panel_type_values(
+    mapping: dict[tuple[str, str], tuple[str, ...]],
+    hersteller: Optional[str],
+    bmz_modell: Optional[str],
+) -> List[str]:
+    values: List[str] = []
+    for (manufacturer, model), items in mapping.items():
+        if hersteller and not _same_text(manufacturer, hersteller):
+            continue
+        if bmz_modell and not _same_text(model, bmz_modell):
+            continue
+        values.extend(items)
+    return values
+
+
+def component_preset_values(
+    key: str,
+    kind: Optional[str] = None,
+    *,
+    hersteller: Optional[str] = None,
+    bmz_modell: Optional[str] = None,
+) -> List[str]:
+    """Liefert kontextabhaengige Vorgaben fuer freitextfaehige Comboboxen."""
+    values: List[str] = []
+    if key == 'hersteller':
+        values.extend(_HERSTELLER_PRESETS)
+    elif key == 'modell':
+        if kind == 'netzteil':
+            values.extend(_manufacturer_values(_NETZTEIL_MODELL_PRESETS, hersteller))
+        elif kind == 'bmz':
+            values.extend(_manufacturer_values(_BMZ_MODELL_PRESETS, hersteller))
+        else:
+            values.extend(_manufacturer_values(_BMZ_MODELL_PRESETS, hersteller))
+            values.extend(_manufacturer_values(_NETZTEIL_MODELL_PRESETS, hersteller))
+    elif key == 'typ':
+        if kind == 'melder':
+            values.extend(_panel_type_values(_MELDER_TYP_PRESETS, hersteller, bmz_modell))
+        elif kind == 'modul':
+            values.extend(_panel_type_values(_MODUL_TYP_PRESETS, hersteller, bmz_modell))
+        else:
+            values.extend(_panel_type_values(_MELDER_TYP_PRESETS, hersteller, bmz_modell))
+            values.extend(_panel_type_values(_MODUL_TYP_PRESETS, hersteller, bmz_modell))
+    elif key == 'akku_hersteller':
+        values.extend(_AKKU_TYP_PRESETS.keys())
+    elif key == 'akku_typ':
+        values.extend(_manufacturer_values(_AKKU_TYP_PRESETS, hersteller))
+    return _unique_sorted(values)
 
 # Anzeigename pro `kind` (fuer den Tree).
 KIND_LABEL: dict[str, str] = {
@@ -189,7 +323,7 @@ KIND_LABEL: dict[str, str] = {
     'ausgang': 'Ausgang',
     'hauptmelder': 'Hauptmelder',
     'fibs': 'FIBS',
-    'schluesseldepot': 'Schluesseldepot',
+    'schluesseldepot': 'Schlüsseldepot',
     'freischaltelement': 'Freischaltelement',
 }
 
@@ -290,6 +424,7 @@ class ComponentsDB:
         Migration die fehlenden Property-Zeilen mit ihren Default-Werten an,
         damit das UI die neuen Felder unmittelbar anzeigen kann.
         """
+        self._migrate_netzteil_typ_to_modell()
         cur = self._conn.execute("SELECT DISTINCT kind FROM components")
         kinds = [row[0] for row in cur.fetchall()]
         for kind in kinds:
@@ -341,7 +476,55 @@ class ComponentsDB:
                             "WHERE component_id = ? AND key = ?",
                             (cid, old_key),
                         )
+                if kind in ('netzteil', 'bmz'):
+                    self._sync_prop_positions_to_schema(cid, schema)
         self._conn.commit()
+
+    def _sync_prop_positions_to_schema(
+        self,
+        component_id: int,
+        schema: list[FieldDef],
+    ) -> None:
+        """Setzt Property-Positionen auf die aktuelle Schema-Reihenfolge."""
+        for pos, (key, _label, _dtype, _choices) in enumerate(schema):
+            self._conn.execute(
+                "UPDATE component_props SET position = ? "
+                "WHERE component_id = ? AND key = ?",
+                (pos, component_id, key),
+            )
+
+    def _migrate_netzteil_typ_to_modell(self) -> None:
+        """Migriert alte Netzteil-Property ``typ`` auf ``modell``."""
+        rows = self._conn.execute(
+            "SELECT p.component_id, p.value, p.position "
+            "FROM component_props p "
+            "JOIN components c ON c.id = p.component_id "
+            "WHERE c.kind = 'netzteil' AND p.key = 'typ'",
+        ).fetchall()
+        for component_id, typ_value, typ_position in rows:
+            existing = self._conn.execute(
+                "SELECT value FROM component_props "
+                "WHERE component_id = ? AND key = 'modell'",
+                (component_id,),
+            ).fetchone()
+            if existing is None:
+                self._conn.execute(
+                    "INSERT INTO component_props"
+                    "(component_id, key, dtype, value, choices, position) "
+                    "VALUES (?, 'modell', 'text', ?, NULL, ?)",
+                    (component_id, typ_value, typ_position),
+                )
+            elif existing[0] in (None, '') and typ_value not in (None, ''):
+                self._conn.execute(
+                    "UPDATE component_props SET value = ? "
+                    "WHERE component_id = ? AND key = 'modell'",
+                    (typ_value, component_id),
+                )
+            self._conn.execute(
+                "DELETE FROM component_props "
+                "WHERE component_id = ? AND key = 'typ'",
+                (component_id,),
+            )
 
     def _migrate_gruppentext_to_zone(self, component_id: int, kind: str) -> None:
         """Uebernimmt einen alten ``gruppentext``-Property-Wert in zone_texts.
@@ -437,6 +620,16 @@ class ComponentsDB:
         )
         return list(cur.fetchall())
 
+    def list_prop_values(self, key: str) -> List[str]:
+        """Liefert alle vorhandenen, nicht-leeren Werte eines Property-Keys."""
+        cur = self._conn.execute(
+            "SELECT DISTINCT value FROM component_props "
+            "WHERE key = ? AND value IS NOT NULL AND TRIM(value) != '' "
+            "ORDER BY lower(value), value",
+            (key,),
+        )
+        return [str(row[0]) for row in cur.fetchall()]
+
     def get_component(self, component_id: int) -> Optional[Tuple[int, Optional[int], str, str, int]]:
         cur = self._conn.execute(
             "SELECT id, parent_id, kind, name, position FROM components WHERE id = ?",
@@ -476,6 +669,8 @@ class ComponentsDB:
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (cid, key, dtype, value, choices, pos),
             )
+        if kind == 'bmz':
+            self.sync_linked_netzteil_from_bmz(cid)
         self._maybe_commit()
         return cid
 
@@ -484,6 +679,13 @@ class ComponentsDB:
             "UPDATE component_props SET value = ? WHERE component_id = ? AND key = ?",
             (value, component_id, key),
         )
+        if key in ('hersteller', 'modell', 'einbaudatum', 'sicherung', 'netzteil_id'):
+            kind = self._conn.execute(
+                "SELECT kind FROM components WHERE id = ?",
+                (component_id,),
+            ).fetchone()
+            if kind and kind[0] == 'bmz':
+                self.sync_linked_netzteil_from_bmz(component_id)
         self._maybe_commit()
 
     def rename_component(self, component_id: int, name: str) -> None:
@@ -547,6 +749,22 @@ class ComponentsDB:
             (nid,),
         )
         return nid if c2.fetchone() else None
+
+    def sync_linked_netzteil_from_bmz(self, bmz_id: int) -> None:
+        """Uebernimmt BMZ-Stammdaten in ihr Netzteil."""
+        nt_id = self.get_linked_netzteil_id(bmz_id)
+        if nt_id is None:
+            return
+        props = {
+            key: value
+            for key, _dtype, value, _choices, _pos in self.get_props(bmz_id)
+        }
+        for key in ('hersteller', 'modell', 'einbaudatum', 'sicherung'):
+            self._conn.execute(
+                "UPDATE component_props SET value = ? "
+                "WHERE component_id = ? AND key = ?",
+                (props.get(key, ''), nt_id, key),
+            )
 
     # ------------------------------------------------------------------
     # Gruppen-Texte (zone_texts)
@@ -1116,7 +1334,6 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'hauptmelder', 'Hauptmelder', parent_id=g_fw, position=0,
             props=_props_with_values('hauptmelder', {
-                'vorhanden': '1',
                 'konzessionaer': 'Bosch',
                 'min': 'FPI-510123',
                 'kennwort': 'geheim',
@@ -1125,7 +1342,6 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'fibs', 'FIBS', parent_id=g_fw, position=1,
             props=_props_with_values('fibs', {
-                'vorhanden': '1',
                 'hersteller': 'Sysco',
                 'modell': 'FIBS-2',
                 'einbaudatum': '2023-09-01',
@@ -1133,9 +1349,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
             }),
         )
         db.add_component(
-            'schluesseldepot', 'Schluesseldepot', parent_id=g_fw, position=2,
+            'schluesseldepot', 'Schlüsseldepot', parent_id=g_fw, position=2,
             props=_props_with_values('schluesseldepot', {
-                'vorhanden': '1',
                 'hersteller': 'Kruse',
                 'modell': 'SD3',
                 'einbaudatum': '2023-09-01',
@@ -1144,7 +1359,6 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'freischaltelement', 'Freischaltelement', parent_id=g_fw, position=3,
             props=_props_with_values('freischaltelement', {
-                'vorhanden': '0',
                 'hersteller': '',
                 'modell': '',
                 'einbaudatum': '',

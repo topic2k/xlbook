@@ -11,16 +11,18 @@ from .db import (
     FIELD_SCHEMA,
     KIND_LABEL,
     MODUL_TYPE_SPECS,
+    component_preset_values,
     get_default_db_path,
-    init_sample_database,
     modul_type_spec,
 )
+from .init_sample_db import init_sample_database
 
 __all__ = [
     'ComponentsDB',
     'FIELD_SCHEMA',
     'KIND_LABEL',
     'MODUL_TYPE_SPECS',
+    'component_preset_values',
     'get_default_db_path',
     'init_sample_database',
     'modul_type_spec',

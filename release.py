@@ -221,10 +221,17 @@ def build_installer(version: str, channel: str = 'stable') -> None:
     run(cmd)
 
 
-def run(cmd: list[str], cwd: Path | str | None = None, input_str: str | None = None) -> None:
+def run(
+    cmd: list[str],
+    cwd: Path | str | None = None,
+    input_str: str | None = None,
+    extra_env: dict[str, str] | None = None,
+) -> None:
     print(f'>>> {" ".join(cmd)}')
     sys.stdout.flush()
     env = os.environ.copy()
+    if extra_env:
+        env.update(extra_env)
     env['PYTHONUNBUFFERED'] = '1'
     env['PYTHONIOENCODING'] = 'utf-8'
 
