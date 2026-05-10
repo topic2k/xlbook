@@ -65,6 +65,7 @@ FIELD_SCHEMA: dict[str, List[FieldDef]] = {
         ('typ', 'Typ', 'text', None),
         ('einbaudatum', 'Einbau-Datum', 'date', None),
         ('zuletzt_geprueft', 'zuletzt geprueft am', 'date', None),
+        ('hardwareadresse', 'Hardware-Adresse', 'int', None),
         ('gruppennummer', 'Gruppennummer', 'int', None),
         # gruppentext wird zentral in 'zone_texts' verwaltet (siehe DB-Helper)
         # und im UI als virtuelles Feld gerendert; daher hier nicht im Schema.
@@ -75,6 +76,7 @@ FIELD_SCHEMA: dict[str, List[FieldDef]] = {
         ('typ', 'Typ', 'text', None),
         ('einbaudatum', 'Einbau-Datum', 'date', None),
         ('zuletzt_geprueft', 'zuletzt geprueft am', 'date', None),
+        ('hardwareadresse', 'Hardware-Adresse', 'int', None),
         ('gruppennummer', 'Gruppennummer', 'int', None),
         # gruppentext wird zentral in 'zone_texts' verwaltet.
         ('meldernummer', 'Meldernummer', 'int', None),

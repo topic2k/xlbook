@@ -16,7 +16,9 @@ und wird vom :class:`atl.gui.mainbook.Mainbook` nur dann hinzugefügt.
 
 from __future__ import annotations
 
-from typing import Optional
+import re
+from pathlib import Path
+from typing import Any, Optional, TYPE_CHECKING
 
 import wx
 import wx.adv
@@ -33,12 +35,28 @@ from ..components import (
 )
 from ..atlevents import NBPageChanged, NBPageUnchanged
 
+if TYPE_CHECKING:
+    from atl.components.importers.nf3000 import BMZDiffRow, MergeChoice
+
 
 # Labels für virtuelle Felder, die nicht im FIELD_SCHEMA stehen
 # (werden im UI synthetisiert, z.B. zentral verwalteter Gruppentext).
 _VIRTUAL_FIELD_LABELS: dict[str, str] = {
     'gruppentext': 'Gruppentext',
 }
+
+_IMPORT_DEVICE_BY_SUFFIX: dict[str, str] = {
+    '.mdb': 'NF3000',
+}
+
+_IMPORT_FILE_WILDCARD = (
+    'Unterstützte Konfigurationsdateien (*.mdb)|*.mdb|'
+    'Alle Dateien (*.*)|*.*'
+)
+
+
+def _detect_import_device(path: str) -> Optional[str]:
+    return _IMPORT_DEVICE_BY_SUFFIX.get(Path(path).suffix.lower())
 
 
 # Label pro Feld -- aus FIELD_SCHEMA, key -> label
@@ -101,6 +119,8 @@ class ComponentsPage(wx.Panel):
         # Dirty-Flag: True, sobald Daten geändert wurden und noch nicht
         # gespeichert sind.
         self._dirty: bool = False
+        self._sort_column: Optional[int] = None
+        self._sort_ascending: bool = True
 
         self._build_ui()
         self._load_tree()
@@ -160,8 +180,14 @@ class ComponentsPage(wx.Panel):
         )
         self._tree.AppendColumn('Komponente', width=210)
         self._tree.AppendColumn(
+            'Adr', width=60,
+            align=wx.ALIGN_CENTER,
+            flags=wx.COL_RESIZABLE,
+        )
+        self._tree.AppendColumn(
             'MG', width=60,
             align=wx.ALIGN_CENTER,
+            flags=wx.COL_RESIZABLE,
         )
         self._tree.AppendColumn(
             'EM', width=60,
@@ -172,13 +198,21 @@ class ComponentsPage(wx.Panel):
         self._tree.AppendColumn('Gruppentext', width=180)
         # Spalten-Indizes als Konstanten für Lesbarkeit.
         self._COL_NAME = 0
-        self._COL_GNR = 1
-        self._COL_MNR = 2
-        self._COL_TYP = 3
-        self._COL_MTEXT = 4
-        self._COL_GTEXT = 5
+        self._COL_ADR = 1
+        self._COL_GNR = 2
+        self._COL_MNR = 3
+        self._COL_TYP = 4
+        self._COL_MTEXT = 5
+        self._COL_GTEXT = 6
         self._tree.Bind(
             dv.EVT_TREELIST_SELECTION_CHANGED, self._on_tree_select,
+        )
+        self._tree.Bind(
+            dv.EVT_TREELIST_COLUMN_SORTED, self._on_tree_column_sorted,
+        )
+        self._tree.Bind(
+            dv.EVT_DATAVIEW_COLUMN_HEADER_CLICK,
+            self._on_tree_column_header_click,
         )
 
         # Rechte Seite: ScrolledWindow mit FlexGridSizer für Felder
@@ -229,7 +263,7 @@ class ComponentsPage(wx.Panel):
         return self._item_ok(self._tree.GetFirstChild(item))
 
     # ------------------------------------------------------------------
-    # Layout-Helfer: Splitter 50:50 und Spaltenverhältnis 3:1:1:2:3:3
+    # Layout-Helfer: Splitter 50:50; Tree-Spalten werden initial fix gesetzt.
     # ------------------------------------------------------------------
     def _on_splitter_size(self, event: wx.SizeEvent) -> None:
         event.Skip()
@@ -277,7 +311,9 @@ class ComponentsPage(wx.Panel):
             self._splitter.SetSashPosition(target)
 
 
-    def _load_tree(self) -> None:
+    def _load_tree(
+        self, expanded_ids: Optional[set[int]] = None,
+    ) -> None:
         self._tree.DeleteAllItems()
         root = self._tree.GetRootItem()
         for cid, kind, name, _pos in self._db.get_roots():
@@ -285,8 +321,11 @@ class ComponentsPage(wx.Panel):
             self._tree.SetItemData(item, (cid, kind))
             self._set_row_columns(item, cid, kind, name)
             self._add_children(item, cid)
-        # Standardmässig nur die ersten zwei Ebenen aufgeklappt anzeigen.
-        self._expand_to_depth(2)
+        if expanded_ids is None:
+            # Standardmässig nur die ersten zwei Ebenen aufgeklappt anzeigen.
+            self._expand_to_depth(2)
+        else:
+            self._restore_expanded_component_ids(expanded_ids)
 
     def _expand_to_depth(self, max_depth: int) -> None:
         """Klappt alle Items bis ``max_depth`` (inkl.) auf, tiefere zu.
@@ -308,6 +347,45 @@ class ComponentsPage(wx.Panel):
                 walk(child, depth + 1)
 
         walk(root, 0)
+
+    def _expanded_component_ids(self) -> set[int]:
+        """Liefert die IDs aller aktuell aufgeklappten Komponenten."""
+        root = self._tree.GetRootItem()
+        if not self._item_ok(root):
+            return set()
+        expanded_ids: set[int] = set()
+
+        def walk(item) -> None:
+            for child in self._iter_children(item):
+                data = self._tree.GetItemData(child)
+                if data and self._has_children(child):
+                    try:
+                        if self._tree.IsExpanded(child):
+                            expanded_ids.add(int(data[0]))
+                    except Exception:
+                        pass
+                walk(child)
+
+        walk(root)
+        return expanded_ids
+
+    def _restore_expanded_component_ids(self, expanded_ids: set[int]) -> None:
+        """Stellt den Aufklappzustand nach einem Tree-Neuaufbau wieder her."""
+        root = self._tree.GetRootItem()
+        if not self._item_ok(root):
+            return
+        if self._has_children(root):
+            self._tree.Expand(root)
+
+        def walk(item) -> None:
+            for child in self._iter_children(item):
+                data = self._tree.GetItemData(child)
+                if (data and data[0] in expanded_ids
+                        and self._has_children(child)):
+                    self._tree.Expand(child)
+                walk(child)
+
+        walk(root)
 
     def _on_expand_all(self, _event) -> None:
         # TreeListCtrl hat keine ExpandAll(); rekursiv expandieren.
@@ -343,14 +421,72 @@ class ComponentsPage(wx.Panel):
         for child in self._iter_children(root):
             collapse_recursive(child)
 
-    def _add_children(self, parent_item, parent_id: int) -> None:
-        children = list(self._db.get_children(parent_id))
+    @staticmethod
+    def _sort_text_key(value: str) -> tuple[int, tuple[tuple[int, Any], ...]]:
+        text = (value or '').strip()
+        if not text or text == '—':
+            return (1, ())
+        parts: list[tuple[int, Any]] = []
+        for part in re.findall(r'\d+|\D+', text):
+            if part.isdigit():
+                parts.append((0, int(part)))
+            else:
+                parts.append((1, part.casefold()))
+        return (0, tuple(parts))
+
+    def _component_sort_key(
+        self, child: tuple[int, str, str, int]
+    ) -> tuple[Any, ...]:
+        cid, kind, _name, pos = child
+        if kind not in ('melder', 'modul'):
+            return (1, pos, cid)
+        adr, gnr, mnr, typ, mtext, _gtext = self._row_values(cid, kind)
+        if self._sort_column == self._COL_ADR:
+            return (
+                0,
+                self._sort_text_key(adr),
+                self._sort_text_key(gnr),
+                self._sort_text_key(mnr),
+                kind,
+                typ.casefold(),
+                mtext.casefold(),
+                cid,
+            )
+        if self._sort_column == self._COL_GNR:
+            return (
+                0,
+                self._sort_text_key(gnr),
+                self._sort_text_key(mnr),
+                self._sort_text_key(adr),
+                kind,
+                typ.casefold(),
+                mtext.casefold(),
+                cid,
+            )
+        return (0, pos, cid)
+
+    def _sort_children(
+        self, children: list[tuple[int, str, str, int]], parent_kind: Optional[str]
+    ) -> None:
         # Bei Modulen Eingänge vor Ausgängen anzeigen (sonstige Reihenfolge
         # bleibt durch position erhalten).
-        parent_data = self._tree.GetItemData(parent_item)
-        if parent_data and parent_data[1] == 'modul':
+        if parent_kind == 'modul':
             kind_order = {'eingang': 0, 'ausgang': 1}
             children.sort(key=lambda c: (kind_order.get(c[1], 99), c[3]))
+            return
+        if self._sort_column not in (self._COL_ADR, self._COL_GNR):
+            return
+        if not any(c[1] in ('melder', 'modul') for c in children):
+            return
+        children.sort(key=self._component_sort_key)
+        if not self._sort_ascending:
+            children.reverse()
+
+    def _add_children(self, parent_item, parent_id: int) -> None:
+        children = list(self._db.get_children(parent_id))
+        parent_data = self._tree.GetItemData(parent_item)
+        parent_kind = parent_data[1] if parent_data else None
+        self._sort_children(children, parent_kind)
         for cid, kind, name, _pos in children:
             item = self._tree.AppendItem(parent_item, name)
             self._tree.SetItemData(item, (cid, kind))
@@ -375,8 +511,8 @@ class ComponentsPage(wx.Panel):
 
     def _row_values(
         self, component_id: int, kind: str
-    ) -> tuple[str, str, str, str, str]:
-        """Liefert (gnr, mnr, typ, meldertext, gruppentext) für eine Zeile.
+    ) -> tuple[str, str, str, str, str, str]:
+        """Liefert (adr, gnr, mnr, typ, meldertext, gruppentext) für eine Zeile.
 
         Für Netzteile mit Modul-Bindung werden die Werte des verknüpften
         Moduls gespiegelt.
@@ -390,14 +526,17 @@ class ComponentsPage(wx.Panel):
                 eid = None
             if eid is not None:
                 return self._row_values(eid, 'eingang')
-            return ('', '', '', '', '')
+            return ('', '', '', '', '', '')
         if kind not in ('melder', 'modul', 'eingang', 'ausgang'):
-            return ('', '', '', '', '')
+            return ('', '', '', '', '', '')
         try:
             props = self._db.get_props(component_id)
         except Exception:
-            return ('—', '—', '', '', '')
+            return ('', '—', '—', '', '', '')
         values = {p[0]: p[2] for p in props}
+        adr = ''
+        if kind in ('melder', 'modul'):
+            adr = (values.get('hardwareadresse') or '').strip()
         gnr = self._format_nr(values.get('gruppennummer'), 5)
         mnr = self._format_nr(values.get('meldernummer'), 2)
         typ = (values.get('typ') or '').strip()
@@ -408,20 +547,21 @@ class ComponentsPage(wx.Panel):
                 gtext = self._db.get_zone_text_for_component(component_id) or ''
             except Exception:
                 gtext = ''
-        return (gnr, mnr, typ, mtext, gtext)
+        return (adr, gnr, mnr, typ, mtext, gtext)
 
     def _set_row_columns(
         self, item, component_id: int, kind: str, name: str
     ) -> None:
-        """Setzt die Spalten 0..5 für ein Tree-Item.
+        """Setzt die Spalten 0..6 für ein Tree-Item.
 
         Bei Meldern und Modulen wird die Tree-Spalte 0 bewusst leer
-        gelassen — die Identifikation erfolgt über die Spalten MG/EM/Typ
+        gelassen — die Identifikation erfolgt über die Spalten Adr/MG/EM/Typ
         sowie Melder-/Gruppentext.
         """
         col0 = '' if kind in ('melder', 'modul') else (name or '')
         self._tree.SetItemText(item, self._COL_NAME, col0)
-        gnr, mnr, typ, mtext, gtext = self._row_values(component_id, kind)
+        adr, gnr, mnr, typ, mtext, gtext = self._row_values(component_id, kind)
+        self._tree.SetItemText(item, self._COL_ADR, adr)
         self._tree.SetItemText(item, self._COL_GNR, gnr)
         self._tree.SetItemText(item, self._COL_MNR, mnr)
         self._tree.SetItemText(item, self._COL_TYP, typ)
@@ -469,6 +609,28 @@ class ComponentsPage(wx.Panel):
             return
         cid, kind = data
         self._show_form(cid, kind)
+
+    def _on_tree_column_header_click(self, event) -> None:
+        column = event.GetColumn()
+        if column not in (self._COL_ADR, self._COL_GNR):
+            event.Skip()
+            return
+        if self._sort_column == column:
+            self._sort_ascending = not self._sort_ascending
+        else:
+            self._sort_column = column
+            self._sort_ascending = True
+        current_id = self._current_id
+        wx.CallAfter(self._refresh_tree, current_id, True)
+
+    def _on_tree_column_sorted(self, event) -> None:
+        column = event.GetColumn()
+        if column not in (self._COL_ADR, self._COL_GNR):
+            event.Skip()
+            return
+        self._sort_column = column
+        current_id = self._current_id
+        wx.CallAfter(self._refresh_tree, current_id, True)
 
     # ------------------------------------------------------------------
     # Formular rechts
@@ -544,7 +706,7 @@ class ComponentsPage(wx.Panel):
         # (Umbenennen ergibt hier keinen Sinn — die Identifikation erfolgt
         # über Gruppen-/Meldernummer + Meldertext).
         if kind in ('melder', 'modul'):
-            gnr, mnr, _typ, mtext, _gtext = self._row_values(
+            _adr, gnr, mnr, _typ, mtext, _gtext = self._row_values(
                 component_id, kind,
             )
             prefix = f'{gnr}-{mnr}'
@@ -1207,8 +1369,16 @@ class ComponentsPage(wx.Panel):
         # wenn sich die an den Spalten beteiligten Properties ändern.
         elif (self._current_kind in ('melder', 'modul', 'eingang', 'ausgang')
               and key in ('typ', 'gruppennummer', 'meldernummer',
-                          'meldertext')):
+                          'hardwareadresse', 'meldertext')):
             self._refresh_tree_row(self._current_id, self._current_kind)
+            sort_relevant = (
+                self._current_kind in ('melder', 'modul')
+                and self._sort_column in (self._COL_ADR, self._COL_GNR)
+                and key in ('hardwareadresse', 'gruppennummer', 'meldernummer')
+            )
+            if sort_relevant:
+                cid = self._current_id
+                wx.CallAfter(self._refresh_tree, cid, True)
             # Bei Änderung der Gruppennummer den zentral gespeicherten
             # Gruppentext der neuen Gruppe in das Eingabefeld übernehmen.
             if key == 'gruppennummer':
@@ -1220,7 +1390,7 @@ class ComponentsPage(wx.Panel):
             elif (self._current_kind in ('melder', 'modul')
                   and key in ('gruppennummer', 'meldernummer',
                               'meldertext')):
-                gnr, mnr, _t, mtext, _g = self._row_values(
+                _adr, gnr, mnr, _t, mtext, _g = self._row_values(
                     self._current_id, self._current_kind,
                 )
                 prefix = f'{gnr}-{mnr}'
@@ -1282,32 +1452,29 @@ class ComponentsPage(wx.Panel):
     # Import
     # ------------------------------------------------------------------
     def _on_import(self, _event) -> None:
-        # Aktuell nur NF3000 unterstützt.
-        devices = [('NF3000', 'Notifier NF300-NF5000 (.mdb)')]
-        labels = [d[1] for d in devices]
-        with wx.SingleChoiceDialog(
-            self, 'Geräte-Programmierung wählen:', 'Importieren',
-            labels,
-        ) as dlg:
-            if dlg.ShowModal() != wx.ID_OK:
-                return
-            short = devices[dlg.GetSelection()][0]
-
-        if short == 'NF3000':
-            self._import_nf3000()
-
-    def _import_nf3000(self) -> None:
-        # Datei wählen.
         with wx.FileDialog(
             self,
-            message='NF-Konfigurationsdatei auswählen…',
-            wildcard='NF300-5000 Konfiguration (*.mdb)|*.mdb',
+            message='Konfigurationsdatei auswählen…',
+            wildcard=_IMPORT_FILE_WILDCARD,
             style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
         ) as fdlg:
             if fdlg.ShowModal() != wx.ID_OK:
                 return
-            mdb = fdlg.GetPath()
+            path = fdlg.GetPath()
 
+        short = _detect_import_device(path)
+        if short == 'NF3000':
+            self._import_nf3000(path)
+            return
+
+        suffix = Path(path).suffix or '(keine Endung)'
+        wx.MessageBox(
+            f'Die Datei-Endung {suffix!r} wird nicht unterstützt.\n\n'
+            'Unterstützt wird derzeit: .mdb (Notifier NF300-NF5000).',
+            'Import fehlgeschlagen', wx.OK | wx.ICON_ERROR, self,
+        )
+
+    def _import_nf3000(self, mdb: str) -> None:
         # Komponenten aus mdb auslesen (mit existierendem NF3000Config).
         try:
             from atl.devices.Notifier_NF3000.db_reader import NF3000Config
@@ -1318,27 +1485,23 @@ class ComponentsPage(wx.Panel):
             )
             return
 
-        sheets = NF3000Config().get_elements(mdb)
+        sheets = NF3000Config().get_elements(mdb, show_one_sheet_choice=False)
         if not sheets or sheets == wx.ID_CANCEL or sheets == wx.NOT_FOUND:
             return
 
-        # Modus-Dialog: Anhängen / Überschreiben / Abbrechen.
-        choices = [
-            'Neue BMZ anhängen (bei Namenskonflikt mit Suffix)',
-            'Bestehende BMZ gleichen Namens überschreiben',
-        ]
-        with wx.SingleChoiceDialog(
-            self,
-            'Wie soll mit den Daten umgegangen werden?',
-            'Import-Modus', choices,
-        ) as mdlg:
-            if mdlg.ShowModal() != wx.ID_OK:
-                return
-            mode = 'overwrite' if mdlg.GetSelection() == 1 else 'append'
-
         from atl.components.importers.nf3000 import import_panels
+
+        def merge_callback(
+            bmz_name: str,
+            diff_rows: list['BMZDiffRow'],
+        ) -> Optional[dict[tuple, 'MergeChoice']]:
+            with _BMZImportDiffDialog(self, bmz_name, diff_rows) as dlg:
+                if dlg.ShowModal() != wx.ID_OK:
+                    return None
+                return dlg.get_choices()
+
         try:
-            stats = import_panels(self._db, sheets, mode=mode)
+            stats = import_panels(self._db, sheets, merge_callback=merge_callback)
         except Exception as exc:
             wx.MessageBox(
                 f'Beim Import ist ein Fehler aufgetreten:\n{exc}',
@@ -1346,11 +1509,45 @@ class ComponentsPage(wx.Panel):
             )
             return
 
+        unchanged_count = stats.get('unchanged', 0)
+        if not stats['bmz']:
+            unchanged_names = stats.get('unchanged_names') or []
+            if unchanged_count:
+                names = '\n'.join(f'- {name}' for name in unchanged_names)
+                message = 'Es wurde keine BMZ importiert.\n\n'
+                if unchanged_count == 1:
+                    message += (
+                        'Die Anlage existiert bereits, die Daten sind gleich '
+                        'und wurden deshalb nicht erneut importiert.'
+                    )
+                else:
+                    message += (
+                        'Die Anlagen existieren bereits, die Daten sind gleich '
+                        'und wurden deshalb nicht erneut importiert.'
+                    )
+                if names:
+                    message += f'\n\n{names}'
+                wx.MessageBox(
+                    message,
+                    'Import', wx.OK | wx.ICON_INFORMATION, self,
+                )
+                return
+            wx.MessageBox(
+                'Es wurde keine BMZ importiert.',
+                'Import', wx.OK | wx.ICON_INFORMATION, self,
+            )
+            return
+
         self._mark_dirty()
         self._refresh_tree()
+        unchanged_line = ''
+        if unchanged_count:
+            unchanged_line = f'Identisch übersprungen: {unchanged_count}\n'
+
         wx.MessageBox(
             'Import abgeschlossen.\n\n'
             f'BMZ:    {stats["bmz"]} (überschrieben: {stats["replaced"]})\n'
+            f'{unchanged_line}'
             f'Ringe:  {stats["ringe"]}\n'
             f'Melder: {stats["melder"]}\n'
             f'Module: {stats["module"]}\n\n'
@@ -1678,8 +1875,14 @@ class ComponentsPage(wx.Panel):
         self._mark_dirty()
         self._refresh_tree()
 
-    def _refresh_tree(self, select_id: Optional[int] = None) -> None:
-        self._load_tree()
+    def _refresh_tree(
+        self, select_id: Optional[int] = None,
+        preserve_expansion: bool = False,
+    ) -> None:
+        expanded_ids = (
+            self._expanded_component_ids() if preserve_expansion else None
+        )
+        self._load_tree(expanded_ids)
         if select_id is None:
             self._show_form(None, None)
             return
@@ -1707,6 +1910,9 @@ class ComponentsPage(wx.Panel):
         if self._item_ok(target):
             self._tree.EnsureVisible(target)
             self._tree.Select(target)
+            data = self._tree.GetItemData(target)
+            if data:
+                self._show_form(data[0], data[1])
             self._tree.SetFocus()
 
     # ------------------------------------------------------------------
@@ -1879,6 +2085,112 @@ class _AddComponentDialog(wx.Dialog):
         if sel == wx.NOT_FOUND:
             return None
         return self._modul_types[sel]
+
+
+class _BMZImportDiffDialog(wx.Dialog):
+    """Diff-Auswahl bei gleichnamiger BMZ im Komponentenimport."""
+
+    def __init__(self, parent: wx.Window, bmz_name: str, rows: list):
+        super().__init__(
+            parent,
+            title=f'BMZ-Daten abgleichen: {bmz_name}',
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        from atl.components.importers.nf3000 import MERGE_EXISTING, MERGE_IMPORT
+
+        self._merge_import = MERGE_IMPORT
+        self._merge_existing = MERGE_EXISTING
+        self._rows = rows
+        self._buttons: dict[tuple, tuple[wx.RadioButton, wx.RadioButton]] = {}
+
+        main = wx.BoxSizer(wx.VERTICAL)
+        main.Add(
+            wx.StaticText(
+                self,
+                label=(
+                    f'Eine BMZ mit dem Namen „{bmz_name}“ existiert bereits.\n'
+                    'Es werden nur Unterschiede angezeigt. Wählen Sie je Änderung, '
+                    'ob die importierten oder die bestehenden Daten übernommen werden sollen.'
+                ),
+            ),
+            0, wx.EXPAND | wx.ALL, 10,
+        )
+
+        quick = wx.BoxSizer(wx.HORIZONTAL)
+        btn_import = wx.Button(self, label='importierte übernehmen')
+        btn_existing = wx.Button(self, label='bestehende behalten')
+        btn_import.Bind(wx.EVT_BUTTON, self._on_select_import)
+        btn_existing.Bind(wx.EVT_BUTTON, self._on_select_existing)
+        quick.Add(btn_import, 0, wx.RIGHT, 8)
+        quick.Add(btn_existing, 0)
+        main.Add(quick, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        scroll = wx.ScrolledWindow(self, style=wx.VSCROLL | wx.HSCROLL)
+        scroll.SetScrollRate(10, 10)
+        grid = wx.FlexGridSizer(cols=4, vgap=4, hgap=8)
+        grid.AddGrowableCol(0, 1)
+        grid.AddGrowableCol(3, 1)
+        self._add_header(scroll, grid, 'zu importierende Daten')
+        self._add_header(scroll, grid, 'Import')
+        self._add_header(scroll, grid, 'Bestand')
+        self._add_header(scroll, grid, 'bestehende Daten')
+
+        for row in rows:
+            import_text = f'{row.label}: {row.import_value}'
+            existing_text = f'{row.label}: {row.existing_value}'
+            grid.Add(self._readonly_cell(scroll, import_text), 1, wx.EXPAND)
+
+            rb_import = wx.RadioButton(scroll, label='', style=wx.RB_GROUP)
+            rb_import.SetValue(True)
+            grid.Add(rb_import, 0, wx.ALIGN_CENTER | wx.LEFT | wx.RIGHT, 4)
+
+            rb_existing = wx.RadioButton(scroll, label='')
+            grid.Add(rb_existing, 0, wx.ALIGN_CENTER | wx.LEFT | wx.RIGHT, 4)
+
+            grid.Add(self._readonly_cell(scroll, existing_text), 1, wx.EXPAND)
+            self._buttons[row.key] = (rb_import, rb_existing)
+
+        scroll.SetSizer(grid)
+        main.Add(scroll, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
+
+        btns = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
+        main.Add(btns, 0, wx.EXPAND | wx.ALL, 10)
+        self.SetSizer(main)
+        self.SetMinSize(wx.Size(900, 500))
+        self.SetSize(wx.Size(1000, 650))
+        self.Layout()
+
+    @staticmethod
+    def _add_header(parent: wx.Window, grid: wx.FlexGridSizer, label: str) -> None:
+        txt = wx.StaticText(parent, label=label)
+        font = txt.GetFont()
+        font.SetWeight(wx.FONTWEIGHT_BOLD)
+        txt.SetFont(font)
+        grid.Add(txt, 0, wx.EXPAND | wx.BOTTOM, 4)
+
+    @staticmethod
+    def _readonly_cell(parent: wx.Window, value: str) -> wx.TextCtrl:
+        ctrl = wx.TextCtrl(
+            parent,
+            value=value,
+            style=wx.TE_READONLY | wx.TE_MULTILINE | wx.BORDER_SIMPLE,
+        )
+        ctrl.SetMinSize(wx.Size(280, 48))
+        return ctrl
+
+    def _on_select_import(self, _event) -> None:
+        for rb_import, _rb_existing in self._buttons.values():
+            rb_import.SetValue(True)
+
+    def _on_select_existing(self, _event) -> None:
+        for _rb_import, rb_existing in self._buttons.values():
+            rb_existing.SetValue(True)
+
+    def get_choices(self) -> dict[tuple, 'MergeChoice']:
+        result = {}
+        for key, (rb_import, _rb_existing) in self._buttons.items():
+            result[key] = self._merge_import if rb_import.GetValue() else self._merge_existing
+        return result
 
 
 def _to_bool(value: Optional[str]) -> bool:

@@ -74,7 +74,7 @@ class NF3000Config:
         dlg.Destroy()
         return False
 
-    def get_elements(self, database):
+    def get_elements(self, database, show_one_sheet_choice=True):
         if not self._check_driver():
             return
         conn_str = f'DRIVER={{Microsoft Access Driver (*.mdb, *.accdb)}};DBQ={database};'
@@ -83,7 +83,7 @@ class NF3000Config:
         try:
             if not self._check_db_version(cursor, database):
                 return wx.ID_CANCEL
-            return self._build_sheets(cursor, conn)
+            return self._build_sheets(cursor, conn, show_one_sheet_choice=show_one_sheet_choice)
         finally:
             cursor.close()
             conn.close()
@@ -96,6 +96,7 @@ class NF3000Config:
             logger.warning(f'Keine Versionsinfo in Programmierdatei {database!r}')
             return True
         dbver = cursor.fetchone()
+        logger.warning(f'DbVersion: {dbver.DbVersion!r}')
         if dbver.DbVersion == '1.1':
             return True
         dlg = wx.MessageDialog(
@@ -108,16 +109,18 @@ class NF3000Config:
         )
         return dlg.ShowModal() != wx.ID_CANCEL
 
-    def _build_sheets(self, cursor, conn):
+    def _build_sheets(self, cursor, conn, show_one_sheet_choice=True):
         """ Query panel headers and build the sheets dict. Returns wx constant on cancel/empty. """
         cursor.execute(
             'SELECT PanelId, Description, NetworkType, UseNetworkZones FROM tblPanelHeader'
         )
-        if cursor.rowcount == 0:
-            return wx.NOT_FOUND
         panel_headers = cursor.fetchall()
+        if not panel_headers:
+            return wx.NOT_FOUND
         if len(panel_headers) > 1:
-            return self._build_multi_panel_sheets(cursor, conn, panel_headers)
+            return self._build_multi_panel_sheets(
+                cursor, conn, panel_headers, show_one_sheet_choice=show_one_sheet_choice
+            )
         return self._build_single_panel_sheets(cursor, panel_headers[0])
 
     def _build_single_panel_sheets(self, cursor, panel_header) -> dict:
@@ -131,11 +134,15 @@ class NF3000Config:
         )
         return {panel_header.Description: [elements, zones]}
 
-    def _build_multi_panel_sheets(self, cursor, conn, panel_headers) -> dict:
+    def _build_multi_panel_sheets(self, cursor, conn, panel_headers, show_one_sheet_choice=True):
         """ Show panel-selection dialog and build sheets dict for chosen panels. """
-        panels, one_sheet = self.panel_multiple_choice_dialog(conn, panel_headers)
+        panels, one_sheet = self.panel_multiple_choice_dialog(
+            conn, panel_headers, show_one_sheet_choice=show_one_sheet_choice
+        )
         if panels == wx.ID_CANCEL or not panels:
             return wx.ID_CANCEL
+        if not show_one_sheet_choice:
+            one_sheet = False
         sheets = {}
         sheet_label = panels[0]['Bezeichnung']
         for panel in panels:
@@ -206,7 +213,7 @@ class NF3000Config:
         return elements, zones
 
     @staticmethod
-    def panel_multiple_choice_dialog(conn, panel_headers):
+    def panel_multiple_choice_dialog(conn, panel_headers, show_one_sheet_choice=True):
         tbl_net_settings = conn.cursor()
         panels = []
         for panel in panel_headers:
@@ -252,7 +259,8 @@ class NF3000Config:
             panels,
             title='ATLogger',
             message='In der Datenbank sind mehrere Anlagen vorhanden.'
-                    '\nWählen sie eine oder mehrere aus.'
+                    '\nWählen sie eine oder mehrere aus.',
+            show_one_sheet_choice=show_one_sheet_choice,
         )
         rc = dlg.ShowModal()
         if rc == wx.ID_OK:
@@ -273,7 +281,8 @@ class PanelsDialog(UltimateCheckListDialog):
         pos=wx.DefaultPosition,
         size=wx.DefaultSize,
         style=wx.DEFAULT_DIALOG_STYLE,
-        name=wx.DialogNameStr
+        name=wx.DialogNameStr,
+        show_one_sheet_choice=True,
     ):
         super().__init__(
             parent=parent,
@@ -288,6 +297,7 @@ class PanelsDialog(UltimateCheckListDialog):
             name=name
         )
         self.btn_one = None
+        self.show_one_sheet_choice = show_one_sheet_choice
         self.create_gui(
             message=message,
             choices=self._init_choices,
@@ -311,21 +321,22 @@ class PanelsDialog(UltimateCheckListDialog):
         szr.Add(btn, 0, wx.ALL, 5)
         szr_main.Insert(2, szr, 0, wx.ALIGN_CENTER)
 
-        szr = wx.BoxSizer(wx.VERTICAL)
-        btn = wx.RadioButton(
-            parent=self,
-            id=wx.ID_ANY,
-            label='Pro Anlage eine Tabelle erstellen.'
-        )
-        szr.Add(btn, 0, wx.ALL, 5)
-        self.btn_one = wx.RadioButton(
-            parent=self,
-            id=wx.ID_ANY,
-            label='Alle Anlagen in einer Tabelle zusammenfassen.'
-        )
-        self.btn_one.SetValue(True)
-        szr.Add(self.btn_one, 0, wx.ALL, 5)
-        szr_main.Insert(3, szr, 0, wx.ALIGN_CENTER)
+        if self.show_one_sheet_choice:
+            szr = wx.BoxSizer(wx.VERTICAL)
+            btn = wx.RadioButton(
+                parent=self,
+                id=wx.ID_ANY,
+                label='Pro Anlage eine Tabelle erstellen.'
+            )
+            szr.Add(btn, 0, wx.ALL, 5)
+            self.btn_one = wx.RadioButton(
+                parent=self,
+                id=wx.ID_ANY,
+                label='Alle Anlagen in einer Tabelle zusammenfassen.'
+            )
+            self.btn_one.SetValue(True)
+            szr.Add(self.btn_one, 0, wx.ALL, 5)
+            szr_main.Insert(3, szr, 0, wx.ALIGN_CENTER)
         self.Fit()
 
     def check_id2_net_panels(self, event):
@@ -353,4 +364,6 @@ class PanelsDialog(UltimateCheckListDialog):
         self.checklist.Refresh()
 
     def get_value(self):
+        if self.btn_one is None:
+            return False
         return self.btn_one.GetValue()

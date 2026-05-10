@@ -477,7 +477,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_close(self, event):
         if not self.before_closing():
             return
-        event.Skip()
+        # Die Schliessen-Anforderung ist hier vollstaendig behandelt. Wenn das
+        # Event weitergereicht wird, fuehrt wx den Default-Close ebenfalls aus,
+        # waehrend unten bereits ein Destroy eingeplant ist. Das kann beim
+        # Beenden zu doppeltem Destroy/Cleanup und damit zu Haengern fuehren.
         wx.CallAfter(self.Destroy)
 
     def on_config(self, _, page=None):
