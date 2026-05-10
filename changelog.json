@@ -1,4 +1,7 @@
 {
+  "4.0.102": [
+    "Add `build_changelog_url` for constructing changelog URLs and replace inline logic in mainframe with utility function. Add unit tests for changelog URL construction."
+  ],
   "4.0.101": [],
   "4.0.100": [
     "Enhance update installation process by adding `_prepare_update_install` for graceful shutdown, modularizing worker/queue cleanup methods, and introducing `build_update_install_callback` for streamlined update callbacks with tests."
