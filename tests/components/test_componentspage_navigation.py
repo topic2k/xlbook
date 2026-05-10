@@ -148,6 +148,39 @@ def _components_page(props_by_id):
     return page
 
 
+def test_unknown_component_type_includes_assigned_bmz_context():
+    page = ComponentsPage.__new__(ComponentsPage)
+    page._db = _ComponentsDB(
+        {
+            1: {'hersteller': 'Notifier', 'modell': 'NF3000'},
+            100: {'typ': 'NEUER_TYP'},
+        },
+        bmz_by_id={100: 1},
+    )
+
+    unknown = page._unknown_component_props(100, 'melder')
+
+    assert unknown == {
+        'typ': 'NEUER_TYP',
+        'zugeordnet_hersteller': 'Notifier',
+        'zugeordnet_modell': 'NF3000',
+        'komponentenart': 'Melder',
+    }
+
+
+def test_unknown_fire_periphery_manufacturer_includes_component_context():
+    page = ComponentsPage.__new__(ComponentsPage)
+    page._db = _ComponentsDB({100: {'hersteller': 'Neuer Hersteller'}})
+
+    unknown = page._unknown_component_props(100, 'schluesseldepot')
+
+    assert unknown == {
+        'hersteller': 'Neuer Hersteller',
+        'komponentenart': 'Schlüsseldepot',
+        'komponentenbereich': 'Feuerwehr-Peripherie',
+    }
+
+
 def test_esser_bmz_statistics_count_melder_and_modules_as_teilnehmer():
     page = ComponentsPage.__new__(ComponentsPage)
     page._db = _ComponentsDB(

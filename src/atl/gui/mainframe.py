@@ -35,7 +35,7 @@ from wx.lib.agw import aui
 
 from .applogctrl import AppLogCtrl
 from .dialogs import AboutDialog, ChangelogDialog, MessageDialog, UpdateInfoDialog, UpdateDebugDialog
-from .dlg_config import ConfigDialog
+from .dlg_config import ConfigDialog, OptInDialog, apply_opt_in_selection
 from .logctrl import LogCtrl
 from .loglistctrl import LoglistDV
 from .loglistctrl import LoglistPanel
@@ -52,6 +52,7 @@ from .. import __channel__
 from .. import __copyright__
 from .. import __version__
 from .. import ids
+from .. import diagnostics
 from .. import logger as log
 from ..atlevents import ComportStatusEvent
 from ..atlevents import EVT_PORT_CHANGE
@@ -106,6 +107,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.config = config = Config()
         self._first_start = not os.path.exists(config.config_file_path)
         config.load()
+        if self._first_start:
+            self._show_first_start_opt_in_dialog(config)
+        diagnostics.init_sentry(config)
+        self._sentry_flush_timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self.on_sentry_flush_timer, self._sentry_flush_timer)
+        self._update_sentry_flush_timer()
 
         # Bereinige ignorierte Versionen (entferne Versionen <= aktuelle Version)
         if config.ignored_versions:
@@ -249,6 +256,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
     def get_config(self):
         return self.config
+
+    def _show_first_start_opt_in_dialog(self, config):
+        with OptInDialog(self, config) as dlg:
+            if dlg.ShowModal() == wx.ID_OK:
+                dlg.get_config(config)
+            else:
+                apply_opt_in_selection(config, False, False)
+        config.save()
 
     def create_gui(self):
         self.SetStatusBar(CustomStatusBar(self))
@@ -477,11 +492,29 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     def on_close(self, event):
         if not self.before_closing():
             return
+        if hasattr(self, '_sentry_flush_timer') and self._sentry_flush_timer.IsRunning():
+            self._sentry_flush_timer.Stop()
         # Die Schliessen-Anforderung ist hier vollstaendig behandelt. Wenn das
         # Event weitergereicht wird, fuehrt wx den Default-Close ebenfalls aus,
         # waehrend unten bereits ein Destroy eingeplant ist. Das kann beim
         # Beenden zu doppeltem Destroy/Cleanup und damit zu Haengern fuehren.
         wx.CallAfter(self.Destroy)
+
+    def _flush_sentry_outbox(self) -> None:
+        if diagnostics.error_reports_enabled():
+            diagnostics.flush_outbox_async()
+
+    def _update_sentry_flush_timer(self) -> None:
+        if not hasattr(self, '_sentry_flush_timer'):
+            return
+        if diagnostics.error_reports_enabled():
+            self._sentry_flush_timer.Start(diagnostics.SENTRY_OUTBOX_FLUSH_INTERVAL_MS)
+            wx.CallAfter(self._flush_sentry_outbox)
+        elif self._sentry_flush_timer.IsRunning():
+            self._sentry_flush_timer.Stop()
+
+    def on_sentry_flush_timer(self, _event) -> None:
+        self._flush_sentry_outbox()
 
     def on_config(self, _, page=None):
         self.save_eventfilter()
@@ -493,6 +526,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         if config_dlg.ShowModal() == wx.ID_OK:
             config_dlg.get_config()
             self.config.save()
+            diagnostics.init_sentry(self.config)
+            self._update_sentry_flush_timer()
 
             # Session-Status aktualisieren
             self.debug_active = self.config.debug or cli_args.debug

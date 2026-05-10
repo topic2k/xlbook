@@ -30,6 +30,102 @@ from ..cli import cli_args
 DEFAULT_DIALOG_SIZE = wx.Size(1000, 900)
 
 
+def apply_opt_in_selection(config, error_reports_enabled, unknown_components_enabled, is_frozen=False):
+    config.sentry_error_reports_enabled = bool(error_reports_enabled)
+    config.sentry_unknown_component_reports_enabled = (
+        False if is_frozen else bool(unknown_components_enabled)
+    )
+
+
+class OptInDialog(wx.Dialog):
+    def __init__(self, parent, config):
+        super().__init__(
+            parent=parent,
+            id=wx.ID_ANY,
+            title='Datenschutz & Fehlerberichte',
+            style=wx.DEFAULT_DIALOG_STYLE,
+            name='OptInDialog',
+        )
+        self.is_frozen = bool(getattr(sys, 'frozen', False))
+
+        title = wx.StaticText(self, label='Diagnosedaten senden?')
+        title_font = title.GetFont()
+        title_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        title.SetFont(title_font)
+
+        info = wx.StaticText(
+            self,
+            label=(
+                'ATLogger kann anonyme technische Fehlerberichte senden. '
+                'Das hilft, Programmfehler schneller zu erkennen und zu beheben.\n\n'
+                'Die Übertragung ist freiwillig und kann später jederzeit in den '
+                'Einstellungen geändert werden.'
+            ),
+        )
+        info.Wrap(520)
+
+        self.sentry_error_reports = wx.CheckBox(
+            self,
+            label='Anonyme Fehlerberichte automatisch senden',
+        )
+        self.sentry_error_reports.SetValue(
+            bool(getattr(config, 'sentry_error_reports_enabled', False))
+        )
+
+        self.sentry_unknown_components = wx.CheckBox(
+            self,
+            label=(
+                'Zusätzlich unbekannte Komponenten melden '
+                '(nur Hersteller, Modell, Typ)'
+            ),
+        )
+        self.sentry_unknown_components.SetValue(
+            bool(getattr(config, 'sentry_unknown_component_reports_enabled', False))
+        )
+        if self.is_frozen:
+            self.sentry_unknown_components.Hide()
+
+        privacy = wx.StaticText(
+            self,
+            label=(
+                'Es werden keine Logzeilen, Kundendaten, vollständigen Pfade '
+                'oder Nutzungsstatistiken übertragen.'
+            ),
+        )
+        privacy.Wrap(520)
+
+        btn_later = wx.Button(self, id=wx.ID_CANCEL, label='Nicht senden')
+        btn_ok = wx.Button(self, id=wx.ID_OK, label='Auswahl speichern')
+        btn_ok.SetDefault()
+
+        btn_szr = wx.BoxSizer(wx.HORIZONTAL)
+        btn_szr.AddStretchSpacer()
+        btn_szr.Add(btn_later, 0, wx.RIGHT, 5)
+        btn_szr.Add(btn_ok, 0)
+
+        szr = wx.BoxSizer(wx.VERTICAL)
+        szr.Add(title, 0, wx.ALL, 10)
+        szr.Add(info, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        szr.Add(self.sentry_error_reports, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        if not self.is_frozen:
+            szr.Add(self.sentry_unknown_components, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        szr.Add(privacy, 0, wx.ALL, 10)
+        szr.Add(wx.StaticLine(self), 0, wx.EXPAND)
+        szr.Add(btn_szr, 0, wx.EXPAND | wx.ALL, 10)
+
+        self.SetSizerAndFit(szr)
+        self.SetMinSize(self.GetSize())
+        self.CenterOnParent()
+
+    def get_config(self, config):
+        apply_opt_in_selection(
+            config,
+            self.sentry_error_reports.IsChecked(),
+            self.sentry_unknown_components.IsChecked(),
+            self.is_frozen,
+        )
+
+
 class ConfigDialog(wx.Dialog):
     def __init__(self, parent, config, devices):
         super().__init__(
@@ -382,7 +478,7 @@ class GeneralPage(BasePage):
         box_list_szr.Add(row_szr, 0, wx.ALL, 5)
         box_list_szr.Add(txt_hint, 0, wx.LEFT | wx.BOTTOM, 5)
 
-        box_debug = wx.StaticBox(self.scroll_panel, label="Debug & Entwicklung")
+        box_debug = wx.StaticBox(self.scroll_panel, label="Debug && Entwicklung")
         self.debug_mode = wx.CheckBox(
             parent=box_debug,
             label="Debug-Modus (zeigt Debugger-Toolbar)",
@@ -393,6 +489,34 @@ class GeneralPage(BasePage):
             label="Ausführliches Logging (Verbose)",
         )
         self.verbose_mode.SetValue(config.verbose)
+        self.is_frozen = bool(getattr(sys, 'frozen', False))
+        self.sentry_error_reports = wx.CheckBox(
+            parent=box_debug,
+            label="Anonyme Fehlerberichte automatisch senden",
+        )
+        self.sentry_error_reports.SetValue(
+            bool(getattr(config, 'sentry_error_reports_enabled', False))
+        )
+        self.sentry_unknown_components = wx.CheckBox(
+            parent=box_debug,
+            label=(
+                "Zusätzlich unbekannte Komponenten melden "
+                "(nur Hersteller, Modell, Typ)"
+            ),
+        )
+        self.sentry_unknown_components.SetValue(
+            bool(getattr(config, 'sentry_unknown_component_reports_enabled', False))
+        )
+        if self.is_frozen:
+            self.sentry_unknown_components.Hide()
+        sentry_hint = wx.StaticText(
+            box_debug,
+            label=(
+                "Es werden keine Logzeilen, Kundendaten, vollständigen Pfade "
+                "oder Nutzungsstatistiken übertragen."
+            ),
+        )
+        sentry_hint.Wrap(360)
         self.btn_open_log = wx.Button(box_debug, label="Log-Verzeichnis öffnen")
         self.btn_open_log.Bind(wx.EVT_BUTTON, self.on_open_log)
         self.btn_send_log = wx.Button(box_debug, label="Log-Datei(en) senden...")
@@ -405,6 +529,10 @@ class GeneralPage(BasePage):
         box_debug_szr = wx.StaticBoxSizer(box_debug, wx.VERTICAL)
         box_debug_szr.Add(self.debug_mode, 0, wx.ALL, 5)
         box_debug_szr.Add(self.verbose_mode, 0, wx.ALL, 5)
+        box_debug_szr.Add(self.sentry_error_reports, 0, wx.LEFT | wx.RIGHT | wx.TOP, 5)
+        if not self.is_frozen:
+            box_debug_szr.Add(self.sentry_unknown_components, 0, wx.LEFT | wx.RIGHT | wx.TOP, 5)
+        box_debug_szr.Add(sentry_hint, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
         box_debug_szr.Add(btn_log_szr, 0, wx.ALL, 5)
 
         # self.prefsarea.Add(box_pdf_szr, 0, wx.ALL | wx.EXPAND, 5)
@@ -458,6 +586,8 @@ class GeneralPage(BasePage):
         # config.update_url_beta = self.upd_url_beta.GetValue().strip()
         config.debug = self.debug_mode.IsChecked()
         config.verbose = self.verbose_mode.IsChecked()
+        config.sentry_error_reports_enabled = self.sentry_error_reports.IsChecked()
+        config.sentry_unknown_component_reports_enabled = self.sentry_unknown_components.IsChecked()
         config.max_log_entries = self.spin_max_entries.GetValue()
 
         # _config = wx.GetApp()._config

@@ -34,6 +34,7 @@ from ..components import (
     init_sample_database,
     modul_type_spec,
 )
+from .. import diagnostics
 from ..atlevents import NBPageChanged, NBPageUnchanged
 
 if TYPE_CHECKING:
@@ -78,6 +79,9 @@ _ROOT_CONTAINER_BY_KIND = {
     'fibs': 'Feuerwehr-Peripherie',
     'schluesseldepot': 'Feuerwehr-Peripherie',
     'freischaltelement': 'Feuerwehr-Peripherie',
+}
+_FIRE_DEPARTMENT_PERIPHERIE_KINDS = {
+    'hauptmelder', 'fibs', 'schluesseldepot', 'freischaltelement',
 }
 
 
@@ -1758,6 +1762,90 @@ class ComponentsPage(wx.Panel):
         except Exception:
             pass
 
+    @staticmethod
+    def _is_unknown_preset_value(value: Optional[str], presets: list[str]) -> bool:
+        text = str(value or '').strip()
+        if not text:
+            return False
+        return text.casefold() not in {str(item or '').strip().casefold() for item in presets}
+
+    def _component_props_dict(self, component_id: int) -> dict[str, str]:
+        try:
+            props = self._db.get_props(component_id)
+        except Exception:
+            return {}
+        return {
+            key: str(value or '').strip()
+            for key, _dtype, value, _choices, _pos in props
+            if str(value or '').strip()
+        }
+
+    @staticmethod
+    def _component_diagnostic_context(kind: str) -> dict[str, str]:
+        context: dict[str, str] = {
+            'komponentenart': KIND_LABEL.get(kind, kind),
+        }
+        if kind == 'bmz':
+            context['komponentenbereich'] = 'BMZ'
+        elif kind == 'netzteil':
+            context['komponentenbereich'] = 'Netzteil'
+        elif kind in _FIRE_DEPARTMENT_PERIPHERIE_KINDS:
+            context['komponentenbereich'] = 'Feuerwehr-Peripherie'
+        return context
+
+    def _unknown_component_props(self, component_id: int, kind: str) -> dict[str, str]:
+        props = self._component_props_dict(component_id)
+        unknown: dict[str, str] = {}
+
+        hersteller = props.get('hersteller')
+        if hersteller and self._is_unknown_preset_value(
+                hersteller,
+                component_preset_values('hersteller', kind)):
+            unknown['hersteller'] = hersteller
+
+        modell = props.get('modell')
+        if modell and self._is_unknown_preset_value(
+                modell,
+                component_preset_values('modell', kind, hersteller=hersteller)):
+            unknown['modell'] = modell
+
+        typ = props.get('typ')
+        bmz_hersteller: Optional[str]
+        bmz_modell: Optional[str]
+        if kind == 'bmz':
+            bmz_hersteller = hersteller
+            bmz_modell = modell
+        else:
+            try:
+                bmz_id = self._db.get_bmz_for_component(component_id)
+            except Exception:
+                bmz_id = None
+            bmz_props = self._component_props_dict(bmz_id) if bmz_id is not None else {}
+            bmz_hersteller = bmz_props.get('hersteller')
+            bmz_modell = bmz_props.get('modell')
+        if typ and self._is_unknown_preset_value(
+                typ,
+                component_preset_values(
+                    'typ', kind,
+                    hersteller=bmz_hersteller,
+                    bmz_modell=bmz_modell,
+                )):
+            unknown['typ'] = typ
+            if bmz_hersteller:
+                unknown['zugeordnet_hersteller'] = bmz_hersteller
+            if bmz_modell:
+                unknown['zugeordnet_modell'] = bmz_modell
+        if unknown:
+            unknown.update(self._component_diagnostic_context(kind))
+        return unknown
+
+    def _report_unknown_component_props(self) -> None:
+        if self._current_id is None or self._current_kind is None:
+            return
+        unknown = self._unknown_component_props(self._current_id, self._current_kind)
+        if unknown:
+            diagnostics.report_unknown_component(self._current_kind, unknown)
+
     def _on_save(self, _event) -> None:
         try:
             self._db.commit()
@@ -1767,6 +1855,7 @@ class ComponentsPage(wx.Panel):
                 wx.OK | wx.ICON_ERROR, self,
             )
             return
+        self._report_unknown_component_props()
         self._clear_dirty()
 
     # ------------------------------------------------------------------
