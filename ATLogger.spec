@@ -5,6 +5,15 @@ from PyInstaller.utils.hooks import copy_metadata, collect_submodules
 
 sys.path.insert(0, str(Path('src').resolve()))
 
+
+def collect_event_coverage_reports():
+    reports = []
+    devices_dir = Path('src') / 'atl' / 'devices'
+    for report in sorted(devices_dir.glob('*/event_coverage_report.txt')):
+        target_dir = Path('atl') / 'devices' / report.parent.name
+        reports.append((str(report), str(target_dir)))
+    return reports
+
 a = Analysis(
     ['src\\ATLogger.py'],
     pathex=['src'],
@@ -14,7 +23,7 @@ a = Analysis(
         ('src\\atl\\images', 'atl\\images'),
         ('src\\atl\\root.json', 'atl'),
         ('src\\atl\\root-beta.json', 'atl'),
-        ('src\\atl\\devices\\Notifier_NF3000\\event_coverage_report.txt', 'atl\\devices\\Notifier_NF3000'),
+        *collect_event_coverage_reports(),
         ('src\\atl\\fonts\\*.ttf', 'atl\\fonts'),
         ('changelog.json', '.'),
         ('docs\\Benutzerhandbuch.html', 'docs'),

@@ -9,6 +9,7 @@ python -m nuitka `
     --follow-import-to=atl `
     --include-package=atl.devices `
     "--include-data-dir=src/atl/images=atl/images" `
+    "--include-data-files=src/atl/devices=atl/devices=**/event_coverage_report.txt" `
     "--include-data-file=src/atl/root.json=atl/root.json" `
     --output-dir=nuitka-out `
     --report=nuitka-out/compilation-report.xml `
