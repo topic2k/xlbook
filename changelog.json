@@ -1,4 +1,7 @@
 {
+  "4.0.103": [
+    "Update changelog.json to remove outdated entries for cleanup purposes"
+  ],
   "4.0.102": [
     "Integrate Sentry diagnostics with persistent transport and outbox support, add opt-in dialog for error reporting, and include comprehensive unit tests.",
     "Add column `id` attribute for all `ATLColumn` definitions and implement `default_service_filter` for device-specific service filters",
