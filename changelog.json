@@ -1,4 +1,16 @@
 {
+  "4.0.97": [
+    "Integrate Sentry diagnostics with persistent transport and outbox support, add opt-in dialog for error reporting, and include comprehensive unit tests.",
+    "Remove ABI device support and related test files, streamlining the codebase by deprecating unused parsers and configurations",
+    "Add regression tests for ComponentsPage tree functionality and NF3000 importer features",
+    "Remove obsolete run configurations and add components database with NF3000 importer",
+    "Remove batch event queue logic and associated GUI progress indicators, add batch parser test",
+    "Update `.gitignore` to exclude additional `.Sammler` files and directories",
+    "Remove outdated event log file `Ereignisspeicher Zentrale Nr. 1 Typ IQ8Control-M - 2.csv`.",
+    "Remove unused parser and add test coverage reports for multiple devices",
+    "Document configurable log entry limit in user manual and adjust related sections",
+    "Add column `id` attribute for all `ATLColumn` definitions and implement `default_service_filter` for device-specific service filters"
+  ],
   "4.0.96": [
     "Automatische Updates erweitert: Versionen können übersprungen und mit Changelog angezeigt werden.",
     "Update-Installation verbessert, inklusive automatischem Neustart und Unterstützung für geschützte Installationsverzeichnisse mit UAC.",
