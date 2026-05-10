@@ -47,7 +47,7 @@ from .quickfilter import UIQuickFilter
 from .servicefilectrl import ServiceFileCtrl
 from .statusbar import CustomStatusBar
 from .toolbar import UIToolbars
-from .update_installer import build_windows_update_install_kwargs
+from .update_installer import build_update_install_callback, build_windows_update_install_kwargs
 from .. import __app__
 from .. import __channel__
 from .. import __copyright__
@@ -1791,32 +1791,66 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
     # </editor-fold>
     # ---------------------------------------------------------------------------------------------------------------
 
+    def _stop_process(self, process, command_pipe, name):
+        if not process:
+            return
+        if process.is_alive() and command_pipe:
+            try:
+                command_pipe.send("stop")
+            except (BrokenPipeError, EOFError, OSError) as e:
+                log.debug(f"{name}: stop command could not be sent: {e}")
+        process.join(timeout=5)
+        if process.is_alive():
+            log.warning(f"{name} did not stop in time; terminating it before shutdown.")
+            process.terminate()
+            process.join(timeout=2)
+        if process.is_alive() and hasattr(process, 'kill'):
+            log.warning(f"{name} is still alive after terminate; killing it before shutdown.")
+            process.kill()
+            process.join(timeout=2)
+
+    def _stop_worker_processes(self):
+        self._stop_process(self.serial_proc, self.serial_proc_cmd, 'SerialProcess')
+        self._stop_process(self.parser_proc, self.parser_proc_cmd, 'ParserProcess')
+
+    @staticmethod
+    def _close_multiprocessing_queue(mp_queue, name):
+        try:
+            mp_queue.close()
+            mp_queue.join_thread()
+        except (ValueError, OSError) as e:
+            log.debug(f"{name}: queue already closed or unavailable: {e}")
+
+    def _close_multiprocessing_queues(self):
+        self._close_multiprocessing_queue(self.event_queue, 'event_queue')
+        self._close_multiprocessing_queue(self.raw_queue, 'raw_queue')
+        self._close_multiprocessing_queue(self.serial_queue, 'serial_queue')
+
+    def _prepare_update_install(self, progress_dlg):
+        log.info("Preparing ATLogger shutdown for update installation...")
+        if progress_dlg:
+            try:
+                progress_dlg.Destroy()
+            except RuntimeError:
+                pass
+        if hasattr(self, '_sentry_flush_timer') and self._sentry_flush_timer.IsRunning():
+            self._sentry_flush_timer.Stop()
+        try:
+            self.port_watcher.unregister_device_notifications()
+        except Exception as e:
+            log.debug(f"Could not unregister device notifications before update: {e}")
+        self._stop_worker_processes()
+        self._close_multiprocessing_queues()
+
     def before_closing(self):
         if self.gui_logbook.on_close() == wx.ID_CANCEL:
             return False
 
         self.port_watcher.unregister_device_notifications()
 
-        self.serial_proc_cmd.send("stop")
-        if self.serial_proc:
-            self.serial_proc.join(timeout=5)
-            if self.serial_proc.is_alive():
-                self.serial_proc.terminate()
+        self._stop_worker_processes()
 
-        self.parser_proc_cmd.send("stop")
-        if self.parser_proc:
-            self.parser_proc.join(timeout=5)
-            if self.parser_proc.is_alive():
-                self.parser_proc.terminate()
-
-        self.event_queue.close()
-        self.event_queue.join_thread()
-
-        self.raw_queue.close()
-        self.raw_queue.join_thread()
-
-        self.serial_queue.close()
-        self.serial_queue.join_thread()
+        self._close_multiprocessing_queues()
 
         # if hasattr(self, 'pdfsaver'):
         #     self.pdfsaver.stop()  # make sure every received logs are saved
@@ -2220,8 +2254,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
                         log.debug(f"Using restart template for Windows with app_exe: {sys.executable}, version: {new_version}")
 
                     client.download_and_apply_update(
-                        progress_hook=progress_hook, 
-                        skip_confirmation=True, 
+                        progress_hook=progress_hook,
+                        skip_confirmation=True,
+                        install=build_update_install_callback(
+                            lambda: self._prepare_update_install(progress_dlg)
+                        ),
                         as_admin=needs_admin,
                         **extra_kwargs
                     )

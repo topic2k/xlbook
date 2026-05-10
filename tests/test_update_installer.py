@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from atl.gui.update_installer import build_windows_update_install_kwargs
+from atl.gui.update_installer import build_update_install_callback, build_windows_update_install_kwargs
 
 
 def test_windows_update_batch_waits_for_process_and_file_unlock():
@@ -51,3 +51,24 @@ def test_windows_update_kwargs_limit_robocopy_retries_and_escape_powershell_path
     assert extra['app_exe_ps'] == r"C:\Apps\ATLogger''s Test\ATLogger.exe"
     assert extra['v_major'] == '4'
     assert extra['v_minor'] == '0'
+
+
+def test_update_install_callback_runs_shutdown_before_install():
+    calls = []
+
+    def before_install():
+        calls.append(('before_install',))
+
+    def install(src_dir, dst_dir, **kwargs):
+        calls.append(('install', src_dir, dst_dir, kwargs))
+        return 'installed'
+
+    callback = build_update_install_callback(before_install, install=install)
+
+    result = callback('src', 'dst', as_admin=True)
+
+    assert result == 'installed'
+    assert calls == [
+        ('before_install',),
+        ('install', 'src', 'dst', {'as_admin': True}),
+    ]

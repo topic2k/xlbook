@@ -5,6 +5,8 @@
 # All Rights Reserved.
 #
 
+from tufup.utils.platform_specific import install_update
+
 WINDOWS_UPDATE_BATCH_TEMPLATE = """@echo off
 {log_lines}
 set "ATL_APP_PID={app_pid}"
@@ -69,3 +71,11 @@ def build_windows_update_install_kwargs(app_exe, app_pid, app_name, new_version,
         'robocopy_options_override': ['/e', '/move', '/v', '/r:10', '/w:2'],
         'log_file_name': 'tufup-update.log',
     }
+
+
+def build_update_install_callback(before_install, install=install_update):
+    def update_install_callback(src_dir, dst_dir, **kwargs):
+        before_install()
+        return install(src_dir=src_dir, dst_dir=dst_dir, **kwargs)
+
+    return update_install_callback
