@@ -1,4 +1,7 @@
 {
+  "4.0.104": [
+    "Remove redundant newline handling in `logctrl.append_text` and `base.py` file processing logic"
+  ],
   "4.0.103": [
     "Update changelog.json to remove outdated entries for cleanup purposes"
   ],
