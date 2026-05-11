@@ -25,7 +25,6 @@ name = "atlogger4"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "bsdiff4" },
     { name = "lxml" },
     { name = "objectlistview2" },
     { name = "odfdo" },
@@ -59,7 +58,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bsdiff4", specifier = ">=1.2.6" },
     { name = "cx-freeze", marker = "extra == 'dev'" },
     { name = "lxml", specifier = ">=4.9.2" },
     { name = "nuitka", marker = "extra == 'dev'" },
@@ -78,7 +76,7 @@ requires-dist = [
     { name = "tomli-w", specifier = ">=1.2.0" },
     { name = "tufup" },
     { name = "wxpython", specifier = ">=4.1.0" },
-    { name = "xlbook", editable = "V:/xlbook" },
+    { name = "xlbook", editable = "../xlbook" },
     { name = "xlrd", specifier = ">=1.2.0" },
 ]
 provides-extras = ["dev"]
@@ -905,7 +903,7 @@ wheels = [
 
 [[package]]
 name = "xlbook"
-source = { editable = "V:/xlbook" }
+source = { editable = "../xlbook" }
 dependencies = [
     { name = "defaultlist" },
     { name = "lxml" },
