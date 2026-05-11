@@ -167,7 +167,6 @@ class BaseDevice:
                     continue
             if not bffr:
                 logger.warning(f'Datei ist leer: {logfile}')
-            bffr = [line.strip('\n') for line in bffr]
             self.serial_queue.put(bffr)
             self.raw_queue.put(bffr)
 

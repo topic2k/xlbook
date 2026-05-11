@@ -80,11 +80,6 @@ class LogCtrl(wx.TextCtrl):
             self.mark_page_unchanged()
 
     def append_text(self, txt):
-        # Ensure each appended entry ends with a newline so that
-        # the Ereignisspeicher shows separate lines instead of
-        # concatenating everything in a single line.
-        if not txt.endswith("\n"):
-            txt = txt + "\n"
         self.AppendText(txt)
         if not self.dirty:
             self.dirty = True
