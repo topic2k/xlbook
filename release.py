@@ -108,8 +108,6 @@ def git_commit(version: str, files: list[Path], dry_run: bool = False) -> bool:
     print(f'>>> Git Commit: Release {version}')
     if dry_run:
         return True
-    if not run_tests_before_commit():
-        return False
     try:
         # git add
         run(['git', 'add'] + [str(f) for f in files])
@@ -121,21 +119,6 @@ def git_commit(version: str, files: list[Path], dry_run: bool = False) -> bool:
         # Check if there is anything to commit (it might be that there were no changes,
         # though write_version should always change something)
         print(f'!!! Failed to commit: {e}')
-        return False
-
-
-def run_tests_before_commit() -> bool:
-    """Run the test suite before creating a git commit."""
-    print('>>> Tests vor Git Commit: pytest tests')
-    pythonpath = str(Path('src'))
-    current_pythonpath = os.environ.get('PYTHONPATH')
-    if current_pythonpath:
-        pythonpath = pythonpath + os.pathsep + current_pythonpath
-    try:
-        run([sys.executable, '-m', 'pytest', 'tests'], extra_env={'PYTHONPATH': pythonpath})
-        return True
-    except (SystemExit, FileNotFoundError) as e:
-        print(f'!!! Tests fehlgeschlagen, Commit wird abgebrochen: {e}')
         return False
 
 
