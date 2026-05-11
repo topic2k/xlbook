@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import ATLColumn
 
 DEVICE_TYPES = {
     'DO': 'OPT',
@@ -77,17 +77,17 @@ DEVICE_EVENTS = {
 }
 
 COLUMNS = (
-    ColumnDefn(title='Datum', value_getter='Datum', align='left', width=80, minimum_width=40, string_converter="%d.%m.%Y"),
-    ColumnDefn(title='Uhrzeit', value_getter='Uhrzeit', align='left', width=80, minimum_width=40, string_converter="%X"),
-    ColumnDefn(title='Ereignis', value_getter='Ereignis', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Parameter', value_getter='Parameter', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Gruppe', value_getter='event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Melder', value_getter='event', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Relais', value_getter='Relais', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Leitung', value_getter='Leitung', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Kanal', value_getter='Kanal', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Koppler', value_getter='Koppler', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Netz', value_getter='Netz', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Sektor', value_getter='Sektor', align='left', width=80, minimum_width=40),
-    ColumnDefn(title='Zentrale', value_getter='Zentrale', align='left', width=80, minimum_width=40),
+    ATLColumn(id='datum', title='Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
+    ATLColumn(id='uhrzeit', title='Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
+    ATLColumn(id='ereignis', title='Ereignis', value_getter='ereignis', align='left', width=80, min_width=40),
+    ATLColumn(id='parameter', title='Parameter', value_getter='parameter', align='left', width=80, min_width=40),
+    ATLColumn(id='gruppe', title='Gruppe', value_getter='event', align='left', width=80, min_width=40),
+    ATLColumn(id='melder', title='Melder', value_getter='event', align='left', width=80, min_width=40),
+    ATLColumn(id='relais', title='Relais', value_getter='relais', align='left', width=80, min_width=40),
+    ATLColumn(id='leitung', title='Leitung', value_getter='leitung', align='left', width=80, min_width=40),
+    ATLColumn(id='kanal', title='Kanal', value_getter='kanal', align='left', width=80, min_width=40),
+    ATLColumn(id='koppler', title='Koppler', value_getter='koppler', align='left', width=80, min_width=40),
+    ATLColumn(id='netz', title='Netz', value_getter='netz', align='left', width=80, min_width=40),
+    ATLColumn(id='sektor', title='Sektor', value_getter='sektor', align='left', width=80, min_width=40),
+    ATLColumn(id='zentrale', title='Zentrale', value_getter='zentrale', align='left', width=80, min_width=40),
 )

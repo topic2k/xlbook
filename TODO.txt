@@ -1,0 +1,2 @@
+- 'Eigene Filter' auf Spalte(n) beschränken
+

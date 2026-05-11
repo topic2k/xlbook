@@ -1,13 +1,11 @@
 ﻿# -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import logging
-import sys
-
 import wx
 
 from .. import ids
@@ -185,7 +183,7 @@ def create_menu_edit():
     return mnu
 
 
-def create_menu_view():
+def create_menu_view(config=None):
     mnu = wx.Menu()
 
     lblitem = wx.MenuItem(
@@ -197,18 +195,17 @@ def create_menu_view():
     mnu.Append(lblitem)
 
     toolbars = [
-        [ids.ID_TB_DEVICE, 'Anlage', 'Anlagentyp und Verbindung zur Anlage'],
+        [ids.ID_TB_DEVICE, 'Anlage', 'Anlagentyp'],
+        [ids.ID_TB_COMPORT, 'Schnittstelle', 'Verbindung zur Anlage'],
+        [ids.ID_TB_NTFY, 'Mitteilungen', 'Benachrichtung von Ereignissen (MG/EM) über ntfy.sh'],
         [ids.ID_TB_LOGBOOK, 'Ereignisspeicher', 'Geräteauswahl und Ereignispeicher laden/speichern'],
         [ids.ID_TB_SERVICE, 'Wartungstabelle', 'Wartungstabelle laden/speichern/erstellen'],
         [ids.ID_TB_SEARCH, 'Suchleiste', 'Suchleiste'],
         [ids.ID_TB_EDITXL_ALIGN, 'Ausrichtung', 'Wartungstabelle: Zellen ausrichten'],
         [ids.ID_TB_EDITXL_FONT, 'Schrift', 'Schriftart, Farbe und Hindergrundfarbe'],
         [ids.ID_TB_TOOLS, 'Tools', 'Optionen und Werkzeuge'],
+        [ids.ID_TB_DEBUG, 'Entwicklertools', 'Entwicklertools'],
     ]
-    if cli_args.debug or cli_args.verbose:
-        toolbars.append(
-            [ids.ID_TB_DEBUG, 'Entwicklertools', 'Entwicklertools']
-        )
     for item in toolbars:
         mn_item = wx.MenuItem(
             id=item[0],
@@ -288,20 +285,35 @@ def create_menu_help():
     )
     mnu.Append(
         id=ids.ID_EMAIL_APP_MSG,
-        item='Programm-Meldungen an Entwickler senden...',
+        item='Programm-&Meldungen an Entwickler senden...',
         helpString='Den Inhalt der Seite Programm-Meldungen an den Entwickler senden.'
+    )
+    mnu.Append(
+        id=ids.ID_EMAIL_LOG_FILE,
+        item='&Log-Datei(en) an Entwickler senden...',
+        helpString='Die Debug-Log-Datei(en) per eMail an den Entwickler senden.'
     )
     mnu.Append(
         id=ids.ID_HISTORY,
         item='&Änderungen...',
         helpString='Die Geschichte des Programmes.'
     )
-    if hasattr(sys, 'frozen'):
-        mnu.Append(
-            id=ids.ID_APPUPDATE,
-            item='Auf &Aktualisierung prüfen',
-            helpString='Prüfen, ob es eine neue Programmversion gibt.'
-        )
+    mnu.Append(
+        id=ids.ID_APPUPDATE,
+        item='Auf &Aktualisierung prüfen',
+        helpString='Prüfen, ob es eine neue Programmversion gibt.'
+    )
+    mnu.AppendSeparator()
+    mnu.Append(
+        id=ids.ID_RESET_LAYOUT,
+        item='&Fenster-Layout zurücksetzen',
+        helpString='Fenster-Layout zurücksetzen und Programm neu starten.'
+    )
+    mnu.Append(
+        id=ids.ID_RESET_CONFIG,
+        item='&Einstellungen zurücksetzen',
+        helpString='Einstellungen zurücksetzen und Programm neu starten.'
+    )
     mnu.Append(
         id=wx.ID_ABOUT,
         item='&Über',
@@ -311,13 +323,11 @@ def create_menu_help():
 
 
 class UIMenubar:
-
-    @staticmethod
-    def create_menubar():
+    def create_menubar(self):
         menubar = wx.MenuBar()
         menubar.Append(create_menu_file(), '&Datei')
         menubar.Append(create_menu_edit(), '&Bearbeiten')
-        menubar.Append(create_menu_view(), '&Ansicht')
+        menubar.Append(create_menu_view(getattr(self, 'config', None)), '&Ansicht')
         menubar.Append(create_menu_tools(), '&Tools')
         menubar.Append(create_menu_help(), '&Hilfe')
         return menubar

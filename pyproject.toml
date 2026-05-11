@@ -1,0 +1,70 @@
+[project]
+name = "atlogger4"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "requests",
+    "ObjectListView2==1.0.1",
+    "pyserial>=3.4",
+    "wxPython>=4.1.0",
+    "xlrd>=1.2.0",
+    "lxml>=4.9.2",
+    "openpyxl>=3.1",
+    "xlbook>=0.5.0",
+    "pyodbc>=5.0.1",
+    "python-dateutil",
+    "odfdo",
+    "sentry-sdk",
+    "pywin32",
+    "tufup",
+    "bsdiff4>=1.2.6",
+    "reportlab>=4.4.10",
+    "tomli-w>=1.2.0",
+    "qrcode>=8.2",
+]
+
+[tool.uv.sources]
+xlbook = { path = "V:/xlbook", editable = true }
+
+[project.optional-dependencies]
+dev = [
+    "nuitka",
+    "cx_Freeze",
+    "pyinstaller",
+]
+
+[[tool.cxfreeze.executables]]
+script = "src/ATLogger.py"
+base = "Win32GUI"
+target_name = "ATLogger"
+icon = "src/atl/images/Newsfire.ico"
+copyright = "Copyright (C) 2009-2026 T.Pieper & ALARM-TEC GmbH"
+shortcut_name = "ATLogger 4"
+shortcut_dir = "ATLogger 4"
+
+[tool.nuitka]
+mode = "standalone"
+windows-console-mode = "disable"
+product-name = "ATLogger"
+product-version = "4.0.0"
+copyright = "2009-2026 Torsten Pieper & ALARM-TEC GmbH"
+windows-icon-from-ico = "src/atl/images/Newsfire.ico"
+follow-imports = true
+follow-import-to = ["atl"]
+include-package = ["atl.devices"]
+include-data-dir = ["src/atl/images=atl/images"]
+include-data-files = ["src/atl/devices=atl/devices=**/event_coverage_report.txt"]
+output-dir = "nuitka-out"
+report = "nuitka-out/compilation-report.xml"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]
+
+[tool.cxfreeze.build_exe]
+packages = ["atl", "xlwt", "odfdo"]
+excludes = ["tkinter"]
+no_compress = true
+silent_level = 1
+path = ["src", "SITEPATH"]

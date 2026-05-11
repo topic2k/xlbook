@@ -1,6 +1,0 @@
--r requirements.txt
-
-sentry-sdk
-nuitka
-
-# pip install --upgrade --pre --extra-index-url https://marcelotduarte.github.io/packages/ cx_Freeze

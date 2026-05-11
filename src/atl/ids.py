@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -45,6 +45,7 @@ _all_ = [
     'ID_CONFIG',
     'ID_DEVICE',
     'ID_EMAIL_APP_MSG',
+    'ID_EMAIL_LOG_FILE',
     'ID_FILL_SERVICE',
     'ID_FILTER_DATE',
     'ID_FILTER_DATE_FROM',
@@ -58,6 +59,7 @@ _all_ = [
     'ID_LOGCTRL',
     'ID_LOGGING_ON_OFF',
     'ID_LOGLIST',
+    'ID_COPY_MARKED',
     'ID_LOGLIST_COLUMNS',
     'ID_LOGLIST_PANEL',
     'ID_MG_COLOUR',
@@ -72,11 +74,15 @@ _all_ = [
     'ID_NEW_SHEET',
     'ID_NEW_SHEET_EMPTY',
     'ID_NEW_SHEET_TEMPLATE',
+    'ID_NTFY_ON_OFF',
+    'ID_NTFY_QR',
     'ID_OPEN_LOG',
     'ID_OPEN_SERVICE',
     'ID_PDF',
     'ID_PYCRUST',
     'ID_QUICKFILTER',
+    'ID_RESET_LAYOUT',
+    'ID_RESET_CONFIG',
     'ID_QUICKFILTER_DEV',
     'ID_QUICKFILTER_USR',
     'ID_SAVE_LOG',
@@ -99,6 +105,7 @@ _all_ = [
     'ID_TB_EDITXL_ALIGN',
     'ID_TB_EDITXL_FONT',
     'ID_TB_LOGBOOK',
+    'ID_TB_NTFY',
     'ID_TB_SEARCH',
     'ID_TB_SERVICE',
     'ID_TB_TOOLS',

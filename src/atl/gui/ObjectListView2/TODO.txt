@@ -1,5 +1,0 @@
-- selectable columns, triggered on right click on header
-- secondary sort column
-- optionally preserve selection on RepopulateList
-- get rid of scrollbar when editing label in icon view
-- need a ChangeView() method to help when switching between views

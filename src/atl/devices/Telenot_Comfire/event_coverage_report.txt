@@ -1,0 +1,37 @@
+Telenot Comfire - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+<unbekannte Meldung>                                         | Fehlt           | Kein Realdaten-Test vorhanden.
+Al                                                           | Fehlt           | Kein Realdaten-Test vorhanden.
+Aus                                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+Aus: ext. Sign.                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Aus: Revision                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Aus: Verzögerung                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Aus: üE                                                      | Fehlt           | Kein Realdaten-Test vorhanden.
+Ein                                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+Ein: ext. Sign.                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Ein: Revision                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Ein: üE                                                      | Fehlt           | Kein Realdaten-Test vorhanden.
+Feuerwehr alarmiert                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+Feuerwehr rufen                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Hauptalarm                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Melder ausgelöst                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+PC  FIFO auslesen                                            | Fehlt           | Kein Realdaten-Test vorhanden.
+PC  Param. auslesen                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+PC  Texte auslesen                                           | Fehlt           | Kein Realdaten-Test vorhanden.
+Reset BMZ                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+Ruh                                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+Ruh: Akku            Db                                      | Fehlt           | Kein Realdaten-Test vorhanden.
+Ruh: Netzausfall                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+SD entriegelt                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+SD-Alarm                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Stö                                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+Stö: Akku            Db                                      | Fehlt           | Kein Realdaten-Test vorhanden.
+Stö: Erdschluss                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Stö: Netzausfall                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Störung Ringleitung (Drahtbruch)                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Störung Ringleitung (Kurzschluß)                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Störung Ringleitung                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+TA                                                           | Fehlt           | Kein Realdaten-Test vorhanden.

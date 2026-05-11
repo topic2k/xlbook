@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -35,7 +35,7 @@ def cleanup(path, span):
                 except OSError:
                     pass
                 else:
-                    logger.info(f"deleted file {f}")
+                    logger.debug(f"deleted file {f}")
         # now delete empty dirs
         try:
             rmdir(dirpath)
@@ -46,13 +46,13 @@ def cleanup(path, span):
             # else:
             #     raise
         else:
-            logger.info(f"deleted dir {dirpath}")
-    logger.info("cache cleanup done")
+            logger.debug(f"deleted dir {dirpath}")
+    logger.debug("cache cleanup done")
 
 
 @logger.log_it_with_return
 def make_path(path, dt):
-    y = str(datetime.datetime.now().year)
+    y = str(dt.year)
     m = "{0:02}_{1}".format(dt.month, dt.strftime('%B'))
     newpath = join(path, y, m)
     if not exists(newpath):
@@ -79,7 +79,7 @@ def make_daily_filename(path, ext, dt):
 
 @logger.log_it_with_return
 def make_monthly_filename(path, ext, dt):
-    y = str(datetime.datetime.now().year)
+    y = str(dt.year)
     m = "{0:02}_{1}".format(dt.month, dt.strftime("%B"))
     fname = join(path, y, m + ext)
 

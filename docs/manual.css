@@ -1,0 +1,107 @@
+/* manual.css – Stylesheet für ATLogger 4 Benutzerhandbuch */
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #222;
+    background: #fff;
+    max-width: 900px;
+    margin: 40px auto;
+    padding: 0 24px 60px;
+}
+
+h1 {
+    font-size: 2em;
+    border-bottom: 3px solid #c0392b;
+    padding-bottom: 8px;
+    color: #c0392b;
+}
+
+h2 {
+    font-size: 1.5em;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 4px;
+    margin-top: 2em;
+    color: #2c3e50;
+}
+
+h3 {
+    font-size: 1.15em;
+    margin-top: 1.5em;
+    color: #2c3e50;
+}
+
+a {
+    color: #c0392b;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1em 0;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 6px 12px;
+    text-align: left;
+}
+
+th {
+    background: #f0f0f0;
+    font-weight: bold;
+}
+
+tr:nth-child(even) td {
+    background: #fafafa;
+}
+
+code, pre {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 0.92em;
+    background: #f4f4f4;
+    border-radius: 3px;
+}
+
+code {
+    padding: 1px 5px;
+}
+
+pre {
+    padding: 12px 16px;
+    overflow-x: auto;
+    border-left: 4px solid #c0392b;
+}
+
+blockquote {
+    border-left: 4px solid #e0e0e0;
+    margin: 1em 0;
+    padding: 6px 16px;
+    color: #555;
+    background: #fafafa;
+}
+
+hr {
+    border: none;
+    border-top: 1px solid #ddd;
+    margin: 2em 0;
+}
+
+nav#TOC ul {
+    list-style: none;
+    padding-left: 1em;
+}
+
+nav#TOC > ul {
+    padding-left: 0;
+}
+
+nav#TOC a {
+    color: #2c3e50;
+}

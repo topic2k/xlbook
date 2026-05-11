@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 from collections import Counter
@@ -21,6 +21,7 @@ class Device(BaseDevice):
     short_name = "Morley"
     columns = COLUMNS
     events = DEVICE_EVENTS
+    default_service_filter = []
     column_for_event_filter = 2
     codepage = "utf-8"  # "iso-8859-1"
     _can_fill_service: bool = True
@@ -103,6 +104,22 @@ class Device(BaseDevice):
 
     def create_statistic(self, gui_xlbook):
         return self.do_with_device_config(gui_xlbook, self.do_create_statistic)
+
+    @staticmethod
+    def get_mg_em_from_entry(entry):
+        mg = entry.get('mg', None)
+        if mg and isinstance(mg, str):
+            try:
+                mg = int(float(mg))
+            except ValueError:
+                pass
+        em = entry.get('em', None)
+        if em and isinstance(em, str):
+            try:
+                em = int(float(em))
+            except ValueError:
+                pass
+        return mg, em
 
     def do_with_device_config(self, gui_xlbook, func):
         wildcard = "Morley Konfiguration (*.cpo)|*.cpo"

@@ -1,7 +1,7 @@
 ﻿# -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -10,6 +10,7 @@ import wx.lib.newevent
 # noinspection DuplicatedCode
 AppMsgEvent, EVT_APP_MSG = wx.lib.newevent.NewCommandEvent()
 ComportStatusEvent, EVT_COMPORT_STATUS = wx.lib.newevent.NewCommandEvent()
+NtfyStatusEvent, EVT_NTFY_STATUS = wx.lib.newevent.NewCommandEvent()
 DeviceDisabledEvent, EVT_DEVICE_DISABLED = wx.lib.newevent.NewCommandEvent()
 DeviceEnabledEvent, EVT_DEVICE_ENABLED = wx.lib.newevent.NewCommandEvent()
 EvaluateEvent, EVT_EVALUATE = wx.lib.newevent.NewCommandEvent()

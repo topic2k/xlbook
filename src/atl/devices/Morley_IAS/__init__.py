@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import re
 
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import ATLColumn
 
 
 # Variante 1
@@ -49,7 +49,7 @@ regex_str = r"""
     \/
     (?P<entries_count>\d+)
     \s*?
-    G(?P<mg>\d+)
+    [GZ](?P<mg>\d+)
     \s*?
     (-|(?P<element_type>\w*?))
     \s*?
@@ -59,7 +59,7 @@ regex_str = r"""
 pat_variante_3_zeile_1 = re.compile(regex_str, re.MULTILINE | re.IGNORECASE | re.VERBOSE | re.UNICODE)
 # noinspection RegExpRedundantEscape
 pat_variante_3_zeile_2 = re.compile(
-    r"^(?P<mg_text>.*?)\s*?R(?P<loop>\d+)\s*?A(?P<adr>\d+)\s*?$"
+    r"^(?P<mg_text>.*?)\s*?[RL](?P<loop>\d+)\s*?A(?P<adr>\d+)\s*?$"
 )
 
 # Variante 4
@@ -94,6 +94,7 @@ DEVICE_EVENTS = {
     'ELEMENT K. ANTWORT': ('ELEMENT K. ANTWORT',),
     'EVAKUIERUNG': ('EVAKUIERUNG',),
     'FAULT': ('FAULT',),
+    'FAULT: NO MAINS SUPPLY': ('FAULT: NO MAINS SUPPLY',),
     'GRUPPE ABSCHALTEN': ("Gruppe abgeschaltet",),
     'GRUPPENTEST': ('GRUPPENTEST',),
     'KURZSCHLUSS RING': ('KURZSCHLUSS RING',),
@@ -114,71 +115,81 @@ DEVICE_EVENTS = {
 
 
 COLUMNS = (
-    ColumnDefn(
+    ATLColumn(
+        id='datum',
         title='datum',
         value_getter='datum',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%d.%m.%Y',
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='evt_time',
         title='uhrzeit',
         value_getter='evt_time',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%X',
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='event',
         title='Ereignis',
         value_getter='event',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='mg',
         title='MG',
         value_getter='mg',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='em',
         title='EM',
         value_getter='em',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='device_type',
         title='Typ',
         value_getter='device_type',
         width=50,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='loop',
         title='Ring',
         value_getter='loop',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='adr',
         title='Adresse',
         value_getter='adr',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='mg_text',
         title='Gruppentext',
         value_getter='mg_text',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='em_text',
         title='Meldertext',
         value_getter='em_text',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
 )

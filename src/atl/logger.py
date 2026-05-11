@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import inspect
 import logging
+import logging.handlers
+import os
+import sys
 from functools import update_wrapper
 
 import multiprocessing
@@ -18,7 +21,17 @@ if cli_args.debug:
 elif cli_args.verbose:
     LOGLEVEL = logging.INFO
 else:
-    LOGLEVEL = logging.NOTSET
+    LOGLEVEL = logging.WARNING
+
+
+def set_loglevel(level):
+    global LOGLEVEL
+    LOGLEVEL = level
+    logger = multiprocessing.get_logger()
+    logger.setLevel(LOGLEVEL)
+    # Logging für die GUI-App anpassen
+    # if level == logging.DEBUG:
+    #     logging.getLogger('tufup').setLevel(logging.DEBUG)
 
 
 def get_logger():
@@ -30,29 +43,106 @@ def get_logger():
         '%(asctime)s - '
         '%(levelname)s - '
         # f'PID:{os.getpid()} - '
-        # '%(filename)s:%(lineno)d - '
+        '%(filename)s:%(lineno)d - '
         # '%(processName)s:%(threadName)s - '
         '%(message)s'
     )
     formatter = logging.Formatter(fmt)
-    sh = logger.handlers[0]
-    sh.setFormatter(formatter)
+    if logger.handlers:
+        sh = logger.handlers[0]
+        sh.setFormatter(formatter)
+
     return logger
+
+
+def init_file_logging():
+    if not cli_args.debug_log and LOGLEVEL not in (logging.DEBUG, logging.INFO):
+        return
+    logger = multiprocessing.get_logger()
+    # Prüfen, ob bereits ein RotatingFileHandler vorhanden ist, um Dopplungen zu vermeiden
+    if any(isinstance(h, logging.handlers.RotatingFileHandler) for h in logger.handlers):
+        return
+
+    fmt = (
+        '%(asctime)s - '
+        '%(levelname)s - '
+        '%(filename)s:%(lineno)d - '
+        '%(message)s'
+    )
+    formatter = logging.Formatter(fmt)
+
+    try:
+        if isinstance(cli_args.debug_log, str):
+            log_file = cli_args.debug_log
+        else:
+            from .utils import get_data_dir
+            log_dir = get_data_dir()
+            log_file = os.path.join(log_dir, 'ATLogger.log')
+        # Maximal 5MB pro Datei, 3 Backups
+        fh = logging.handlers.RotatingFileHandler(
+            log_file, maxBytes=5*1024*1024, backupCount=3, encoding='utf-8'
+        )
+        fh.setFormatter(formatter)
+        fh.setLevel(logging.DEBUG)  # Immer alles in die Datei loggen
+        logger.addHandler(fh)
+        # Auch tufup logging abfangen, falls möglich
+        tufup_logger = logging.getLogger('tufup')
+        tufup_logger.setLevel(logging.DEBUG)
+        tufup_logger.addHandler(fh)
+    except Exception as e:
+        # Falls etwas schief geht, zumindest auf stderr loggen
+        logger.error(f"Could not initialize file logging: {e}")
 
 
 log = get_logger()
 
 
-def debug(*args):
-    log.debug(*args)
+def debug(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.debug(' '.join(map(str, args)), **kwargs)
+    else:
+        log.debug(*args, **kwargs)
 
 
-def info(*args):
-    log.info(*args)
+def info(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.info(' '.join(map(str, args)), **kwargs)
+    else:
+        log.info(*args, **kwargs)
 
 
-def warning(*args):
-    log.warning(*args)
+def warning(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.warning(' '.join(map(str, args)), **kwargs)
+    else:
+        log.warning(*args, **kwargs)
+
+
+def error(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.error(' '.join(map(str, args)), **kwargs)
+    else:
+        log.error(*args, **kwargs)
+
+
+def critical(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.critical(' '.join(map(str, args)), **kwargs)
+    else:
+        log.critical(*args, **kwargs)
+
+
+def exception(*args, **kwargs):
+    kwargs.setdefault('stacklevel', 2)
+    if len(args) > 1 and isinstance(args[0], str) and '%' not in args[0]:
+        log.exception(' '.join(map(str, args)), **kwargs)
+    else:
+        log.exception(*args, **kwargs)
 
 
 def get_my_representation(value):
@@ -95,18 +185,13 @@ def log_it(func):
     """
     Logs the function call.
     """
-    if not cli_args.verbose and not cli_args.debug:
-        return func
-
-    if inspect.isgeneratorfunction(func) or inspect.isgenerator(func):
-        raise TypeError("Can't wrap generator function")
-
     def log_it_wrapper(*args, **kwargs):
-        func_name, arg_string = get_func_arg_string(func, args, kwargs)
-        if cli_args.verbose:
-            log.info(func_name + arg_string)
-        else:
-            log.debug(func_name + arg_string)
+        if LOGLEVEL <= logging.INFO:
+            func_name, arg_string = get_func_arg_string(func, args, kwargs)
+            if LOGLEVEL <= logging.DEBUG:
+                log.debug(func_name + arg_string, stacklevel=2)
+            else:
+                log.info(func_name + arg_string, stacklevel=2)
         return func(*args, **kwargs)
     return update_wrapper(log_it_wrapper, func)
 
@@ -115,19 +200,21 @@ def log_it_with_return(func):
     """
     Logs the function call and return value.
     """
-    if not cli_args.verbose and not cli_args.debug:
-        return func
-
     def log_it_with_return_wrapper(*args, **kwargs):
-        func_name, arg_string = get_func_arg_string(func, args, kwargs)
-        if cli_args.verbose:
-            log.info(func_name + arg_string)
-        else:
-            log.debug(func_name + arg_string)
+        do_log = LOGLEVEL <= logging.INFO
+        if do_log:
+            func_name, arg_string = get_func_arg_string(func, args, kwargs)
+            if LOGLEVEL <= logging.DEBUG:
+                log.debug(func_name + arg_string, stacklevel=2)
+            else:
+                log.info(func_name + arg_string, stacklevel=2)
+        
         result = func(*args, **kwargs)
-        if not cli_args.verbose:
-            log.info(f"{func_name} => {repr(result)}")
-        else:
-            log.debug(f"{func_name} => {repr(result)}")
+        
+        if do_log:
+            if LOGLEVEL <= logging.DEBUG:
+                log.debug(f"{func_name} => {repr(result)}", stacklevel=2)
+            else:
+                log.info(f"{func_name} => {repr(result)}", stacklevel=2)
         return result
     return update_wrapper(log_it_with_return_wrapper, func)

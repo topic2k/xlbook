@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import re
 
 import wx
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import ATLColumn
 
 KEYS_NONE = []
 KEYS_VARIANT_01 = ['part1']
@@ -55,10 +55,10 @@ PATTERN = (
     # pattern 0: erste Zeile
     re.compile(
         r"""
-        ^(?P<LogNr>[0-9]{4})\s
+        ^(?P<lognr>[0-9]{4})\s
         (?P<uhrzeit>[0-9]{2}h[0-9]{2})\s
-        (?P<Datum>[0-9]{2}.[0-9]{2})\s
-        (?P<Event_Part1>.*)?$
+        (?P<datum>[0-9]{2}.[0-9]{2})\s
+        (?P<event_part1>.*)?$
         """,
         flags=re.IGNORECASE | re.UNICODE | re.VERBOSE
     ),
@@ -66,32 +66,36 @@ PATTERN = (
 
 
 COLUMNS = (
-    ColumnDefn(
+    ATLColumn(
+        id='lognr',
         title='LogNr',
-        value_getter='LogNr',
+        value_getter='lognr',
         width=80,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='datum',
         title='datum',
         value_getter='datum',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%d.%m.%Y'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='uhrzeit',
         title='uhrzeit',
         value_getter='uhrzeit',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%X',
         # sortFunc=sortByTime
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='event',
         title='Ereignis',
         value_getter='event',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
     # ColumnDefn(
     #     title='event',
@@ -107,76 +111,88 @@ COLUMNS = (
     #     minimum_width=40,
     #     align='center'
     # ),
-    ColumnDefn(
+    ATLColumn(
+        id='part1',
         title='Ereignis 2',
         value_getter='part1',
         width=140,
-        minimum_width=40,
+        min_width=40,
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='part2',
         title='Ereignis 3',
         value_getter='part2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='sb_text1',
         title='SB Text 1',
-        value_getter='SB_text1',
+        value_getter='sb_text1',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='sb_text2',
         title='SB Text 2',
-        value_getter='SB_text2',
+        value_getter='sb_text2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='at_text1',
         title='AT Text 1',
-        value_getter='AT_text1',
+        value_getter='at_text1',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='at_text2',
         title='AT Text 2',
-        value_getter='AT_text2',
+        value_getter='at_text2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='allg_text1',
         title='Allg. Text 1',
         value_getter='allg_text1',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='allg_text2',
         title='Allg. Text 2',
         value_getter='allg_text2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='allg_text3',
         title='Allg. Text 3',
         value_getter='allg_text3',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='user_text1',
         title='Benutzer Text 1',
         value_getter='user_text1',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='user_text2',
         title='Benutzer Text 2',
         value_getter='user_text2',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='code',
         title='Code',
         value_getter='code',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
 )

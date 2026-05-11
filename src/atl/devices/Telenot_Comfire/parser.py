@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -42,7 +42,7 @@ class Parser(ParserBase):
             self.evententry.update(mtch.groupdict())
             self.parse = self.line2
         else:
-            print(f"Pattern passt nicht (line1) >>> {eventstring}")
+            logger.debug(f'Telenot_Comfire: Pattern passt nicht (line1) >>> {eventstring!r}')
             self.reset_parser()
 
     def line2(self, eventstring):
@@ -50,20 +50,20 @@ class Parser(ParserBase):
         mtch = PATTERN[1].match(eventstring)
         if mtch:
             self.evententry.update(mtch.groupdict())
-            if mtch.group('AW') or mtch.group('S'):
+            if mtch.group('aw') or mtch.group('s'):
                 self.parse = self.line3
                 return
-            elif mtch.group('Loop'):
+            elif mtch.group('loop'):
                 self.evententry['event'] = "Störung Ringleitung"
-                if mtch.group('Fault').upper() == 'DB':
+                if mtch.group('fault').upper() == 'DB':
                     self.evententry['event'] += " (Drahtbruch)"
-                elif mtch.group('Fault').upper() == 'KS':
+                elif mtch.group('fault').upper() == 'KS':
                     self.evententry['event'] += " (Kurzschluss)"
             else:
                 try:
                     self.evententry['event'] = DEVICE_EVENTS[mtch.group('event')][0]
                 except KeyError:
-                    print(f"Unbekannte Meldung (line2) >>> {eventstring}")
+                    logger.warning(f'Telenot_Comfire: Unbekannte Meldung (line2) >>> {eventstring!r}')
                     self.reset_parser()
                     return
             self.finalize_entry()
@@ -71,7 +71,7 @@ class Parser(ParserBase):
             self.evententry['event'] = DEVICE_EVENTS[eventstring][0]
             self.finalize_entry()
         else:
-            print(f"Pattern passt nicht (line2) >>> {eventstring}")
+            logger.debug(f'Telenot_Comfire: Pattern passt nicht (line2) >>> {eventstring!r}')
             self.reset_parser()
 
     def line3(self, eventstring):
@@ -79,17 +79,17 @@ class Parser(ParserBase):
         mtch = PATTERN[2].match(eventstring)
         if mtch:
             mdic = mtch.groupdict()
-            maw = mdic.pop('AW', None)
-            self.evententry['AW'] = self.evententry['AW'] or maw
+            maw = mdic.pop('aw', None)
+            self.evententry['aw'] = self.evententry.get('aw') or maw
             self.evententry.update(mdic)
-            if mtch.group('AW'):
+            if mtch.group('aw'):
                 self.evententry['event'] = "<unbekannte Meldung>"
                 self.finalize_entry()
                 return
             else:
                 self.parse = self.line4
         else:
-            print(f"Pattern passt nicht (line3) >>> {eventstring}")
+            logger.debug(f'Telenot_Comfire: Pattern passt nicht (line3) >>> {eventstring!r}')
             self.reset_parser()
 
     def line4(self, eventstring):
@@ -100,13 +100,13 @@ class Parser(ParserBase):
             try:
                 self.evententry['event'] = DEVICE_EVENTS[mtch.group('event')][0]
             except KeyError:
-                print(f"Unbekannte Meldung (line4) >>> {self.evententry['event']} <<< : {eventstring}")
+                logger.warning(f"Telenot_Comfire: Unbekannte Meldung (line4) >>> {self.evententry.get('event')!r} <<< : {eventstring!r}")
                 self.reset_parser()
                 return
             else:
                 self.finalize_entry()
         else:
-            print(f"Pattern passt nicht (line4) >>> {eventstring}")
+            logger.debug(f'Telenot_Comfire: Pattern passt nicht (line4) >>> {eventstring!r}')
             self.reset_parser()
 
     def finalize_entry(self):

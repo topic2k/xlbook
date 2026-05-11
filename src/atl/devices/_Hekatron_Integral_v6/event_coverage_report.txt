@@ -1,0 +1,43 @@
+Hekatron Integral V6 - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+Abschaltung                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Aktiv                                                        | Fehlt           | Kein Realdaten-Test vorhanden.
+Alarm                                                        | Fehlt           | Kein Realdaten-Test vorhanden.
+Ansteuerung                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Batterie schwach                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Frei ...                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Harter Alarm                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
+Revision                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Revisionsalarm                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Revisionsstoerung                                            | Fehlt           | Kein Realdaten-Test vorhanden.
+Ruecksetzung                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
+Stoerung                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Abschaltung Ende                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Aktiv Ende                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Alarm Ende                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+Ansteuerung Ende                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Batterie schwach Ende                                        | Fehlt           | Kein Realdaten-Test vorhanden.
+Frei ... Ende                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Harter Alarm Ende                                            | Fehlt           | Kein Realdaten-Test vorhanden.
+Revision Ende                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Revisionsalarm Ende                                          | Fehlt           | Kein Realdaten-Test vorhanden.
+Revisionsstoerung Ende                                       | Fehlt           | Kein Realdaten-Test vorhanden.
+Ruecksetzung Ende                                            | Fehlt           | Kein Realdaten-Test vorhanden.
+Stoerung Ende                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Command0                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command1                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command2                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command3                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command4                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command5                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command7                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command8                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command9                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Command25                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+Command26                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+Command27                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+Command32                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+InternalState1                                               | Fehlt           | Kein Realdaten-Test vorhanden.

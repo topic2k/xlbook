@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -16,6 +16,7 @@ class Device(BaseDevice):
     short_name = "Complex"
     columns = COLUMNS
     events = DEVICE_EVENTS
+    default_service_filter = []
     column_for_event_filter = 3
     _can_fill_service: bool = True
     _can_create_mg_list: bool = False
@@ -41,33 +42,46 @@ class Device(BaseDevice):
         if 'datum' in item:
             item['datum'] = self.datestring_to_wx_date(item['datum'])
         if 'uhrzeit' in item:
-            item['uhrzeit'] = wx.DateTime().SetHMS(*map(int, item['uhrzeit'].split('h')))
+            try:
+                parts = list(map(int, item['uhrzeit'].split('h')))
+                # Fallback für Formate ohne Sekunden
+                h = parts[0]
+                m = parts[1] if len(parts) > 1 else 0
+                s = parts[2] if len(parts) > 2 else 0
+                
+                if 0 <= h <= 23 and 0 <= m <= 59 and 0 <= s <= 59:
+                    item['uhrzeit'] = wx.DateTime().SetHMS(h, m, s)
+                else:
+                    item['uhrzeit'] = wx.DateTime()
+            except (ValueError, IndexError, wx.wxAssertionError):
+                item['uhrzeit'] = wx.DateTime()
         return item
 
     def datestring_to_wx_date(self, datestr):
-        d, m = datestr.split('.')
-        d = int(d)
-        m = int(m) - 1
-        y = self.relativ_to_date.GetYear()
-        if m > self.relativ_to_date.GetMonth():
-            y -= 1
-        dt = wx.DateTime()
         try:
-            dt.Set(d, m, y)
-        except AssertionError:
+            d, m = datestr.split('.')
+            d = int(d)
+            m = int(m) - 1
+            y = self.relativ_to_date.GetYear()
+            if m > self.relativ_to_date.GetMonth():
+                y -= 1
+            
+            if 0 <= m <= 11 and 1 <= d <= wx.DateTime.GetNumberOfDays(m, y):
+                return wx.DateTime().Set(d, m, y)
+        except (ValueError, IndexError):
             pass
-        return dt
+        return wx.DateTime()
 
     @staticmethod
     def get_mg_em_from_entry(entry):
         mg = "{0}{1}{2}".format(
-            entry.get('Node', ''),
-            '-' if (entry.get('Node') and entry.get('HWTyp')) else '',
-            entry.get('HWTyp', '')
+            entry.get('node', ''),
+            '-' if (entry.get('node') and entry.get('hwtyp')) else '',
+            entry.get('hwtyp', '')
         )
         if mg == '':
             mg = None
-        em = entry.get('Adr')
+        em = entry.get('adr')
         return mg, em
 
     @staticmethod

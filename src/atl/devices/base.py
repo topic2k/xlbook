@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import locale
 import os
 import re
+import sys
 from multiprocessing import Queue
 
 import wx
@@ -49,6 +50,8 @@ class BaseDevice:
     openlog_codepage = ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16')
     relativ_to_date = wx.DateTime().Now()
     column_for_event_filter = 0
+    # Per Device überschreiben, um die Wartungstabellen-Auswahl beim Erststart vorzubelegen.
+    default_service_filter = None
     wildcard = "Alle Dateien (*.*)|*.*"
     _can_fill_service: bool = False
     _can_create_mg_list: bool = False
@@ -87,7 +90,7 @@ class BaseDevice:
         return self.columns
 
     def get_list_of_events(self):
-        return sorted([self.events[evt][0] for evt in self.events], key=locale.strxfrm)
+        return sorted(dict.fromkeys(self.events[evt][0] for evt in self.events), key=locale.strxfrm)
 
     def get_column_for_event_filter(self) -> int:
         return self.column_for_event_filter
@@ -101,8 +104,7 @@ class BaseDevice:
         try:
             return text.decode(self.codepage)
         except UnicodeDecodeError:
-            # self.post_app_msg(f'Decodierfehler: {repr(text)}')
-            print(f'Decodierfehler: {repr(text)}')
+            logger.warning(f'Decodierfehler: {repr(text)}')
             return repr(text)
         except AttributeError:
             return text
@@ -136,29 +138,41 @@ class BaseDevice:
         # self.relativ_to_date = wx.DateTimeFromTimeT(os.path.getctime(fname))
         stat = os.stat(filename)
         relativ_to_date = wx.DateTime().FromTimeT(round(stat.st_mtime))
-        logger.info(f'relativ_to_date: {repr(relativ_to_date)}')
+        logger.debug(f'relativ_to_date: {repr(relativ_to_date)}')
         size = stat.st_size
         return relativ_to_date, size
 
     @logger.log_it
     def open_logfile(self, logfile):
-        relativ_to_date, _ = self.get_file_info(logfile)
-        self.relativ_to_date = relativ_to_date
-        bffr = ''
-        for cp in self.openlog_codepage:
-            try:
-                fh = open(logfile, 'rt', encoding=cp, buffering=1)
-                bffr = fh.readlines()
-                fh.close()
-            except (UnicodeError, UnicodeDecodeError):
-                continue
-            else:
-                break
-        if not bffr:
-            raise BufferError
+        import threading
 
-        self.serial_queue.put_nowait(bffr)
-        self.raw_queue.put_nowait(bffr)
+        if self.parent:
+            wx.CallAfter(self.parent.set_status_text, f'Lade Datei: {os.path.basename(logfile)}')
+
+        def _thread_target():
+            relativ_to_date, _ = self.get_file_info(logfile)
+            self.relativ_to_date = relativ_to_date
+            bffr = []
+            for cp in self.openlog_codepage:
+                try:
+                    with open(logfile, 'rt', encoding=cp) as fh:
+                        bffr = fh.readlines()
+                        if bffr:
+                            logger.debug(f'open_logfile: Codepage {cp!r} erfolgreich für {os.path.basename(logfile)!r}')
+                            break
+                        elif os.path.getsize(logfile) == 0:
+                            break
+                except (UnicodeError, UnicodeDecodeError):
+                    bffr = []
+                    continue
+            if not bffr:
+                logger.warning(f'Datei ist leer: {logfile}')
+            bffr = [line.strip('\n') for line in bffr]
+            self.serial_queue.put(bffr)
+            self.raw_queue.put(bffr)
+
+        thread = threading.Thread(target=_thread_target, daemon=True)
+        thread.start()
 
     def get_extra_items(self):
         return self.extra_info_items
@@ -170,13 +184,10 @@ class BaseDevice:
             if mg and isinstance(mg, str):
                 if isnumeric(mg):
                     mg = int(float(mg))
-            if 'event' in entry:
-                em = entry['EM']
-                if em and isinstance(em, str):
-                    if isnumeric(em):
-                        em = int(float(em))
-            else:
-                em = None  # keine Meldernummer vorhanden
+            em = entry.get('em', None)
+            if em and isinstance(em, str):
+                if isnumeric(em):
+                    em = int(float(em))
         else:
             mg = em = None
         return mg, em
@@ -190,22 +201,29 @@ class BaseDevice:
     @staticmethod
     def timestring_to_wx_date(timestr):
         t = wx.DateTime()
+        if not timestr:
+            return t
         try:
-            t.ParseTime(timestr)
-        except TypeError:
+            t.ParseTime(str(timestr))
+        except (TypeError, ValueError, wx.wxAssertionError):
             pass
         return t
 
     @staticmethod
     def datestring_to_wx_date(datestr):
         t = wx.DateTime()
+        if not datestr:
+            return t
         try:
-            t.ParseDate(datestr)
-        except TypeError:
-            try:
-                t = wx.DateTime(datestr)
-            except TypeError:
-                pass
+            res = t.ParseDate(str(datestr))
+            if res == -1:
+                # Fallback für andere Formate
+                try:
+                    t = wx.DateTime(str(datestr))
+                except (TypeError, ValueError, wx.wxAssertionError):
+                    t = wx.DateTime()
+        except (TypeError, ValueError, wx.wxAssertionError):
+            t = wx.DateTime()
         return t
 
     def create_mg_list(self, gui_xlbook: Book):
@@ -234,7 +252,7 @@ class BaseDevice:
 
 
 class CommonBase:
-    @logger.log_it
+    # @logger.log_it
     def __init__(self, cmd_pipe, event_queue):
         self.event_queue = event_queue
         self.cmd_pipe = cmd_pipe
@@ -256,53 +274,180 @@ class CommonBase:
         except AttributeError:
             return text
 
-    @logger.log_it
+    # @logger.log_it
     def post_app_msg(self, app_msg, reset_parser=True):
-        self.cmd_pipe.send(('on_app_message', app_msg))
+        if self.cmd_pipe:
+            self.cmd_pipe.send(('on_app_message', app_msg))
         if reset_parser:
             self.reset_parser()
 
-    @logger.log_it
+    # @logger.log_it
     def reset_parser(self):
         pass
 
 
 class ParserBase(CommonBase):
-    @logger.log_it
+    _missing_events = None
+    # @logger.log_it
     def __init__(self, mcp_cmd_pipe, event_queue):
         super().__init__(mcp_cmd_pipe, event_queue)
         self.event_queue = event_queue
         self.evententry = dict()
         self.parse = None
         self._cache = []
-        self.use_cache = False
+        self._ntfy_config = None
+
+    def set_ntfy_config(self, config) -> None:
+        """Übergibt die ATLogger-Config für ntfy-Benachrichtigungen."""
+        self._ntfy_config = config
 
     def post_init(self, cmd_pipe, event_queue):
         pass
 
-    def parse_list(self, eventlist):
+    def parse_list(self, eventlist, total=None, start_index=0):
         """ This will be called by the parser process for a list of events. """
+        self.process_iterable(eventlist, self.parse_line, total=total, start_index=start_index)
+
+    def process_iterable(self, iterable, callback, total=None, start_index=0, stop_at_end=True):
+        """ Processes an iterable in chunks, updating progress and flushing cache. """
         self._cache = []
-        self.use_cache = True
-        for item in eventlist:
-            # TODO: worker pool ?
-            self.parse_line(item)
-        self.use_cache = False
-        self.post_new_entry(self._cache)
-        self._cache = []
+        original_post = self.post_new_entry
+        self.post_new_entry = self._internal_cache_post
+
+        if total is None:
+            try:
+                total = len(iterable)
+            except (TypeError, AttributeError):
+                total = 0
+        
+        if self.cmd_pipe:
+            self.cmd_pipe.send('start_gauge')
+
+        completed = False
+        try:
+            for item in iterable:
+                callback(item)
+            completed = True
+        finally:
+            self.post_new_entry = original_post
+            try:
+                if completed and self._cache:
+                    self.post_new_entry(self._cache)
+            finally:
+                self._cache = []
+                if stop_at_end and self.cmd_pipe:
+                    self.cmd_pipe.send('stop_gauge')
+
+    def _internal_cache_post(self, new_entry):
+        self._cache.append(new_entry)
+
+    @staticmethod
+    def _normalize_event_name(event_name):
+        if not event_name:
+            return ''
+        event_name = event_name.replace('Ö', 'O').replace('Ü', 'U').replace('Ä', 'A')
+        event_name = event_name.replace('ö', 'o').replace('ü', 'u').replace('ä', 'a')
+        event_name = event_name.replace('ß', 'ss').replace('ẞ', 'SS')
+        return ''.join(c for c in event_name if c.isalnum()).upper()
+
+    @classmethod
+    def _load_missing_events(cls):
+        if '_missing_events' in cls.__dict__ and cls._missing_events is not None:
+            return
+
+        cls._missing_events = set()
+        report_file = None
+        for parser_cls in cls.__mro__:
+            module = sys.modules.get(parser_cls.__module__)
+            module_file = getattr(module, '__file__', None)
+            if not module_file:
+                continue
+            candidate = os.path.join(os.path.dirname(module_file), 'event_coverage_report.txt')
+            if os.path.exists(candidate):
+                report_file = candidate
+                break
+
+        if report_file is None:
+            return
+
+        try:
+            with open(report_file, 'r', encoding='utf-8') as f:
+                for line in f:
+                    parts = [part.strip() for part in line.split('|')]
+                    if len(parts) >= 2 and parts[1] == 'Fehlt':
+                        cls._missing_events.add(cls._normalize_event_name(parts[0]))
+        except Exception as e:
+            logger.error(f"Fehler beim Laden von event_coverage_report.txt: {e}")
+
+    def _get_event_coverage_realdaten(self):
+        raw_lines = getattr(self, 'raw_lines', None)
+        if raw_lines:
+            return '\n'.join(str(line) for line in raw_lines if str(line).strip()).strip()
+
+        lines = []
+        for attr in ('zeile1', 'zeile2'):
+            line = getattr(self, attr, None)
+            if line:
+                lines.append(str(line))
+        return '\n'.join(lines).strip()
+
+    def check_and_notify_missing_event_coverage(self, entry=None):
+        if 'check_and_notify_missing_event' in type(self).__dict__:
+            return
+
+        self._load_missing_events()
+        if not self._missing_events:
+            return
+
+        entries = entry if isinstance(entry, list) else [entry]
+        realdaten = self._get_event_coverage_realdaten()
+
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+
+            event_name = (
+                    item.get('event_key')
+                    or item.get('event')
+                    or item.get('valueevent')
+                    or item.get('ereignis')
+                    or item.get('meldungsart')
+            )
+            if not event_name:
+                continue
+
+            norm_key = self._normalize_event_name(str(event_name))
+            if norm_key not in self._missing_events:
+                continue
+
+            msg = (
+                f"HINWEIS: Ungetestetes Ereignis '{event_name}' aufgetreten.\n"
+                f"Bitte senden Sie folgende Daten an den Entwickler (Hilfe-Menu -> Support-Email):\n"
+                f"Ereignis-Bezeichnung: {event_name}\n"
+                f"Realdaten:\n{realdaten}\n"
+            )
+            self.post_app_msg(msg, reset_parser=False)
 
     def parse_line(self, eventstring):
         """ This will be called by the parser process for single events. """
         return
 
-    @logger.log_it
+    # @logger.log_it
     def post_new_entry(self, new_entry):
-        if self.use_cache:
-            self._cache.append(new_entry)
-        else:
-            self.event_queue.put_nowait(new_entry)
+        self.check_and_notify_missing_event_coverage(new_entry)
+        self.event_queue.put(new_entry)
+        if self._ntfy_config is not None:
+            entries = new_entry if isinstance(new_entry, list) else [new_entry]
+            try:
+                from ..ntfy import notify_event
+                for entry in entries:
+                    if isinstance(entry, dict):
+                        logger.debug(f'ntfy: post_new_entry -> notify_event, entry keys: {list(entry.keys())}, event={entry.get("event", "?")}')
+                        notify_event(self._ntfy_config, entry)
+            except Exception as e:
+                logger.warning(f'ntfy: Fehler in post_new_entry: {e}')
 
-    @logger.log_it
+    # @logger.log_it
     def prepare_evententry(self):
         for k, v in self.evententry.items():
             if v is None:

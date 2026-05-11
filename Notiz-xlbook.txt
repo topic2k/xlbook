@@ -1,0 +1,2 @@
+nach Änderungen an xlbook:
+uv sync --extra dev --reinstall-package xlbook

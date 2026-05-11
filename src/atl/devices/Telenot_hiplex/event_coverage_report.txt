@@ -1,0 +1,30 @@
+Telenot hiplex - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+App-Freigabe:                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+DHCP-Zuweisung                                               | Fehlt           | Kein Realdaten-Test vorhanden.
+Datum - Uhrzeit                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Eingabe gesperrt                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Ethernet                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Extern scharf                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Extern unscharf                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Intern scharf                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Intern unscharf                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Klarmeldung                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Komm.Beend.Grund                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+KommunikAktionen                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Neustart BT                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Neustart Master                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Neustart NT                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Neustart SUBC                                                | Fehlt           | Kein Realdaten-Test vorhanden.
+Para. geaendert                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+Ruecksetzen                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
+Servicefreigabe:                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+[Einbruchalarm]                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+[Sabotagealarm]                                              | Fehlt           | Kein Realdaten-Test vorhanden.
+[Stoerungsalarm]                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+[ueberfallalarm]                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+hipas PSP senden                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Zutritt                                                      | Fehlt           | Kein Realdaten-Test vorhanden.

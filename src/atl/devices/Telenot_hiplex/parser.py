@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -50,16 +50,16 @@ class Parser(ParserBase):
         if mtch and self.next_key:
             self.post_event()
         if mtch:
-            logger.debug(
-                f' match pattern 0: '
-                f'{repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     f' match pattern 0: '
+            #     f'{repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
             evt = self.evententry.get('Event_Part1')
             try:
                 self.evententry['event'] = DEVICE_EVENTS[evt][0]
             except KeyError:
-                print(f"Unbekanntes Ereignis: {evt} ({inputstr})")
+                logger.warning(f'Telenot_hiplex: Unbekanntes Ereignis: {evt!r} ({inputstr!r})')
                 self.reset_parser()
                 return
             else:
@@ -79,7 +79,7 @@ class Parser(ParserBase):
 
                 self.get_next_key()
             else:
-                print(f"Unbekanntes Teil:  {inputstr}")
+                logger.warning(f'Telenot_hiplex: Unbekanntes Teil: {inputstr!r}')
                 self.reset_parser()
 
     def get_next_key(self):
@@ -121,7 +121,7 @@ class Parser(ParserBase):
     @logger.log_it
     def post_event(self):
         self.prepare_evententry()
-        print(self.evententry)
+        logger.debug(f'Telenot_hiplex: evententry: {self.evententry!r}')
         self.post_new_entry(self.evententry)
         self.reset_parser()
 

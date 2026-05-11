@@ -1,0 +1,16 @@
+Hekatron Integral REVI - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+zu prüfen                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
+Geprüft                                                      | Fehlt           | Kein Realdaten-Test vorhanden.
+1x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+2x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+3x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+4x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+5x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+6x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+7x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+8x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
+9x Geprüft                                                   | Fehlt           | Kein Realdaten-Test vorhanden.

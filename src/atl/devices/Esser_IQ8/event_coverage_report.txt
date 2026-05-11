@@ -1,0 +1,43 @@
+ABSCHALTUNG: Vorhanden
+ABSCHALTUNG-ENDE: Vorhanden
+ANSTEUERUNG: Vorhanden
+ANSTEUERUNG-ENDE: Vorhanden
+Akustik abgeschaltet: Vorhanden
+Akustik eingeschaltet: Vorhanden
+BEDIENSTUFE geändert: Vorhanden
+D A T U M  geändert: Vorhanden
+DECKELKONTAKT geschl.: Vorhanden
+DECKELKONTAKT offen: Vorhanden
+EINSCHALTEN: Vorhanden
+EINSCHALTEN-ENDE: Vorhanden
+FEUER: Vorhanden
+FEUER Ltg.: Vorhanden
+FEUER Ltg.-ENDE: Vorhanden
+FEUER-ENDE: Vorhanden
+LTG-STÖRUNG: Vorhanden
+LTG-STÖRUNG-ENDE: Vorhanden
+MELDERTAUSCH: Vorhanden
+MELDERTAUSCH-ENDE: Vorhanden
+REVISION gesetzt: Vorhanden
+REVISION zurückges.: Vorhanden
+STÖRUNG: Vorhanden
+STÖRUNG-ENDE: Vorhanden
+SYST. STÖRUNG: Vorhanden
+SYST. STÖRUNG-ENDE: Vorhanden
+Signalgeber zurückgesetzt: Vorhanden
+TAL: Vorhanden
+TAL-ENDE: Vorhanden
+TASTATUR frei: Vorhanden
+TASTATUR gesperrt: Vorhanden
+TEST-ALARM: Vorhanden
+TEST-ALARM-ENDE: Vorhanden
+TESTBETRIEB: Vorhanden
+TESTBETRIEB-ENDE: Vorhanden
+VORALARM: Vorhanden
+VORALARM-ENDE: Vorhanden
+Warten auf ÜE Rückmeldung: Vorhanden
+Z E I T  geändert: Vorhanden
+Zentrale zurückges.: Vorhanden
+ÜE abgeschaltet: Vorhanden
+ÜE eingeschaltet: Vorhanden
+ÜE-Rückmeldung erkannt: Vorhanden

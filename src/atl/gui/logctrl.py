@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -26,6 +26,15 @@ WILDCARD = (
     "|Text-Datei (*.txt)|*.txt;*.TXT"
     "|Log-Datei (*.log)|*.log;*.LOG"
     "|Alle Dateien (*.*)|*.*"
+)
+
+WILDCARD_UNIFIED = (
+    "Log-Datei (*.log)|*.log;*.LOG"
+    "|Text-Datei (*.txt)|*.txt;*.TXT"
+    "|Komma-getrennte Liste (*.csv)|*.csv;*.CSV"
+    "|Tab-getrennte Liste (*.tsv)|*.tsv;*.TSV"
+    "|Excel 2007-2019 (*.xlsx)|*.xlsx;*.XLSX"
+    "|ODF-Tabellendokument (*.ods)|*.ods;*.ODS"
 )
 
 
@@ -71,6 +80,11 @@ class LogCtrl(wx.TextCtrl):
             self.mark_page_unchanged()
 
     def append_text(self, txt):
+        # Ensure each appended entry ends with a newline so that
+        # the Ereignisspeicher shows separate lines instead of
+        # concatenating everything in a single line.
+        if not txt.endswith("\n"):
+            txt = txt + "\n"
         self.AppendText(txt)
         if not self.dirty:
             self.dirty = True
@@ -116,7 +130,7 @@ class LogCtrl(wx.TextCtrl):
         if evt.IsDropDownClicked():
             self.new_sheet_dropdown(evt.GetEventObject())
         else:
-            wx.CallAfter(self.save_as)
+            wx.CallAfter(self.save_as_unified)
         evt.Skip()
 
     def new_sheet_dropdown(self, tb_logbok):
@@ -193,6 +207,35 @@ class LogCtrl(wx.TextCtrl):
         if rc != wx.ID_OK:
             return
         wx.CallAfter(self.save, pth)
+
+    def save_as_unified(self):
+        """Speicherdialog mit allen Formaten: log/txt → Ereignisspeicher, csv/tsv/xlsx/ods → Ereignisliste."""
+        exts = ['.log', '.txt', '.csv', '.tsv', '.xlsx', '.ods']
+        dlg = wx.FileDialog(
+            parent=None,
+            message='Speichern als',
+            defaultDir=self.config.last_path,
+            wildcard=WILDCARD_UNIFIED,
+            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
+        )
+        rc = dlg.ShowModal()
+        pth = dlg.GetPath()
+        chosen_idx = dlg.GetFilterIndex()
+        self.config.last_path = dlg.GetDirectory()
+        dlg.Destroy()
+        if rc != wx.ID_OK:
+            return
+        chosen_ext = exts[chosen_idx]
+        if not pth.lower().endswith(chosen_ext):
+            pth += chosen_ext
+        if chosen_idx <= 1:
+            # log oder txt → Ereignisspeicher
+            wx.CallAfter(self.save, pth)
+        else:
+            # csv/tsv/xlsx/ods → Ereignisliste exportieren
+            loglist = self.FindWindowById(ids.ID_LOGLIST)
+            header, rows = loglist._all_columns_data(loglist.filtered_data)
+            wx.CallAfter(loglist._write_export, pth, chosen_idx - 2, header, rows)
 
     def set_tooltip(self, fname):
         self.parent.SetPageTooltip(

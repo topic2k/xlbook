@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -27,34 +27,25 @@ class CustomStatusBar(wx.StatusBar):
             name='CustomStatusBar'
         )
 
-        self.SetFieldsCount(4)
+        self.SetFieldsCount(3)
         # field 0: allgemeiner Statustext / Hilfe
         # field 1: Anzahl gefilteter/gesamter Ereignisse in Logliste
         # field 2: Dateiname Wartungsliste
-        # field 3: Fortschrittsbalken (gauge)
 
         # Sets the fields to be relative widths to each other.
-        self.SetStatusWidths([-3, -1, -6, -1])
+        self.SetStatusWidths([-4, -1, -5])
 
         # Tooltips for every field
         self.tip = ''
         self._fields = [
             'Allgemeiner Status',
             'Ereignisliste: sichtbare / gesamte Ereignisse',
-            'Dateiname der Wartungstabelle',
-            ''
+            'Dateiname der Wartungstabelle'
         ]
 
-        self.dirty = False
         self.egg_timer = wx.Timer(self)
         self.egg_timer.old_status_text = ''
-        self.Bind(wx.EVT_SIZE, self.on_size)
-        self.Bind(wx.EVT_IDLE, self.on_idle)
-        self.Bind(wx.EVT_TIMER, self.status_text_timed_out)
-
-        self.gauge = wx.Gauge(self, wx.ID_ANY, name="StatusBarGauge")
-        self.reposition()
-        self.gauge.Hide()
+        self.Bind(wx.EVT_TIMER, self.status_text_timed_out, self.egg_timer)
         self.Bind(wx.EVT_MOTION, self.on_mouse_motion)
 
     def on_mouse_motion(self, event):
@@ -81,48 +72,6 @@ class CustomStatusBar(wx.StatusBar):
 
     def set_tooltip(self, tip, idx=0):
         self._fields[idx] = tip
-
-    def start_pulse(self):
-        self.gauge.Show()
-        self.gauge.Pulse()
-
-    def stop_pulse(self):
-        self.gauge.SetValue(0)
-        self.gauge.Hide()
-
-    def set_gauge_value(self, size):
-        self.gauge.SetValue(size)
-
-    def set_gauge_range(self, gauge_range):
-        if not self.gauge.IsShown():
-            self.gauge.Show()
-        self.gauge.SetRange(gauge_range)
-
-    def reposition(self):
-        if self.dirty:
-            # reposition and resize gauge widget
-            rect = self.GetFieldRect(self.GetFieldsCount() - 1)
-            self.gauge.SetPosition((rect.x, rect.y))
-            self.gauge.SetSize((rect.width, rect.height))
-            self.dirty = False
-
-    # def __del__(self):
-    #     self.stop_pulse()
-    #     super().__del__()
-    #
-    def on_size(self, evt):
-        evt.Skip()
-        self.reposition()  # for normal size events
-
-        # Set a flag so the idle time handler will also do the repositioning.
-        # It is done this way to get around a buglet where GetFieldRect is not
-        # accurate during the EVT_SIZE resulting from a frame maximize.
-        self.dirty = True
-
-    def on_idle(self, evt):
-        evt.Skip()
-        if self.dirty:
-            self.reposition()
 
     def set_timed_status_text(self, txt="", eggs=5000):
         self.egg_timer.old_status_text = self.GetStatusText(0)

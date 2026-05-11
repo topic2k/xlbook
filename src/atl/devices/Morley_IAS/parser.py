@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -233,10 +233,22 @@ class Parser(ParserBase):
                             'mg_text': zeile_2a,
                             'em_text': zeile_2b
                         })
-            case "BEDIENUNG" | "FAULT":
+            case "BEDIENUNG":
                 self.evententry.update({
                     'event': self.event_dict.get('event'),
                 })
+            case "FAULT":
+                mtch2 = re.match(pat_variante_3_zeile_2, inputstr)
+                self.evententry.update({
+                    'event': f"{self.event_dict.get('event')}: {zeile_2a}" if zeile_2a else self.event_dict.get('event'),
+                    'mg': self.event_dict.get('mg'),
+                })
+                if mtch2:
+                    self.evententry.update({
+                        'mg_text': mtch2.groupdict().get('mg_text'),
+                        'loop': mtch2.groupdict().get('loop'),
+                        'adr': mtch2.groupdict().get('adr'),
+                    })
             case _:
                 self.post_app_msg(
                     f"Unbekanntes event: {self.event_dict.get('event', "key 'event' not in self.event_dict")}\n",
@@ -250,7 +262,7 @@ class Parser(ParserBase):
                 self.reset_parser()
                 return
 
-        # print("Event:", self.evententry)
+        logger.debug(f'Morley_IAS: evententry: {self.evententry!r}')
         self.post_event()
 
     @logger.log_it
@@ -264,7 +276,7 @@ class Parser(ParserBase):
     def clear_log(self):
         before = len(self.entries)
         self.entries = list()
-        print(f"clear parser log: before={before}, after={len(self.entries)}")
+        logger.debug(f'Morley_IAS: clear_log: before={before}, after={len(self.entries)}')
 
     @logger.log_it
     def prepare_evententry(self):

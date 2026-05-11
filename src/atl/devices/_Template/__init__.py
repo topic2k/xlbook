@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import re
 
 import wx
-from ...gui.ObjectListView2 import ColumnDefn
+from ...gui.columns import ATLColumn
 
 
 DEVICE_EVENTS = {
@@ -27,70 +27,80 @@ PATTERN = (
 )
 
 COLUMNS = (
-    ColumnDefn(
+    ATLColumn(
+        id='LogNr',
         title='LogNr',
         value_getter='LogNr',
         width=80,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='Wochentag',
         title='Wochentag',
         value_getter='Wochentag',
         width=40,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='datum',
         title='Datum',
         value_getter='datum',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%d.%m.%Y'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='uhrzeit',
         title='uhrzeit',
         value_getter='uhrzeit',
         width=50,
-        minimum_width=40,
+        min_width=40,
         string_converter='%X',
         # sortFunc=sortByTime
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='event',
         title='Ereignis',
         value_getter='event',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='event_2',
         title='event',
         value_getter='event',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='event_3',
         title='event',
         value_getter='event',
         width=40,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='Typ',
         title='Typ',
         value_getter='Typ',
         width=50,
-        minimum_width=40,
+        min_width=40,
         align='center'
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='MGText',
         title='Gruppentext',
         value_getter='MGText',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
-    ColumnDefn(
+    ATLColumn(
+        id='EMText',
         title='Meldertext',
         value_getter='EMText',
         width=140,
-        minimum_width=40
+        min_width=40
     ),
 )

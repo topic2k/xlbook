@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -14,6 +14,7 @@ multiprocessing.freeze_support()
 # sys.frozen = True
 
 from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
+from atl.cli import cli_args
 # import sentry_sdk
 #
 #
@@ -33,6 +34,8 @@ from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
 import wx
 from wx.lib.mixins.inspection import InspectableApp
 from atl.gui.mainframe import MainFrame
+import logging
+from atl.logger import init_file_logging, set_loglevel
 
 try:
     import pyodbc
@@ -54,6 +57,9 @@ class ATLogger(InspectableApp):
         self.SetVendorName(__vendor__)
         self.SetVendorDisplayName(__vendor_full__)
 
+        # Logging initialisieren, nachdem wx.App bereit ist
+        init_file_logging()
+
     def get_config(self):
         return self.GetTopWindow().get_config()
 
@@ -61,6 +67,20 @@ class ATLogger(InspectableApp):
 def main():
 
     app = ATLogger()
+    if cli_args.debug:
+        try:
+            set_loglevel(logging.DEBUG)
+            root = logging.getLogger()
+            if not root.handlers:
+                sh = logging.StreamHandler()
+                sh.setLevel(logging.DEBUG)
+                fmt = logging.Formatter('%(asctime)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s')
+                sh.setFormatter(fmt)
+                root.addHandler(sh)
+            root.setLevel(logging.DEBUG)
+        except Exception:
+            pass
+    logging.info(f'ATLogger {__version__} gestartet')
     win = MainFrame()
     win.Show()
     app.MainLoop()

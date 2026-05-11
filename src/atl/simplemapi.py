@@ -38,7 +38,16 @@ software, please contact me at the above email address.
 """
 
 import os
+import sys
 from ctypes import *
+
+
+def _b(s):
+    if s is None:
+        return None
+    if isinstance(s, bytes):
+        return s
+    return str(s).encode('mbcs')
 
 
 FLAGS = c_ulong
@@ -165,7 +174,7 @@ class MAPIError(WindowsError):
 
 def _logon(profile_name=None, password=None):
     p_session = LHANDLE()
-    rc = MAPILogon(0, profile_name, password, MAPI_LOGON_UI, 0, byref(p_session))
+    rc = MAPILogon(0, _b(profile_name), _b(password), MAPI_LOGON_UI, 0, byref(p_session))
     if rc != SUCCESS_SUCCESS:
         raise MAPIError(rc)
     return p_session
@@ -179,7 +188,7 @@ def _logoff(session):
 
 def _resolve_name(session, name):
     p_recip_desc = lpMapiRecipDesc()
-    rc = MAPIResolveName(session, 0, name, 0, 0, byref(p_recip_desc))
+    rc = MAPIResolveName(session, 0, _b(name), 0, 0, byref(p_recip_desc))
     if rc != SUCCESS_SUCCESS:
         raise MAPIError(rc)
     rd = p_recip_desc.contents
@@ -200,8 +209,8 @@ def _send_mail(session, to, subject, body, attach, preview):
             fd.ulReserved = 0
             fd.flFlags = 0
             fd.nPosition = -1
-            fd.lpszPathName = fa
-            fd.lpszFileName = None
+            fd.lpszPathName = _b(fa)
+            fd.lpszFileName = _b(os.path.basename(fa))
             fd.lpFileType = None
         lp_files = fda
     else:
@@ -218,12 +227,12 @@ def _send_mail(session, to, subject, body, attach, preview):
             rd.lpszName, rd.lpszAddress = _resolve_name(session, ra)
         except WindowsError:
             # work-round for Mozilla Thunderbird
-            rd.lpszName, rd.lpszAddress = None, ra
+            rd.lpszName, rd.lpszAddress = None, _b(ra)
         rd.ulEIDSize = 0
         rd.lpEntryID = None
     recip = rda
 
-    msg = MapiMessage(0, subject, body, None, None, None, 0, lpMapiRecipDesc(),
+    msg = MapiMessage(0, _b(subject), _b(body), None, None, None, 0, lpMapiRecipDesc(),
                       recip_cnt, recip,
                       n_file_count, lp_files)
     flags = 0
@@ -261,7 +270,7 @@ def send_mail(to, subject="", body="", attach="", preview=True):
         session = _logon()
         try:
             # noinspection PyTypeChecker
-            _send_mail(session, to, subject, body, attach, preview)
+            _send_mail(session, to, subject, body, attachments, preview)
         finally:
             _logoff(session)
     finally:

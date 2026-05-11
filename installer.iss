@@ -4,6 +4,7 @@
 ;#define MyAppName "ATLogger"
 ;#define MyAppVersion "4.0.0"
 ;#define MyAppVersionNumbersOnly "4.0.0.0"
+;#define MyAppVersionType "" ; set to "beta" for beta releases
 #define MyAppPublisher "Torsten Pieper + ALARM-TEC GmbH"
 #define MyAppURL "https://www.atlogger.de/"
 #define MyAppExeName "ATLogger.exe"
@@ -15,9 +16,20 @@
 ; Do not use the same AppId value in installers for other applications.
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
 ;AppVerName={#MyAppName} {#MyAppVersion}
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 AllowNoIcons=yes
 AppId={{64426127-EA9D-4DCB-B322-F8DDCE2AA198}
-AppName={#MyAppName}
+#ifdef MyAppVersionType
+  #if MyAppVersionType == "beta"
+    #define MyAppDisplayName MyAppName + " (Beta)"
+  #else
+    #define MyAppDisplayName MyAppName
+  #endif
+#else
+  #define MyAppDisplayName MyAppName
+#endif
+AppName={#MyAppDisplayName}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
@@ -26,7 +38,16 @@ AppVersion={#MyAppVersion}
 Compression=lzma
 DefaultDirName={autopf}\{#MyAppName}4
 DefaultGroupName={#MyAppName} 4
-OutputBaseFilename={#MyAppName}-{#MyAppVersion}-setup
+#ifdef MyAppVersionType
+  #if MyAppVersionType == "beta"
+    #define MyAppOutputBase MyAppName + "-" + MyAppVersion + "-beta-Setup"
+  #else
+    #define MyAppOutputBase MyAppName + "-" + MyAppVersion + "-Setup"
+  #endif
+#else
+  #define MyAppOutputBase MyAppName + "-" + MyAppVersion + "-Setup"
+#endif
+OutputBaseFilename={#MyAppOutputBase}
 OutputDir=.\.dist
 SetupIconFile=src\atl\images\Newsfire.ico
 ShowLanguageDialog=auto
@@ -35,12 +56,14 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoCopyright={#MyAppPublisher}
 VersionInfoDescription=Install {#MyAppName}
-VersionInfoProductName={#MyAppName}
+VersionInfoProductName={#MyAppDisplayName}
 VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoProductVersion={#MyAppVersionNumbersOnly}
 VersionInfoTextVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersionNumbersOnly}
-WizardSmallImageFile=Newsfire.bmp
+WizardImageFile=src\atl\images\Newsfire.png
+WizardImageStretch=no
+WizardSmallImageFile=src\atl\images\Newsfire_97px.png
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -50,16 +73,54 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "build\exe.win-amd64-3.12\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "src\Template.xls"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\ATLogger\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "src\Template.xlsx"; DestDir: "{app}"; Flags: ignoreversion
+Source: "docs\Benutzerhandbuch.html"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "docs\manual.css"; DestDir: "{app}\docs"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]
-Name: "{group}\{#MyAppName}  4"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\{#MyAppDisplayName}  4"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\{#MyAppDisplayName}  4 (Debug)"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--debug"
 Name: "{group}\{cm:ProgramOnTheWeb,{#MyAppName}}"; Filename: "{#MyAppURL}"
 Name: "{group}\{cm:ProgramOnTheWeb,{#MyCompany}}"; Filename: "{#MyCompanyURL}"
+Name: "{group}\Benutzerhandbuch"; Filename: "{app}\docs\Benutzerhandbuch.html"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
+[UninstallDelete]
+; Löscht alle Dateien im App-Verzeichnis, auch solche die per In-App-Update hinzugekommen sind
+Type: filesandordirs; Name: "{app}"
+
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ Fragt beim Deinstallieren, ob Benutzerdaten ebenfalls gelöscht werden sollen. }
+{ get_data_dir() -> wx.StandardPaths.GetUserLocalDataDir() -> %LOCALAPPDATA%\ATLogger }
+
+function GetUserDataDir(): String;
+begin
+  Result := ExpandConstant('{localappdata}\ATLogger');
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  DataDir: String;
+  Msg: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    DataDir := GetUserDataDir();
+    if DirExists(DataDir) then
+    begin
+      Msg := 'Sollen die Benutzerdaten (Konfiguration, Logs, Update-Cache) ebenfalls gelöscht werden?' + #13#10 + #13#10 +
+             DataDir + #13#10 + #13#10 +
+             'Achtung: Diese Aktion kann nicht rückgängig gemacht werden!';
+      if MsgBox(Msg, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      begin
+        DelTree(DataDir, True, True, True);
+      end;
+    end;
+  end;
+end;

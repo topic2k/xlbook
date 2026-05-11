@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -12,7 +12,7 @@ from wx.lib.embeddedimage import PyEmbeddedImage
 
 from ..logger import get_logger
 
-__all__ = ['get_bitmap', 'get_logo']
+__all__ = ['get_bitmap', 'get_logo', 'make_qr_bitmap']
 
 log = get_logger()
 bitmap_cache = {}
@@ -46,13 +46,33 @@ def get_bitmap(icon_name, size=24):
         add_wit_image()
     else:
         file = os.path.join(os.path.dirname(__file__), icon_name)
-        log.debug(f'Loading image: {repr(file)}')
+        # log.debug(f'Loading image: {repr(file)}')
         image = wx.Image(file)
         image_cache[icon_name] = image.Rescale(
             size, size, wx.IMAGE_QUALITY_HIGH
         )
         bitmap_cache[icon_name] = image.ConvertToBitmap()
     return bitmap_cache[icon_name]
+
+
+def make_qr_bitmap(data, size=24):
+    import io
+    import qrcode
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=4,
+        border=2,
+    )
+    qr.add_data(data)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color='black', back_color='white')
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    wx_img = wx.Image(buf, wx.BITMAP_TYPE_PNG)
+    wx_img = wx_img.Scale(size, size, wx.IMAGE_QUALITY_NEAREST)
+    return wx.Bitmap(wx_img)
 
 
 def get_logo():

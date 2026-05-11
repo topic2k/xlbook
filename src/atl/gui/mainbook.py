@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+
+import sys
 
 import wx
 from wx.lib.agw import aui
@@ -55,8 +57,52 @@ class Mainbook(aui.AuiNotebook):
         self.AddPage(ServiceFileCtrl(self), 'Service')
         self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')
 
+        # "Komponenten"-Seite nur im Quellcode-Modus, nicht im frozen Build.
+        if not getattr(sys, 'frozen', False):
+            try:
+                from .componentspage import ComponentsPage
+                self.AddPage(ComponentsPage(self), 'Komponenten')
+            except Exception:
+                logger.log.exception('ComponentsPage konnte nicht geladen werden')
+
         self.Bind(EVT_NB_PAGE_CHANGED, self.on_page_changed)
         self.Bind(EVT_NB_PAGE_UNCHANGED, self.on_page_unchanged)
+
+    def ensure_all_pages_visible(self):
+        """ Stellt sicher, dass alle in self._tabs registrierten Seiten auch in
+        einem AuiTabCtrl sichtbar sind. Nach `LoadPerspective` (Persistenz) kann
+        es vorkommen, dass neu hinzugefügte Seiten nicht im gespeicherten
+        Layout enthalten sind und damit zwar in `_tabs` stehen, aber in keinem
+        Tab-Ctrl angezeigt werden. Diese Methode fügt fehlende Seiten in den
+        ersten verfügbaren AuiTabCtrl ein.
+        """
+        try:
+            # Erstes Tab-Ctrl als Ziel ermitteln
+            target_ctrl = None
+            all_panes = self._mgr.GetAllPanes()
+            for pane in all_panes:
+                wnd = pane.window
+                # TabFrame hat ein Attribut _tabs (AuiTabCtrl)
+                inner = getattr(wnd, '_tabs', None)
+                if inner is not None:
+                    target_ctrl = inner
+                    break
+            if target_ctrl is None:
+                return
+
+            count = self._tabs.GetPageCount()
+            for i in range(count):
+                wnd = self._tabs.GetWindowFromIdx(i)
+                ctrl, _ = self.FindTab(wnd)
+                if ctrl is None:
+                    page_info = self._tabs.GetPage(i)
+                    target_ctrl.InsertPage(page_info.window, page_info,
+                                           target_ctrl.GetPageCount())
+                    target_ctrl.DoShowHide()
+                    target_ctrl.Refresh()
+            self.DoSizing()
+        except Exception:
+            logger.log.exception('ensure_all_pages_visible fehlgeschlagen')
 
     def on_page_changed(self, event):
         event.Skip()

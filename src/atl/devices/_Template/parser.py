@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -36,12 +36,12 @@ class Parser(ParserBase):
     def parse(self, inputstr):
         mtch = PATTERN[0].match(inputstr)
         if mtch:
-            logger.debug(
-                f' match pattern 0: '
-                f'{repr(mtch.groupdict())}'
-            )
+            # logger.debug(
+            #     f' match pattern 0: '
+            #     f'{repr(mtch.groupdict())}'
+            # )
             self.evententry.update(mtch.groupdict())
-            self.stage2()
+            self.stage2(inputstr)
         else:
             self.post_app_msg(
                 f'RegEx pattern 0 passt nicht: '
@@ -59,7 +59,7 @@ class Parser(ParserBase):
                 self.post_app_msg(f'Unbekannte Meldung: {repr(event)} ||| {repr(inputstr)}')
             self.post_event()
         else:
-            self.parse = self.stage3    @logger.log_it
+            self.parse = self.stage3
 
     @logger.log_it
     def stage3(self, inputstr):

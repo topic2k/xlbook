@@ -1,0 +1,33 @@
+{
+  "4.0.103": [
+    "Update changelog.json to remove outdated entries for cleanup purposes"
+  ],
+  "4.0.102": [
+    "Integrate Sentry diagnostics with persistent transport and outbox support, add opt-in dialog for error reporting, and include comprehensive unit tests.",
+    "Add column `id` attribute for all `ATLColumn` definitions and implement `default_service_filter` for device-specific service filters",
+    "Automatische Updates erweitert: Versionen können übersprungen und mit Changelog angezeigt werden.",
+    "Update-Installation verbessert, inklusive automatischem Neustart und Unterstützung für geschützte Installationsverzeichnisse mit UAC.",
+    "Beta-Update-Kanal ergänzt.",
+    "Offline-Changelog hinzugefügt, damit Änderungen auch ohne Internetverbindung angezeigt werden können.",
+    "ATLogger-4-Handbuch in HTML- und Markdown-Format ergänzt.",
+    "ntfy.sh-Push-Benachrichtigungen hinzugefügt, inklusive Konfigurationsdialog, Toolbar-/Menüintegration, QR-Code und anpassbarem Nachrichtenformat.",
+    "Logverarbeitung beschleunigt und robuster gemacht, unter anderem durch Batch-Verarbeitung und Hintergrundverarbeitung.",
+    "Konfigurierbares Limit für Logeinträge ergänzt.",
+    "GUI-Reaktionsfähigkeit und Queue-Verarbeitung verbessert.",
+    "Absturz beim Scrollen in leeren Loglisten behoben.",
+    "Toolbar, Menü und Statusleiste überarbeitet, inklusive Sichtbarkeit und Reset-Optionen für Layout und Konfiguration.",
+    "Konfigurationsdialog übersichtlicher und besser bedienbar gemacht.",
+    "About-Dialog erweitert, unter anderem mit Laufzeitumgebung und verbesserter Versionsanzeige.",
+    "PDF-Export verbessert, inklusive gespeicherter Spaltenbreiten und besserer Spaltenbehandlung.",
+    "Logliste erweitert, inklusive Suche, Persistenz, Spalteneditor, versteckten Spalten und AppLog-E-Mail.",
+    "Servicefile- und Tabellenfunktionen erweitert: neue Blätter aus Vorlagen, Umbenennen per Kontextmenü, Topologie-Auswertungen sowie Element- und Gruppenstatistiken.",
+    "ABI-Import robuster gemacht, inklusive besserer CSV-Verarbeitung und IMT-Erkennung.",
+    "Notifier-NF30-Unterstützung erweitert, unter anderem um zusätzliche Ereignisse und flexiblere Feldverarbeitung.",
+    "Notifier-NF3000-Unterstützung verbessert, inklusive Gruppenübersicht, Element-Statistik und stabilerer Datumsverarbeitung.",
+    "Esser-IQ8-Unterstützung ausgebaut, inklusive Gruppenübersicht sowie Melder- und Steuergruppenlisten.",
+    "Morley-IAS-Funktionen erweitert, inklusive RS485-Unterstützung, Servicefile-/MG-Listen-/Statistik-Erzeugung und Fehlerbehebung bei fehlenden Gruppentexten.",
+    "Telenot-Geräte verbessert, insbesondere Datums-/Zeitverarbeitung und hiplex-Integration.",
+    "Deutsche Umlaute und Sonderzeichen in mehreren sichtbaren Texten korrigiert.",
+    "Jahresbereiche in Auswahlfeldern werden nun automatisch passend zum aktuellen Jahr angezeigt."
+  ]
+}

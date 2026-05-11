@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
 import os
+import sys
 from collections import OrderedDict
+from importlib.metadata import packages_distributions, version as pkg_version, PackageNotFoundError
 
 import wx
 from wx.adv import HyperlinkCtrl
@@ -17,7 +19,7 @@ from .ultimatechecklist import UltimateChecklist
 from .. import ids
 from ..utils import get_data_dir
 from ..images import get_logo
-from .. import __app__, __author__, __copyright_year__, \
+from .. import __app__, __author__, __channel__, __copyright_year__, \
     __vendor_full__, __version__
 
 
@@ -137,7 +139,7 @@ class AboutDialog(wx.Dialog):
 
         szr_prog_info = wx.BoxSizer(wx.VERTICAL)
 
-        st1 = wx.StaticText(pnl_main, wx.ID_ANY, __app__)
+        st1 = wx.StaticText(pnl_main, wx.ID_ANY, __app__ + (' (Beta)' if __channel__ == 'beta' else ''))
         st1.SetFont(wx.Font(
             28,
             wx.FONTFAMILY_DEFAULT,
@@ -151,7 +153,7 @@ class AboutDialog(wx.Dialog):
         st2 = wx.StaticText(
             pnl_main,
             wx.ID_ANY,
-            f'Version {__version__}')
+            f'Version {__version__}' + (' – Beta' if __channel__ == 'beta' else ''))
         st2.SetFont(font_normal)
         szr_prog_info.Add(st2, 0, wx.ALIGN_CENTER_HORIZONTAL, 5)
 
@@ -334,6 +336,68 @@ class AboutDialog(wx.Dialog):
         st31 = wx.StaticText(scroll_panel, wx.ID_ANY, iconText)
         st31.SetFont(font_fixed)
         szr_scroll.Add(st31, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        szr_scroll.AddSpacer(35)
+
+        st_env = wx.StaticText(scroll_panel, wx.ID_ANY, 'Laufzeitumgebung')
+        st_env.SetFont(font_italic)
+        szr_scroll.Add(st_env, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, 5)
+
+        sl7 = wx.StaticLine(scroll_panel, wx.ID_ANY, style=wx.LI_HORIZONTAL)
+        szr_scroll.Add(sl7, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 120)
+
+        szr_env = wx.FlexGridSizer(0, 2, 0, 30)
+
+        py_ver = sys.version.split()[0]
+        st_py_lbl = wx.StaticText(scroll_panel, wx.ID_ANY, 'Python')
+        szr_env.Add(st_py_lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+        st_py_ver = wx.StaticText(scroll_panel, wx.ID_ANY, py_ver)
+        st_py_ver.SetFont(font_fixed)
+        szr_env.Add(st_py_ver, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        packages_to_show = [
+            'wxPython',
+            # 'wx',
+            'xlbook',
+            'pyserial',
+            # 'serial',
+            'xlrd',
+            'xlwt',
+            'openpyxl',
+            # 'Pillow',
+            'PIL',
+            'lxml',
+            'odfdo',
+            'tufup',
+            'cryptography',
+            'requests',
+        ]
+        shown = set()
+        dist_map = packages_distributions()
+        for pkg in packages_to_show:
+            # Versuche zuerst den Paketnamen direkt, dann über dist_map
+            dist_name = None
+            try:
+                pkg_version(pkg)
+                dist_name = pkg
+            except PackageNotFoundError:
+                # Suche über Import-Name
+                dists = dist_map.get(pkg)
+                if dists:
+                    dist_name = dists[0]
+            if dist_name and dist_name not in shown:
+                try:
+                    ver = pkg_version(dist_name)
+                    shown.add(dist_name)
+                    st_pkg = wx.StaticText(scroll_panel, wx.ID_ANY, dist_name)
+                    szr_env.Add(st_pkg, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+                    st_ver = wx.StaticText(scroll_panel, wx.ID_ANY, ver)
+                    st_ver.SetFont(font_fixed)
+                    szr_env.Add(st_ver, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+                except PackageNotFoundError:
+                    pass
+
+        szr_scroll.Add(szr_env, 1, wx.ALIGN_CENTER_HORIZONTAL | wx.TOP, 5)
 
         szr_scroll.AddSpacer(50)
 
@@ -894,4 +958,210 @@ class UltimateCheckListDialog(wx.Dialog):
 
     def get_checked(self):
         return self.checklist.GetCheckedItemsData()
+
+
+class UpdateInfoDialog(BaseDialog):
+    def __init__(self, parent, version, changelog):
+        super().__init__(
+            parent=parent,
+            caption="Programm-Update verfügbar",
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
+        )
+        # Override contentsizer to be vertical
+        self.contentsizer = wx.BoxSizer(wx.VERTICAL)
+        vbox = self.contentsizer
+
+        # Titelzeile mit Icon
+        header_szr = wx.BoxSizer(wx.HORIZONTAL)
+        icon = wx.ArtProvider.GetBitmap(wx.ART_INFORMATION, wx.ART_MESSAGE_BOX)
+        if icon.IsOk():
+            header_szr.Add(wx.StaticBitmap(self, bitmap=icon), 0, wx.ALL, 10)
+        
+        title_font = self.GetFont()
+        title_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        title_font.SetPointSize(title_font.GetPointSize() + 2)
+        
+        header_txt = wx.StaticText(self, label="Eine neue Version von ATLogger ist verfügbar!")
+        header_txt.SetFont(title_font)
+        header_szr.Add(header_txt, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 10)
+        vbox.Add(header_szr, 0, wx.EXPAND)
+
+        # Gitter für Versionsinformationen
+        fgs = wx.FlexGridSizer(2, 2, 10, 20)
+        
+        fgs.Add(wx.StaticText(self, label="Aktuell installiert:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        curr_ver = wx.StaticText(self, label=__version__)
+        fgs.Add(curr_ver, 0, wx.ALIGN_CENTER_VERTICAL)
+        
+        fgs.Add(wx.StaticText(self, label="Verfügbares Update:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        new_ver_txt = wx.StaticText(self, label=str(version))
+        new_ver_txt.SetForegroundColour(wx.Colour(0, 128, 0)) # Dunkelgrün
+        new_ver_font = new_ver_txt.GetFont()
+        new_ver_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        new_ver_txt.SetFont(new_ver_font)
+        fgs.Add(new_ver_txt, 0, wx.ALIGN_CENTER_VERTICAL)
+        
+        vbox.Add(fgs, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 20)
+
+        # Changelog (falls vorhanden) am Ende
+        if changelog:
+            vbox.Add(wx.StaticText(self, label="Änderungen:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+            self.log_ctrl = wx.TextCtrl(
+                self, 
+                style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL
+            )
+            self.log_ctrl.SetValue(changelog)
+            vbox.Add(self.log_ctrl, 1, wx.EXPAND | wx.ALL, 10)
+
+        # Abschluss-Frage
+        ask_txt = wx.StaticText(self, label="Möchten Sie das Update jetzt herunterladen und installieren?")
+        vbox.Add(ask_txt, 0, wx.ALL | wx.ALIGN_CENTER_HORIZONTAL, 15)
+
+        self.create_dialog()
+        self.SetMinSize(wx.Size(450, 400))
+        self.SetSize(wx.Size(550, 500))
+        self.CenterOnParent()
+
+    def create_std_button_sizer(self):
+        stdbtnbox = wx.BoxSizer(wx.HORIZONTAL)
+        
+        # "Nicht wieder zeigen" Checkbox hier nicht sinnvoll/gewünscht
+        stdbtnbox.AddStretchSpacer()
+
+        # Ja Button (Installieren)
+        btn_yes = wx.Button(self, id=wx.ID_YES, label='&Jetzt installieren')
+        btn_yes.SetDefault()
+        btn_yes.Bind(wx.EVT_BUTTON, self.on_button)
+        stdbtnbox.Add(btn_yes, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 10)
+
+        # Ignorieren Button (Diese Version überspringen)
+        btn_ignore = wx.Button(self, id=wx.ID_IGNORE, label='&Version überspringen')
+        btn_ignore.Bind(wx.EVT_BUTTON, self.on_button)
+        stdbtnbox.Add(btn_ignore, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 10)
+
+        # Nein Button (Später erinnern)
+        btn_no = wx.Button(self, id=wx.ID_NO, label='&Später')
+        btn_no.Bind(wx.EVT_BUTTON, self.on_button)
+        stdbtnbox.Add(btn_no, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 10)
+
+        return stdbtnbox
+
+
+class ChangelogDialog(BaseDialog):
+    def __init__(self, parent, changelog_data):
+        super().__init__(
+            parent=parent,
+            caption="Programmänderungen",
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.OK
+        )
+        self.contentsizer = wx.BoxSizer(wx.VERTICAL)
+        vbox = self.contentsizer
+
+        self.log_ctrl = wx.TextCtrl(
+            self,
+            style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL
+        )
+        self.log_ctrl.SetValue(self._format(changelog_data))
+        vbox.Add(self.log_ctrl, 1, wx.EXPAND | wx.ALL, 10)
+
+        self.create_dialog()
+        self.SetMinSize(wx.Size(500, 400))
+        self.SetSize(wx.Size(600, 550))
+        self.CenterOnParent()
+
+    @staticmethod
+    def _format(changelog_data):
+        lines = []
+        for version, entries in changelog_data.items():
+            lines.append(f"Version {version}")
+            if entries:
+                for entry in entries:
+                    lines.append(f"  - {entry}")
+            else:
+                lines.append("  (keine Einträge)")
+            lines.append("")
+        return "\n".join(lines)
+
+
+class UpdateDebugDialog(BaseDialog):
+    def __init__(self, parent, results, changelog_data=None):
+        super().__init__(
+            parent=parent,
+            caption="Update-Diagnose Ergebnis",
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.OK
+        )
+        # Override contentsizer to be vertical
+        self.contentsizer = wx.BoxSizer(wx.VERTICAL)
+        vbox = self.contentsizer
+
+        # Titelzeile
+        header_szr = wx.BoxSizer(wx.HORIZONTAL)
+        icon = wx.ArtProvider.GetBitmap(wx.ART_INFORMATION, wx.ART_MESSAGE_BOX)
+        if icon.IsOk():
+            header_szr.Add(wx.StaticBitmap(self, bitmap=icon), 0, wx.ALL, 10)
+        
+        title_font = self.GetFont()
+        title_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        
+        header_txt = wx.StaticText(self, label="Diagnose der Update-Funktionalität")
+        header_txt.SetFont(title_font)
+        header_szr.Add(header_txt, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 10)
+        vbox.Add(header_szr, 0, wx.EXPAND)
+
+        # Diagnose-Ergebnisse in einem FlexGridSizer
+        # Wir versuchen Key: Value zu trennen, wenn ein Doppelpunkt vorhanden ist
+        fgs = wx.FlexGridSizer(0, 2, 5, 15)
+        fgs.AddGrowableCol(1, 1)
+
+        for line in results:
+            if not line or line.startswith("==="):
+                continue
+            
+            if ": " in line:
+                key, val = line.split(": ", 1)
+                st_key = wx.StaticText(self, label=key.strip() + ":")
+                bold_font = st_key.GetFont()
+                bold_font.SetWeight(wx.FONTWEIGHT_BOLD)
+                st_key.SetFont(bold_font)
+                fgs.Add(st_key, 0, wx.ALIGN_LEFT)
+                
+                # Wenn der Wert sehr lang ist (z.B. Pfad), AutoWrap nutzen oder einfach StaticText
+                st_val = wx.StaticText(self, label=val.strip())
+                fgs.Add(st_val, 1, wx.EXPAND)
+            else:
+                # Zeile ohne Doppelpunkt
+                st_line = wx.StaticText(self, label=line.strip())
+                fgs.Add(st_line, 0, wx.ALIGN_LEFT)
+                fgs.Add((0, 0)) # Leere Zelle für die zweite Spalte
+
+        vbox.Add(fgs, 0, wx.EXPAND | wx.ALL, 15)
+
+        # Changelog (falls vorhanden) in Textfeld
+        if changelog_data:
+            vbox.Add(wx.StaticLine(self), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
+            vbox.Add(wx.StaticText(self, label="Verfügbares Changelog am Server:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+            
+            log_ctrl = wx.TextCtrl(
+                self, 
+                style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL
+            )
+            
+            # Formatierte Anzeige des Changelogs
+            log_text = ""
+            for v, entries in changelog_data.items():
+                log_text += f"Version {v}:\n"
+                if isinstance(entries, list):
+                    for entry in entries:
+                        log_text += f"  - {entry}\n"
+                else:
+                    log_text += f"  {entries}\n"
+                log_text += "\n"
+                
+            log_ctrl.SetValue(log_text.strip())
+            vbox.Add(log_ctrl, 1, wx.EXPAND | wx.ALL, 10)
+
+        self.create_dialog()
+        self.SetMinSize(wx.Size(600, 400))
+        self.SetSize(wx.Size(700, 600))
+        self.CenterOnParent()
 

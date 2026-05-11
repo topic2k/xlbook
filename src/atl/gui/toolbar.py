@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -12,9 +12,8 @@ from serial.tools.list_ports_windows import comports
 
 from .colourchoice import ColourChoice
 from .. import ids
-from ..atlevents import EVT_COMPORT_STATUS
-from ..cli import cli_args
-from ..images import get_bitmap
+from ..atlevents import EVT_COMPORT_STATUS, EVT_NTFY_STATUS
+from ..images import get_bitmap, make_qr_bitmap
 
 
 class UIToolbars:
@@ -26,13 +25,15 @@ class UIToolbars:
         self.create_toolbar_logbook()
         self.create_toolbar_device()
         self.create_toolbar_comport()
+        self.create_toolbar_ntfy()
         self.create_toolbar_service()
         self.create_toolbar_tools()
-        # self.create_toolbar_search()
+        self.create_toolbar_search()
         # self.create_toolbar_editxl_font()
-        # self.create_toolbar_editxl_align()
-        if cli_args.debug or cli_args.verbose:
-            self.create_toolbar_debug()
+        self.create_toolbar_editxl_align()
+        self.create_toolbar_debug()
+        if not (self.config.debug or self.config.verbose):
+            self.aui_mgr.GetPane('Pane_Debug').Hide()
 
     def create_toolbar_debug(self):
         tb = aui.AuiToolBar(
@@ -66,6 +67,12 @@ class UIToolbars:
             label='Test',
             bitmap=get_bitmap('wizard-256.png'),
             short_help_string='Test'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_EMAIL_LOG_FILE,
+            label='Log-Datei(en) senden',
+            bitmap=get_bitmap('email_attach.png'),
+            short_help_string='Log-Datei(en) an Entwickler senden'
         )
         tb.AddControl(control=hlpbtn, label='Hilfe-Button')
 
@@ -169,6 +176,64 @@ class UIToolbars:
             Floatable(True)
         )
 
+    def create_toolbar_ntfy(self):
+        tb = aui.AuiToolBar(
+            parent=self,
+            id=ids.ID_TB_NTFY,
+            agwStyle=aui.AUI_TB_OVERFLOW
+        )
+        tb.SetName('Toolbar_ntfy')
+
+        tb.AddCheckTool(
+            tool_id=ids.ID_NTFY_ON_OFF,
+            label='Mitteilung',
+            bitmap=get_bitmap('icons8-push-benachrichtigungen-64-gn.png'),
+            disabled_bitmap=get_bitmap('icons8-push-benachrichtigungen-64-og.png'),
+            short_help_string='Mitteilungen senden an/aus',
+            long_help_string='Ereignisbenachrichtigung (MG/EM) über ntfy.sh'
+        )
+
+        # QR-Tool nur hinzufügen wenn Config-Daten vorhanden
+        ntfy_server = (getattr(self.config, 'ntfy_server', '') or '').strip()
+        ntfy_topic = (getattr(self.config, 'ntfy_topic', '') or '').strip()
+        if ntfy_server and ntfy_topic:
+            tb.AddSimpleTool(
+                tool_id=ids.ID_NTFY_QR,
+                label='QR-Codes',
+                bitmap=make_qr_bitmap(ntfy_topic),
+                short_help_string='Verbindungs-QR-Codes anzeigen',
+            )
+
+        tb.Realize()
+
+        def on_ntfyt_status(event):
+            tb.ToggleTool(ids.ID_NTFY_ON_OFF, event.status)
+            tb.SetToolBitmap(
+                ids.ID_NTFY_ON_OFF,
+                get_bitmap(
+                    icon_name=(
+                        'icons8-push-benachrichtigungen-64-og.png',
+                        'icons8-push-benachrichtigungen-64-gn.png'
+                    )[event.status],
+                    size=24
+                )
+            )
+            tb.Refresh()
+
+        tb.Bind(EVT_NTFY_STATUS, on_ntfyt_status)
+
+        self.aui_mgr.AddPane(
+            tb,
+            aui.AuiPaneInfo().
+            Name('Pane_ntfy').
+            Caption('Mitteilungen').
+            Top().
+            ToolbarPane().
+            Gripper(True).
+            CloseButton(True).
+            Floatable(True)
+        )
+
     def create_toolbar_logbook(self):
         tb = aui.AuiToolBar(
             parent=self,
@@ -224,16 +289,6 @@ class UIToolbars:
         )
         tb.SetName('Toolbar_Service')
 
-        row_colour = ColourChoice(
-            parent=tb,
-            wxid=ids.ID_MG_COLOUR,
-            # choices=palette,
-            size=(50, 24),
-            name='ServiceMGColor'
-        )
-        row_colour.SetToolTip(wx.ToolTip('Farbe für MG-Markierung'))
-        # row_colour.SetValue(palette[0])
-
         tool = tb.AddSimpleTool(
             tool_id=ids.ID_NEW_SHEET,
             label='Neue Tabelle',
@@ -273,14 +328,24 @@ class UIToolbars:
             bitmap=get_bitmap('Spreadsheet.png'),
             short_help_string='Wartungstabelle ausfüllen...'
         )
-        tb.AddSeparator()
-        tb.AddControl(control=row_colour, label='Farbe für MG-Markierung')
-        tb.AddSimpleTool(
-            tool_id=ids.ID_COLOURIZE_MG,
-            label='MG farblich markieren',
-            bitmap=get_bitmap('table_colored_rows.png'),
-            short_help_string='MG farblich markieren'
-        )
+
+        # row_colour = ColourChoice(
+        #     parent=tb,
+        #     wxid=ids.ID_MG_COLOUR,
+        #     # choices=palette,
+        #     size=(50, 24),
+        #     name='ServiceMGColor'
+        # )
+        # row_colour.SetToolTip(wx.ToolTip('Farbe für MG-Markierung'))
+        # row_colour.SetValue(palette[0])
+        # tb.AddSeparator()
+        # tb.AddControl(control=row_colour, label='Farbe für MG-Markierung')
+        # tb.AddSimpleTool(
+        #     tool_id=ids.ID_COLOURIZE_MG,
+        #     label='MG farblich markieren',
+        #     bitmap=get_bitmap('table_colored_rows.png'),
+        #     short_help_string='MG farblich markieren'
+        # )
 
         tb.Realize()
         tb.EnableTool(ids.ID_SAVE_SERVICE_AS, False)

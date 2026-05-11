@@ -1,0 +1,32 @@
+Morley IAS - Ereignis-Testabdeckung
+============================================================
+
+Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+---------------------------------------------------------------------------------------------------------------------------------------
+ABGESCHALTET                                                 | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+ABSCH. LOKALE EING.                                          | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+ABSCH. STÖR RELAIS                                           | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+AKUSTIK ABSCHALTEN                                           | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+ALARM                                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+BEDIENUNG                                                    | Vorhanden       | -
+Element abgeschaltet                                         | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+ELEMENT K. ANTWORT                                           | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+EVAKUIERUNG                                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nur als Bedienungsdetail auf).
+FAULT                                                        | Fehlt           | Keine Realdaten gefunden (nur konkrete FAULT-Unterereignisse traten im Morley-Realdatenfile auf).
+FAULT: NO MAINS SUPPLY                                       | Vorhanden       | -
+GRUPPE ABSCHALTEN                                            | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+GRUPPENTEST                                                  | Fehlt           | Keine Realdaten gefunden (nur konkrete Gruppentest-Unterereignisse traten im Morley-Realdatenfile auf).
+KURZSCHLUSS RING                                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+L3 Change Passcode                                           | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nur als FAULT-Unterereignis auf).
+START GRUPPENTEST                                            | Vorhanden       | -
+STRG. ABSCHALTEN                                             | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+STÖRUNG                                                      | Vorhanden       | -
+STÖRUNG: AKKUS FEHLEN                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+STÖRUNG: ELEMENT K. ANTWORT                                  | Vorhanden       | -
+STÖRUNG: EXT. NT NEU                                         | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+STÖRUNG: KURZSCHLUSS RING                                    | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+STÖRUNG: NETZAUSFALL                                         | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+STÖRUNG: NEUSTART CPU                                        | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+STÖRUNG: UNTERBRECHUNG RING                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).
+TEST FEUERALARM                                              | Vorhanden       | -
+UNTERBRECHUNG RING                                           | Fehlt           | Keine Realdaten gefunden (Ereignis trat im Morley-Realdatenfile nicht auf).

@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /v4/
+Disallow: /upd-repo/
+Disallow: /upd/

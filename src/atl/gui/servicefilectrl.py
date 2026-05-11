@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -28,7 +28,7 @@ from .dialogs import MessageDialog
 from .dialogs import SingleChoiceDialog
 from .dlg_fillservice import FillServiceDialog
 from .dlg_itemspicker import ItemsPickerDialog
-from .loglistctrl import LoglistCtrl
+from .loglistctrl import LoglistDV
 from .statusbar import CustomStatusBar
 from .. import ids
 from .. import logger
@@ -54,8 +54,8 @@ WILDCARD_SAVE = (
 DEFAULT_COLOUR_CHOICES = tuple(repr(item) for item in excel_default_palette_b8)
 
 HEADER_REGEX = dict(
-    MG=re.compile(r'(?i)(\AM)?(?(1)((elder)?)).?G(?(1)(ruppe)?|(ruppe)+)\Z'),
-    EM=re.compile(r'(?i)\A(E)?(?(1)((inzel)?)).?M(?(1)(elder)?|(elder)+)\Z'),
+    mg=re.compile(r'(?i)(\AM)?(?(1)((elder)?)).?G(?(1)(ruppe)?|(ruppe)+)\Z'),
+    em=re.compile(r'(?i)\A(E)?(?(1)((inzel)?)).?M(?(1)(elder)?|(elder)+)\Z'),
     Q1=re.compile(r'(?i)\A(1)+?.*?(Q)+.*\Z'),
     Q2=re.compile(r'(?i)\A(2)+?.*?(Q)+.*\Z'),
     Q3=re.compile(r'(?i)\A(3)+?.*?(Q)+.*\Z'),
@@ -108,7 +108,24 @@ class ServiceFileCtrl(wx.Window):
         self.default_sheet = None
         self.col_idx = EMPTY_COLUMN_IDX.copy()
 
-        szr = wx.BoxSizer()
+        # Filter-Panel am oberen Rand
+        self.filter_panel = wx.Panel(self)
+        self.btn_toggle_autofilter = wx.ToggleButton(
+            self.filter_panel, label="AutoFilter ein/aus"
+        )
+        self.btn_show_all = wx.Button(self.filter_panel, label="Alle anzeigen")
+        self.btn_show_unchecked = wx.Button(self.filter_panel, label="ungeprüfte")
+        fp_szr = wx.BoxSizer(wx.HORIZONTAL)
+        fp_szr.Add(self.btn_toggle_autofilter, 0, wx.ALL, 5)
+        fp_szr.Add(self.btn_show_all, 0, wx.ALL, 5)
+        fp_szr.Add(self.btn_show_unchecked, 0, wx.ALL, 5)
+        self.filter_panel.SetSizer(fp_szr)
+        self.btn_toggle_autofilter.Bind(wx.EVT_TOGGLEBUTTON, self.on_toggle_autofilter)
+        self.btn_show_all.Bind(wx.EVT_BUTTON, self.on_show_all)
+        self.btn_show_unchecked.Bind(wx.EVT_BUTTON, self.on_show_unchecked)
+
+        szr = wx.BoxSizer(wx.VERTICAL)
+        szr.Add(self.filter_panel, 0, wx.CENTER)
         szr.Add(self._book, 1, wx.EXPAND)
         self.SetSizer(szr)
 
@@ -247,6 +264,44 @@ class ServiceFileCtrl(wx.Window):
         #     self.gui_bg_colour.SetItems(choices)
         # self.gui_bg_colour.SetStringSelection(colour)
 
+    def _get_active_sheet(self) -> Union[Sheet, None]:
+        """ Aktuelles Blatt zurückgeben (für Filter-Aktionen). """
+        if not self._book.is_loaded():
+            return None
+        sheet = self._book.GetCurrentPage()
+        return sheet
+
+    def on_toggle_autofilter(self, _: wx.Event) -> None:
+        sheet = self._get_active_sheet()
+        if sheet is None:
+            self.btn_toggle_autofilter.SetValue(False)
+            return
+        enabled = self.btn_toggle_autofilter.GetValue()
+        sheet.enable_autofilter(enabled)
+
+    def on_show_all(self, _: wx.Event) -> None:
+        sheet = self._get_active_sheet()
+        if sheet is None:
+            return
+        sheet.clear_autofilter()
+
+    def on_show_unchecked(self, _: wx.Event) -> None:
+        """ AutoFilter setzen und Q1..Q4 auf "leere Zellen" filtern. """
+        if not self._book.is_loaded() or self.default_sheet is None:
+            return
+        sheet = self.get_default_page()
+        if sheet is None:
+            return
+        # Auf das Wartungs-Blatt umschalten
+        if self._book.GetCurrentPage() is not sheet:
+            self._book.SetSelection(self.default_sheet)
+        sheet.enable_autofilter(True)
+        self.btn_toggle_autofilter.SetValue(True)
+        for key in ('Q1', 'Q2', 'Q3', 'Q4'):
+            col = self.col_idx.get(key, [-1, -1])[0]
+            if col is not None and col >= 0:
+                sheet.set_column_empty_filter(col)
+
     def load_servicefile(self, filename: str) -> None:
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
@@ -281,7 +336,7 @@ class ServiceFileCtrl(wx.Window):
     def new_sheet_from_template(self):
         self._book.Freeze()
         self._book.create()
-        self._book.load(self.find_path('Template.xls'))
+        self._book.load(self.find_path('Template.xlsx'))
         # self.find_and_set_default_sheet()
         self._book.Thaw()
         self.QueueEvent(NBPageChanged(page=self, id=0))
@@ -296,14 +351,14 @@ class ServiceFileCtrl(wx.Window):
         self.config.last_servicefile = ''
         self._book.Freeze()
         self._book.create()
-        self._book.load(self.find_path('Template.xls'))
+        self._book.load(self.find_path('Template.xlsx'))
         self.find_and_set_default_sheet()
         self._book.Thaw()
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
         wx.CallAfter(self.gui_tb_service.Refresh)
         self.QueueEvent(NBPageChanged(page=self, id=0))
-        # self.set_default_service_page(0)
+        self.set_default_service_page(0)
 
     def on_save(self, event):
         event.Skip()
@@ -430,10 +485,10 @@ class ServiceFileCtrl(wx.Window):
         self.find_and_set_default_sheet()
         colours = tuple(repr(i) for i in self._book.get_colours())  # or DEFAULT_COLOUR_CHOICES
 
-        old_val = self.gui_mg_colour.GetStringSelection()
-        self.gui_mg_colour.SetItems(colours)
-        if old_val in colours:
-            self.gui_mg_colour.SetStringSelection(old_val)
+        # old_val = self.gui_mg_colour.GetStringSelection()
+        # self.gui_mg_colour.SetItems(colours)
+        # if old_val in colours:
+        #     self.gui_mg_colour.SetStringSelection(old_val)
 
         # old_val = self.gui_txt_colour.GetStringSelection()
         # self.gui_txt_colour.SetItems(colours)
@@ -805,8 +860,8 @@ class ServiceFileCtrl(wx.Window):
         for row in range(sheet.GetNumberRows()):
             m = e = False
             try:
-                mg2 = sheet.GetCellValue(row, colidx['MG'][0])
-                em2 = sheet.GetCellValue(row, colidx['EM'][0])
+                mg2 = sheet.GetCellValue(row, colidx['mg'][0])
+                em2 = sheet.GetCellValue(row, colidx['em'][0])
 
                 if isinstance(fnd_mg, int):
                     mg2 = int(float(mg2))
@@ -850,7 +905,7 @@ class ServiceFileCtrl(wx.Window):
             mg = mg.strip()
 
         while row < rows:
-            col = colidx['MG'][0]
+            col = colidx['mg'][0]
             m = sheet.GetCellValue(row, col)  # get_val(row, col)
             if isinstance(mg, int):
                 try:
@@ -863,7 +918,7 @@ class ServiceFileCtrl(wx.Window):
                     # MG gibts schon, jetzt EM vergleichen
                     ok = (row < rows) and (m == mg)
                     while ok:
-                        e = sheet.GetCellValue(row, colidx['EM'][0])
+                        e = sheet.GetCellValue(row, colidx['em'][0])
                         if isinstance(em, int):
                             try:
                                 e = int(float(e))
@@ -910,8 +965,8 @@ class ServiceFileCtrl(wx.Window):
                     sheet.SetValueAutoType(row, col, value)
         self.check_or_add_column(sheet)
         colidx = self.col_idx
-        sheet.SetValueAutoType(row, colidx['MG'][0], mg)
-        sheet.SetValueAutoType(row, colidx['EM'][0], em)
+        sheet.SetValueAutoType(row, colidx['mg'][0], mg)
+        sheet.SetValueAutoType(row, colidx['em'][0], em)
         if dat:
             self.write_date_to_qcell(sheet, row, dat)
 
@@ -1033,7 +1088,6 @@ class ServiceFileCtrl(wx.Window):
         wx.CallAfter(self._do_fill_servicefile, dat1, dat2)
 
     def _do_fill_servicefile(self, dat1, dat2):
-        # self.parent.gui_StatusBar.start_pulse()
         # self.parent.set_timed_status_text(u"Die Wartungs-Tabelle wird ausgefüllt...")
 
         device = self.devices
@@ -1047,13 +1101,8 @@ class ServiceFileCtrl(wx.Window):
         loglist = gui_loglist.GetObjects()
         sheet = self.get_default_page()
         self._book.Freeze()
-        # self.parent.gui_StatusBar.set_gauge_range(len(logbook))
-        # gauge_size = 0
         service_filter = config.service_filter[str(device)]
         for entry in loglist:
-            # gauge_size += 1
-            # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
-
             if entry['event'] in service_filter:
                 mg, em = device.get_mg_em_from_entry(entry)
                 if mg is not None:
@@ -1105,7 +1154,6 @@ class ServiceFileCtrl(wx.Window):
                             # print 'keine MG-EM.'
 
         self._book.Thaw()
-        # self.parent.gui_StatusBar.stop_pulse()
         dat = wx.DateTime().Now()
         daystr = dat.Format()  # '%d.%m.%Y')
 
@@ -1144,15 +1192,11 @@ class ServiceFileCtrl(wx.Window):
             )
             if dlg.ShowModal() == wx.ID_OK:
                 selections = dlg.get_selections()
-                # gauge_size = 0
-                # self.parent.gui_StatusBar.set_gauge_range(len(selections))
                 # self.parent.set_timed_status_text(u"Wartungstabelle ergänzen...")
 
                 self._book.Freeze()
                 extra_items = self.get_extra_items(sheet, device.get_extra_items())
                 for key in selections:
-                    # gauge_size += 1
-                    # self.parent.gui_StatusBar.set_gauge_value(gauge_size)
                     entry = notfound[key][0]
                     mg, em = device.get_mg_em_from_entry(entry)
                     self.add_and_set_checked(sheet, mg, em, entry['datum'], entry, extra_items)
@@ -1161,7 +1205,6 @@ class ServiceFileCtrl(wx.Window):
                         # mg, em = device.get_mg_em_from_entry(entry)
                         # self.set_checked(sheet, mg, em, entry['datum'])
                 self._book.Thaw()
-                # self.parent.gui_StatusBar.stop_pulse()
             dlg.Destroy()
         # self.parent.set_timed_status_text("Fertig.")
 
@@ -1198,7 +1241,7 @@ class ServiceFileCtrl(wx.Window):
             self.config.last_servicefile = ''
             self._book.create()
         date_ctrl: DatePickerCtrl = wx.FindWindowById(ids.ID_REVIEW_DATE)
-        gui_loglist: LoglistCtrl = wx.FindWindowById(ids.ID_LOGLIST)
+        gui_loglist: LoglistDV = wx.FindWindowById(ids.ID_LOGLIST)
         date: wx.DateTime = date_ctrl.GetValue()
         items = gui_loglist.GetObjects()
         sheet = self._book.add_sheet(f"Prüfbericht {date.Format('%d.%m.%Y')}", 0, 15)

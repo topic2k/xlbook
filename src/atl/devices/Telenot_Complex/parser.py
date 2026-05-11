@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
 
@@ -122,7 +122,7 @@ class Parser(ParserBase):
 
     def parsing_6(self, eventstring):
         try:
-            t = self.evententry['Bereich']
+            t = self.evententry['bereich']
         except KeyError:
             t = None
         logger.debug('parsing_6: try pattern[5] ...')
@@ -139,7 +139,7 @@ class Parser(ParserBase):
         self.post_event()
 
     def parsing_7(self, eventstring):
-        self.evententry['Meldebereich'] = self.evententry['event']
+        self.evententry['meldebereich'] = self.evententry['event']
         self.more = True
         self.parse = self.parsing_8
 
@@ -149,7 +149,7 @@ class Parser(ParserBase):
             self.evententry.update(mtch.groupdict())
             self.parse = self.parsing_9
         else:
-            self.evententry['Meldebereich'] += f' {eventstring}'
+            self.evententry['meldebereich'] += f' {eventstring}'
 
     def parsing_9(self, eventstring):
         mtch = PATTERN[2].match(eventstring)
@@ -172,8 +172,8 @@ class Parser(ParserBase):
         mtch = PATTERN[5].match(eventstring)
         if mtch:
             self.evententry.update(mtch.groupdict())
-            if self.evententry['Bereich'] is not None:
-                self.evententry['Bereich'] = self.evententry['Bereich'].strip('-')
+            if self.evententry['bereich'] is not None:
+                self.evententry['bereich'] = self.evententry['bereich'].strip('-')
         self.post_event()
 
     def post_event(self):

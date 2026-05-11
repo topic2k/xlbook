@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 #
-# Copyright (C) 2009-2024 Torsten Pieper <t.pieper@alarm-tec.de>
-# Copyright (C) 2009-2024 ALARM-TEC GmbH <info@alarm-tec.de>
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
-
+import locale
 from typing import Callable
 from collections import defaultdict
 
@@ -16,6 +16,7 @@ from xlbook import Book
 from . import COLUMNS, DEVICE_EVENTS, DEVICE_TYPES
 from ..base import BaseDevice
 from ... import ids
+from ... import logger
 from ...images import get_bitmap
 
 
@@ -75,7 +76,7 @@ def get_panel_data(panel_data: etree.ElementTree, no_merge: bool) -> (dict, dict
             try:
                 typ = DEVICE_TYPES[typ]  # '<unbekannt>'
             except KeyError:
-                print(f"Unbekannter Elementtyp: {mg=}, {em}=, {typ=}")
+                logger.warning(f'Unbekannter Elementtyp: mg={mg}, em={em}, typ={typ}')
             ring = int(panel_number + element.findtext('LoopNumber', 0))
             ka = int(element.findtext('PositionOnLoop', 0))
             em_txt = element.findtext('Label', '')  # '<kein Meldertext vorhanden>'
@@ -145,12 +146,13 @@ class Device(BaseDevice):
     openlog_codepage = ('utf16', 'utf-8', 'cp1252', 'latin_1', 'cp850')
     columns = COLUMNS
     events = DEVICE_EVENTS
+    default_service_filter = []
     column_for_event_filter = 2
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True
     _can_create_reviewer_report: bool = False
     _can_create_statistic: bool = True
-    _can_read_serial: bool = False
+    _can_read_serial: bool = True
     wildcard = "IQ8control Ereignisspeicher (*.csv)|*.csv;*.CSV|Alle Dateien (*.*)|*.*"
 
     @staticmethod
@@ -209,23 +211,64 @@ class Device(BaseDevice):
         ]
 
     def prepare_for_loglist(self, item: dict) -> dict:
+        item = item.copy()
         for k, v in item.items():
             if v is None:
                 item[k] = ''
-        item['event'] = item['Ereignis']
 
-        try:
-            d, m, _ = item['Datum'].split('.')
-            d = int(d)
-            m = int(m)  # - 1
-            y = self.relativ_to_date.GetYear()
-            if m > self.relativ_to_date.GetMonth():
-                y -= 1
-            item['Datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
-        except ValueError:
-            print("Datumsfehler:", repr(item))
-        item['Uhrzeit'] = self.timestring_to_wx_date(item['Uhrzeit'])
+        # Ensure 'ereignis' and 'event' exist to avoid KeyErrors in ObjectListView
+        if 'ereignis' not in item:
+            item['ereignis'] = ''
+        if 'event' not in item:
+            item['event'] = ''
+
+        if 'datum' in item and item['datum']:
+            try:
+                parts = item['datum'].split('.')
+                d = int(parts[0])
+                m = int(parts[1]) - 1
+                if len(parts) > 2 and parts[2] and len(parts[2]) >= 2:
+                    y = int(parts[2])
+                    if y < 100:
+                        y += 2000
+                else:
+                    y = self.relativ_to_date.GetYear()
+                    if m > self.relativ_to_date.GetMonth():
+                        y -= 1
+
+                if 0 <= m <= 11 and 1 <= d <= wx.DateTime.GetNumberOfDays(m, y):
+                    item['datum'] = wx.DateTime().FromDMY(day=d, month=m, year=y)
+                else:
+                    item['datum'] = wx.DateTime()  # Invalid date
+                    logger.warning(f"Ungültiges Datum in Esser_IQ8: {item.get('datum')!r}")
+            except (ValueError, IndexError):
+                logger.error(f'Datumsfehler in Esser_IQ8: {item!r}')
+                item['datum'] = wx.DateTime()
+        else:
+            item['datum'] = wx.DateTime()
+
+        if 'uhrzeit' in item:
+            item['uhrzeit'] = self.timestring_to_wx_date(item['uhrzeit'])
+        else:
+            item['uhrzeit'] = wx.DateTime()
+
         return item
+
+    @staticmethod
+    def get_mg_em_from_entry(entry):
+        mg = entry.get('gruppe', None)
+        if mg and isinstance(mg, str):
+            try:
+                mg = int(float(mg))
+            except ValueError:
+                pass
+        em = entry.get('melder', None)
+        if em and isinstance(em, str):
+            try:
+                em = int(float(em))
+            except ValueError:
+                pass
+        return mg, em
 
     def create_servicefile(self, gui_xlbook: Book):
         return self.do_with_topo_data(gui_xlbook, self.do_create_servicefile)
