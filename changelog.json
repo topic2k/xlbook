@@ -1,4 +1,7 @@
 {
+  "4.0.106": [
+    "Remove `quickfilter.py` and integrate advanced Loglist filtering and sorting tests"
+  ],
   "4.0.105": [
     "Add documentation and foundational implementation for maintenance and inspection workflows",
     "Integrate release date handling into download pages, implement pre-commit hook for running tests, and streamline test execution in `release.py`.",
