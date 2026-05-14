@@ -4,8 +4,10 @@
 
 import datetime
 import logging
+import time
 
 import openpyxl
+from openpyxl.cell.cell import MergedCell
 import wx
 import wx.grid
 import wx.lib.agw.aui
@@ -15,6 +17,7 @@ from .xlcell import XLCellAttr
 from .defs import *
 from .gridmisc import XLDateEditor
 from .gridmisc import XLNumberEditor
+from .gridtable import XLTable
 from .sheet import Sheet
 from .utils import DropTarget
 from .utils import get_dt_format_str_from_xl_format_str
@@ -22,8 +25,22 @@ from .utils import get_xl_format_str_from_dt_format_str
 from .utils import get_factor_from_wx_font
 from .utils import wx_font_from_pyxl_font
 from .utils import ch_px, get_screen_dpi
+from .gridmisc import XLCellRenderer
+from .gridmisc import XLTimeEditor
+
 
 logger = logging.getLogger('xlbook.book')
+
+
+def _get_grid_attr_alignment(attr):
+    try:
+        return attr.GetAlignment()
+    except (wx.wxAssertionError, RuntimeError, SystemError):
+        return wx.ALIGN_INVALID, wx.ALIGN_INVALID
+
+
+def _elapsed_ms(start):
+    return (time.perf_counter() - start) * 1000
 
 
 class Book(wx.lib.agw.aui.AuiNotebook):
@@ -91,7 +108,11 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         for cnt in range(self.GetPageCount()):
             sheet = self.GetPage(0)
             sheet.delete()
+            if sheet is not None:
+                sheet.release_data(dec_ref=False)
             self.DeletePage(0)
+            if sheet is not None:
+                sheet.release_data(dec_ref=True)
         self.set_loaded(False)
         self.set_changed(False)
 
@@ -176,14 +197,20 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             pass  # TODO: implement
         self.set_changed(True)
 
-    def load(self, filename):
+    def load(self, filename, select=True):
         if not filename:
             return
 
-        if self.read_book(filename):
-            self._book_loaded(filename)
-            # wx.CallAfter(self._bind_change)
-            return
+        start = time.perf_counter()
+        logger.info('Book.load start: %s', filename)
+        try:
+            if self.read_book(filename, select=select):
+                self._book_loaded(filename)
+                logger.info('Book.load done: %.1f ms, pages=%s', _elapsed_ms(start), self.GetPageCount())
+                return
+        finally:
+            if not self.is_loaded():
+                logger.info('Book.load failed: %.1f ms, pages=%s', _elapsed_ms(start), self.GetPageCount())
 
         dlg = wx.MessageDialog(
             self,
@@ -213,16 +240,20 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         evt.SetEventObject(self)
         wx.PostEvent(self, evt)
 
-    def read_book(self, filename):
+    def read_book(self, filename, select=True):
         if filename.endswith('.xlsx'):
-            return self._read_xlsx(filename)
+            return self._read_xlsx(filename, select=select)
         if filename.endswith('.ods'):
-            return self._read_ods(filename)
+            return self._read_ods(filename, select=select)
         return False
 
-    def _read_xlsx(self, filename):
+    def _read_xlsx(self, filename, select=True):
+        start = time.perf_counter()
+        step = time.perf_counter()
         wb = openpyxl.load_workbook(filename, read_only=False)
+        logger.info('Book._read_xlsx openpyxl.load_workbook: %.1f ms', _elapsed_ms(step))
 
+        step = time.perf_counter()
         # TODO: how to calculate the correct factor
         fnt = wx_font_from_pyxl_font(wb._fonts[0])
         self.height_factor = wx.GetDisplayPPI().height / 72
@@ -243,14 +274,29 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 self.colour_map.update({
                     idx: (c.red, c.green, c.blue)
                 })
+        logger.info('Book._read_xlsx setup: %.1f ms', _elapsed_ms(step))
 
+        first_new_page = self.GetPageCount()
         for sheet in wb:
+            step = time.perf_counter()
             grid_sheet = self._read_xlsx_sheet(sheet)
-            self.append_sheet(grid_sheet, sheet.title, select=True)
-        self.SetSelection(wb.index(wb.active))
+            logger.info(
+                'Book._read_xlsx sheet read "%s": %.1f ms, rows=%s, cols=%s',
+                sheet.title,
+                _elapsed_ms(step),
+                grid_sheet.GetNumberRows(),
+                grid_sheet.GetNumberCols()
+            )
+            step = time.perf_counter()
+            self.append_sheet(grid_sheet, sheet.title, select=select)
+            logger.info('Book._read_xlsx append_sheet "%s": %.1f ms', sheet.title, _elapsed_ms(step))
+        if select:
+            self.SetSelection(first_new_page + wb.index(wb.active))
+        logger.info('Book._read_xlsx done: %.1f ms, sheets=%s', _elapsed_ms(start), len(wb.worksheets))
         return True
 
     def _read_xlsx_sheet(self, wb_sheet):
+        start = time.perf_counter()
         new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
         table = new_sheet.GetTable()
 
@@ -301,8 +347,122 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             else:
                 raise NotImplemented(f"Colour type '{color.type}' is unknown")
 
+        style_attr_cache = {}
+        typed_style_attr_cache = {}
+
+        def get_style_attr(pyxl_cell):
+            style_id = pyxl_cell.style_id
+            attr = style_attr_cache.get(style_id)
+            if attr is not None:
+                return attr
+
+            def set_border(border_type, side):
+                if not side or not side.style:
+                    return
+
+                try:
+                    colour = pyxl_color2wx_colour(side.color)
+                except AttributeError:
+                    colour = None
+                attr.SetBorder(
+                    border_type,
+                    line_types[side.style],
+                    colour
+                )
+
+            attr = XLCellAttr()
+            if pyxl_cell.border:
+                set_border(XLBOOK_BORDER_BOTTOM, pyxl_cell.border.bottom)
+                set_border(XLBOOK_BORDER_TOP, pyxl_cell.border.top)
+                set_border(XLBOOK_BORDER_LEFT, pyxl_cell.border.left)
+                set_border(XLBOOK_BORDER_RIGHT, pyxl_cell.border.right)
+                if pyxl_cell.border.diagonal and pyxl_cell.border.diagonal.style:
+                    try:
+                        colour = pyxl_color2wx_colour(pyxl_cell.border.diagonal.color)
+                    except AttributeError:
+                        colour = None
+                    if pyxl_cell.border.diagonalDown:
+                        attr.SetBorder(
+                            XLBOOK_BORDER_DIAG_DOWN,
+                            line_types[pyxl_cell.border.diagonal.style],
+                            colour
+                        )
+                    if pyxl_cell.border.diagonalUp:
+                        attr.SetBorder(
+                            XLBOOK_BORDER_DIAG_UP,
+                            line_types[pyxl_cell.border.diagonal.style],
+                            colour
+                        )
+            if pyxl_cell.alignment:
+                h_val = align_h.get(pyxl_cell.alignment.horizontal, wx.ALIGN_LEFT)
+                v_val = align_v.get(pyxl_cell.alignment.vertical, wx.ALIGN_BOTTOM)
+                attr.SetAlignment(h_val, v_val)
+                attr.align_h = h_val
+                attr.align_v = v_val
+            if pyxl_cell.fill:
+                if pyxl_cell.fill.fill_type == 'solid':
+                    # TODO: other fill types (needs to be implemented in CellRenderer?)
+                    attr.SetBackgroundColour(pyxl_color2wx_colour(pyxl_cell.fill.fgColor))
+            if pyxl_cell.font:
+                attr.SetFont(wx_font_from_pyxl_font(pyxl_cell.font))
+                if pyxl_cell.font.color:
+                    attr.SetTextColour(pyxl_color2wx_colour(pyxl_cell.font.color))
+
+            style_attr_cache[style_id] = attr
+            return attr
+
+        def get_typed_style_attr(pyxl_cell, cell_type, format_type):
+            key = (pyxl_cell.style_id, cell_type, format_type)
+            attr = typed_style_attr_cache.get(key)
+            if attr is not None:
+                return attr
+
+            attr = get_style_attr(pyxl_cell).copy()
+            if cell_type == XLBOOK_CELL_DATE:
+                if format_type == XLBOOK_FORMAT_TIME:
+                    attr.SetEditor(XLTimeEditor())
+                else:
+                    attr.SetEditor(XLDateEditor())
+                attr.SetRenderer(None)
+            elif cell_type == XLBOOK_CELL_BOOLEAN:
+                attr.SetReadOnly(True)
+                attr.SetEditor(None)
+            elif cell_type == XLBOOK_CELL_NUMBER:
+                attr.SetEditor(XLNumberEditor())
+                attr.SetRenderer(None)
+            elif cell_type in (XLBOOK_CELL_EMPTY, XLBOOK_CELL_BLANK, XLBOOK_CELL_TEXT, XLBOOK_CELL_ERROR):
+                attr.SetEditor(None)
+                attr.SetRenderer(XLCellRenderer())
+
+            typed_style_attr_cache[key] = attr
+            return attr
+
+        def get_cell_value_type(pyxl_cell):
+            if pyxl_cell.is_date and isinstance(pyxl_cell.value, (datetime.date, datetime.datetime)):
+                return wx.pydate2wxdate(pyxl_cell.value), XLBOOK_CELL_DATE, XLBOOK_FORMAT_DATE
+            if pyxl_cell.is_date and isinstance(pyxl_cell.value, datetime.time):
+                t = pyxl_cell.value
+                wx_dt = wx.DateTime().FromHMS(t.hour, t.minute, t.second, t.microsecond // 1000)
+                return wx_dt, XLBOOK_CELL_DATE, XLBOOK_FORMAT_TIME
+            if isinstance(pyxl_cell.value, str):
+                return pyxl_cell.value, XLBOOK_CELL_TEXT, XLBOOK_FORMAT_UNKNOWN
+            if isinstance(pyxl_cell.value, (float, int)):
+                return pyxl_cell.value, XLBOOK_CELL_NUMBER, XLBOOK_FORMAT_UNKNOWN
+            if isinstance(pyxl_cell.value, bool):
+                return pyxl_cell.value, XLBOOK_CELL_BOOLEAN, XLBOOK_FORMAT_UNKNOWN
+            if pyxl_cell.value in (None, ''):
+                return '', XLBOOK_CELL_EMPTY, XLBOOK_FORMAT_UNKNOWN
+            return pyxl_cell.value, XLBOOK_CELL_EMPTY, XLBOOK_FORMAT_UNKNOWN
+
+        step = time.perf_counter()
+        processed_cells = 0
+        created_cells = 0
         for row_idx, wb_row in enumerate(wb_sheet.rows):
             for col_idx, cell in enumerate(wb_row):
+                if isinstance(cell, MergedCell):
+                    continue
+                processed_cells += 1
+                new_cell = None
                 if (
                         cell.value
                         or cell.font
@@ -318,99 +478,48 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 )
                 )
                 ):
+                    created_cells += 1
                     new_sheet.AddCell(row_idx, col_idx)
                     new_cell: XLCell = new_sheet.GetCell(row_idx, col_idx)
-                    attr = new_cell.attr
-                if cell.border:
-                    if cell.border.bottom.style:
-                        try:
-                            colour = pyxl_color2wx_colour(cell.border.bottom.color)
-                        except AttributeError:
-                            colour = None
-                        attr.SetBorder(
-                            XLBOOK_BORDER_BOTTOM,
-                            line_types[cell.border.bottom.style],
-                            colour
-                        )
-                    if cell.border.top.style:
-                        try:
-                            colour = pyxl_color2wx_colour(cell.border.top.color)
-                        except AttributeError:
-                            colour = None
-                        attr.SetBorder(
-                            XLBOOK_BORDER_TOP,
-                            line_types[cell.border.top.style],
-                            colour
-                        )
-                    if cell.border.left.style:
-                        try:
-                            colour = pyxl_color2wx_colour(cell.border.left.color)
-                        except AttributeError:
-                            colour = None
-                        attr.SetBorder(
-                            XLBOOK_BORDER_LEFT,
-                            line_types[cell.border.left.style],
-                            colour
-                        )
-                    if cell.border.right.style:
-                        try:
-                            colour = pyxl_color2wx_colour(cell.border.right.color)
-                        except AttributeError:
-                            colour = None
-                        attr.SetBorder(
-                            XLBOOK_BORDER_RIGHT,
-                            line_types[cell.border.right.style],
-                            colour
-                        )
-                    if cell.border.diagonal.style:
-                        try:
-                            colour = pyxl_color2wx_colour(cell.border.diagonal.color)
-                        except AttributeError:
-                            colour = None
-                        if cell.border.diagonalDown:
-                            attr.SetBorder(
-                                XLBOOK_BORDER_DIAG_DOWN,
-                                line_types[cell.border.diagonal.style],
-                                colour
-                            )
-                        if cell.border.diagonalUp:
-                            attr.SetBorder(
-                                XLBOOK_BORDER_DIAG_UP,
-                                line_types[cell.border.diagonal.style],
-                                colour
-                            )
-                if cell.alignment:
-                    h_val = align_h.get(cell.alignment.horizontal, wx.ALIGN_LEFT)
-                    v_val = align_v.get(cell.alignment.vertical, wx.ALIGN_BOTTOM)
-                    attr.SetAlignment(h_val, v_val)
-                    attr.align_h = h_val
-                    attr.align_v = v_val
-                if cell.fill:
-                    if cell.fill.fill_type == 'solid':
-                        # TODO: other fill types (needs to be implemented in CellRenderer?)
-                        attr.SetBackgroundColour(pyxl_color2wx_colour(cell.fill.fgColor))
-                if cell.font:
-                    attr.SetFont(wx_font_from_pyxl_font(cell.font))
-                    if cell.font.color:
-                        attr.SetTextColour(pyxl_color2wx_colour(cell.font.color))
+                    value, cell_type, format_type = get_cell_value_type(cell)
+                    new_cell.format_str = cell.number_format
+                    if cell.value:
+                        dt = value if isinstance(value, wx.DateTime) else wx.DateTime().Now()
+                        new_cell.dt_format_str = get_dt_format_str_from_xl_format_str(dt, cell.number_format)
+                        new_cell.value = value
+                        new_cell.type = cell_type
+                        new_cell.format_type = format_type
+                    table.SetSharedAttr(row_idx, col_idx, get_typed_style_attr(cell, new_cell.type, new_cell.format_type))
                 if cell.value:
-                    new_sheet.SetCellFormatStr(row_idx, col_idx, cell.number_format)
-                    if cell.is_date and isinstance(cell.value, (datetime.date, datetime.datetime)):
-                        new_sheet.SetValueAutoType(row_idx, col_idx, wx.pydate2wxdate(cell.value))
-                        new_sheet.GetCell(row_idx, col_idx).format_type = XLBOOK_FORMAT_DATE
-                    elif cell.is_date and isinstance(cell.value, datetime.time):
-                        t = cell.value
-                        wx_dt = wx.DateTime().FromHMS(t.hour, t.minute, t.second, t.microsecond // 1000)
-                        new_sheet.SetValueAutoType(row_idx, col_idx, wx_dt)
-                        new_sheet.GetCell(row_idx, col_idx).format_type = XLBOOK_FORMAT_TIME
-                    else:
-                        new_sheet.SetValueAutoType(row_idx, col_idx, cell.value)
+                    xlgrid = new_sheet.GetParent()
+                    evt = GridXlCellChanged(row=row_idx, col=col_idx, value=new_cell.value, id=0)
+                    evt.SetEventObject(xlgrid)
+                    wx.PostEvent(xlgrid, evt)
+        for attr in style_attr_cache.values():
+            try:
+                while attr.GetRefCount() > 0:
+                    attr.DecRef()
+            except Exception:
+                pass
+        style_attr_cache.clear()
+        logger.info(
+            'Book._read_xlsx_sheet "%s" cells: %.1f ms, processed=%s, created=%s, rows=%s, cols=%s',
+            wb_sheet.title,
+            _elapsed_ms(step),
+            processed_cells,
+            created_cells,
+            new_sheet.GetNumberRows(),
+            new_sheet.GetNumberCols()
+        )
 
         from openpyxl.utils.cell import column_index_from_string
 
         # Merged cells
+        step = time.perf_counter()
         from openpyxl.utils.cell import range_boundaries
+        merged_count = 0
         for mc in wb_sheet.merged_cells.ranges:
+            merged_count += 1
             min_col, min_row, max_col, max_row = range_boundaries(str(mc))
             r = min_row - 1
             c = min_col - 1
@@ -418,17 +527,27 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             nc = max_col - min_col + 1
             new_sheet.SetCellSize(r, c, nr, nc)
             new_sheet.merged_cells[(r, c)] = (nr, nc)
+        logger.info('Book._read_xlsx_sheet "%s" merged cells: %.1f ms, count=%s', wb_sheet.title, _elapsed_ms(step), merged_count)
 
+        step = time.perf_counter()
+        row_height_count = 0
         for row in wb_sheet.row_dimensions:
             row_height = int(wb_sheet.row_dimensions[row].height * self.height_factor)
             new_sheet.SetRowSize(row - 1, row_height)
+            row_height_count += 1
+        logger.info('Book._read_xlsx_sheet "%s" row heights: %.1f ms, count=%s', wb_sheet.title, _elapsed_ms(step), row_height_count)
 
+        step = time.perf_counter()
+        col_width_count = 0
         for col in wb_sheet.column_dimensions:
             col_idx = column_index_from_string(col) - 1
             ch_val = wb_sheet.column_dimensions[col].width
             if ch_val and col_idx < new_sheet.GetNumberCols():
                 col_width = ch_px(ch_val)
                 new_sheet.SetColSize(col_idx, int(col_width))
+                col_width_count += 1
+        logger.info('Book._read_xlsx_sheet "%s" column widths: %.1f ms, count=%s', wb_sheet.title, _elapsed_ms(step), col_width_count)
+        logger.info('Book._read_xlsx_sheet "%s" done: %.1f ms', wb_sheet.title, _elapsed_ms(start))
         return new_sheet
 
     def save(self, filename):
@@ -439,10 +558,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         else:
             self._save_xlsx(filename)
 
-    def _read_ods(self, filename):
+    def _read_ods(self, filename, select=True):
         from odfdo import Document as OdfdoDocument
 
+        start = time.perf_counter()
+        step = time.perf_counter()
         doc = OdfdoDocument(filename)
+        logger.info('Book._read_ods OdfdoDocument: %.1f ms', _elapsed_ms(step))
 
         self.colour_map = dict()
         self.height_factor = wx.GetDisplayPPI().height / 72
@@ -559,6 +681,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             'style:border-line-width-top', 'style:border-line-width-bottom',
         }
 
+        first_new_page = self.GetPageCount()
+
         def _is_meaningful(attrs, defaults, ignored):
             for k, v in attrs.items():
                 if k in ignored:
@@ -568,12 +692,18 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 return True
             return False
 
-        for sheet_idx in range(len(doc.body.get_sheets())):
+        sheets = doc.body.get_sheets()
+        for sheet_idx in range(len(sheets)):
+            sheet_start = time.perf_counter()
             ods_sheet = doc.body.get_sheet(sheet_idx)
             new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
 
             # Rows and cells
+            cells_start = time.perf_counter()
             row_idx = 0
+            processed_cells = 0
+            created_cells = 0
+            merged_count = 0
             for row_elem in ods_sheet._get_rows():
                 row_repeat = row_elem.repeated or 1
                 # Skip large repeated empty rows at end of sheet
@@ -594,6 +724,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
                 col_idx = 0
                 for cell in row_elem._get_cells():
+                    processed_cells += 1
                     repeat = cell.repeated or 1
                     # Skip covered cells (part of a merged range)
                     if cell.tag == 'table:covered-table-cell':
@@ -637,6 +768,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     )
 
                     if value is not None or has_style:
+                        created_cells += 1
                         new_sheet.AddCell(row_idx, col_idx)
                         new_cell: XLCell = new_sheet.GetCell(row_idx, col_idx)
                         attr = new_cell.attr
@@ -714,6 +846,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         attr.align_h = halign
                         attr.align_v = valign
 
+                        new_sheet.GetTable().InternAttr(row_idx, col_idx)
+
                     # Merged cells (cell spanning)
                     col_span = int(cell.get_attribute('table:number-columns-spanned') or 1)
                     row_span = int(cell.get_attribute('table:number-rows-spanned') or 1)
@@ -721,11 +855,24 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         if col_idx < new_sheet.GetNumberCols() and row_idx < new_sheet.GetNumberRows():
                             new_sheet.SetCellSize(row_idx, col_idx, row_span, col_span)
                             new_sheet.merged_cells[(row_idx, col_idx)] = (row_span, col_span)
+                            merged_count += 1
 
                     col_idx += repeat
                 row_idx += row_repeat
+            logger.info(
+                'Book._read_ods sheet "%s" cells: %.1f ms, processed=%s, created=%s, merged=%s, rows=%s, cols=%s',
+                ods_sheet.name,
+                _elapsed_ms(cells_start),
+                processed_cells,
+                created_cells,
+                merged_count,
+                new_sheet.GetNumberRows(),
+                new_sheet.GetNumberCols()
+            )
 
             # Column widths (after cells are loaded so GetNumberCols() > 0)
+            widths_start = time.perf_counter()
+            col_width_count = 0
             col_idx = 0
             for col_elem in ods_sheet._get_columns():
                 st = doc.get_style('table-column', col_elem.style)
@@ -739,15 +886,20 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                             for _ in range(repeat):
                                 if col_idx < new_sheet.GetNumberCols():
                                     new_sheet.SetColSize(col_idx, px)
+                                    col_width_count += 1
                                 col_idx += 1
                             continue
                 col_idx += repeat
+            logger.info('Book._read_ods sheet "%s" column widths: %.1f ms, count=%s', ods_sheet.name, _elapsed_ms(widths_start), col_width_count)
 
-            self.append_sheet(new_sheet, ods_sheet.name, select=True)
+            append_start = time.perf_counter()
+            self.append_sheet(new_sheet, ods_sheet.name, select=select)
+            logger.info('Book._read_ods append_sheet "%s": %.1f ms', ods_sheet.name, _elapsed_ms(append_start))
+            logger.info('Book._read_ods sheet "%s" done: %.1f ms', ods_sheet.name, _elapsed_ms(sheet_start))
 
-        sheets = doc.body.get_sheets()
-        if sheets:
-            self.SetSelection(0)
+        if sheets and select:
+            self.SetSelection(first_new_page)
+        logger.info('Book._read_ods done: %.1f ms, sheets=%s', _elapsed_ms(start), len(sheets))
         return True
 
     def _save_ods(self, filename):
@@ -949,7 +1101,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     value = grid_data.GetValue(row, col)
                     wx_attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
                     xlbook_cell = grid_data.GetCell(row, col)
-                    grid_hal, grid_val = wx_attr.GetAlignment()
+                    grid_hal, grid_val = _get_grid_attr_alignment(wx_attr)
                     sname = _get_or_create_style(wx_attr, xlbook_cell, grid_hal, grid_val)
 
                     if isinstance(value, wx.DateTime) and value.IsValid():
@@ -1022,7 +1174,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
                     align_h_map = {wx.ALIGN_INVALID: None, wx.ALIGN_LEFT: 'left', wx.ALIGN_CENTRE: 'center', wx.ALIGN_RIGHT: 'right'}
                     align_v_map = {wx.ALIGN_INVALID: None, wx.ALIGN_TOP: 'top', wx.ALIGN_CENTER: 'center', wx.ALIGN_BOTTOM: 'bottom'}
-                    hal, val = attr.GetAlignment()
+                    hal, val = _get_grid_attr_alignment(attr)
                     h_str = align_h_map.get(hal)
                     v_str = align_v_map.get(val)
                     if h_str or v_str:

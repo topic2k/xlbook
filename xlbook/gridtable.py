@@ -25,9 +25,51 @@ class XLTable(wx.grid.GridTableBase):
     def __init__(self, book):
         super().__init__()
         self.cells = defaultlist(lambda: defaultlist(XLCell))
+        self._attr_pool = {}
+        self._attr_owners = {}
+        self._orphan_attrs = []
         self._rows_count = 0
         self._cols_count = 0
         self.book = book
+
+    def _register_attr_owner(self, attr):
+        self._attr_owners[id(attr)] = self._attr_owners.get(id(attr), 0) + 1
+
+    def _unregister_attr_owner(self, attr):
+        attr_id = id(attr)
+        cnt = self._attr_owners.get(attr_id, 0)
+        if cnt <= 1:
+            self._attr_owners.pop(attr_id, None)
+        else:
+            self._attr_owners[attr_id] = cnt - 1
+
+    def InternAttr(self, row, col):
+        attr = self.cells[row][col].attr
+        key = attr.style_key()
+        pooled = self._attr_pool.get(key)
+        if pooled is None:
+            self._attr_pool[key] = attr
+            self._register_attr_owner(attr)
+            return attr
+        if pooled is not attr:
+            self.cells[row][col].attr = pooled
+            self._orphan_attrs.append(attr)
+            self._register_attr_owner(pooled)
+        return pooled
+
+    def SetSharedAttr(self, row, col, attr):
+        old_attr = self.cells[row][col].attr
+        self.cells[row][col].attr = attr
+        self._register_attr_owner(attr)
+        self._orphan_attrs.append(old_attr)
+
+    def EnsureOwnAttr(self, row, col):
+        attr = self.cells[row][col].attr
+        if self._attr_owners.get(id(attr), 0) > 1:
+            self._unregister_attr_owner(attr)
+            attr = attr.copy()
+            self.cells[row][col].attr = attr
+        return attr
 
     def DeleteCols(self, pos=0, num_cols=1):
         try:
@@ -159,6 +201,8 @@ class XLTable(wx.grid.GridTableBase):
         wx.PostEvent(sheet, evt)
 
     def SetAttr(self, attr, row, col):
+        old_attr = self.cells[row][col].attr
+        self._unregister_attr_owner(old_attr)
         self.cells[row][col].attr = attr
 
     def GetAttr(self, row, col, kind=wx.grid.GridCellAttr.Cell):
@@ -214,6 +258,7 @@ class XLTable(wx.grid.GridTableBase):
         Font, Farben) der Zelle auf die Defaults zurück, indem die XLCell
         durch eine frische Instanz ersetzt wird."""
         try:
+            self._unregister_attr_owner(self.cells[row][col].attr)
             self.cells[row][col] = XLCell()
         except IndexError:
             self.AddCell(row, col)
@@ -260,7 +305,7 @@ class XLTable(wx.grid.GridTableBase):
 
     def SetType(self, row, col, cell_type):
         self.cells[row][col].type = cell_type
-        attr = self.GetAttr(row, col, wx.grid.GridCellAttr.Any)
+        attr = self.EnsureOwnAttr(row, col)
         if cell_type == XLBOOK_CELL_DATE:
             # TODO: prüfen ob schon ein gültiger DTFormatStr vorhanden ist, dann diesen nutzen
             # dt_format = '%d.%m.%Y'
@@ -301,7 +346,7 @@ class XLTable(wx.grid.GridTableBase):
     def SetFormatType(self, row, col, format_type):
         self.cells[row][col].format_type = format_type
         if self.cells[row][col].type == XLBOOK_CELL_DATE:
-            attr = self.GetAttr(row, col, wx.grid.GridCellAttr.Any)
+            attr = self.EnsureOwnAttr(row, col)
             if format_type == XLBOOK_FORMAT_TIME:
                 attr.SetEditor(XLTimeEditor())
             else:

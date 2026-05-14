@@ -49,6 +49,74 @@ class XLCellAttr(wx.grid.GridCellAttr):
         self.border_diag_down = False
         self.SetKind(wx.grid.GridCellAttr.Cell)
 
+    @staticmethod
+    def _colour_key(colour):
+        return tuple(colour.Get()) if colour and colour.IsOk() else None
+
+    @staticmethod
+    def _font_key(font):
+        return font.GetNativeFontInfoDesc() if font and font.IsOk() else None
+
+    def style_key(self):
+        font = self.GetFont() if self.HasFont() else None
+        text_colour = self.GetTextColour() if self.HasTextColour() else None
+        bg_colour = self.GetBackgroundColour() if self.HasBackgroundColour() else None
+        h_align, v_align = self.GetAlignment() if self.HasAlignment() else (wx.ALIGN_INVALID, wx.ALIGN_INVALID)
+        try:
+            read_only = self.IsReadOnly()
+        except RuntimeError:
+            read_only = False
+        return (
+            self._font_key(font),
+            self._colour_key(text_colour),
+            self._colour_key(bg_colour),
+            h_align, v_align, read_only,
+            self.align_h, self.align_v, self.indent_level, self.rotation,
+            self.shrink_to_fit, self.text_direction, self.text_wrapped,
+            self.border_top_line_style, self._colour_key(self.border_top_line_colour),
+            self.border_right_line_style, self._colour_key(self.border_right_line_colour),
+            self.border_bottom_line_style, self._colour_key(self.border_bottom_line_colour),
+            self.border_left_line_style, self._colour_key(self.border_left_line_colour),
+            self.border_diag_line_style, self._colour_key(self.border_diag_line_colour),
+            self.border_diag_up, self.border_diag_down,
+        )
+
+    def copy(self):
+        attr = XLCellAttr()
+        if self.HasFont():
+            attr.SetFont(self.GetFont())
+        if self.HasTextColour():
+            attr.SetTextColour(self.GetTextColour())
+        if self.HasBackgroundColour():
+            attr.SetBackgroundColour(self.GetBackgroundColour())
+        if self.HasAlignment():
+            attr.SetAlignment(*self.GetAlignment())
+        try:
+            if self.IsReadOnly():
+                attr.SetReadOnly(True)
+        except RuntimeError:
+            pass
+        attr.align_h = self.align_h
+        attr.align_v = self.align_v
+        attr.indent_level = self.indent_level
+        attr.rotation = self.rotation
+        attr.shrink_to_fit = self.shrink_to_fit
+        attr.text_direction = self.text_direction
+        attr.text_wrapped = self.text_wrapped
+        attr.border_top_line_style = self.border_top_line_style
+        attr.border_right_line_style = self.border_right_line_style
+        attr.border_bottom_line_style = self.border_bottom_line_style
+        attr.border_left_line_style = self.border_left_line_style
+        attr.border_diag_line_style = self.border_diag_line_style
+        attr.border_top_line_colour = self.border_top_line_colour
+        attr.border_right_line_colour = self.border_right_line_colour
+        attr.border_bottom_line_colour = self.border_bottom_line_colour
+        attr.border_left_line_colour = self.border_left_line_colour
+        attr.border_diag_line_colour = self.border_diag_line_colour
+        attr.border_diag_up = self.border_diag_up
+        attr.border_diag_down = self.border_diag_down
+        return attr
+
     def SetDefaultFormatting(self):
         # Alignment
         self.align_h = XLBOOK_ALIGN_INVALID

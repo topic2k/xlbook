@@ -387,6 +387,14 @@ def get_text_metrics(fontname, fontsize):
     return dc.GetTextExtent("0")
 
 
+def get_excel_max_digit_width(fontname="Calibri", fontsize=11):
+    """Return Excel's MaxDigitWidth for persisted XLSX column widths."""
+    if fontname == "Calibri" and fontsize == 11:
+        dpi_x = get_screen_dpi()[0]
+        return max(1, round(7 * dpi_x / 96))
+    return get_text_metrics(fontname, fontsize)[0]
+
+
 def ch_px(v, unit="ch"):
     """
     Convert between Excel character width and pixel width.
@@ -399,7 +407,7 @@ def ch_px(v, unit="ch"):
       ch  = px / (MaxDigitWidth + 5)        for px < MaxDigitWidth + 5
     """
     from math import trunc
-    z = get_text_metrics("Calibri", 11)[0]  # MaxDigitWidth: "0" char width in px
+    z = get_excel_max_digit_width("Calibri", 11)  # MaxDigitWidth: "0" char width in px
     pad = 5  # Excel uses 5px fixed padding
     if unit == "ch":
         return trunc(v * (z + pad)) if v < 1 else trunc(v * z + pad)

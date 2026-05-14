@@ -66,11 +66,23 @@ class Sheet(wx.grid.Grid):
         # col -> set(allowed_string_values) | None (None = alle erlaubt)
         self._col_filters = {}
         self._autofilter_hidden_rows = set()  # durch Filter ausgeblendete Zeilen
+        self._released_attrs = []
 
         self.Bind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, self._on_left_click_autofilter)
 
 
     def delete(self, event=None):
+        try:
+            wx.GetTopLevelParent(self).Unbind(wx.EVT_CLOSE, handler=self.delete)
+        except Exception:
+            pass
+        try:
+            self.Unbind(wx.EVT_KEY_UP, handler=self.OnKeyUp)
+            self.Unbind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK, handler=self.OnGridPopupMenu)
+            self.Unbind(wx.grid.EVT_GRID_LABEL_RIGHT_CLICK, handler=self.OnGridPopupMenu)
+            self.Unbind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, handler=self._on_left_click_autofilter)
+        except Exception:
+            pass
         try:
             if self.IsCellEditControlEnabled():
                 # DisableCellEditControl beendet den aktiven Editor sauber
@@ -90,28 +102,48 @@ class Sheet(wx.grid.Grid):
                 self._autofilter_enabled = False
         except RuntimeError:
             pass
-        # Defensive Bereinigung: wxGrid cached Editor-Instanzen pro Zelltyp.
-        # Beim Page-/Grid-Destroy werden deren Controls als Kind-Fenster des
-        # GridWindows zerstört, ohne dass die Python-Override Destroy() der
-        # XL*Editor zuverlässig aufgerufen wird. Dadurch bleiben die von
-        # wxGrid via PushEventHandler gepushten wxGridCellEditorEvtHandler
-        # am Control hängen und ~wxWindowBase löst die Assertion
-        # "any pushed event handlers must have been removed" aus.
-        # Hier alle gepushten Handler poppen (ohne zu löschen — wxGrid
-        # besitzt sie), bevor die Page tatsächlich zerstört wird.
-        try:
-            grid_window = self.GetGridWindow()
-            if grid_window:
-                for child in list(grid_window.GetChildren()):
-                    try:
-                        while child.GetEventHandler() is not child:
-                            child.PopEventHandler(deleteHandler=False)
-                    except Exception:
-                        pass
-        except Exception:
-            pass
         if event:
             event.Skip()
+
+    def release_data(self, dec_ref=True):
+        try:
+            if dec_ref:
+                attrs = self._released_attrs
+                self._released_attrs = []
+                for attr in attrs:
+                    if attr:
+                        try:
+                            while attr.GetRefCount() > 0:
+                                attr.DecRef()
+                        except Exception:
+                            pass
+                return
+
+            if self._table:
+                released = set()
+                for attr in self._table._orphan_attrs:
+                    if attr and id(attr) not in released:
+                        released.add(id(attr))
+                        self._released_attrs.append(attr)
+                self._table._orphan_attrs.clear()
+                for row in self._table.cells:
+                    for cell in row:
+                        attr = getattr(cell, 'attr', None)
+                        cell.attr = None
+                        if attr and id(attr) not in released:
+                            released.add(id(attr))
+                            try:
+                                while attr.GetRefCount() > 1:
+                                    attr.DecRef()
+                            except Exception:
+                                pass
+                            self._released_attrs.append(attr)
+                self._table.cells.clear()
+                self._table._attr_pool.clear()
+                self._table._attr_owners.clear()
+                self._table.book = None
+        except Exception:
+            pass
 
     def OnKeyUp(self, event):
         if not event.ControlDown():
@@ -439,6 +471,7 @@ class Sheet(wx.grid.Grid):
                 continue
 
             before = _snapshot(row, col)
+            c.attr = self.GetTable().EnsureOwnAttr(row, col)
 
             # Format – nur schreiben, wenn der Benutzer das Feld angefasst hat.
             if fmt_type_changed:
