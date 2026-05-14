@@ -1,4 +1,9 @@
 {
+  "4.0.105": [
+    "Add documentation and foundational implementation for maintenance and inspection workflows",
+    "Integrate release date handling into download pages, implement pre-commit hook for running tests, and streamline test execution in `release.py`.",
+    "Add pre-commit test execution to enforce stability during git operations"
+  ],
   "4.0.104": [
     "Remove redundant newline handling in `logctrl.append_text` and `base.py` file processing logic"
   ],
