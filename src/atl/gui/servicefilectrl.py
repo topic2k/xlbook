@@ -247,6 +247,8 @@ class ServiceFileCtrl(wx.Window):
 
     def cell_selected(self):
         book = self._book
+        if not book.is_loaded() or book.GetCurrentPage() is None:
+            return
         row = book.GetGridCursorRow()
         col = book.GetGridCursorCol()
 
@@ -306,9 +308,11 @@ class ServiceFileCtrl(wx.Window):
         if self.if_unsaved_on_close() == wx.ID_CANCEL:
             return
         self._book.Freeze()
-        self.config.last_servicefile = filename
-        self._book.load(filename)
-        self._book.Thaw()
+        try:
+            self.config.last_servicefile = filename
+            self._book.load(filename)
+        finally:
+            self._book.Thaw()
 
     def new_sheet(self):
         self._book.Freeze()

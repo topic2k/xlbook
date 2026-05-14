@@ -62,6 +62,7 @@ _all_ = [
     'ID_COPY_MARKED',
     'ID_LOGLIST_COLUMNS',
     'ID_LOGLIST_PANEL',
+    'ID_MAINTENANCE_ADMIN_PAGE',
     'ID_MG_COLOUR',
     'ID_NEW_SHEET_DEVICE',     # +
     'ID_MG_LIST_FROM_CONFIG',  # }- In Reihenfolge belassen für EVT_MENU

@@ -124,6 +124,9 @@ def test_abi_simple_parsing(parser):
   - Bei verknüpftem Netzteil werden die Spalten 1–5 vom verknüpften Eingang **gespiegelt** angezeigt; in beiden Formularen (Netzteil und Eingang) gibt es einen Hyperlink, der per `_goto_component(...)` auf die Gegenseite springt.
   - `_on_delete` räumt die Gegenreferenz auf — beim Löschen eines Moduls werden zusätzlich für alle Eingang-Kinder die Netzteil-Verweise gelöst (analog zur bestehenden BMZ↔Netzteil-Logik).
   - Migration: Der alte Schlüssel `modul_id` am Netzteil ist in `_OBSOLETE_KEYS['netzteil']` gelistet und wird beim Öffnen alter DBs entfernt.
+- **Wartung/Inspektion und Wartung-Admin**:
+  - Detaillierte Agent-Anweisungen zur Reproduktion und Pflege der Wartungs-/Inspektionsseite, des Feldverlaufs und der Admin-Regeln stehen in `docs\wartung_admin_agenten.md`.
+  - Bei Folgeänderungen in diesem Bereich die Datei `docs\wartung_admin_agenten.md` im selben Arbeitsschritt aktualisieren.
 - **Logging**:
   - Use the custom `logger` decorator from `atl` for tracking function calls if needed (`@logger.log_it`).
 

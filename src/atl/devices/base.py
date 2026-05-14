@@ -441,7 +441,6 @@ class ParserBase(CommonBase):
                 from ..ntfy import notify_event
                 for entry in entries:
                     if isinstance(entry, dict):
-                        logger.debug(f'ntfy: post_new_entry -> notify_event, entry keys: {list(entry.keys())}, event={entry.get("event", "?")}')
                         notify_event(self._ntfy_config, entry)
             except Exception as e:
                 logger.warning(f'ntfy: Fehler in post_new_entry: {e}')

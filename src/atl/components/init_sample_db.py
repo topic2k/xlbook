@@ -26,10 +26,15 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         nt_extra = db.add_component(
             'netzteil', 'Netzteil 1', parent_id=g_nt, position=0,
             props=_props_with_values('netzteil', {
-                'anzahl_akkus': 2,
+                'standort': 'Technikraum UG',
                 'hersteller': 'FG',
-                'typ': 'FG24204',
+                'modell': 'FG24204',
                 'einbaudatum': '2022-05-12',
+                'sicherung': 'UV-UG/F12',
+                'anzahl_akkus': 2,
+                'akku_hersteller': 'Yuasa',
+                'akku_typ': 'NP12-12',
+                'akku_datum': '2025-02-10',
                 'ruhestrom': '120 mA',
                 'alarmstrom': '450 mA',
                 'ladespannung': '27,3 V',
@@ -40,10 +45,15 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         nt_bmz1 = db.add_component(
             'netzteil', 'Netzteil BMZ 1', parent_id=g_nt, position=1,
             props=_props_with_values('netzteil', {
-                'anzahl_akkus': 2,
+                'standort': 'BMZ-Raum EG',
                 'hersteller': 'Notifier',
-                'typ': 'NF-PSU',
+                'modell': 'NF-PSU',
                 'einbaudatum': '2023-09-01',
+                'sicherung': 'UV-EG/F3',
+                'anzahl_akkus': 2,
+                'akku_hersteller': 'Yuasa',
+                'akku_typ': 'NP17-12',
+                'akku_datum': '2025-01-20',
                 'ruhestrom': '95 mA',
                 'alarmstrom': '380 mA',
                 'ladespannung': '27,4 V',
@@ -54,10 +64,15 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         nt_bmz2 = db.add_component(
             'netzteil', 'Netzteil BMZ 2', parent_id=g_nt, position=2,
             props=_props_with_values('netzteil', {
-                'anzahl_akkus': 2,
+                'standort': 'BMZ-Raum 1. OG',
                 'hersteller': 'Esser',
-                'typ': 'IQ8-PSU',
+                'modell': 'IQ8-PSU',
                 'einbaudatum': '2024-04-15',
+                'sicherung': 'UV-OG/F7',
+                'anzahl_akkus': 2,
+                'akku_hersteller': 'Panasonic',
+                'akku_typ': 'LC-R127R2PG',
+                'akku_datum': '2025-03-05',
                 'ruhestrom': '110 mA',
                 'alarmstrom': '420 mA',
                 'ladespannung': '27,5 V',
@@ -73,9 +88,11 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         bmz1 = db.add_component(
             'bmz', 'BMZ 1', parent_id=g_bmz, position=0,
             props=_props_with_values('bmz', {
+                'standort': 'BMZ-Raum EG',
                 'hersteller': 'Notifier',
                 'modell': 'NF3000',
                 'einbaudatum': '2023-09-01',
+                'sicherung': 'UV-EG/F3',
                 'vernetzt': '1',
                 'netzteil_id': nt_bmz1,
             }),
@@ -90,8 +107,10 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'OOH',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 1,
                 'gruppennummer': 1,
                 'meldernummer': 1,
+                'meldertext': 'Foyer EG',
             }),
         )
         db.add_component(
@@ -100,10 +119,13 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'OOH',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 2,
                 'gruppennummer': 1,
                 'meldernummer': 2,
+                'meldertext': 'Flur EG',
             }),
         )
+        db.set_zone_text(bmz1, 'melder', 1, 'Foyer / Flur EG')
         # Ring 1 -> Module (je ein Beispielmodul pro bekanntem Modul-Typ).
         g_modul = db.add_component('group', 'Module', parent_id=ring1, position=1)
 
@@ -114,6 +136,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'M701',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 11,
+                'meldertext': 'RWA-Ausgang',
             }),
         )
         db.add_component(
@@ -133,17 +157,20 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'M710',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 12,
+                'meldertext': 'Netzteil-Störmeldung',
             }),
         )
-        db.add_component(
+        m_m710_eingang = db.add_component(
             'eingang', 'Eingang 1', parent_id=m_m710, position=0,
             props=_props_with_values('eingang', {
-                'funktion': 'Stoerung Klima',
+                'funktion': 'Stoerung Netzteil 1',
                 'zuletzt_geprueft': '2026-03-15',
                 'gruppennummer': 6,
                 'meldernummer': 1,
             }),
         )
+        db.set_prop(nt_extra, 'eingang_id', str(m_m710_eingang))
 
         # M720: keine eigene Gruppen-/Meldernummer, zwei Eingaenge.
         m_m720 = db.add_component(
@@ -152,6 +179,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'M720',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 13,
+                'meldertext': 'Technik-Störungen',
             }),
         )
         db.add_component(
@@ -180,6 +209,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'M721',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 14,
+                'meldertext': 'Türsteuerung',
             }),
         )
         db.add_component(
@@ -217,8 +248,10 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'eK 4/2',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 15,
                 'gruppennummer': 9,
                 'meldernummer': 1,
+                'meldertext': 'Technikmodul eK 4/2',
             }),
         )
         for i in range(4):
@@ -262,8 +295,10 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                         'typ': 'OOH',
                         'einbaudatum': '2023-09-01',
                         'zuletzt_geprueft': '2026-03-15',
+                        'hardwareadresse': i + 1,
                         'gruppennummer': group_no,
                         'meldernummer': i + 1,
+                        'meldertext': f'Meldertext {group_no}.{i + 1}',
                     }),
                 )
             if not modul_specs:
@@ -275,6 +310,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                     'typ': mtyp,
                     'einbaudatum': '2023-09-01',
                     'zuletzt_geprueft': '2026-03-15',
+                    'hardwareadresse': 100 + group_no * 10 + mi,
+                    'meldertext': mname,
                 }
                 if spec_.get('has_own_number'):
                     m_props['gruppennummer'] = group_no + 10 + mi
@@ -324,9 +361,11 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         bmz2 = db.add_component(
             'bmz', 'BMZ 2', parent_id=g_bmz, position=1,
             props=_props_with_values('bmz', {
+                'standort': 'BMZ-Raum 1. OG',
                 'hersteller': 'Esser',
                 'modell': 'IQ8Control C',
                 'einbaudatum': '2024-04-15',
+                'sicherung': 'UV-OG/F7',
                 'vernetzt': '1',
                 'netzteil_id': nt_bmz2,
             }),
@@ -342,12 +381,12 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
             modul_specs=[('M710', 'Modul 1'), ('M701', 'Modul 2')],
         )
 
-        # ---- Feuerwehr-Peripherie ------------------------------------
-        g_fw = db.add_component('group', 'Feuerwehr-Peripherie', position=2)
+        # ---- Sonstiges ------------------------------------------------
+        g_fw = db.add_component('group', 'Sonstiges', position=2)
         db.add_component(
             'hauptmelder', 'Hauptmelder', parent_id=g_fw, position=0,
             props=_props_with_values('hauptmelder', {
-                'vorhanden': '1',
+                'standort': 'Feuerwehr-Zugang Haupteingang',
                 'konzessionaer': 'Bosch',
                 'min': 'FPI-510123',
                 'kennwort': 'geheim',
@@ -356,7 +395,7 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'fibs', 'FIBS', parent_id=g_fw, position=1,
             props=_props_with_values('fibs', {
-                'vorhanden': '1',
+                'standort': 'Feuerwehr-Informationszentrale',
                 'hersteller': 'Sysco',
                 'modell': 'FIBS-2',
                 'einbaudatum': '2023-09-01',
@@ -366,7 +405,7 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'schluesseldepot', 'Schlüsseldepot', parent_id=g_fw, position=2,
             props=_props_with_values('schluesseldepot', {
-                'vorhanden': '1',
+                'standort': 'Fassade Haupteingang',
                 'hersteller': 'Kruse',
                 'modell': 'SD3',
                 'einbaudatum': '2023-09-01',
@@ -375,10 +414,21 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'freischaltelement', 'Freischaltelement', parent_id=g_fw, position=3,
             props=_props_with_values('freischaltelement', {
-                'vorhanden': '0',
-                'hersteller': '',
-                'modell': '',
-                'einbaudatum': '',
+                'standort': 'Feuerwehr-Zugang Haupteingang',
+                'hersteller': 'Kruse',
+                'modell': 'FSE 2003',
+                'einbaudatum': '2023-09-01',
+            }),
+        )
+        db.add_component(
+            'wachdienst', 'Wachdienst', parent_id=g_fw, position=4,
+            props=_props_with_values('wachdienst', {
+                'name': 'Sicherheitsdienst Musterstadt',
+                'telefonnummer': '+49 123 456789',
+                'ident_nr': 'WD-4711',
+                'kennwort': 'Brandmeldeanlage',
+                'linienbelegung': '[{"nr": "1", "bezeichnung": "Haupteingang"}, {"nr": "2", "bezeichnung": "Nebeneingang"}]',
+                'bemerkungen': 'Interventionszeit ca. 20 Minuten.',
             }),
         )
 

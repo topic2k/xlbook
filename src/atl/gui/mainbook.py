@@ -60,8 +60,10 @@ class Mainbook(aui.AuiNotebook):
         # "Komponenten"-Seite nur im Quellcode-Modus, nicht im frozen Build.
         if not getattr(sys, 'frozen', False):
             try:
-                from .componentspage import ComponentsPage
+                from .componentspage import ComponentsPage, MaintenanceAdminPage, MaintenancePage
                 self.AddPage(ComponentsPage(self), 'Komponenten')
+                self.AddPage(MaintenancePage(self), 'Wartung/Inspektion')
+                self.AddPage(MaintenanceAdminPage(self), 'Wartung Admin')
             except Exception:
                 logger.log.exception('ComponentsPage konnte nicht geladen werden')
 

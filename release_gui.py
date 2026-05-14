@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from release import (
     read_init, bump, perform_release, run,
+    build_frozen_app,
     list_repo_versions, remove_bundle_version, ftp_upload_dir, ftp_delete_setup_files,
     DEF_HOST, DEF_USER, DEF_PATH, DEF_PATH_BETA, DEF_SETUP_PATH, DEF_KEYSTORE_BETA
 )
@@ -211,10 +212,14 @@ class ReleaseGui(wx.Frame):
 
         vbox.Add(opt_sizer, 0, wx.EXPAND | wx.ALL, 10)
 
-        # Start-Button
+        # Start-Buttons
         self.start_btn = wx.Button(p, label="Release starten")
         self.start_btn.Bind(wx.EVT_BUTTON, self.OnStartRelease)
         vbox.Add(self.start_btn, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        self.local_build_btn = wx.Button(p, label="Frozen-App lokal erstellen (ohne Versionsänderung)")
+        self.local_build_btn.Bind(wx.EVT_BUTTON, self.OnStartLocalBuild)
+        vbox.Add(self.local_build_btn, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
 
         p.SetSizer(vbox)
 
@@ -442,6 +447,15 @@ class ReleaseGui(wx.Frame):
         thread.daemon = True
         thread.start()
 
+    def OnStartLocalBuild(self, event):
+        self.start_btn.Disable()
+        self.local_build_btn.Disable()
+        self.log_ctrl.Clear()
+
+        thread = threading.Thread(target=self.RunLocalBuild)
+        thread.daemon = True
+        thread.start()
+
     def RunRelease(self, *args):
         try:
             run_release_tests()
@@ -463,6 +477,28 @@ class ReleaseGui(wx.Frame):
             wx.CallAfter(wx.MessageBox, msg, "Fehler", wx.OK | wx.ICON_ERROR)
         finally:
             wx.CallAfter(self.start_btn.Enable)
+            if hasattr(self, 'local_build_btn'):
+                wx.CallAfter(self.local_build_btn.Enable)
+            wx.CallAfter(self.UpdateNextVersion)
+
+    def RunLocalBuild(self):
+        try:
+            build_frozen_app()
+            wx.CallAfter(wx.MessageBox, "Lokale Frozen-App erfolgreich erstellt!", "Erfolg", wx.OK | wx.ICON_INFORMATION)
+        except (Exception, SystemExit) as e:
+            if isinstance(e, SystemExit) and (e.code == 0 or e.code is None):
+                wx.CallAfter(wx.MessageBox, "Lokale Frozen-App erfolgreich erstellt!", "Erfolg", wx.OK | wx.ICON_INFORMATION)
+                return
+            print(f"\nFEHLER: {e}")
+            import traceback
+            traceback.print_exc()
+            msg = f"Fehler beim lokalen Frozen-App-Build:\n{e}"
+            if isinstance(e, SystemExit):
+                msg = f"Fehler beim lokalen Frozen-App-Build: Subprozess beendet mit Code {e.code}"
+            wx.CallAfter(wx.MessageBox, msg, "Fehler", wx.OK | wx.ICON_ERROR)
+        finally:
+            wx.CallAfter(self.start_btn.Enable)
+            wx.CallAfter(self.local_build_btn.Enable)
             wx.CallAfter(self.UpdateNextVersion)
 
     def OnRepoChannelChanged(self, event=None):

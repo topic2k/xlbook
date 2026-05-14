@@ -39,7 +39,7 @@ def get_user_data_dir(create=False):
     """ Verzeichnis für Daten per User. """
     stdpaths = wx.StandardPaths.Get()
     usr_data_dir = stdpaths.GetUserDataDir()
-    usr_data_dir = os.path.join(usr_data_dir, 'Version %s' % __version__)
+    usr_data_dir = os.path.join(usr_data_dir, 'Version %s' % '.'.join(__version__.split('.')[:2]))
     if create:
         if not os.path.exists(usr_data_dir):
             os.makedirs(usr_data_dir)

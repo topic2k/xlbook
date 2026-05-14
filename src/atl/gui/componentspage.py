@@ -16,7 +16,10 @@ und wird vom :class:`atl.gui.mainbook.Mainbook` nur dann hinzugefügt.
 
 from __future__ import annotations
 
+import importlib
+import json
 import re
+import sqlite3
 from pathlib import Path
 from typing import Any, Optional, TYPE_CHECKING
 
@@ -29,12 +32,17 @@ from ..components import (
     ComponentsDB,
     FIELD_SCHEMA,
     KIND_LABEL,
+    MAINTENANCE_AUTO_ACTIONS,
+    MAINTENANCE_MODES,
+    MAINTENANCE_REQUIREMENTS,
+    MaintenanceSyncClient,
+    MaintenanceSyncStore,
     MODUL_TYPE_SPECS,
     component_preset_values,
     init_sample_database,
     modul_type_spec,
 )
-from .. import diagnostics
+from .. import diagnostics, ids
 from ..atlevents import NBPageChanged, NBPageUnchanged
 
 if TYPE_CHECKING:
@@ -67,22 +75,71 @@ _TEXT_COMBOBOX_KEYS = {'hersteller', 'modell', 'typ', 'akku_hersteller', 'akku_t
 _DEPENDENT_TEXT_COMBOBOX_KEYS = {'modell', 'typ', 'akku_typ'}
 _LINKED_NETZTEIL_BMZ_FIELDS = {'hersteller', 'modell', 'einbaudatum', 'sicherung'}
 _NETZTEIL_AKKU_SECTION_FIRST_KEY = 'anzahl_akkus'
-_PROTECTED_ROOT_GROUP_NAMES = {'netzteile', "bmz's", 'bmzs', 'feuerwehr-peripherie'}
+_BMZ_ROOT_GROUP_NAME = "BMZ's"
+_BMZ_ROOT_GROUP_KEY = "bmz's"
+_SONSTIGES_ROOT_GROUP_NAME = 'Sonstiges'
+_SONSTIGES_ROOT_GROUP_KEY = 'sonstiges'
+_ROOT_GROUP_KEY_ALIASES = {
+    'bmzs': _BMZ_ROOT_GROUP_KEY,
+    'feuerwehr-peripherie': _SONSTIGES_ROOT_GROUP_KEY,
+}
+_ROOT_GROUP_CANONICAL_NAMES = {
+    _BMZ_ROOT_GROUP_KEY: _BMZ_ROOT_GROUP_NAME,
+    _SONSTIGES_ROOT_GROUP_KEY: _SONSTIGES_ROOT_GROUP_NAME,
+}
+_PROTECTED_ROOT_GROUP_NAMES = {'netzteile', _BMZ_ROOT_GROUP_KEY, _SONSTIGES_ROOT_GROUP_KEY}
 _ROOT_ADDABLE_KINDS = [
     'bmz', 'netzteil', 'hauptmelder', 'fibs',
-    'schluesseldepot', 'freischaltelement',
+    'schluesseldepot', 'freischaltelement', 'wachdienst',
 ]
 _ROOT_CONTAINER_BY_KIND = {
-    'bmz': "BMZ's",
+    'bmz': _BMZ_ROOT_GROUP_NAME,
     'netzteil': 'Netzteile',
-    'hauptmelder': 'Feuerwehr-Peripherie',
-    'fibs': 'Feuerwehr-Peripherie',
-    'schluesseldepot': 'Feuerwehr-Peripherie',
-    'freischaltelement': 'Feuerwehr-Peripherie',
+    'hauptmelder': _SONSTIGES_ROOT_GROUP_NAME,
+    'fibs': _SONSTIGES_ROOT_GROUP_NAME,
+    'schluesseldepot': _SONSTIGES_ROOT_GROUP_NAME,
+    'freischaltelement': _SONSTIGES_ROOT_GROUP_NAME,
+    'wachdienst': _SONSTIGES_ROOT_GROUP_NAME,
 }
 _FIRE_DEPARTMENT_PERIPHERIE_KINDS = {
-    'hauptmelder', 'fibs', 'schluesseldepot', 'freischaltelement',
+    'hauptmelder', 'fibs', 'schluesseldepot', 'freischaltelement', 'wachdienst',
 }
+
+def _maint_lock_debug(msg: str) -> None:
+    """Debug-Logging für Wartung-Admin-Sperre (stderr, mit eindeutigem Prefix)."""
+    import sys
+    try:
+        sys.stderr.write(f'[MAINT-LOCK] {msg}\n')
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+_MAINTENANCE_REQUIREMENT_LABELS = {
+    'required': 'Pflichtfeld',
+    'optional': 'Optional',
+    'readonly': 'Nicht bearbeitbar',
+}
+_MAINTENANCE_AUTO_ACTION_LABELS = {
+    'check': 'nur abhaken',
+    'set_today': 'Datum setzen + abhaken',
+    'copy_event_value': 'Ereigniswert übernehmen + abhaken',
+}
+_MAINTENANCE_TREE_COLOURS = {
+    'complete': wx.Colour(205, 238, 205),
+    'missing': wx.Colour(248, 205, 205),
+    'partial': wx.Colour(250, 239, 185),
+    'no_rules': wx.Colour(232, 232, 232),
+    'optional_only': wx.Colour(210, 230, 250),
+}
+_MAINTENANCE_TREE_STATUS_PRIORITY = {
+    'no_rules': 0,
+    'optional_only': 1,
+    'complete': 2,
+    'partial': 3,
+    'missing': 4,
+}
+_MAINTENANCE_TREE_TEXT = wx.Colour(30, 30, 30)
 
 
 def _detect_import_device(path: str) -> Optional[str]:
@@ -97,8 +154,82 @@ def _label_for(kind: str, key: str) -> str:
     return _VIRTUAL_FIELD_LABELS.get(key, key)
 
 
+def _maintenance_device_event_choices(device: str) -> list[str]:
+    device = str(device or '').strip()
+    if not device or device == '*':
+        return []
+    try:
+        module = importlib.import_module(f'atl.devices.{device}')
+    except Exception:
+        return []
+    events = getattr(module, 'DEVICE_EVENTS', None)
+    if not isinstance(events, dict):
+        return []
+    choices: list[str] = []
+    seen: set[str] = set()
+    for key, value in events.items():
+        label = value[0] if isinstance(value, (list, tuple)) and value else value
+        for candidate in (key, label):
+            text = str(candidate or '').strip()
+            if text and text not in seen:
+                seen.add(text)
+                choices.append(text)
+    return sorted(choices, key=str.casefold)
+
+
+def _maintenance_device_column_choices(device: str) -> list[tuple[str, str]]:
+    device = str(device or '').strip()
+    if not device or device == '*':
+        return []
+    try:
+        module = importlib.import_module(f'atl.devices.{device}')
+    except Exception:
+        return []
+    columns = getattr(module, 'COLUMNS', None)
+    if not columns:
+        return []
+    choices: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for column in columns:
+        key = str(getattr(column, 'id', '') or '').strip()
+        value_getter = getattr(column, 'value_getter', None)
+        if not key and isinstance(value_getter, str):
+            key = value_getter.strip()
+        title = str(getattr(column, 'title', '') or '').strip()
+        key = key or title
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        label = title or key
+        if label != key:
+            label = f'{label} ({key})'
+        choices.append((key, label))
+    return choices
+
+
+def _maintenance_device_column_label(device: str, source_column: str) -> str:
+    source_column = str(source_column or '').strip()
+    if not source_column:
+        return ''
+    for key, label in _maintenance_device_column_choices(device):
+        if key == source_column:
+            return label
+    return source_column
+
+
+def _maintenance_device_column_key(device: str, label_or_key: str) -> str:
+    text = str(label_or_key or '').strip()
+    if not text:
+        return ''
+    for key, label in _maintenance_device_column_choices(device):
+        if text in (key, label):
+            return key
+    return text
+
+
 def _root_group_key(name: str) -> str:
-    return str(name or '').strip().casefold().replace('’', "'")
+    key = str(name or '').strip().casefold().replace('’', "'")
+    return _ROOT_GROUP_KEY_ALIASES.get(key, key)
 
 
 # Erlaubte Kindarten je Eltern-`kind` (aus dem allgemeinen Schema).
@@ -118,19 +249,359 @@ _PARENT_KIND_TO_CHILD_KINDS: dict[Optional[str], list[str]] = {
     'fibs': [],
     'schluesseldepot': [],
     'freischaltelement': [],
+    'wachdienst': [],
 }
 
 # Fallback: Wenn der Gruppenname auf eine Komponentenart hindeutet.
 _GROUP_NAME_TO_KINDS: dict[str, list[str]] = {
     'netzteile': ['netzteil'],
-    "bmz's": ['bmz'],
-    'bmzs': ['bmz'],
+    _BMZ_ROOT_GROUP_KEY: ['bmz'],
     'melder': ['melder'],
     'module': ['modul'],
-    'feuerwehr-peripherie': [
-        'hauptmelder', 'fibs', 'schluesseldepot', 'freischaltelement',
+    _SONSTIGES_ROOT_GROUP_KEY: [
+        'hauptmelder', 'fibs', 'schluesseldepot', 'freischaltelement', 'wachdienst',
     ],
 }
+
+
+def _parse_linienbelegung(value: Optional[str]) -> list[tuple[str, str]]:
+    text = (value or '').strip()
+    if not text:
+        return []
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        rows = []
+        for line in text.splitlines():
+            nr, sep, bezeichnung = line.partition(';')
+            if not sep:
+                nr, _sep, bezeichnung = line.partition('\t')
+            nr = nr.strip()
+            bezeichnung = bezeichnung.strip()
+            if nr or bezeichnung:
+                rows.append((nr, bezeichnung))
+        return rows
+    rows: list[tuple[str, str]] = []
+    if isinstance(data, list):
+        for item in data:
+            if isinstance(item, dict):
+                nr = str(item.get('nr', '') or '').strip()
+                bezeichnung = str(item.get('bezeichnung', '') or '').strip()
+            elif isinstance(item, (list, tuple)) and len(item) >= 2:
+                nr = str(item[0] or '').strip()
+                bezeichnung = str(item[1] or '').strip()
+            else:
+                continue
+            if nr or bezeichnung:
+                rows.append((nr, bezeichnung))
+    return rows
+
+
+def _format_linienbelegung(rows: list[tuple[str, str]]) -> str:
+    data = [
+        {'nr': str(nr or '').strip(), 'bezeichnung': str(bezeichnung or '').strip()}
+        for nr, bezeichnung in rows
+        if str(nr or '').strip() or str(bezeichnung or '').strip()
+    ]
+    if not data:
+        return ''
+    return json.dumps(data, ensure_ascii=False)
+
+
+class _LinienbelegungEditor(wx.Panel):
+    def __init__(self, parent: wx.Window, value: Optional[str]):
+        super().__init__(parent)
+        self._on_change = None
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        self._grid = wx.grid.Grid(self)
+        self._grid.CreateGrid(0, 2)
+        self._grid.SetColLabelValue(0, 'Nr')
+        self._grid.SetColLabelValue(1, 'Bezeichnung')
+        self._grid.SetRowLabelSize(28)
+        self._grid.EnableEditing(True)
+        self._grid.SetMinSize((-1, 140))
+        try:
+            self._grid.SetColSize(0, 70)
+            self._grid.SetColSize(1, 220)
+        except Exception:
+            pass
+        sizer.Add(self._grid, 1, wx.EXPAND | wx.BOTTOM, 4)
+
+        button_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self._btn_add = wx.Button(self, label='Zeile hinzufügen')
+        self._btn_cleanup = wx.Button(self, label='Leere Zeilen entfernen')
+        button_sizer.Add(self._btn_add, 0, wx.RIGHT, 6)
+        button_sizer.Add(self._btn_cleanup, 0)
+        sizer.Add(button_sizer, 0)
+        self.SetSizer(sizer)
+
+        self.SetValue(value)
+        self._grid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self._notify_changed)
+        self._btn_add.Bind(wx.EVT_BUTTON, self._add_row)
+        self._btn_cleanup.Bind(wx.EVT_BUTTON, self._cleanup_rows)
+
+    def BindValueChanged(self, handler) -> None:
+        self._on_change = handler
+
+    def SetValue(self, value: Optional[str]) -> None:
+        rows = _parse_linienbelegung(value)
+        self._replace_rows(rows)
+
+    def GetValue(self) -> str:
+        rows: list[tuple[str, str]] = []
+        for row in range(self._grid.GetNumberRows()):
+            nr = self._grid.GetCellValue(row, 0).strip()
+            bezeichnung = self._grid.GetCellValue(row, 1).strip()
+            if nr or bezeichnung:
+                rows.append((nr, bezeichnung))
+        return _format_linienbelegung(rows)
+
+    def _replace_rows(self, rows: list[tuple[str, str]]) -> None:
+        current = self._grid.GetNumberRows()
+        if current:
+            self._grid.DeleteRows(0, current)
+        count = max(len(rows), 1)
+        self._grid.AppendRows(count)
+        for idx, (nr, bezeichnung) in enumerate(rows):
+            self._grid.SetCellValue(idx, 0, nr)
+            self._grid.SetCellValue(idx, 1, bezeichnung)
+
+    def _add_row(self, _event=None) -> None:
+        self._grid.AppendRows(1)
+        self._grid.SetGridCursor(self._grid.GetNumberRows() - 1, 0)
+        self._notify_changed()
+
+    def _cleanup_rows(self, _event=None) -> None:
+        value = self.GetValue()
+        self.SetValue(value)
+        self._notify_changed()
+
+    def _notify_changed(self, event=None) -> None:
+        if event is not None and hasattr(event, 'Skip'):
+            event.Skip()
+        if self._on_change is not None:
+            self._on_change()
+
+
+class _StyledTreeItem:
+    def __init__(self, parent: Optional['_StyledTreeItem'] = None):
+        self.parent = parent
+        self.children: list[_StyledTreeItem] = []
+        self.data: Any = None
+        self.texts: list[str] = []
+        self.background_colour: Optional[wx.Colour] = None
+        self.text_colour: Optional[wx.Colour] = None
+
+    def IsOk(self) -> bool:
+        return True
+
+
+class _StyledTreeEvent:
+    def __init__(self, item: Optional[_StyledTreeItem]):
+        self._item = item
+
+    def GetItem(self):
+        return self._item
+
+
+class _StyledTreeModel(dv.PyDataViewModel):
+    def __init__(self, root: _StyledTreeItem):
+        super().__init__()
+        self.root = root
+        self.column_count = 0
+
+    def set_column_count(self, column_count: int) -> None:
+        self.column_count = max(self.column_count, column_count)
+
+    def GetColumnCount(self) -> int:
+        return self.column_count
+
+    def GetColumnType(self, _col: int) -> str:
+        return 'string'
+
+    def GetChildren(self, item, children) -> int:
+        node = self.root if not item else self.ItemToObject(item)
+        for child in node.children:
+            children.append(self.ObjectToItem(child))
+        return len(node.children)
+
+    def IsContainer(self, item) -> bool:
+        if not item:
+            return True
+        node = self.ItemToObject(item)
+        return bool(node.children)
+
+    def GetParent(self, item):
+        if not item:
+            return dv.DataViewItem()
+        node = self.ItemToObject(item)
+        parent = node.parent
+        if parent is None or parent is self.root:
+            return dv.DataViewItem()
+        return self.ObjectToItem(parent)
+
+    def GetValue(self, item, col: int) -> str:
+        node = self.ItemToObject(item)
+        if col >= len(node.texts):
+            return ''
+        return node.texts[col]
+
+    def SetValue(self, value: str, item, col: int) -> bool:
+        node = self.ItemToObject(item)
+        while len(node.texts) <= col:
+            node.texts.append('')
+        node.texts[col] = str(value or '')
+        return True
+
+    def GetAttr(self, item, _col: int, attr) -> bool:
+        if not item:
+            return False
+        node = self.ItemToObject(item)
+        changed = False
+        if node.background_colour is not None:
+            attr.SetBackgroundColour(node.background_colour)
+            changed = True
+        if node.text_colour is not None:
+            attr.SetColour(node.text_colour)
+            changed = True
+        return changed
+
+
+class _StyledTreeListCtrl(dv.DataViewCtrl):
+    def __init__(self, parent: wx.Window, style: int = 0):
+        dv_style = dv.DV_SINGLE | dv.DV_ROW_LINES
+        super().__init__(parent, style=dv_style)
+        self._root_item = _StyledTreeItem()
+        self._model = _StyledTreeModel(self._root_item)
+        self.AssociateModel(self._model)
+        self._model.DecRef()
+        self._set_alternate_row_colour()
+
+    def _set_alternate_row_colour(self) -> None:
+        """Setzt eine dezente systembasierte Streifenfarbe fuer Zeilen."""
+        try:
+            base_bg = self.GetBackgroundColour()
+            lum = (0.2126 * base_bg.Red()
+                   + 0.7152 * base_bg.Green()
+                   + 0.0722 * base_bg.Blue())
+            factor = 0.96 if lum < 128 else 0.94
+            alt = wx.Colour(
+                max(0, int(base_bg.Red() * factor)),
+                max(0, int(base_bg.Green() * factor)),
+                max(0, int(base_bg.Blue() * factor)),
+            )
+            self.SetAlternateRowColour(alt)
+        except Exception:
+            pass
+
+    def AppendColumn(
+        self, title: str, width: int = -1, align=wx.ALIGN_LEFT,
+        flags: int = dv.DATAVIEW_COL_RESIZABLE,
+    ):
+        model_column = self.GetColumnCount()
+        renderer = dv.DataViewTextRenderer(
+            'string', dv.DATAVIEW_CELL_INERT, align,
+        )
+        column = dv.DataViewColumn(
+            title, renderer, model_column, width, align, flags,
+        )
+        super().AppendColumn(column)
+        self._model.set_column_count(model_column + 1)
+        if model_column == 0:
+            self.SetExpanderColumn(column)
+        return column
+
+    def Bind(self, event, handler, *args, **kwargs):
+        if event == dv.EVT_TREELIST_SELECTION_CHANGED:
+            def on_selection_changed(dv_event):
+                dv_item = dv_event.GetItem()
+                item = self._model.ItemToObject(dv_item) if dv_item else None
+                handler(_StyledTreeEvent(item))
+
+            return super().Bind(
+                dv.EVT_DATAVIEW_SELECTION_CHANGED,
+                on_selection_changed,
+                *args,
+                **kwargs,
+            )
+        return super().Bind(event, handler, *args, **kwargs)
+
+    def GetRootItem(self):
+        return self._root_item
+
+    def GetDataView(self):
+        return self
+
+    def DeleteAllItems(self) -> None:
+        self._root_item.children.clear()
+        self._model.Cleared()
+
+    def AppendItem(self, parent, text: str):
+        item = _StyledTreeItem(parent)
+        item.texts.append(str(text or ''))
+        parent.children.append(item)
+        self._model.ItemAdded(
+            self._data_view_item(parent),
+            self._model.ObjectToItem(item),
+        )
+        return item
+
+    def SetItemData(self, item, data) -> None:
+        item.data = data
+
+    def GetItemData(self, item):
+        return item.data
+
+    def SetItemText(self, item, column: int, text: str) -> None:
+        while len(item.texts) <= column:
+            item.texts.append('')
+        item.texts[column] = str(text or '')
+        self._model.ValueChanged(self._model.ObjectToItem(item), column)
+
+    def GetItemText(self, item, column: int = 0) -> str:
+        if column >= len(item.texts):
+            return ''
+        return item.texts[column]
+
+    def SetItemBackgroundColour(self, item, colour: wx.Colour) -> None:
+        item.background_colour = colour
+        self._model.ItemChanged(self._model.ObjectToItem(item))
+
+    def SetItemTextColour(self, item, colour: wx.Colour) -> None:
+        item.text_colour = colour
+        self._model.ItemChanged(self._model.ObjectToItem(item))
+
+    def GetFirstChild(self, item):
+        return item.children[0] if item.children else None
+
+    def GetNextSibling(self, item):
+        parent = item.parent
+        if parent is None:
+            return None
+        idx = parent.children.index(item) + 1
+        if idx >= len(parent.children):
+            return None
+        return parent.children[idx]
+
+    def Expand(self, item) -> None:
+        super().Expand(self._data_view_item(item))
+
+    def Collapse(self, item) -> None:
+        super().Collapse(self._data_view_item(item))
+
+    def IsExpanded(self, item) -> bool:
+        return super().IsExpanded(self._data_view_item(item))
+
+    def Select(self, item) -> None:
+        super().Select(self._data_view_item(item))
+
+    def EnsureVisible(self, item) -> None:
+        super().EnsureVisible(self._data_view_item(item))
+
+    def _data_view_item(self, item):
+        if item is self._root_item:
+            return dv.DataViewItem()
+        return self._model.ObjectToItem(item)
 
 
 class ComponentsPage(wx.Panel):
@@ -208,7 +679,7 @@ class ComponentsPage(wx.Panel):
         # Tree mit Spalten (TreeListCtrl). Der Root ist versteckt; die
         # Top-Level-Items sind die Komponenten-Wurzeln (Gruppen wie
         # "Netzteile", "BMZ's", ...).
-        self._tree = dv.TreeListCtrl(
+        self._tree = _StyledTreeListCtrl(
             self._splitter,
             style=dv.TL_SINGLE,
         )
@@ -788,10 +1259,71 @@ class ComponentsPage(wx.Panel):
         parent_sizer: wx.Sizer,
         rows: int,
     ) -> wx.FlexGridSizer:
-        grid = wx.FlexGridSizer(rows=rows, cols=2, vgap=6, hgap=10)
+        grid = wx.FlexGridSizer(rows=rows, cols=3, vgap=6, hgap=10)
         grid.AddGrowableCol(1, 1)
         parent_sizer.Add(grid, 0, wx.EXPAND)
         return grid
+
+    def _add_field_prefix(
+        self,
+        grid: wx.FlexGridSizer,
+        component_id: int,
+        kind: str,
+        key: str,
+    ) -> None:
+        grid.Add((1, 1), 0)
+
+    def _field_history_available(self, component_id: int, key: str) -> bool:
+        try:
+            return bool(self._db.list_field_history(component_id, key, limit=1))
+        except Exception:
+            return False
+
+    def _add_field_history_button(
+        self,
+        grid: wx.FlexGridSizer,
+        component_id: int,
+        key: str,
+    ) -> None:
+        if not self._field_history_available(component_id, key):
+            grid.Add((1, 1), 0)
+            return
+        btn = wx.Button(self._form_panel, label='...', size=(32, -1))
+        btn.SetToolTip('Verlauf anzeigen')
+        btn.Bind(
+            wx.EVT_BUTTON,
+            lambda _e, cid=component_id, k=key: self._show_field_history(cid, k),
+        )
+        grid.Add(btn, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+
+    def _apply_field_rule(
+        self,
+        ctrl: wx.Window,
+        component_id: int,
+        kind: str,
+        key: str,
+    ) -> None:
+        return
+
+    def _show_field_history(self, component_id: int, key: str) -> None:
+        rows = self._db.list_field_history(component_id, key, limit=12)
+        dlg = wx.Dialog(self, title=f'Verlauf: {_label_for(self._current_kind or "", key)}')
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        grid = wx.grid.Grid(dlg)
+        grid.CreateGrid(max(1, len(rows)), 2)
+        grid.SetColLabelValue(0, 'Datum')
+        grid.SetColLabelValue(1, 'Wert')
+        for row_idx, (changed_at, value, _source) in enumerate(rows or [('', '(keine Einträge)', None)]):
+            grid.SetCellValue(row_idx, 0, changed_at or '')
+            grid.SetCellValue(row_idx, 1, value or '')
+        grid.AutoSizeColumns(False)
+        sizer.Add(grid, 1, wx.EXPAND | wx.ALL, 8)
+        btns = dlg.CreateButtonSizer(wx.OK)
+        if btns:
+            sizer.Add(btns, 0, wx.EXPAND | wx.ALL, 8)
+        dlg.SetSizerAndFit(sizer)
+        dlg.ShowModal()
+        dlg.Destroy()
 
     def _linked_netzteil_disabled_fields(
         self,
@@ -963,6 +1495,7 @@ class ComponentsPage(wx.Panel):
             if not inserted:
                 new_props.append(virtual)
             props = new_props
+        props = self._visible_form_props(component_id, kind, props)
         if not props:
             info = wx.StaticText(
                 self._form_panel,
@@ -978,15 +1511,20 @@ class ComponentsPage(wx.Panel):
                     line = wx.StaticLine(self._form_panel)
                     fields_sizer.Add(line, 0, wx.EXPAND | wx.ALL, 16)
                     grid = self._add_form_field_grid(fields_sizer, rows=0)
+                self._add_field_prefix(grid, component_id, kind, key)
                 label = wx.StaticText(self._form_panel, label=_label_for(kind, key) + ':')
-                grid.Add(label, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
                 ctrl = self._make_editor(self._form_panel, key, dtype, value, choices)
                 if key in disabled_fields:
                     ctrl.Enable(False)
                     ctrl.SetToolTip(
                         'Wird automatisch von der verknüpften BMZ übernommen.',
                     )
-                grid.Add(ctrl, 1, wx.EXPAND | wx.RIGHT, 8)
+                self._apply_field_rule(ctrl, component_id, kind, key)
+                field_sizer = wx.BoxSizer(wx.HORIZONTAL)
+                field_sizer.Add(label, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT | wx.RIGHT, 8)
+                field_sizer.Add(ctrl, 1, wx.EXPAND | wx.RIGHT, 8)
+                grid.Add(field_sizer, 1, wx.EXPAND)
+                self._add_field_history_button(grid, component_id, key)
                 self._editors[key] = (ctrl, dtype)
 
             self._form_sizer.Add(fields_sizer, 0, wx.EXPAND | wx.ALL, 4)
@@ -1019,6 +1557,14 @@ class ComponentsPage(wx.Panel):
 
         self._form_panel.Layout()
         self._form_panel.FitInside()
+
+    def _visible_form_props(
+        self,
+        _component_id: int,
+        _kind: str,
+        props: list[tuple[str, str, str, Optional[str], int]],
+    ) -> list[tuple[str, str, str, Optional[str], int]]:
+        return list(props)
 
     # ------------------------------------------------------------------
     # Statistik für BMZ-Komponenten
@@ -1499,6 +2045,32 @@ class ComponentsPage(wx.Panel):
             ch.Bind(wx.EVT_CHOICE, lambda _e, k=key: self._on_editor_changed(k))
             return ch
 
+        if dtype == 'combobox':
+            cb = wx.ComboBox(
+                parent,
+                value=value or '',
+                choices=self._text_combobox_choices(key, value, choices),
+                style=wx.TE_PROCESS_ENTER,
+            )
+            cb.Bind(wx.EVT_TEXT, lambda _e, k=key: self._on_editor_changed(k))
+            cb.Bind(wx.EVT_COMBOBOX, lambda _e, k=key: self._on_editor_changed(k))
+            return cb
+
+        if dtype == 'multiline':
+            tc = wx.TextCtrl(
+                parent,
+                value=value or '',
+                style=wx.TE_MULTILINE | wx.TE_PROCESS_ENTER,
+            )
+            tc.SetMinSize((-1, 90))
+            tc.Bind(wx.EVT_TEXT, lambda _e, k=key: self._on_editor_changed(k))
+            return tc
+
+        if dtype == 'linienbelegung':
+            editor = _LinienbelegungEditor(parent, value)
+            editor.BindValueChanged(lambda k=key: self._on_editor_changed(k))
+            return editor
+
         if dtype == 'text' and key in _TEXT_COMBOBOX_KEYS:
             cb = wx.ComboBox(
                 parent,
@@ -1790,7 +2362,7 @@ class ComponentsPage(wx.Panel):
         elif kind == 'netzteil':
             context['komponentenbereich'] = 'Netzteil'
         elif kind in _FIRE_DEPARTMENT_PERIPHERIE_KINDS:
-            context['komponentenbereich'] = 'Feuerwehr-Peripherie'
+            context['komponentenbereich'] = _SONSTIGES_ROOT_GROUP_NAME
         return context
 
     def _unknown_component_props(self, component_id: int, kind: str) -> dict[str, str]:
@@ -2152,6 +2724,8 @@ class ComponentsPage(wx.Panel):
                 return ''
             rid = ids[sel]
             return '' if rid is None else str(rid)
+        if dtype == 'linienbelegung' and isinstance(ctrl, _LinienbelegungEditor):
+            return ctrl.GetValue()
         # text / float
         return ctrl.GetValue()
 
@@ -2207,14 +2781,25 @@ class ComponentsPage(wx.Panel):
     def _find_or_create_root_group(self, name: str) -> int:
         """Liefert die ID eines Hauptknotens und legt ihn bei Bedarf an."""
         target_key = _root_group_key(name)
+        canonical_name = _ROOT_GROUP_CANONICAL_NAMES.get(target_key, name)
         roots = self._db.get_roots()
         for cid, kind, root_name, _pos in roots:
             if kind == 'group' and _root_group_key(root_name) == target_key:
+                if root_name != canonical_name:
+                    self._db.rename_component(int(cid), canonical_name)
                 return int(cid)
-        return self._db.add_component('group', name, position=len(roots))
+        return self._db.add_component('group', canonical_name, position=len(roots))
 
     def _parent_id_for_add(self, kind: str) -> Optional[int]:
         if self._current_id is not None:
+            if self._current_kind == 'group':
+                root_group_name = _ROOT_CONTAINER_BY_KIND.get(kind)
+                comp = self._db.get_component(self._current_id)
+                if root_group_name and comp and comp[1] is None:
+                    selected_key = _root_group_key(comp[3])
+                    target_key = _root_group_key(root_group_name)
+                    if selected_key == target_key:
+                        return self._find_or_create_root_group(root_group_name)
             return self._current_id
         root_group_name = _ROOT_CONTAINER_BY_KIND.get(kind)
         if root_group_name:
@@ -2233,6 +2818,10 @@ class ComponentsPage(wx.Panel):
             # beschränken.
             kinds = self._modul_addable_kinds(parent_id)
         elif parent_kind == 'group':
+            comp = self._db.get_component(parent_id) if parent_id else None
+            gname = _root_group_key(comp[3] if comp else '')
+            if comp and comp[1] is None and gname in _GROUP_NAME_TO_KINDS:
+                return list(_GROUP_NAME_TO_KINDS[gname])
             # Aus existierenden Geschwistern ableiten
             existing = []
             if parent_id is not None:
@@ -2243,8 +2832,6 @@ class ComponentsPage(wx.Panel):
                 kinds = existing
             else:
                 # Fallback: anhand des Gruppennamens
-                comp = self._db.get_component(parent_id) if parent_id else None
-                gname = (comp[3] if comp else '').strip().lower()
                 kinds = list(_GROUP_NAME_TO_KINDS.get(gname, []))
             # Für Gruppen mit Unterstruktur (z.B. Ring 1) erlauben wir
             # natürliche Untergruppen nicht automatisch -- 'group' wird nur
@@ -2437,6 +3024,9 @@ class ComponentsPage(wx.Panel):
         if self._item_ok(target):
             self._tree.Select(target)
             self._tree.EnsureVisible(target)
+            data = self._tree.GetItemData(target)
+            if data:
+                self._show_form(data[0], data[1])
 
     def _find_tree_item(self, parent_item, target_id: int):
         if not self._item_ok(parent_item):
@@ -2477,9 +3067,1202 @@ class ComponentsPage(wx.Panel):
             pass
 
 
+class MaintenancePage(ComponentsPage):
+    """Wartungs-/Inspektionsseite auf Basis der Komponenten-Seite."""
+
+    def __init__(self, parent: wx.Window):
+        self._maintenance_session_id: Optional[int] = None
+        self._maintenance_mode: str = 'wartung'
+        self._maintenance_status: str = 'idle'
+        self._maintenance_checkboxes: dict[tuple[int, str], wx.CheckBox] = {}
+        self._sync_store = MaintenanceSyncStore()
+        self._sync_client = MaintenanceSyncClient(online=False)
+        self._sync_logged_in = False
+        super().__init__(parent)
+        self.SetName('MaintenancePage')
+        self._restore_maintenance_session()
+        self._update_maintenance_buttons()
+        self._update_sync_pending_ui()
+
+    def _build_ui(self) -> None:
+        super()._build_ui()
+        self._tree.Bind(dv.EVT_DATAVIEW_ITEM_EXPANDED, self._on_tree_expand_state_changed)
+        self._tree.Bind(dv.EVT_DATAVIEW_ITEM_COLLAPSED, self._on_tree_expand_state_changed)
+        self._login_panel = wx.Panel(self)
+        self._login_user = wx.TextCtrl(self._login_panel, size=(140, -1))
+        self._login_password = wx.TextCtrl(self._login_panel, size=(140, -1), style=wx.TE_PASSWORD)
+        self._btn_login = wx.Button(self._login_panel, label='Server-Login')
+        self._login_info = wx.StaticText(
+            self._login_panel,
+            label='Server noch nicht konfiguriert – lokale Offline-Queue aktiv.',
+        )
+        self._btn_login.Bind(wx.EVT_BUTTON, self._on_sync_login)
+        login_row = wx.BoxSizer(wx.HORIZONTAL)
+        login_row.Add(wx.StaticText(self._login_panel, label='Techniker:'), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+        login_row.Add(self._login_user, 0, wx.RIGHT, 8)
+        login_row.Add(wx.StaticText(self._login_panel, label='Passwort:'), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+        login_row.Add(self._login_password, 0, wx.RIGHT, 8)
+        login_row.Add(self._btn_login, 0, wx.RIGHT, 12)
+        login_row.Add(self._login_info, 0, wx.ALIGN_CENTER_VERTICAL)
+        self._login_panel.SetSizer(login_row)
+        self.GetSizer().Insert(0, self._login_panel, 0, wx.EXPAND | wx.ALL, 4)
+
+        self._maintenance_panel = wx.Panel(self)
+        self._mode_choice = wx.Choice(
+            self._maintenance_panel,
+            choices=['Wartung', 'Inspektion'],
+        )
+        self._mode_choice.SetSelection(0)
+        self._btn_maintenance_start_stop = wx.Button(
+            self._maintenance_panel,
+            label='starten/stoppen',
+        )
+        self._btn_maintenance_resume = wx.Button(
+            self._maintenance_panel,
+            label='fortsetzen',
+        )
+        self._btn_maintenance_finish = wx.Button(
+            self._maintenance_panel,
+            label='beenden',
+        )
+        self._btn_upload_pending = wx.Button(
+            self._maintenance_panel,
+            label='Checklisten senden',
+        )
+        self._maintenance_info = wx.StaticText(self._maintenance_panel, label='Kein aktiver Modus')
+        self._btn_maintenance_start_stop.Bind(wx.EVT_BUTTON, self._on_maintenance_start_stop)
+        self._btn_maintenance_resume.Bind(wx.EVT_BUTTON, self._on_maintenance_resume)
+        self._btn_maintenance_finish.Bind(wx.EVT_BUTTON, self._on_maintenance_finish)
+        self._btn_upload_pending.Bind(wx.EVT_BUTTON, self._on_upload_pending_checklists)
+
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        row.AddStretchSpacer(1)
+        row.Add(wx.StaticText(self._maintenance_panel, label='Modus:'), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+        row.Add(self._mode_choice, 0, wx.RIGHT, 12)
+        row.Add(self._btn_maintenance_start_stop, 0, wx.RIGHT, 6)
+        row.Add(self._btn_maintenance_resume, 0, wx.RIGHT, 6)
+        row.Add(self._btn_maintenance_finish, 0, wx.RIGHT, 12)
+        row.Add(self._btn_upload_pending, 0, wx.RIGHT, 12)
+        row.Add(self._maintenance_info, 0, wx.ALIGN_CENTER_VERTICAL)
+        row.AddStretchSpacer(1)
+        self._maintenance_panel.SetSizer(row)
+        self.GetSizer().Insert(1, self._maintenance_panel, 0, wx.EXPAND)
+
+        self._unchecked_panel = wx.Panel(self)
+        urow = wx.BoxSizer(wx.VERTICAL)
+        urow.Add(wx.StaticText(self._unchecked_panel, label='Noch nicht geprüfte Melder/Module im Prüfjahr'), 0, wx.ALL, 4)
+        self._unchecked_list = wx.ListCtrl(
+            self._unchecked_panel,
+            style=wx.LC_REPORT | wx.BORDER_SUNKEN,
+        )
+        for idx, (title, width) in enumerate((('Komponente', 160), ('MG', 55), ('EM', 55), ('Text', 220))):
+            self._unchecked_list.InsertColumn(idx, title, width=width)
+        urow.Add(self._unchecked_list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 4)
+        self._unchecked_panel.SetSizer(urow)
+        self.GetSizer().Add(self._unchecked_panel, 0, wx.EXPAND)
+        self._unchecked_panel.Hide()
+
+    def _on_destroy(self, event) -> None:
+        if event.GetWindow() is self:
+            try:
+                self._sync_store.close()
+            except Exception:
+                pass
+        super()._on_destroy(event)
+
+    def _restore_maintenance_session(self) -> None:
+        session = self._db.find_maintenance_session()
+        if not session:
+            return
+        self._maintenance_session_id, self._maintenance_mode, self._maintenance_status, _bmz_ids = session
+        if self._maintenance_mode in MAINTENANCE_MODES:
+            self._mode_choice.SetSelection(MAINTENANCE_MODES.index(self._maintenance_mode))
+        self._refresh_maintenance_tree_colours()
+        self._refresh_unchecked_detectors()
+
+    def _load_tree(
+        self, expanded_ids: Optional[set[int]] = None,
+    ) -> None:
+        super()._load_tree(expanded_ids)
+        self._refresh_maintenance_tree_colours()
+
+    def _on_tree_expand_state_changed(self, event) -> None:
+        event.Skip()
+        if self._maintenance_session_id is not None:
+            wx.CallAfter(self._refresh_maintenance_tree_colours)
+
+    def _on_expand_all(self, event) -> None:
+        super()._on_expand_all(event)
+        self._refresh_maintenance_tree_colours()
+
+    def _on_expand_default(self, event) -> None:
+        super()._on_expand_default(event)
+        self._refresh_maintenance_tree_colours()
+
+    def _on_collapse_all(self, event) -> None:
+        super()._on_collapse_all(event)
+        self._refresh_maintenance_tree_colours()
+
+    def _selected_bmz_scope(self) -> list[int]:
+        if self._current_id is not None:
+            comp = self._db.get_component(self._current_id)
+            if comp and comp[2] == 'bmz':
+                return [self._current_id]
+        return [cid for cid, _parent, kind, _name, _pos in self._db.list_components('bmz')]
+
+    def _on_maintenance_start_stop(self, _event) -> None:
+        _maint_lock_debug(
+            f'_on_maintenance_start_stop: enter session_id={self._maintenance_session_id} '
+            f'status={self._maintenance_status}'
+        )
+        if self._maintenance_session_id and self._maintenance_status == 'running':
+            self._db.set_maintenance_session_status(self._maintenance_session_id, 'paused')
+            self._maintenance_status = 'paused'
+        else:
+            self._maintenance_mode = MAINTENANCE_MODES[self._mode_choice.GetSelection()]
+            self._maintenance_session_id = self._db.start_maintenance_session(
+                self._maintenance_mode,
+                self._selected_bmz_scope(),
+            )
+            self._maintenance_status = 'running'
+            self._load_tree()
+        _maint_lock_debug(
+            f'_on_maintenance_start_stop: before refresh session_id={self._maintenance_session_id} '
+            f'status={self._maintenance_status}'
+        )
+        self._refresh_admin_lock_pages()
+        self._refresh_unchecked_detectors()
+        self._update_maintenance_buttons()
+        if self._current_id is not None:
+            self._show_form(self._current_id, self._current_kind)
+
+    def _on_maintenance_resume(self, _event) -> None:
+        if not self._maintenance_session_id:
+            return
+        self._db.set_maintenance_session_status(self._maintenance_session_id, 'running')
+        self._maintenance_status = 'running'
+        self._refresh_admin_lock_pages()
+        self._update_maintenance_buttons()
+
+    def _on_maintenance_finish(self, _event) -> None:
+        if not self._maintenance_session_id:
+            return
+        session_id = self._maintenance_session_id
+        try:
+            self._db.finish_maintenance_session(session_id)
+        except ValueError as exc:
+            wx.MessageBox(str(exc), 'Wartung/Inspektion', wx.OK | wx.ICON_WARNING, self)
+            return
+        self._queue_or_upload_finished_checklist(session_id)
+        self._maintenance_session_id = None
+        self._maintenance_status = 'idle'
+        self._maintenance_checkboxes.clear()
+        self._load_tree()
+        self._refresh_admin_lock_pages()
+        self._refresh_unchecked_detectors()
+        self._update_maintenance_buttons()
+        if self._current_id is not None:
+            self._show_form(self._current_id, self._current_kind)
+
+    def _refresh_admin_lock_pages(self) -> None:
+        try:
+            _wxid = self.GetId()
+        except Exception:
+            _wxid = '?'
+        _maint_lock_debug(
+            f'_refresh_admin_lock_pages: enter on {type(self).__name__} '
+            f'wxid={_wxid} '
+            f'looking for ID_MAINTENANCE_ADMIN_PAGE={ids.ID_MAINTENANCE_ADMIN_PAGE}'
+        )
+        # Erst direkter Zugriff per ID — robust auch ohne Notebook-Parent.
+        try:
+            admin_page = self.FindWindowById(ids.ID_MAINTENANCE_ADMIN_PAGE)
+        except Exception as exc:
+            _maint_lock_debug(f'_refresh_admin_lock_pages: self.FindWindowById failed: {exc!r}')
+            admin_page = None
+        _maint_lock_debug(
+            f'_refresh_admin_lock_pages: self.FindWindowById -> {admin_page!r}'
+        )
+        if admin_page is None:
+            try:
+                admin_page = wx.FindWindowById(ids.ID_MAINTENANCE_ADMIN_PAGE)
+            except Exception as exc:
+                _maint_lock_debug(f'_refresh_admin_lock_pages: wx.FindWindowById failed: {exc!r}')
+                admin_page = None
+            _maint_lock_debug(
+                f'_refresh_admin_lock_pages: wx.FindWindowById -> {admin_page!r}'
+            )
+        if admin_page is not None and admin_page is not self:
+            refresh = getattr(admin_page, '_refresh_admin_lock_state', None)
+            _maint_lock_debug(
+                f'_refresh_admin_lock_pages: direct refresh callable={callable(refresh)} '
+                f'admin_page_type={type(admin_page).__name__}'
+            )
+            if callable(refresh):
+                try:
+                    refresh()
+                except Exception as exc:
+                    _maint_lock_debug(f'_refresh_admin_lock_pages: direct refresh raised: {exc!r}')
+        roots = self._admin_lock_refresh_roots()
+        seen: set[int] = set()
+        refreshed: set[int] = set()
+        if admin_page is not None:
+            refreshed.add(id(admin_page))
+
+        def visit(window) -> None:
+            if window is None:
+                return
+            ident = id(window)
+            if ident in seen:
+                return
+            seen.add(ident)
+            if window is not self and ident not in refreshed:
+                refresh = getattr(window, '_refresh_admin_lock_state', None)
+                if callable(refresh):
+                    refreshed.add(ident)
+                    refresh()
+            get_page_count = getattr(window, 'GetPageCount', None)
+            get_page = getattr(window, 'GetPage', None)
+            if callable(get_page_count) and callable(get_page):
+                try:
+                    for idx in range(get_page_count()):
+                        visit(get_page(idx))
+                except Exception:
+                    pass
+            get_children = getattr(window, 'GetChildren', None)
+            if callable(get_children):
+                try:
+                    for child in get_children():
+                        visit(child)
+                except Exception:
+                    pass
+
+        _maint_lock_debug(
+            f'_refresh_admin_lock_pages: fallback roots={[type(r).__name__ for r in roots]} '
+            f'refreshed_so_far={len(refreshed)}'
+        )
+        for root in roots:
+            visit(root)
+
+    def _admin_lock_refresh_roots(self) -> list[Any]:
+        roots: list[Any] = []
+        seen: set[int] = set()
+
+        def add(window) -> None:
+            if window is None or id(window) in seen:
+                return
+            seen.add(id(window))
+            roots.append(window)
+
+        try:
+            current = self.GetParent()
+        except Exception:
+            current = None
+        while current is not None:
+            add(current)
+            get_parent = getattr(current, 'GetParent', None)
+            if not callable(get_parent):
+                break
+            try:
+                current = get_parent()
+            except Exception:
+                break
+        try:
+            add(wx.GetTopLevelParent(self))
+        except Exception:
+            pass
+        try:
+            app = wx.GetApp()
+            if app is not None:
+                get_top_window = getattr(app, 'GetTopWindow', None)
+                if callable(get_top_window):
+                    add(get_top_window())
+        except Exception:
+            pass
+        return roots
+
+    def _update_maintenance_buttons(self) -> None:
+        running = self._maintenance_session_id is not None and self._maintenance_status == 'running'
+        paused = self._maintenance_session_id is not None and self._maintenance_status == 'paused'
+        self._mode_choice.Enable(self._maintenance_session_id is None)
+        self._btn_maintenance_resume.Enable(paused)
+        self._btn_maintenance_finish.Enable(self._maintenance_session_id is not None)
+        label = 'Aktiv' if running else 'Pausiert' if paused else 'Kein aktiver Modus'
+        if self._maintenance_session_id is not None:
+            label = f'{label}: {self._maintenance_mode.title()} #{self._maintenance_session_id}'
+        self._maintenance_info.SetLabel(label)
+        self._update_sync_pending_ui()
+        try:
+            self._maintenance_panel.Layout()
+        except Exception:
+            pass
+
+    def _status_bar(self):
+        top = wx.GetTopLevelParent(self)
+        get_status_bar = getattr(top, 'GetStatusBar', None)
+        if callable(get_status_bar):
+            try:
+                return get_status_bar()
+            except Exception:
+                return None
+        return None
+
+    def _set_sync_status_text(self, text: str) -> None:
+        bar = self._status_bar()
+        if bar is None:
+            return
+        try:
+            bar.SetStatusText(text, 0)
+        except Exception:
+            pass
+
+    def _update_sync_pending_ui(self) -> None:
+        store = getattr(self, '_sync_store', None)
+        try:
+            count = store.pending_count() if store is not None else 0
+        except Exception:
+            count = 0
+        has_pending = count > 0
+        btn = getattr(self, '_btn_upload_pending', None)
+        if btn is not None:
+            btn.Show(has_pending)
+            btn.SetLabel(f'{count} Checkliste(n) senden' if has_pending else 'Checklisten senden')
+        info = getattr(self, '_login_info', None)
+        if info is not None and has_pending:
+            info.SetLabel(f'{count} Checkliste(n) bereit zum Senden.')
+        self._set_sync_status_text(f'{count} Checkliste(n) bereit zum Senden.' if has_pending else '')
+        try:
+            self.Layout()
+        except Exception:
+            pass
+
+    def _on_sync_login(self, _event) -> None:
+        user = self._login_user.GetValue().strip()
+        password = self._login_password.GetValue()
+        try:
+            ok = self._sync_client.login(user, password)
+        except ConnectionError as exc:
+            self._sync_logged_in = False
+            self._login_info.SetLabel(str(exc))
+            self._update_sync_pending_ui()
+            return
+        self._sync_logged_in = bool(ok)
+        if ok:
+            self._login_panel.Hide()
+            self._login_info.SetLabel('Server-Login erfolgreich.')
+        else:
+            self._login_info.SetLabel('Server-Login fehlgeschlagen.')
+        self._update_sync_pending_ui()
+
+    def _queue_or_upload_finished_checklist(self, session_id: int) -> None:
+        payload = self._db.build_maintenance_checklist_payload(session_id)
+        if getattr(self._sync_client, 'online', False) and self._sync_logged_in:
+            try:
+                self._sync_client.upload_checklist(payload)
+                self._update_sync_pending_ui()
+                return
+            except ConnectionError:
+                pass
+        self._sync_store.enqueue(payload)
+        self._update_sync_pending_ui()
+
+    def _on_upload_pending_checklists(self, _event) -> None:
+        if not self._sync_logged_in:
+            wx.MessageBox(
+                'Bitte zuerst am Wartungsserver anmelden. Der Server ist aktuell noch nicht konfiguriert.',
+                'Checklisten senden',
+                wx.OK | wx.ICON_INFORMATION,
+                self,
+            )
+            self._update_sync_pending_ui()
+            return
+        for queue_id, _created_at, payload, _last_error in self._sync_store.list_pending():
+            try:
+                self._sync_client.upload_checklist(payload)
+            except Exception as exc:
+                self._sync_store.mark_failed(queue_id, str(exc))
+                break
+            self._sync_store.mark_sent(queue_id)
+        self._update_sync_pending_ui()
+
+    def _rule_for(self, kind: str, key: str) -> Optional[tuple[str, Optional[str], Optional[str]]]:
+        if self._maintenance_session_id is None:
+            return None
+        return self._db.get_maintenance_rule(kind, key, self._maintenance_mode)
+
+    def _visible_maintenance_props(
+        self,
+        _component_id: int,
+        kind: str,
+        props: list[tuple[str, str, str, Optional[str], int]],
+    ) -> list[tuple[str, str, str, Optional[str], int]]:
+        return [
+            prop
+            for prop in props
+            if (self._rule_for(kind, prop[0]) or ('', None, None))[0] != 'hidden'
+        ]
+
+    def _visible_form_props(
+        self,
+        component_id: int,
+        kind: str,
+        props: list[tuple[str, str, str, Optional[str], int]],
+    ) -> list[tuple[str, str, str, Optional[str], int]]:
+        return self._visible_maintenance_props(component_id, kind, props)
+
+    def _add_field_prefix(
+        self,
+        grid: wx.FlexGridSizer,
+        component_id: int,
+        kind: str,
+        key: str,
+    ) -> None:
+        rule = self._rule_for(kind, key)
+        if not rule or rule[0] != 'required':
+            grid.Add((1, 1), 0)
+            return
+        state = self._db.get_maintenance_field_state(self._maintenance_session_id, component_id, key)
+        cb = wx.CheckBox(self._form_panel)
+        cb.SetToolTip('Pflichtfeld erledigt')
+        cb.SetValue(bool(state and state[2]))
+        cb.Enable(self._maintenance_status == 'running')
+        cb.Bind(
+            wx.EVT_CHECKBOX,
+            lambda _e, cid=component_id, k=key, c=cb: self._on_required_checkbox(cid, k, c),
+        )
+        self._maintenance_checkboxes[(component_id, key)] = cb
+        grid.Add(cb, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 4)
+
+    def _apply_field_rule(
+        self,
+        ctrl: wx.Window,
+        component_id: int,
+        kind: str,
+        key: str,
+    ) -> None:
+        rule = self._rule_for(kind, key)
+        if not rule:
+            return
+        requirement, _auto_device, auto_event = rule
+        state = self._db.get_maintenance_field_state(self._maintenance_session_id, component_id, key)
+        if state:
+            previous, _current, _checked = state
+            ctrl.SetToolTip(f'voriger Wert: {previous or ""}')
+        if requirement == 'readonly' or self._maintenance_status != 'running':
+            ctrl.Enable(False)
+        elif auto_event:
+            ctrl.SetToolTip((ctrl.GetToolTipText() + '\n' if ctrl.GetToolTipText() else '') + f'Auto-Abhaken: {auto_event}')
+
+    def _on_required_checkbox(self, component_id: int, key: str, cb: wx.CheckBox) -> None:
+        if self._maintenance_session_id is None:
+            return
+        ctrl, dtype = self._editors.get(key, (None, ''))
+        value = self._read_editor(ctrl, dtype) if ctrl is not None else self._db.get_prop_value(component_id, key)
+        self._db.set_maintenance_field_state(
+            self._maintenance_session_id,
+            component_id,
+            key,
+            value,
+            cb.GetValue(),
+        )
+        self._refresh_tree_row(component_id, self._db.get_component(component_id)[2])
+        self._refresh_unchecked_detectors()
+
+    def _on_editor_changed(self, key: str) -> None:
+        super()._on_editor_changed(key)
+        if self._maintenance_session_id is None or self._current_id is None or self._current_kind is None:
+            return
+        rule = self._rule_for(self._current_kind, key)
+        if not rule:
+            return
+        ctrl, dtype = self._editors.get(key, (None, ''))
+        if ctrl is None:
+            return
+        value = self._read_editor(ctrl, dtype)
+        state = self._db.get_maintenance_field_state(self._maintenance_session_id, self._current_id, key)
+        checked = bool(state and state[2])
+        if rule[0] == 'required' and state:
+            checked = (value or '') != (state[0] or '')
+            cb = self._maintenance_checkboxes.get((self._current_id, key))
+            if cb is not None:
+                cb.SetValue(checked)
+        self._db.set_maintenance_field_state(
+            self._maintenance_session_id,
+            self._current_id,
+            key,
+            value,
+            checked,
+        )
+        self._refresh_tree_row(self._current_id, self._current_kind)
+        self._refresh_unchecked_detectors()
+
+    def _set_row_columns(self, item, component_id: int, kind: str, name: str) -> None:
+        super()._set_row_columns(item, component_id, kind, name)
+        if self._maintenance_session_id is None:
+            return
+        status = self._maintenance_item_status(item)
+        self._apply_maintenance_item_colour(item, status)
+
+    def _refresh_tree_row(self, component_id: int, kind: str) -> None:
+        super()._refresh_tree_row(component_id, kind)
+        item = self._find_tree_item(self._tree.GetRootItem(), component_id)
+        if self._item_ok(item):
+            self._refresh_maintenance_item_and_parents(item)
+
+    def _maintenance_component_status(self, component_id: int) -> str:
+        required, checked, has_any_rule = self._db.maintenance_component_progress(
+            self._maintenance_session_id,
+            component_id,
+            self._maintenance_mode,
+        )
+        if not has_any_rule:
+            return 'no_rules'
+        elif required == 0:
+            return 'optional_only'
+        elif checked == 0:
+            return 'missing'
+        elif checked < required:
+            return 'partial'
+        return 'complete'
+
+    @staticmethod
+    def _higher_maintenance_status(current: str, candidate: str) -> str:
+        if (_MAINTENANCE_TREE_STATUS_PRIORITY.get(candidate, 0)
+                > _MAINTENANCE_TREE_STATUS_PRIORITY.get(current, 0)):
+            return candidate
+        return current
+
+    def _maintenance_item_status(self, item, include_descendants: bool = False) -> str:
+        data = self._tree.GetItemData(item) if self._item_ok(item) else None
+        if data:
+            status = self._maintenance_component_status(data[0])
+        else:
+            status = 'no_rules'
+        inherit_children = include_descendants
+        if not inherit_children and self._has_children(item):
+            try:
+                inherit_children = not self._tree.IsExpanded(item)
+            except Exception:
+                inherit_children = True
+        if inherit_children:
+            for child in self._iter_children(item):
+                status = self._higher_maintenance_status(
+                    status,
+                    self._maintenance_item_status(child, include_descendants=True),
+                )
+        return status
+
+    def _apply_maintenance_item_colour(self, item, status: str) -> None:
+        self._tree.SetItemBackgroundColour(item, _MAINTENANCE_TREE_COLOURS[status])
+        self._tree.SetItemTextColour(item, _MAINTENANCE_TREE_TEXT)
+
+    def _refresh_maintenance_tree_colours(self) -> None:
+        if self._maintenance_session_id is None:
+            return
+        root = self._tree.GetRootItem()
+        if not self._item_ok(root):
+            return
+        for child in self._iter_children(root):
+            self._refresh_maintenance_item_colour_recursive(child)
+
+    def _refresh_maintenance_item_colour_recursive(self, item) -> None:
+        for child in self._iter_children(item):
+            self._refresh_maintenance_item_colour_recursive(child)
+        data = self._tree.GetItemData(item) if self._item_ok(item) else None
+        if data:
+            self._apply_maintenance_item_colour(item, self._maintenance_item_status(item))
+
+    def _refresh_maintenance_item_and_parents(self, item) -> None:
+        if self._maintenance_session_id is None:
+            return
+        current = item
+        while self._item_ok(current):
+            data = self._tree.GetItemData(current)
+            if data:
+                self._apply_maintenance_item_colour(
+                    current,
+                    self._maintenance_item_status(current),
+                )
+            current = getattr(current, 'parent', None)
+
+    def _refresh_unchecked_detectors(self) -> None:
+        if not hasattr(self, '_unchecked_list'):
+            return
+        self._unchecked_list.DeleteAllItems()
+        show = self._maintenance_session_id is not None and self._maintenance_mode == 'wartung'
+        self._unchecked_panel.Show(show)
+        if show:
+            for row_idx, (_cid, name, gnr, mnr, text) in enumerate(
+                    self._db.list_unchecked_detectors(self._maintenance_session_id)):
+                idx = self._unchecked_list.InsertItem(row_idx, name or '')
+                self._unchecked_list.SetItem(idx, 1, gnr or '')
+                self._unchecked_list.SetItem(idx, 2, mnr or '')
+                self._unchecked_list.SetItem(idx, 3, text or '')
+        try:
+            self.Layout()
+        except Exception:
+            pass
+
+
+class MaintenanceAdminPage(wx.Panel):
+    """Admin-Seite für Wartungs-/Inspektions-Feldregeln."""
+
+    def __init__(self, parent: wx.Window):
+        super().__init__(parent, id=ids.ID_MAINTENANCE_ADMIN_PAGE, name='MaintenanceAdminPage')
+        self._db_path = init_sample_database()
+        self._db = ComponentsDB(self._db_path, autocommit=True)
+        self._maintenance_admin_locked = False
+        self._build_ui()
+        self._load_rules()
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
+
+    def _build_ui(self) -> None:
+        top = wx.BoxSizer(wx.HORIZONTAL)
+        # 'group' ist ein reiner Container-Knoten (Gruppe) ohne eigene Felder
+        # und wird in der Admin-Komponentenauswahl ausgeblendet.
+        self._kind_keys = [k for k in FIELD_SCHEMA.keys() if k != 'group']
+        self._kind_choice = wx.Choice(self, choices=[KIND_LABEL.get(k, k) for k in self._kind_keys])
+        self._kind_choice.SetSelection(0)
+        self._kind_choice.Bind(wx.EVT_CHOICE, lambda _e: self._load_rules())
+        self._btn_auto_rules = wx.Button(self, label='Auto-Regeln bearbeiten...')
+        self._btn_auto_rules.Bind(wx.EVT_BUTTON, self._on_edit_auto_rules)
+        top.Add(wx.StaticText(self, label='Komponente:'), 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 6)
+        top.Add(self._kind_choice, 0, wx.ALL, 6)
+        top.AddStretchSpacer(1)
+        top.Add(self._btn_auto_rules, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 6)
+
+        self._lock_notice = wx.StaticText(self, label='')
+        self._lock_notice.SetForegroundColour(wx.Colour(150, 80, 0))
+        self._lock_notice.Hide()
+
+        self._grid = wx.grid.Grid(self)
+        self._grid.CreateGrid(0, 5)
+        for idx, title in enumerate(('Feld', 'Modus', 'Regel', 'Auto-Regeln', 'Label')):
+            self._grid.SetColLabelValue(idx, title)
+        self._grid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self._on_grid_changed)
+        self._grid.Bind(wx.grid.EVT_GRID_CELL_LEFT_DCLICK, self._on_grid_double_click)
+
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(top, 0, wx.EXPAND)
+        sizer.Add(self._lock_notice, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+        sizer.Add(self._grid, 1, wx.EXPAND | wx.ALL, 6)
+        self.SetSizer(sizer)
+
+    def _current_kind(self) -> str:
+        return self._kind_keys[self._kind_choice.GetSelection()]
+
+    def _active_maintenance_session(self) -> Optional[tuple[int, str, str, list[int]]]:
+        return self._db.find_maintenance_session(('running', 'paused'))
+
+    def _is_database_locked_error(self, exc: Exception) -> bool:
+        return isinstance(exc, sqlite3.OperationalError) and 'database is locked' in str(exc).lower()
+
+    def _maintenance_admin_lock_message(self, session: tuple[int, str, str, list[int]]) -> str:
+        _session_id, mode, status, _bmz_ids = session
+        mode_label = 'Wartung' if mode == 'wartung' else 'Inspektion'
+        status_label = 'aktiv' if status == 'running' else 'pausiert'
+        return (
+            f'Die Regelbearbeitung ist gesperrt, solange eine {mode_label} {status_label} ist. '
+            'Bitte die Wartungs-/Inspektionssitzung zuerst beenden.'
+        )
+
+    def _refresh_admin_lock_state(self) -> bool:
+        try:
+            _wxid = self.GetId()
+        except Exception:
+            _wxid = '?'
+        _maint_lock_debug(
+            f'MaintenanceAdminPage._refresh_admin_lock_state: enter '
+            f'wxid={_wxid} db_path={getattr(self, "_db_path", "?")}'
+        )
+        try:
+            session = self._active_maintenance_session()
+        except sqlite3.OperationalError as exc:
+            if not self._is_database_locked_error(exc):
+                raise
+            self._apply_admin_lock_state(
+                True,
+                'Die Regelbearbeitung ist gesperrt, weil die Komponenten-Datenbank aktuell '
+                'von einer Wartungs-/Inspektionssitzung verwendet wird.',
+            )
+            return True
+        locked = session is not None
+        _maint_lock_debug(
+            f'MaintenanceAdminPage._refresh_admin_lock_state: session={session!r} locked={locked}'
+        )
+        self._apply_admin_lock_state(
+            locked,
+            self._maintenance_admin_lock_message(session) if session else '',
+        )
+        return locked
+
+    def _apply_admin_lock_state(self, locked: bool, message: str = '') -> None:
+        self._maintenance_admin_locked = locked
+        _maint_lock_debug(
+            f'MaintenanceAdminPage._apply_admin_lock_state: locked={locked} '
+            f'msg={message!r}'
+        )
+        if hasattr(self, '_lock_notice'):
+            self._lock_notice.SetLabel(message)
+            self._lock_notice.Show(locked)
+        for name in ('_kind_choice', '_btn_auto_rules', '_grid'):
+            ctrl = getattr(self, name, None)
+            _maint_lock_debug(
+                f'  apply: {name} present={ctrl is not None} enabling={not locked}'
+            )
+            if ctrl is not None:
+                ctrl.Enable(not locked)
+        self._set_admin_grid_locked(locked)
+        try:
+            self.Layout()
+        except Exception:
+            pass
+
+    def _set_admin_grid_locked(self, locked: bool) -> None:
+        grid = getattr(self, '_grid', None)
+        if grid is None or not hasattr(grid, 'GetNumberRows') or not hasattr(grid, 'SetReadOnly'):
+            return
+        for row in range(grid.GetNumberRows()):
+            grid.SetReadOnly(row, 2, locked)
+
+    def _handle_admin_database_lock(self, exc: sqlite3.OperationalError) -> bool:
+        if not self._is_database_locked_error(exc):
+            return False
+        try:
+            self._db.rollback()
+        except Exception:
+            pass
+        self._apply_admin_lock_state(
+            True,
+            'Die Regeländerung wurde nicht gespeichert, weil die Komponenten-Datenbank aktuell '
+            'durch eine aktive Wartungs-/Inspektionssitzung gesperrt ist. Bitte die Sitzung zuerst beenden.',
+        )
+        return True
+
+    def _load_rules(self) -> None:
+        kind = self._current_kind()
+        rows = []
+        for key, label, _dtype, _choices in FIELD_SCHEMA.get(kind, []):
+            for mode in MAINTENANCE_MODES:
+                rule = self._db.get_maintenance_rule(kind, key, mode)
+                requirement, _auto_device, _auto_event = rule or ('readonly', None, None)
+                rows.append((key, mode, requirement, self._auto_rule_summary(kind, key, mode), label))
+        if self._grid.GetNumberRows():
+            self._grid.DeleteRows(0, self._grid.GetNumberRows())
+        if rows:
+            self._grid.AppendRows(len(rows))
+        for r, row in enumerate(rows):
+            for c, value in enumerate(row):
+                self._grid.SetCellValue(r, c, str(value))
+            self._grid.SetReadOnly(r, 0, True)
+            self._grid.SetReadOnly(r, 1, True)
+            self._grid.SetReadOnly(r, 3, True)
+            self._grid.SetReadOnly(r, 4, True)
+            self._grid.SetCellEditor(r, 2, wx.grid.GridCellChoiceEditor(list(MAINTENANCE_REQUIREMENTS), False))
+        self._grid.AutoSizeColumns(False)
+        self._refresh_admin_lock_state()
+
+    def _auto_rule_summary(self, kind: str, key: str, mode: str) -> str:
+        rules = self._db.list_maintenance_auto_rules(kind, key, mode)
+        active = [rule for rule in rules if rule[5]]
+        if not rules:
+            return 'keine'
+        if len(active) == 1 and len(rules) == 1:
+            return f'1 Regel: {rules[0][1]}'
+        if len(active) != len(rules):
+            return f'{len(active)} aktiv / {len(rules)} Regeln'
+        return f'{len(rules)} Regeln'
+
+    def _on_grid_changed(self, event) -> None:
+        if self._refresh_admin_lock_state():
+            return
+        row = event.GetRow()
+        kind = self._current_kind()
+        key = self._grid.GetCellValue(row, 0)
+        mode = self._grid.GetCellValue(row, 1)
+        requirement = self._grid.GetCellValue(row, 2)
+        if requirement not in MAINTENANCE_REQUIREMENTS:
+            requirement = 'readonly'
+            self._grid.SetCellValue(row, 2, requirement)
+        try:
+            self._db.set_maintenance_rule(
+                kind,
+                key,
+                mode,
+                requirement,
+            )
+        except sqlite3.OperationalError as exc:
+            if self._handle_admin_database_lock(exc):
+                return
+            raise
+
+    def _selected_rule_row(self) -> Optional[int]:
+        row = self._grid.GetGridCursorRow()
+        if 0 <= row < self._grid.GetNumberRows():
+            return row
+        selected = self._grid.GetSelectedRows()
+        if selected:
+            return selected[0]
+        return None
+
+    def _on_grid_double_click(self, event) -> None:
+        if event.GetCol() == 3:
+            self._edit_auto_rules_for_row(event.GetRow())
+        else:
+            event.Skip()
+
+    def _on_edit_auto_rules(self, _event) -> None:
+        if self._refresh_admin_lock_state():
+            return
+        row = self._selected_rule_row()
+        if row is None:
+            wx.MessageBox('Bitte zuerst eine Regelzeile auswählen.', 'Auto-Regeln', wx.OK | wx.ICON_INFORMATION, self)
+            return
+        self._edit_auto_rules_for_row(row)
+
+    def _edit_auto_rules_for_row(self, row: int) -> None:
+        if self._refresh_admin_lock_state():
+            return
+        kind = self._current_kind()
+        key = self._grid.GetCellValue(row, 0)
+        mode = self._grid.GetCellValue(row, 1)
+        rules = self._db.list_maintenance_auto_rules(kind, key, mode)
+        dlg = _MaintenanceAutoRulesDialog(
+            self,
+            KIND_LABEL.get(kind, kind),
+            _label_for(kind, key),
+            mode,
+            rules,
+        )
+        try:
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+            try:
+                self._db.set_maintenance_auto_rules(kind, key, mode, dlg.get_rules())
+                self._grid.SetCellValue(row, 3, self._auto_rule_summary(kind, key, mode))
+            except sqlite3.OperationalError as exc:
+                if self._handle_admin_database_lock(exc):
+                    return
+                raise
+        finally:
+            dlg.Destroy()
+
+    def _on_destroy(self, event) -> None:
+        event.Skip()
+        if event.GetWindow() is not self:
+            return
+        try:
+            self._db.close()
+        except Exception:
+            pass
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+class _MaintenanceAutoRulesDialog(wx.Dialog):
+    """Dialog zum Pflegen mehrerer Auto-Abhak-Regeln fuer ein Feld."""
+
+    def __init__(
+        self,
+        parent: wx.Window,
+        kind_label: str,
+        field_label: str,
+        mode: str,
+        rules: list[tuple[int, str, str, str, str, bool, int]],
+    ):
+        super().__init__(
+            parent,
+            title='Auto-Abhak-Regeln bearbeiten',
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self._device_choices = self._known_devices(rules)
+        self._actions = list(MAINTENANCE_AUTO_ACTIONS)
+
+        intro = wx.StaticText(
+            self,
+            label=(
+                f'{kind_label} / {field_label} / {mode}\n'
+                'Je Zeile kann ein Device mit eigenem Ereignis-Muster hinterlegt werden.'
+            ),
+        )
+
+        self._grid = wx.grid.Grid(self)
+        self._grid.CreateGrid(len(rules), 5)
+        for idx, title in enumerate(('Aktiv', 'Device', 'Ereignis-Muster', 'Aktion', 'Wert-Spalte')):
+            self._grid.SetColLabelValue(idx, title)
+        for row, rule in enumerate(rules):
+            _rule_id, device, event_pattern, action, source_column, enabled, _position = rule
+            self._set_row(row, device, event_pattern, action, source_column, enabled)
+        self._grid.Bind(wx.grid.EVT_GRID_CELL_LEFT_DCLICK, self._on_grid_double_click)
+        self._grid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self._on_grid_cell_changed)
+        self._grid.AutoSizeColumns(False)
+
+        row_buttons = wx.BoxSizer(wx.HORIZONTAL)
+        btn_add = wx.Button(self, label='Hinzufügen')
+        btn_remove = wx.Button(self, label='Entfernen')
+        btn_events = wx.Button(self, label='Ereignisse wählen...')
+        btn_add.Bind(wx.EVT_BUTTON, self._on_add)
+        btn_remove.Bind(wx.EVT_BUTTON, self._on_remove)
+        btn_events.Bind(wx.EVT_BUTTON, self._on_choose_events)
+        row_buttons.Add(btn_add, 0, wx.RIGHT, 6)
+        row_buttons.Add(btn_remove, 0, wx.RIGHT, 6)
+        row_buttons.Add(btn_events, 0)
+        row_buttons.AddStretchSpacer(1)
+
+        buttons = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
+        btn_ok = self.FindWindowById(wx.ID_OK)
+        if btn_ok is not None:
+            btn_ok.Bind(wx.EVT_BUTTON, self._on_ok)
+        main = wx.BoxSizer(wx.VERTICAL)
+        main.Add(intro, 0, wx.EXPAND | wx.ALL, 10)
+        main.Add(self._grid, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        main.Add(row_buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        main.Add(buttons, 0, wx.EXPAND | wx.ALL, 10)
+        self.SetSizer(main)
+        self.SetMinSize((760, 360))
+        self.Fit()
+
+    def _known_devices(self, rules: list[tuple[int, str, str, str, str, bool, int]]) -> list[str]:
+        devices = {'*'}
+        try:
+            from atl.devices import _discover_device_packages
+            devices.update(_discover_device_packages())
+        except Exception:
+            pass
+        for _rule_id, device, _event_pattern, _action, _source_column, _enabled, _position in rules:
+            if device:
+                devices.add(device)
+        return sorted(devices, key=lambda value: (value != '*', value.lower()))
+
+    def _available_actions(self, device: str) -> list[str]:
+        actions = list(self._actions)
+        if not str(device or '').strip() or str(device or '').strip() == '*':
+            actions = [action for action in actions if action != 'copy_event_value']
+        return actions
+
+    def _action_from_label(self, action_label: str) -> str:
+        label_to_action = {
+            label: action for action, label in _MAINTENANCE_AUTO_ACTION_LABELS.items()
+        }
+        action = label_to_action.get(action_label, action_label)
+        return action if action in MAINTENANCE_AUTO_ACTIONS else 'set_today'
+
+    def _action_for_row(self, row: int) -> str:
+        return self._action_from_label(self._grid.GetCellValue(row, 3).strip())
+
+    def _set_action_cell(self, row: int, device: str, action: str) -> str:
+        available_actions = self._available_actions(device)
+        if action not in available_actions:
+            action = 'set_today'
+        self._grid.SetCellValue(row, 3, _MAINTENANCE_AUTO_ACTION_LABELS.get(action, action))
+        self._grid.SetCellEditor(
+            row,
+            3,
+            wx.grid.GridCellChoiceEditor([
+                _MAINTENANCE_AUTO_ACTION_LABELS.get(value, value) for value in available_actions
+            ], False),
+        )
+        return action
+
+    def _set_source_column_cell(self, row: int, device: str, source_column: str) -> None:
+        choices = _maintenance_device_column_choices(device)
+        labels = [label for _key, label in choices]
+        label = _maintenance_device_column_label(device, source_column)
+        self._grid.SetCellValue(row, 4, label)
+        self._grid.SetCellEditor(row, 4, wx.grid.GridCellChoiceEditor(labels, False))
+
+    def _normalise_row(self, row: int) -> None:
+        if not (0 <= row < self._grid.GetNumberRows()):
+            return
+        device = self._grid.GetCellValue(row, 1).strip() or '*'
+        source_column = _maintenance_device_column_key(device, self._grid.GetCellValue(row, 4))
+        action = self._set_action_cell(row, device, self._action_for_row(row))
+        if action != 'copy_event_value':
+            source_column = ''
+        self._set_source_column_cell(row, device, source_column)
+
+    def _set_row(
+        self,
+        row: int,
+        device: str,
+        event_pattern: str,
+        action: str,
+        source_column: str,
+        enabled: bool,
+    ) -> None:
+        self._grid.SetCellValue(row, 0, '1' if enabled else '')
+        self._grid.SetCellRenderer(row, 0, wx.grid.GridCellBoolRenderer())
+        self._grid.SetCellEditor(row, 0, wx.grid.GridCellBoolEditor())
+        self._grid.SetCellValue(row, 1, device or '*')
+        self._grid.SetCellEditor(row, 1, wx.grid.GridCellChoiceEditor(self._device_choices, True))
+        self._grid.SetCellValue(row, 2, event_pattern or '')
+        action = self._set_action_cell(row, device, action)
+        self._set_source_column_cell(row, device, source_column if action == 'copy_event_value' else '')
+
+    def _on_add(self, _event) -> None:
+        row = self._grid.GetNumberRows()
+        self._grid.AppendRows(1)
+        self._set_row(row, '*', '', 'set_today', '', True)
+        self._grid.SetGridCursor(row, 1)
+
+    def _on_grid_cell_changed(self, event) -> None:
+        if event.GetCol() in (1, 3, 4):
+            self._normalise_row(event.GetRow())
+        event.Skip()
+
+    def _on_remove(self, _event) -> None:
+        rows = sorted(set(self._grid.GetSelectedRows()), reverse=True)
+        if not rows:
+            row = self._grid.GetGridCursorRow()
+            rows = [row] if 0 <= row < self._grid.GetNumberRows() else []
+        for row in rows:
+            if self._grid.GetNumberRows() > 0:
+                self._grid.DeleteRows(row, 1)
+
+    def _selected_row(self) -> Optional[int]:
+        row = self._grid.GetGridCursorRow()
+        if 0 <= row < self._grid.GetNumberRows():
+            return row
+        selected = self._grid.GetSelectedRows()
+        if selected:
+            return selected[0]
+        return None
+
+    def _on_grid_double_click(self, event) -> None:
+        if event.GetCol() == 2:
+            self._choose_events_for_row(event.GetRow())
+        else:
+            event.Skip()
+
+    def _on_choose_events(self, _event) -> None:
+        row = self._selected_row()
+        if row is None:
+            self._on_add(None)
+            row = self._selected_row()
+        if row is not None:
+            self._choose_events_for_row(row)
+
+    def _choose_events_for_row(self, row: int) -> None:
+        if not (0 <= row < self._grid.GetNumberRows()):
+            return
+        device = self._grid.GetCellValue(row, 1).strip()
+        if not device or device == '*':
+            wx.MessageBox(
+                'Bitte zuerst in der Spalte "Device" eine konkrete Anlage auswählen.',
+                'Ereignisse wählen',
+                wx.OK | wx.ICON_INFORMATION,
+                self,
+            )
+            return
+        choices = _maintenance_device_event_choices(device)
+        if not choices:
+            wx.MessageBox(
+                f'Für die Anlage "{device}" wurden keine Ereignisse gefunden.',
+                'Ereignisse wählen',
+                wx.OK | wx.ICON_INFORMATION,
+                self,
+            )
+            return
+        current = self._grid.GetCellValue(row, 2).strip()
+        initial = [idx for idx, choice in enumerate(choices) if choice == current]
+        dlg = wx.MultiChoiceDialog(
+            self,
+            f'Ereignisse für {device} auswählen:',
+            'Ereignisse wählen',
+            choices,
+        )
+        try:
+            if initial:
+                dlg.SetSelections(initial)
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+            selections = list(dlg.GetSelections())
+        finally:
+            dlg.Destroy()
+        if not selections:
+            return
+        selected_events = [choices[idx] for idx in selections]
+        self._apply_selected_events(row, selected_events)
+
+    def _apply_selected_events(self, row: int, selected_events: list[str]) -> None:
+        device = self._grid.GetCellValue(row, 1).strip() or '*'
+        enabled = self._grid.GetCellValue(row, 0) == '1'
+        action = self._action_for_row(row)
+        source_column = _maintenance_device_column_key(device, self._grid.GetCellValue(row, 4))
+        self._set_row(row, device, selected_events[0], action, source_column, enabled)
+        insert_at = row + 1
+        existing = {
+            self._grid.GetCellValue(idx, 2).strip()
+            for idx in range(self._grid.GetNumberRows())
+            if idx != row and self._grid.GetCellValue(idx, 1).strip() == device
+        }
+        for event_pattern in selected_events[1:]:
+            if event_pattern in existing:
+                continue
+            self._grid.InsertRows(insert_at, 1)
+            self._set_row(insert_at, device, event_pattern, action, source_column, enabled)
+            existing.add(event_pattern)
+            insert_at += 1
+
+    def _validate_rules_before_close(self) -> bool:
+        for row in range(self._grid.GetNumberRows()):
+            device = self._grid.GetCellValue(row, 1).strip()
+            event_pattern = self._grid.GetCellValue(row, 2).strip()
+            if not device or not event_pattern:
+                continue
+            action = self._action_for_row(row)
+            if action != 'copy_event_value':
+                continue
+            if device == '*':
+                wx.MessageBox(
+                    '"Ereigniswert übernehmen" ist für Device "*" nicht möglich. '
+                    'Bitte eine konkrete Anlage wählen.',
+                    'Auto-Abhak-Regeln',
+                    wx.OK | wx.ICON_WARNING,
+                    self,
+                )
+                self._grid.SetGridCursor(row, 1)
+                return False
+            if not _maintenance_device_column_key(device, self._grid.GetCellValue(row, 4)):
+                wx.MessageBox(
+                    'Bitte für "Ereigniswert übernehmen" eine Wert-Spalte auswählen.',
+                    'Auto-Abhak-Regeln',
+                    wx.OK | wx.ICON_WARNING,
+                    self,
+                )
+                self._grid.SetGridCursor(row, 4)
+                return False
+        return True
+
+    def _on_ok(self, _event) -> None:
+        if self._validate_rules_before_close():
+            self.EndModal(wx.ID_OK)
+
+    def get_rules(self) -> list[dict[str, object]]:
+        rules: list[dict[str, object]] = []
+        for row in range(self._grid.GetNumberRows()):
+            device = self._grid.GetCellValue(row, 1).strip()
+            event_pattern = self._grid.GetCellValue(row, 2).strip()
+            if not device or not event_pattern:
+                continue
+            action = self._action_for_row(row)
+            source_column = _maintenance_device_column_key(device, self._grid.GetCellValue(row, 4))
+            if action == 'copy_event_value' and (device == '*' or not source_column):
+                action = 'set_today'
+                source_column = ''
+            if action != 'copy_event_value':
+                source_column = ''
+            rules.append({
+                'device': device,
+                'event_pattern': event_pattern,
+                'action': action,
+                'source_column': source_column,
+                'enabled': self._grid.GetCellValue(row, 0) == '1',
+            })
+        return rules
+
 
 class _OptionalDatePicker(wx.Panel):
     """Datums-Picker, dessen Wert auch leer sein darf.
