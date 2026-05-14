@@ -50,6 +50,204 @@ def test_maintenance_session_caches_clears_and_finishes_required_fields(tmp_path
         db.close()
 
 
+def test_maintenance_auto_rules_apply_to_new_log_entry(tmp_path):
+    db = ComponentsDB(str(tmp_path / 'components.db'))
+    try:
+        bmz_id = db.add_component('bmz', 'BMZ')
+        ring_id = db.add_component('ring', 'Ring 1', parent_id=bmz_id)
+        melder_id = db.add_component('melder', 'Melder 1', parent_id=ring_id)
+        db.set_prop(melder_id, 'gruppennummer', '12')
+        db.set_prop(melder_id, 'meldernummer', '3')
+        db.set_prop(melder_id, 'zuletzt_geprueft', '2026-01-10')
+        db.set_maintenance_rule('melder', 'zuletzt_geprueft', 'wartung', 'required')
+        db.set_maintenance_auto_rules(
+            'melder',
+            'zuletzt_geprueft',
+            'wartung',
+            [{'device': '*', 'event_pattern': 'TEST ALARM', 'action': 'copy_event_value', 'source_column': 'datum'}],
+        )
+        session_id = db.start_maintenance_session('wartung', [bmz_id])
+
+        page = MaintenancePage.__new__(MaintenancePage)
+        page._db = db
+        page._maintenance_session_id = session_id
+        page._maintenance_mode = 'wartung'
+        page._maintenance_status = 'running'
+
+        changed = page.apply_maintenance_auto_rules_for_entries({
+            'datum': '2026-05-14',
+            'event': 'TEST ALARM',
+            'mg': '012',
+            'em': '003',
+        })
+
+        assert changed == 1
+        assert db.get_prop_value(melder_id, 'zuletzt_geprueft') == '2026-05-14'
+        assert db.get_maintenance_field_state(
+            session_id, melder_id, 'zuletzt_geprueft',
+        ) == ('2026-01-10', '2026-05-14', True)
+    finally:
+        db.close()
+
+
+def test_maintenance_auto_rule_set_today_accepts_wildcard_event_and_checks_field(tmp_path):
+    db = ComponentsDB(str(tmp_path / 'components.db'))
+    try:
+        bmz_id = db.add_component('bmz', 'BMZ')
+        ring_id = db.add_component('ring', 'Ring 1', parent_id=bmz_id)
+        melder_id = db.add_component('melder', 'Melder 1', parent_id=ring_id)
+        db.set_prop(melder_id, 'gruppennummer', '12')
+        db.set_prop(melder_id, 'meldernummer', '3')
+        db.set_prop(melder_id, 'zuletzt_geprueft', '2026-01-10')
+        db.set_maintenance_rule('melder', 'zuletzt_geprueft', 'wartung', 'required')
+        db.set_maintenance_auto_rules(
+            'melder',
+            'zuletzt_geprueft',
+            'wartung',
+            [{'device': '*', 'event_pattern': '*', 'action': 'set_today', 'source_column': ''}],
+        )
+        session_id = db.start_maintenance_session('wartung', [bmz_id])
+
+        page = MaintenancePage.__new__(MaintenancePage)
+        page._db = db
+        page._maintenance_session_id = session_id
+        page._maintenance_mode = 'wartung'
+        page._maintenance_status = 'running'
+
+        changed = page.apply_maintenance_auto_rules_for_entries({
+            'Ereignis': 'FEUER',
+            'Gruppe': '12',
+            'Melder': '3',
+        })
+
+        assert changed == 1
+        _previous, current, checked = db.get_maintenance_field_state(
+            session_id, melder_id, 'zuletzt_geprueft',
+        )
+        assert current
+        assert checked is True
+    finally:
+        db.close()
+
+
+def test_maintenance_auto_rule_matches_translated_device_event(tmp_path):
+    db = ComponentsDB(str(tmp_path / 'components.db'))
+    try:
+        bmz_id = db.add_component('bmz', 'BMZ')
+        ring_id = db.add_component('ring', 'Ring 1', parent_id=bmz_id)
+        melder_id = db.add_component('melder', 'Melder 1', parent_id=ring_id)
+        db.set_prop(melder_id, 'gruppennummer', '12')
+        db.set_prop(melder_id, 'meldernummer', '3')
+        db.set_prop(melder_id, 'zuletzt_geprueft', '2026-01-10')
+        db.set_maintenance_rule('melder', 'zuletzt_geprueft', 'inspektion', 'required')
+        db.set_maintenance_auto_rules(
+            'melder',
+            'zuletzt_geprueft',
+            'inspektion',
+            [{
+                'device': 'Notifier_NF3000',
+                'event_pattern': 'FEUER',
+                'action': 'copy_event_value',
+                'source_column': 'datum',
+            }],
+        )
+        session_id = db.start_maintenance_session('inspektion', [bmz_id])
+
+        page = MaintenancePage.__new__(MaintenancePage)
+        page._db = db
+        page._maintenance_session_id = session_id
+        page._maintenance_mode = 'inspektion'
+        page._maintenance_status = 'running'
+
+        changed = page.apply_maintenance_auto_rules_for_entries({
+            'device': 'Notifier_NF3000',
+            'datum': '2026-05-14',
+            'Ereignis': '* FEUERALARM *',
+            'Gruppe': '12',
+            'Melder': '3',
+        })
+
+        assert changed == 1
+        assert db.get_prop_value(melder_id, 'zuletzt_geprueft') == '2026-05-14'
+        assert db.get_maintenance_field_state(
+            session_id, melder_id, 'zuletzt_geprueft',
+        ) == ('2026-01-10', '2026-05-14', True)
+    finally:
+        db.close()
+
+
+def test_maintenance_auto_rule_uses_current_device_for_log_entry_without_device(tmp_path):
+    db = ComponentsDB(str(tmp_path / 'components.db'))
+    try:
+        bmz_id = db.add_component('bmz', 'BMZ')
+        ring_id = db.add_component('ring', 'Ring 1', parent_id=bmz_id)
+        melder_id = db.add_component('melder', 'Melder 1', parent_id=ring_id)
+        db.set_prop(melder_id, 'gruppennummer', '12')
+        db.set_prop(melder_id, 'meldernummer', '3')
+        db.set_prop(melder_id, 'zuletzt_geprueft', '2026-01-10')
+        db.set_maintenance_rule('melder', 'zuletzt_geprueft', 'inspektion', 'required')
+        db.set_maintenance_auto_rules(
+            'melder',
+            'zuletzt_geprueft',
+            'inspektion',
+            [{
+                'device': 'Notifier_NF3000',
+                'event_pattern': 'FEUER',
+                'action': 'copy_event_value',
+                'source_column': 'datum',
+            }],
+        )
+        session_id = db.start_maintenance_session('inspektion', [bmz_id])
+
+        page = MaintenancePage.__new__(MaintenancePage)
+        page._db = db
+        page._maintenance_session_id = session_id
+        page._maintenance_mode = 'inspektion'
+        page._maintenance_status = 'running'
+        page._maintenance_current_device = 'atl.devices.Notifier_NF3000'
+
+        changed = page.apply_maintenance_auto_rules_for_entries({
+            'datum': '2026-02-17',
+            'event': '* FEUERALARM *',
+            'mg': '00012',
+            'em': '00003',
+        })
+
+        assert changed == 1
+        assert db.get_prop_value(melder_id, 'zuletzt_geprueft') == '2026-02-17'
+        assert db.get_maintenance_field_state(
+            session_id, melder_id, 'zuletzt_geprueft',
+        ) == ('2026-01-10', '2026-02-17', True)
+    finally:
+        db.close()
+
+
+def test_maintenance_optional_checked_component_is_complete(tmp_path):
+    db = ComponentsDB(str(tmp_path / 'components.db'))
+    try:
+        bmz_id = db.add_component('bmz', 'BMZ')
+        ring_id = db.add_component('ring', 'Ring 1', parent_id=bmz_id)
+        melder_id = db.add_component('melder', 'Melder 1', parent_id=ring_id)
+        db.set_prop(melder_id, 'zuletzt_geprueft', '2026-01-10')
+        db.set_maintenance_rule('melder', 'zuletzt_geprueft', 'wartung', 'optional')
+        session_id = db.start_maintenance_session('wartung', [bmz_id])
+
+        page = MaintenancePage.__new__(MaintenancePage)
+        page._db = db
+        page._maintenance_session_id = session_id
+        page._maintenance_mode = 'wartung'
+
+        assert page._maintenance_component_status(melder_id) == 'optional_only'
+
+        db.set_maintenance_field_state(
+            session_id, melder_id, 'zuletzt_geprueft', '2026-05-14', True,
+        )
+
+        assert page._maintenance_component_status(melder_id) == 'complete'
+    finally:
+        db.close()
+
+
 def test_maintenance_checklist_payload_contains_components_and_short_history(tmp_path):
     db = ComponentsDB(str(tmp_path / 'components.db'))
     try:
@@ -365,6 +563,81 @@ def test_maintenance_admin_handles_locked_database_on_rule_change():
     assert 'nicht gespeichert' in page._lock_notice.label
 
 
+def test_maintenance_admin_shows_rule_dropdown_on_cell_select(monkeypatch):
+    page = MaintenanceAdminPage.__new__(MaintenanceAdminPage)
+    page._maintenance_admin_locked = False
+    page._rule_editor_open_pending = False
+    page._grid = _AdminGrid([['zuletzt_geprueft', 'wartung', 'required', 'keine', 'Zuletzt geprüft']])
+    monkeypatch.setattr(componentspage_module.wx, 'CallAfter', lambda func, *args, **kwargs: func(*args, **kwargs))
+
+    event = _GridSelectEvent(0, 2)
+    page._on_grid_select_cell(event)
+
+    assert event.skipped is True
+    assert page._rule_editor_open_pending is False
+    assert page._grid.cursor == (0, 2)
+    assert page._grid.visible_cell == (0, 2)
+    assert page._grid.focused is True
+    assert page._grid.edit_control_enabled is True
+    assert page._grid.edit_control_shown is True
+
+
+def test_maintenance_admin_shows_rule_dropdown_on_first_cell_click(monkeypatch):
+    page = MaintenanceAdminPage.__new__(MaintenanceAdminPage)
+    page._maintenance_admin_locked = False
+    page._rule_editor_open_pending = False
+    page._grid = _AdminGrid([['zuletzt_geprueft', 'wartung', 'required', 'keine', 'Zuletzt geprüft']])
+    page._grid.cursor = (0, 2)
+    monkeypatch.setattr(componentspage_module.wx, 'CallAfter', lambda func, *args, **kwargs: func(*args, **kwargs))
+
+    event = _GridSelectEvent(0, 2)
+    page._on_grid_cell_left_click(event)
+
+    assert event.skipped is True
+    assert page._rule_editor_open_pending is False
+    assert page._grid.cursor == (0, 2)
+    assert page._grid.visible_cell == (0, 2)
+    assert page._grid.focused is True
+    assert page._grid.edit_control_enabled is True
+    assert page._grid.edit_control_shown is True
+
+
+def test_maintenance_admin_rule_dropdown_select_is_not_reentrant(monkeypatch):
+    page = MaintenanceAdminPage.__new__(MaintenanceAdminPage)
+    page._maintenance_admin_locked = False
+    page._rule_editor_open_pending = False
+    page._grid = _AdminGrid([['zuletzt_geprueft', 'wartung', 'required', 'keine', 'Zuletzt geprüft']])
+    call_after_calls = []
+    monkeypatch.setattr(componentspage_module.wx, 'CallAfter', lambda *args, **kwargs: call_after_calls.append((args, kwargs)))
+
+    first_event = _GridSelectEvent(0, 2)
+    second_event = _GridSelectEvent(0, 2)
+    page._on_grid_select_cell(first_event)
+    page._on_grid_select_cell(second_event)
+
+    assert first_event.skipped is True
+    assert second_event.skipped is True
+    assert len(call_after_calls) == 1
+    assert page._rule_editor_open_pending is True
+
+
+def test_maintenance_admin_does_not_show_rule_dropdown_when_locked(monkeypatch):
+    page = MaintenanceAdminPage.__new__(MaintenanceAdminPage)
+    page._maintenance_admin_locked = True
+    page._rule_editor_open_pending = False
+    page._grid = _AdminGrid([['zuletzt_geprueft', 'wartung', 'required', 'keine', 'Zuletzt geprüft']])
+    call_after_calls = []
+    monkeypatch.setattr(componentspage_module.wx, 'CallAfter', lambda *args, **kwargs: call_after_calls.append((args, kwargs)))
+
+    event = _GridSelectEvent(0, 2)
+    page._on_grid_select_cell(event)
+
+    assert event.skipped is True
+    assert call_after_calls == []
+    assert page._grid.edit_control_enabled is False
+    assert page._grid.edit_control_shown is False
+
+
 def test_maintenance_start_refreshes_admin_lock_immediately():
     page = _MaintenancePageForStart.__new__(_MaintenancePageForStart)
     db = _MaintenanceStartDB()
@@ -464,6 +737,13 @@ def test_maintenance_device_event_choices_uses_device_events():
     assert 'FEUER' in choices
     assert 'Datum geändert' in choices
     assert _maintenance_device_event_choices('*') == []
+
+
+def test_maintenance_device_event_choices_uses_translated_device_events_only():
+    choices = _maintenance_device_event_choices('Notifier_NF3000')
+
+    assert 'FEUER' in choices
+    assert '* FEUERALARM *' not in choices
 
 
 def test_maintenance_device_column_choices_uses_device_columns():
@@ -668,6 +948,11 @@ class _AdminGrid(_AdminControl):
         super().__init__()
         self.rows = rows
         self.read_only = {}
+        self.cursor = None
+        self.visible_cell = None
+        self.focused = False
+        self.edit_control_shown = False
+        self.edit_control_enabled = False
 
     def GetNumberRows(self):
         return len(self.rows)
@@ -681,6 +966,32 @@ class _AdminGrid(_AdminControl):
     def SetReadOnly(self, row, col, read_only=True):
         self.read_only[(row, col)] = bool(read_only)
 
+    def IsReadOnly(self, row, col):
+        return self.read_only.get((row, col), False)
+
+    def SetGridCursor(self, row, col):
+        self.cursor = (row, col)
+
+    def GetGridCursorRow(self):
+        return self.cursor[0] if self.cursor is not None else -1
+
+    def GetGridCursorCol(self):
+        return self.cursor[1] if self.cursor is not None else -1
+
+    def MakeCellVisible(self, row, col):
+        self.visible_cell = (row, col)
+
+    def SetFocus(self):
+        self.focused = True
+
+    def ShowCellEditControl(self):
+        self.edit_control_shown = True
+
+    def EnableCellEditControl(self, enable=True):
+        self.edit_control_enabled = bool(enable)
+        if enable:
+            self.ShowCellEditControl()
+
 
 class _GridChangedEvent:
     def __init__(self, row):
@@ -688,6 +999,22 @@ class _GridChangedEvent:
 
     def GetRow(self):
         return self.row
+
+
+class _GridSelectEvent:
+    def __init__(self, row, col):
+        self.row = row
+        self.col = col
+        self.skipped = False
+
+    def GetRow(self):
+        return self.row
+
+    def GetCol(self):
+        return self.col
+
+    def Skip(self):
+        self.skipped = True
 
 
 class _MaintenanceAdminLockDB:

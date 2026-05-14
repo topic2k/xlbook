@@ -39,6 +39,8 @@ from ..atlevents import NBPageUnchanged
 MAX_COUNT = 50000  # Default; wird zur Laufzeit aus Config überschrieben (config.max_log_entries)
 SECONDS_BETWEEN_UPDATES = 1
 
+_log = logging.getLogger(__name__)
+
 ID_HIDE_COL = wx.NewIdRef()
 ID_EDIT_COL = wx.NewIdRef()
 ID_COPY_TABLE = wx.NewIdRef()
@@ -59,6 +61,9 @@ def copy_to_clipboard(copy_text: str, copy_html: str | None = None):
     return
 ID_COPY_CELL = wx.NewIdRef()
 ID_COPY_MARKED_ALL = wx.NewIdRef()
+ID_COL_FILTER = wx.NewIdRef()
+ID_COL_FILTER_CLEAR = wx.NewIdRef()
+ID_COL_FILTER_CLEAR_ALL = wx.NewIdRef()
 ID_COL_ALIGN_LEFT = wx.NewIdRef()
 ID_COL_ALIGN_CENTER = wx.NewIdRef()
 ID_COL_ALIGN_RIGHT = wx.NewIdRef()
@@ -215,6 +220,369 @@ class DateTimeFilterPanel(wx.Panel):
         self.Thaw()
 
 
+class FilterBarPanel(wx.Panel):
+    """Schmale Leiste über der LogList mit pro sichtbarer Spalte einem
+    Filter-Button (▾) und einer Checkbox „Filter aktiv“.
+
+    - Button öffnet den AutoFilter-Dialog der zugehörigen Modell-Spalte.
+    - Checkbox ist nur angehakt, wenn ein Filter aktiv ist; beim Abhaken
+      wird der Filter für diese Spalte gelöscht (kein Merken des letzten
+      Filterzustands).
+    - Spaltenpositionen/-breiten werden aus `LoglistDV` gespiegelt und
+      bei `EVT_SCROLLWIN` der LogList sowie über IDLE synchron gehalten.
+    """
+
+    BAR_HEIGHT = 26
+
+    def __init__(self, parent, loglist):
+        super().__init__(parent, name='FilterBarPanel')
+        self._loglist = loglist
+        # Pro sichtbarer Spalten-Position: (panel_cell, btn, chk, model_idx)
+        self._cells: list = []
+        self.SetMinSize((-1, self.BAR_HEIGHT))
+        self.SetBackgroundColour(loglist.GetBackgroundColour())
+        # X-Offset durch horizontales Scrollen der LogList
+        self._x_offset = 0
+        # Zuletzt vom EVT_SCROLLWIN gemeldete H-Scroll-Position (Scroll-Units).
+        # Auf wxMSW liefert weder mw.GetPosition() noch mw.GetScrollPos()
+        # einen brauchbaren Wert — die Event-Position ist die einzig
+        # zuverlässige Quelle.
+        self._scroll_pos = 0
+        # Größter je gesehener EVT_SCROLLWIN-Pos-Wert; dient als Anker für
+        # die Pixel-pro-Unit-Skalierung in `_pixels_per_unit()`.
+        self._scroll_max = 0
+        # Letzter Sync-Hash, um unnötige Rebuilds zu vermeiden
+        self._last_sync_sig = None
+        self.SetToolTip('Autofilter')
+
+        # Sync-Hooks an LogList (DataViewCtrl) und sein inneres MainWindow.
+        # Wichtig: bei `wx.dataview.DataViewCtrl` scrollt das innere
+        # MainWindow horizontal; der DV-Ctrl selbst feuert nicht zuverlässig
+        # `EVT_SCROLLWIN`. Daher zusätzlich am MainWindow lauschen.
+        for target in self._sync_event_targets():
+            try:
+                target.Bind(wx.EVT_SCROLLWIN, self._on_loglist_scroll)
+            except Exception:
+                pass
+            try:
+                target.Bind(wx.EVT_SIZE, self._on_loglist_size)
+            except Exception:
+                pass
+            try:
+                target.Bind(wx.EVT_MOUSEWHEEL, self._on_loglist_wheel)
+            except Exception:
+                pass
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+
+    def _sync_event_targets(self):
+        targets = [self._loglist]
+        try:
+            mw = self._loglist.GetMainWindow()
+            if mw is not None and mw is not self._loglist:
+                targets.append(mw)
+        except Exception:
+            pass
+        return targets
+
+    def _pixels_per_unit(self) -> float:
+        """Schätzt Pixel pro Scroll-Unit für horizontalen Scrollbereich.
+
+        Strategie: ppu = (Σ Spaltenbreiten − Client-Breite) / max_scroll_pos,
+        wobei `max_scroll_pos` der größte je vom EVT_SCROLLWIN gemeldete
+        Wert ist. So skaliert die Filterbar exakt zum tatsächlichen
+        Scrollbereich, unabhängig vom `wx.ScrolledWindow`-Unit-Mapping.
+        Fallback: 10 px/Unit (wxScrolled-Default).
+        """
+        try:
+            ll = self._loglist
+            total_cols_width = 0
+            n = int(ll.GetColumnCount())
+            for i in range(n):
+                col = ll.GetColumnAt(i) if hasattr(ll, 'GetColumnAt') else ll.GetColumn(i)
+                if col is not None:
+                    total_cols_width += int(col.GetWidth())
+            mw = ll.GetMainWindow()
+            client_w = int(mw.GetClientSize().width) if mw is not None else int(ll.GetClientSize().width)
+            scrollable_px = max(0, total_cols_width - client_w)
+            max_pos = int(getattr(self, '_scroll_max', 0))
+            if scrollable_px > 0 and max_pos > 0:
+                return float(scrollable_px) / float(max_pos)
+            return 10.0
+        except Exception:
+            return 10.0
+
+    def _current_x_offset(self) -> int:
+        """X-Offset (Pixel) der LogList beim horizontalen Scrollen (>=0).
+
+        Auf wxMSW liefern weder `mw.GetPosition().x` noch
+        `mw.GetScrollPos(H)` brauchbare Werte für das DV-Ctrl-interne
+        Scrollen. Daher wird die zuletzt vom EVT_SCROLLWIN gemeldete
+        Position (Scroll-Units) gespeichert und hier mit Pixel/Unit
+        multipliziert. Als Fallback wird zusätzlich `mw.GetPosition().x`
+        ausgewertet.
+        """
+        try:
+            mw = self._loglist.GetMainWindow()
+            mw_pos = mw.GetPosition() if mw is not None else wx.Point(0, 0)
+            off = -int(mw_pos.x) if mw is not None else 0
+            # 1) CalcUnscrolledPosition (zuverlässig, wenn mw ein ScrolledWindow ist)
+            if off <= 0 and mw is not None:
+                try:
+                    unscrolled = mw.CalcUnscrolledPosition(wx.Point(0, 0))
+                    off = int(unscrolled.x)
+                except Exception:
+                    pass
+            # 2) GetViewStart * scrollPixelsPerUnit
+            if off <= 0 and mw is not None:
+                try:
+                    vs = mw.GetViewStart()
+                    sppu = mw.GetScrollPixelsPerUnit()
+                    off = int(vs[0]) * int(sppu[0] if sppu else 1)
+                except Exception:
+                    pass
+            # 3) Fallback: gemerkte Event-Position * geschätzte ppu
+            if off <= 0:
+                off = int(round(int(self._scroll_pos) * self._pixels_per_unit()))
+            if off < 0:
+                off = 0
+            return off
+        except Exception:
+            return 0
+
+    # ---- Rebuild / Sync ---------------------------------------------------
+    def rebuild(self):
+        """Baut die Zellen neu auf gemäß aktueller sichtbarer Spalten."""
+        # Alte Widgets entfernen
+        for cell, btn, chk, _midx in self._cells:
+            try:
+                btn.Destroy()
+            except Exception:
+                pass
+            try:
+                chk.Destroy()
+            except Exception:
+                pass
+            try:
+                cell.Destroy()
+            except Exception:
+                pass
+        self._cells = []
+
+        ll = self._loglist
+        try:
+            vis = ll._get_vis_columns()  # list of (vpos, model_idx)
+        except Exception:
+            vis = []
+
+        for vpos, model_idx in vis:
+            cell = wx.Panel(self)
+            cell.SetBackgroundColour(self.GetBackgroundColour())
+            btn = wx.Button(cell, label='\u25be', style=wx.BU_EXACTFIT)
+            btn.SetToolTip('Autofilter')
+            try:
+                # Pfeilgröße beibehalten, aber Button flacher machen
+                f = btn.GetFont()
+                f.SetPointSize(f.GetPointSize() + 3)
+                f.SetWeight(wx.FONTWEIGHT_BOLD)
+                btn.SetFont(f)
+            except Exception:
+                pass
+            try:
+                # Button-Höhe reduzieren (flacher), Breite automatisch
+                bw, _bh = btn.GetBestSize()
+                btn.SetMinSize((bw, 16))
+                btn.SetSize((bw, 16))
+            except Exception:
+                pass
+            chk = wx.CheckBox(cell, label='')
+            chk.SetToolTip('Autofilter')
+            mi = model_idx  # closure-capture
+            btn.Bind(wx.EVT_BUTTON, lambda _e, m=mi: self._on_btn(m))
+            chk.Bind(wx.EVT_CHECKBOX, lambda _e, m=mi, c=chk: self._on_chk(m, c))
+            # Initialer Checkbox-Zustand
+            try:
+                chk.SetValue(ll.has_column_filter(model_idx))
+                chk.Enable(ll.has_column_filter(model_idx))
+            except Exception:
+                pass
+
+            sz = wx.BoxSizer(wx.HORIZONTAL)
+            sz.Add(btn, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 2)
+            sz.Add(chk, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 4)
+            cell.SetSizer(sz)
+            self._cells.append((cell, btn, chk, model_idx))
+
+        self.sync_geometry(force=True)
+
+    def sync_geometry(self, force: bool = False):
+        """Setzt Position und Breite jeder Zelle gemäß DV-Spaltenbreiten."""
+        ll = self._loglist
+        # X-Offset (Scrollposition) live aus dem inneren MainWindow lesen –
+        # zuverlässiger als `GetScrollPos(wx.HORIZONTAL)` auf wxMSW.
+        self._x_offset = self._current_x_offset()
+        # Breiten in der **angezeigten** Reihenfolge ermitteln (GetColumnAt(pos)),
+        # damit Spalten-Reorder im Header korrekt gespiegelt wird.
+        widths = []
+        try:
+            n = int(super(LoglistDV, ll).GetColumnCount() if isinstance(ll, LoglistDV) else ll.GetColumnCount())
+        except Exception:
+            try:
+                n = int(ll.GetColumnCount())
+            except Exception:
+                n = 0
+        for pos in range(n):
+            col = None
+            try:
+                col = ll.GetColumnAt(pos)
+            except Exception:
+                try:
+                    col = super(LoglistDV, ll).GetColumn(pos) if isinstance(ll, LoglistDV) else ll.GetColumn(pos)
+                except Exception:
+                    col = None
+            try:
+                widths.append(int(col.GetWidth()) if col is not None else 0)
+            except Exception:
+                widths.append(0)
+        sig = (tuple(widths), self._x_offset, self.GetSize().width)
+        if not force and sig == self._last_sync_sig:
+            return
+        self._last_sync_sig = sig
+
+        x = -int(self._x_offset)
+        height = self.GetClientSize().height
+        # Anzahl der Zellen sollte zur Spaltenanzahl passen; ansonsten Minimum
+        ncells = min(len(self._cells), len(widths))
+        for i in range(ncells):
+            cell, _btn, _chk, _midx = self._cells[i]
+            w = max(0, widths[i])
+            try:
+                cell.SetSize(wx.Rect(x, 0, w, height))
+            except Exception:
+                pass
+            x += w
+        # Überzählige Zellen verstecken
+        for i in range(ncells, len(self._cells)):
+            cell, _btn, _chk, _midx = self._cells[i]
+            try:
+                cell.SetSize(wx.Rect(0, 0, 0, height))
+            except Exception:
+                pass
+        self.Refresh()
+
+    def refresh_states(self):
+        """Aktualisiert die Checkbox-Zustände gemäß aktiven Filtern."""
+        ll = self._loglist
+        for _cell, _btn, chk, midx in self._cells:
+            try:
+                active = ll.has_column_filter(midx)
+                if chk.GetValue() != active:
+                    chk.SetValue(active)
+                chk.Enable(active)
+            except Exception:
+                pass
+
+    # ---- Event-Handler ----------------------------------------------------
+    def _on_btn(self, model_idx: int):
+        try:
+            self._loglist._show_column_filter(model_idx)
+        except Exception:
+            pass
+        self.refresh_states()
+
+    def _on_chk(self, model_idx: int, chk: wx.CheckBox):
+        if not chk.GetValue():
+            # Filter dieser Spalte löschen
+            try:
+                self._loglist._clear_column_filter(model_idx)
+            except Exception:
+                pass
+            chk.Enable(False)
+
+    def _on_loglist_scroll(self, event):
+        event.Skip()
+        try:
+            is_h = (event.GetOrientation() == wx.HORIZONTAL)
+        except Exception:
+            is_h = False
+        try:
+            pos = int(event.GetPosition())
+        except Exception:
+            pos = 0
+        # Bei THUMBTRACK/THUMBRELEASE liefert event.GetPosition() die Ziel-
+        # Position. Bei PAGEUP/PAGEDOWN/LINEUP/LINEDOWN/TOP/BOTTOM hingegen
+        # nur die Trigger-Position (häufig 0) — daher die wahre Scrollbar-
+        # Position verzögert beim Event-Sender abfragen.
+        evt_type = event.GetEventType()
+        try:
+            track_types = (wx.wxEVT_SCROLLWIN_THUMBTRACK, wx.wxEVT_SCROLLWIN_THUMBRELEASE)
+        except Exception:
+            track_types = ()
+        is_tracking = evt_type in track_types
+        src = event.GetEventObject()
+        if is_h:
+            if is_tracking:
+                self._scroll_pos = pos
+            # _scroll_max aus Scrollbar des Event-Senders (i.d.R. das innere
+            # MainWindow) ableiten — liefert den tatsächlichen Pos-Range.
+            try:
+                rng = int(src.GetScrollRange(wx.HORIZONTAL))
+                thumb = int(src.GetScrollThumb(wx.HORIZONTAL))
+                hi = max(0, rng - thumb)
+                if hi > self._scroll_max:
+                    self._scroll_max = hi
+            except Exception:
+                pass
+            if self._scroll_pos > self._scroll_max:
+                self._scroll_max = self._scroll_pos
+
+        # Bei Nicht-Track-Events nach dem Skip die tatsächliche Scrollbar-
+        # Position abfragen (sie ist erst aktualisiert, nachdem das Default-
+        # Handling lief).
+        if is_h and not is_tracking:
+            def _refresh_pos(src=src):
+                try:
+                    new_pos = int(src.GetScrollPos(wx.HORIZONTAL))
+                except Exception:
+                    new_pos = self._scroll_pos
+                self._scroll_pos = new_pos
+                if new_pos > self._scroll_max:
+                    self._scroll_max = new_pos
+                self.sync_geometry(force=True)
+            wx.CallAfter(_refresh_pos)
+            wx.CallAfter(self._delayed_sync)
+            return
+
+        # Offset wird in sync_geometry live neu berechnet; hier nur triggern.
+        wx.CallAfter(self.sync_geometry)
+        wx.CallAfter(self._delayed_sync)
+
+    def _delayed_sync(self):
+        # Zweiter Sync nach kurzer Verzögerung — fängt Fälle ab, in denen das
+        # MainWindow erst nach dem ersten CallAfter seine Position aktualisiert.
+        try:
+            wx.CallLater(15, self.sync_geometry, True)
+        except Exception:
+            pass
+
+    def _on_loglist_wheel(self, event):
+        event.Skip()
+        wx.CallAfter(self.sync_geometry)
+        wx.CallAfter(self._delayed_sync)
+
+    def _on_loglist_size(self, event):
+        event.Skip()
+        wx.CallAfter(self.sync_geometry)
+
+    def _on_paint(self, event):
+        # Hintergrund + trennende Linien zwischen Zellen zeichnen
+        dc = wx.PaintDC(self)
+        try:
+            dc.SetBackground(wx.Brush(self.GetBackgroundColour()))
+            dc.Clear()
+        except Exception:
+            pass
+
+
 class LoglistPanel(wx.Panel):
     def __init__(self, parent):
         super().__init__(parent, id=ids.ID_LOGLIST_PANEL, name='LoglistPanel')
@@ -223,27 +591,38 @@ class LoglistPanel(wx.Panel):
         self.loglist.SetFilter(self.do_filter)
         self.SetDropTarget(DropTarget())
 
+        # Filterleiste über der LogList (initial ausgeblendet)
+        self.filterbar = FilterBarPanel(self, self.loglist)
+        self.filterbar.Hide()
+        # Querverweis, damit LoglistDV die Filterleiste bei Bedarf updaten kann
+        self.loglist._filterbar = self.filterbar
+
+        self.chk_filterbar = wx.CheckBox(self, id=wx.ID_ANY, label='  Filterleiste', name='FilterBar')
+        self.chk_filterbar.SetValue(False)
+        self.chk_filterbar.Bind(wx.EVT_CHECKBOX, self._on_filterbar_toggle)
+
         self.chk_autoscroll = wx.CheckBox(self, id=wx.ID_ANY, label='  Auto-Scroll', name='AutoScroll')
         self.chk_autoscroll.SetValue(True)
         self.chk_autoscroll.Bind(wx.EVT_CHECKBOX, self._on_autoscroll_toggle)
 
         sep = wx.StaticLine(self, style=wx.LI_VERTICAL)
+        sep2 = wx.StaticLine(self, style=wx.LI_VERTICAL)
 
         szr_top = wx.BoxSizer(wx.HORIZONTAL)
+        szr_top.Add(self.chk_filterbar, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 5)
+        szr_top.Add(sep2, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
         szr_top.Add(self.chk_autoscroll, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 5)
         szr_top.Add(sep, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
         szr_top.Add(self.dt_filter, 0, wx.ALIGN_CENTER_VERTICAL)
 
         szr = wx.BoxSizer(wx.VERTICAL)
         szr.Add(szr_top, 0, wx.ALL | wx.ALIGN_CENTER_HORIZONTAL, 5)
+        szr.Add(self.filterbar, 0, wx.EXPAND)
         szr.Add(self.loglist, 1, wx.EXPAND)
         self.SetSizer(szr)
 
         self.statusbar: CustomStatusBar = wx.GetTopLevelParent(self).GetStatusBar()
         self._dirty = False
-        self._event_filter = []
-        self._event_filter_column = 4  # Spalte 'Ereignis'/'event'
-        self._user_filter = []
         self._date_from = wx.DateTime()
         self._date_to = wx.DateTime()
         self._time_from = wx.DateTime()
@@ -252,17 +631,6 @@ class LoglistPanel(wx.Panel):
         self._filter_time = False
         self.__get_dt_filter_values()
 
-        self.user_filter = wx.FindWindowById(id=ids.ID_QUICKFILTER_USR)
-        self.user_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_user_filter)
-        self.user_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_user_filter)
-        self.user_filter.Bind(ulc.EVT_LIST_DELETE_ITEM, self._on_user_filter)
-        self.user_filter.Bind(ulc.EVT_LIST_DELETE_ALL_ITEMS, self._on_user_filter)
-        self.user_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_user_filter)
-        self.user_filter.Bind(ulc.EVT_LIST_INSERT_ITEM, self._on_user_filter)
-
-        self.event_filter = wx.FindWindowById(id=ids.ID_QUICKFILTER_DEV)
-        self.event_filter.Bind(ulc.EVT_LIST_COL_CHECKED, self._on_event_filter)
-        self.event_filter.Bind(ulc.EVT_LIST_ITEM_CHECKED, self._on_event_filter)
         self.dt_filter.Bind(wx.EVT_CHECKBOX, self.on_date_time_filter_toggle)
         self.Bind(EVT_DATE_CHANGED, self.on_date_time_filter_toggle)
         self.Bind(EVT_TIMEUPDATE, self.on_date_time_filter_toggle)
@@ -270,6 +638,25 @@ class LoglistPanel(wx.Panel):
 
     def _on_autoscroll_toggle(self, event):
         event.Skip()
+
+    def _on_filterbar_toggle(self, event):
+        event.Skip()
+        show = self.chk_filterbar.IsChecked()
+        if show:
+            # Debug-Logging der FilterBar aktivieren, damit Scroll-Sync
+            # Probleme nachvollziehbar sind (siehe atlevents-AppLog).
+            try:
+                _log.setLevel(logging.DEBUG)
+            except Exception:
+                pass
+            try:
+                self.filterbar.rebuild()
+            except Exception:
+                pass
+        self.filterbar.Show(show)
+        self.Layout()
+        if show:
+            wx.CallAfter(self.filterbar.sync_geometry, True)
 
     def _scroll_to_last(self):
         if self.chk_autoscroll.IsChecked():
@@ -286,69 +673,16 @@ class LoglistPanel(wx.Panel):
             self.loglist.Thaw()
             self.loglist.update_statusbar()
             self._scroll_to_last()
-
-    def set_column_for_event_filter(self, column_idx):
-        # Versuche, die richtige Spalte für den Ereignistext robust zu finden.
-        cols = self.loglist.GetColumnsDefn() if hasattr(self, 'loglist') else []
-        target_idx = None
-        # 1) Bevorzugt: über semantische Namen/Getter
-        for i, c in enumerate(cols):
-            name = getattr(c, 'id', '')
-            getter = getattr(c, 'value_getter', '')
-            title = getattr(c, 'title', '')
-            if str(name).lower() in ('event', 'ereignis'):
-                target_idx = i
-                break
-            if str(getter).lower() in ('event', 'ereignis'):
-                target_idx = i
-                break
-            if str(title).lower() in ('ereignis', 'event'):
-                target_idx = i
-                break
-        # 2) Fallback: der übergebene Index, wenn gültig
-        if target_idx is None and isinstance(column_idx, int) and 0 <= column_idx < len(cols):
-            target_idx = int(column_idx)
-        # 3) Letzter Fallback: Spalte 0
-        if target_idx is None:
-            target_idx = 0
-        self._event_filter_column = target_idx
-
-    def refresh_filters(self):
-        self._on_event_filter()
-        self._on_user_filter()
-
-    def _on_user_filter(self, event=None):
-        if event:
-            event.Skip()
-        items = self.user_filter.GetChecked()
-        self._user_filter = [i.lower() for i in items]
-        self._dirty = True
-
-    def _on_event_filter(self, event=None):
-        if event:
-            event.Skip()
-        items = self.event_filter.GetChecked()
-        self._event_filter = [i.lower() for i in items]
-        self._dirty = True
-
-    def update_filters(self):
-        items = self.user_filter.GetChecked()
-        self._user_filter = [i.lower() for i in items]
-        items = self.event_filter.GetChecked()
-        self._event_filter = [i.lower() for i in items]
+        # Filterleiste mit ggf. geänderten Spaltenbreiten synchron halten
+        try:
+            if self.filterbar.IsShown():
+                self.filterbar.sync_geometry()
+        except Exception:
+            pass
 
     def do_filter(self, model_objects):
         # Ausgangspunkt: ungefilterte Daten
         filtered = model_objects
-
-        # Ereignis-Filter (inklusive-Filter):
-        # Nur die im Ereignisfilter angehakten Einträge anzeigen.
-        # Wenn keine Ereignisse angehakt sind → keine Einträge anzeigen.
-        if self._event_filter_column is not None:
-            filtered = self.__do_event_filter(filtered)
-
-        if self._user_filter:
-            filtered = self.__do_quick_filter(filtered)
 
         if self._filter_date:
             if self._date_from.IsValid() and self._date_to.IsValid():
@@ -357,6 +691,12 @@ class LoglistPanel(wx.Panel):
         if self._filter_time:
             if self._time_from.IsValid() and self._time_to.IsValid():
                 filtered = self.__do_time_filter(filtered)
+
+        # Spalten-AutoFilter (UND-verknüpft über alle aktiven Spalten)
+        try:
+            filtered = self.loglist.apply_column_filters(filtered)
+        except Exception:
+            pass
 
         return filtered
 
@@ -374,37 +714,6 @@ class LoglistPanel(wx.Panel):
         self._date_to = self.dt_filter.filter_date_to.GetValue()
         self._time_from = self.dt_filter.filter_time_from.GetWxDateTime()
         self._time_to = self.dt_filter.filter_time_to.GetWxDateTime()
-
-    def __do_event_filter(self, model_objects):
-        loglist = self.loglist
-        col = self._event_filter_column
-        fltr = self._event_filter
-
-        def _is_in_filterlist(model_object):
-            value = loglist.GetStringValueAt(model_object, col)
-            if value.lower() in fltr:
-                return True
-            return False
-
-        return [x for x in model_objects if _is_in_filterlist(x)]
-
-    def __do_quick_filter(self, filtered):
-        # TODO: beschränken auf ausgewählte Spalten
-        loglist = self.loglist
-
-        def _contains_text(model_object, fltr_txt):
-            colum_cnt = loglist.GetColumnCount()
-            for col_nr in range(colum_cnt):
-                # if loglist.IsColumnShown(col_nr):
-                value = loglist.GetStringValueAt(model_object, col_nr)
-                if fltr_txt in value.lower():
-                    return True
-            return False
-
-        for filter_text in self._user_filter:
-            filtered = [item for item in filtered if
-                        _contains_text(item, filter_text.lower())]
-        return filtered
 
     def __do_date_filter(self, filtered):
         def _is_between(model_object):
@@ -477,6 +786,21 @@ class LoglistDV(dv.DataViewListCtrl):
         self.columns: List[ATLColumn] = []
         self._filter_fn = None
         self.model_objects = self.all_data
+        # Sortierung: Liste von (model_col_idx, ascending: bool); max. MAX_SORT_KEYS Einträge
+        # Position 0 = Primärsortierung, weitere = Sekundär/Tertiär/... (Shift-Klick)
+        self._sort_keys: list = []
+
+        # AutoFilter pro Modell-Spalte: model_idx -> set[str] erlaubter Werte (lower-case).
+        # Fehlt der Schlüssel oder ist die Menge leer → kein Filter für diese Spalte.
+        self._col_filters: Dict[int, set] = {}
+        # Aktivierte User-Substrings pro Modell-Spalte: model_idx -> set[str] (lower-case).
+        # Nicht persistent (Zustand). Nur die Liste verfügbarer Substrings ist persistent.
+        self._col_filter_subs: Dict[int, set] = {}
+        # Persistente, vom Benutzer hinzugefügte Substring-Filter pro Spalte.
+        # Key = Spalten-ID (sprach-/positionsunabhängig), Value = Liste original-cased Substrings.
+        self._col_user_substrings: Dict[str, list] = {}
+        # Cache der eindeutigen Werte pro Modell-Spalte (Anzeige-Strings, original-cased)
+        self._col_unique_cache: Dict[int, list] = {}
 
         try:
             self.EnableAlternateRowColours(True)
@@ -542,6 +866,11 @@ class LoglistDV(dv.DataViewListCtrl):
         # Kontextmenü (Zeilen/Zellen)
         try:
             self.Bind(dv.EVT_DATAVIEW_ITEM_CONTEXT_MENU, self.on_context_menu)
+        except Exception:
+            pass
+        # Sortierung per Klick auf Spalten-Header (Shift = Sekundärsortierung)
+        try:
+            self.Bind(dv.EVT_DATAVIEW_COLUMN_HEADER_CLICK, self._on_header_click_sort)
         except Exception:
             pass
         # Fallback: generisches Kontextmenü am Control (für Header-Klicks)
@@ -960,8 +1289,8 @@ class LoglistDV(dv.DataViewListCtrl):
 
         align_map = {
             'left': wx.ALIGN_LEFT,
-            'center': wx.ALIGN_CENTER,
-            'centre': wx.ALIGN_CENTER,
+            'center': wx.ALIGN_CENTER_HORIZONTAL,
+            'centre': wx.ALIGN_CENTER_HORIZONTAL,
             'right': wx.ALIGN_RIGHT,
         }
         # Master-Vorgabe: list_index entspricht IMMER der Listenposition (0..N-1) – unabhängig von hidden
@@ -981,7 +1310,7 @@ class LoglistDV(dv.DataViewListCtrl):
             col = self.AppendTextColumn(title, width=width)
             col.SetAlignment(wx_align)
             try:
-                col.GetRenderer().SetAlignment(wx_align)
+                col.GetRenderer().SetAlignment(wx_align | wx.ALIGN_CENTER_VERTICAL)
             except Exception:
                 pass
         self._log.debug('SetColumns: built visible_count=%d, headers=%s', self.GetColumnCount(), [
@@ -994,6 +1323,13 @@ class LoglistDV(dv.DataViewListCtrl):
 
         # Nach dem Aufbau: Kopfzeile optisch hervorheben (fette Schrift)
         self._style_header()
+        # Filterleiste neu aufbauen, falls vorhanden und sichtbar
+        try:
+            fb = getattr(self, '_filterbar', None)
+            if fb is not None and fb.IsShown():
+                fb.rebuild()
+        except Exception:
+            pass
         # Debug: aktueller Master-Zustand nach Aufbau
         try:
             self._log.debug('SetColumns: master columns now: %s', self._preview_column_defn_infos())
@@ -1027,6 +1363,302 @@ class LoglistDV(dv.DataViewListCtrl):
                 self._log.warning('_save_column_widths: Fehler bei Spalte %r: %r',
                                   getattr(c, 'title', getattr(c, 'id', '?')), e)
 
+    # ------------------------------------------------------------------
+    # Sortierung per Klick auf Spalten-Header
+    # ------------------------------------------------------------------
+    _DATE_FMTS = ('%d.%m.%Y', '%Y-%m-%d', '%d.%m.%y', '%d/%m/%Y', '%m/%d/%Y')
+    _TIME_FMTS = ('%H:%M:%S', '%H:%M', '%X')
+    # Maximale Anzahl gleichzeitig aktiver Sortier-Spalten (Primary + bis zu 3 Sekundäre)
+    MAX_SORT_KEYS = 4
+    # Hochgestellte Ziffern für die Reihenfolge-Anzeige im Spaltentitel (Index 1..9)
+    _SUPERSCRIPT_DIGITS = {1: '\u00b9', 2: '\u00b2', 3: '\u00b3', 4: '\u2074',
+                            5: '\u2075', 6: '\u2076', 7: '\u2077', 8: '\u2078', 9: '\u2079'}
+
+    def _column_sort_key(self, model_idx: int):
+        """Liefert eine Funktion obj -> Sortier-Schlüssel für die Modell-Spalte.
+
+        Heuristik:
+        - Datum/Uhrzeit: string_converter ist ein strftime-Pattern → versucht
+          den Rohwert direkt zu nutzen (datetime/wx.DateTime → Tuple), sonst
+          Parsing der Stringdarstellung.
+        - Numerisch: wenn alle nicht-leeren Werte als int/float parsbar sind
+          (ohne führende Nullen), wird numerisch sortiert.
+        - Sonst: case-insensitiver String-Vergleich.
+        """
+        if not (0 <= model_idx < len(self.columns)):
+            return lambda _o: ''
+        col = self.columns[model_idx]
+        conv = getattr(col, 'string_converter', None)
+        # Datum/Zeit-Erkennung anhand string_converter
+        is_date = isinstance(conv, str) and any(tok in conv for tok in ('%Y', '%y', '%d', '%m')) and '%H' not in conv and '%X' not in conv
+        is_time = isinstance(conv, str) and ('%H' in conv or '%X' in conv) and '%Y' not in conv
+        is_datetime = isinstance(conv, str) and (('%Y' in conv or '%y' in conv) and ('%H' in conv or '%X' in conv))
+
+        def _raw_value(obj):
+            getter = getattr(col, 'value_getter', None)
+            try:
+                if callable(getter):
+                    return getter(obj)
+                if isinstance(getter, str) and getter:
+                    if isinstance(obj, dict):
+                        return obj.get(getter)
+                    return getattr(obj, getter, None)
+                key = getattr(col, 'id', None) or getattr(col, 'title', None)
+                if isinstance(obj, dict):
+                    return obj.get(key)
+                return getattr(obj, key, None)
+            except Exception:
+                return None
+
+        def _to_datetime_key(val, s):
+            # datetime.datetime / .date / .time
+            if isinstance(val, datetime.datetime):
+                return val.timestamp()
+            if isinstance(val, datetime.date):
+                return datetime.datetime(val.year, val.month, val.day).timestamp()
+            if isinstance(val, datetime.time):
+                return val.hour * 3600 + val.minute * 60 + val.second + val.microsecond / 1e6
+            # wx.DateTime
+            try:
+                if hasattr(val, 'GetTicks'):
+                    return float(val.GetTicks())
+            except Exception:
+                pass
+            # Stringparsing
+            if not s:
+                return float('inf')
+            fmts = []
+            if is_datetime:
+                for df in self._DATE_FMTS:
+                    for tf in self._TIME_FMTS:
+                        fmts.append(df + ' ' + tf)
+            elif is_date:
+                fmts = list(self._DATE_FMTS)
+            elif is_time:
+                fmts = list(self._TIME_FMTS)
+            for fmt in fmts:
+                try:
+                    return datetime.datetime.strptime(s, fmt).timestamp()
+                except Exception:
+                    continue
+            return float('inf')
+
+        def _to_number_key(s):
+            if s is None or s == '':
+                return None
+            t = s.strip()
+            if not t:
+                return None
+            # Vorzeichen abtrennen
+            sign = 1
+            if t[0] in '+-':
+                if t[0] == '-':
+                    sign = -1
+                t = t[1:]
+            # Führende Nullen entfernen; Dezimaltrenner sowohl . als auch ,
+            t_norm = t.replace(',', '.')
+            try:
+                if '.' in t_norm:
+                    return sign * float(t_norm)
+                # int: lstrip zeros aber '0' beibehalten
+                stripped = t_norm.lstrip('0') or '0'
+                return sign * int(stripped)
+            except Exception:
+                return None
+
+        if is_date or is_time or is_datetime:
+            def key_fn(obj):
+                v = _raw_value(obj)
+                try:
+                    s = self.GetStringValueAt(obj, model_idx)
+                except Exception:
+                    s = ''
+                return (0, _to_datetime_key(v, s))
+            return key_fn
+
+        # Numerisch vs. String entscheiden auf Basis aller aktuellen Daten
+        all_numeric = True
+        has_value = False
+        for obj in self.filtered_data:
+            try:
+                s = self.GetStringValueAt(obj, model_idx)
+            except Exception:
+                s = ''
+            if s is None or s == '':
+                continue
+            has_value = True
+            if _to_number_key(s) is None:
+                all_numeric = False
+                break
+
+        if has_value and all_numeric:
+            def key_fn_num(obj):
+                try:
+                    s = self.GetStringValueAt(obj, model_idx)
+                except Exception:
+                    s = ''
+                n = _to_number_key(s)
+                # leere Werte ans Ende
+                return (1, float('inf')) if n is None else (0, n)
+            return key_fn_num
+
+        def key_fn_str(obj):
+            try:
+                s = self.GetStringValueAt(obj, model_idx)
+            except Exception:
+                s = ''
+            return (1, '') if not s else (0, s.casefold())
+        return key_fn_str
+
+    def _apply_sort(self, data: list) -> list:
+        """Sortiert eine Liste anhand `self._sort_keys` (stabil)."""
+        if not self._sort_keys:
+            return data
+        result = list(data)
+        # Stabile Sortierung: zuerst die niederrangigen, zuletzt die höchste
+        for model_idx, ascending in reversed(self._sort_keys):
+            try:
+                kf = self._column_sort_key(model_idx)
+                result.sort(key=kf, reverse=not ascending)
+            except Exception:
+                pass
+        return result
+
+    def _model_idx_from_dv_column(self, dv_col) -> int:
+        """Mappt eine wx.dataview-Spalte auf den Model-Index in self.columns."""
+        try:
+            # Sichtbare wx-Spalten in Reihenfolge entsprechen den sichtbaren ATLColumns
+            # (nach Master-Reihenfolge / list_index). Suche per Position.
+            cnt = super(LoglistDV, self).GetColumnCount()
+            visible_pos = -1
+            for i in range(cnt):
+                if super(LoglistDV, self).GetColumn(i) is dv_col:
+                    visible_pos = i
+                    break
+            if visible_pos < 0:
+                return -1
+            return self._visible_to_model(visible_pos)
+        except Exception:
+            return -1
+
+    def _base_title_for_model(self, model_idx: int) -> str:
+        """Original-Titel einer Modell-Spalte (ohne Sortier-Suffix)."""
+        try:
+            c = self.columns[model_idx]
+            return (c.title or c.id or '')
+        except Exception:
+            return ''
+
+    def _update_sort_indicators(self):
+        """Setzt die Sort-Indikator-Pfeile in den wx-Header-Spalten und
+        ergänzt für Sekundär-/Tertiär-/Quartärsortierung eine kleine
+        hochgestellte Ziffer (²/³/⁴) rechts oben im Spaltentitel.
+        """
+        try:
+            cnt = super(LoglistDV, self).GetColumnCount()
+            # Map: model_idx -> Rang (1-basiert) in den Sortier-Schlüsseln
+            rank_by_model = {midx: (rank + 1) for rank, (midx, _asc) in enumerate(self._sort_keys)}
+            for i in range(cnt):
+                dv_col = super(LoglistDV, self).GetColumn(i)
+                if dv_col is None:
+                    continue
+                model_idx = self._visible_to_model(i)
+                base = self._base_title_for_model(model_idx) if model_idx >= 0 else ''
+                rank = rank_by_model.get(model_idx)
+                # Sort-Pfeil zurücksetzen
+                try:
+                    if hasattr(dv_col, 'UnsetAsSortKey'):
+                        dv_col.UnsetAsSortKey()
+                except Exception:
+                    pass
+                # Titel aktualisieren (Suffix mit hochgestellter Zahl ab Rang 2)
+                new_title = base
+                if rank and rank >= 2:
+                    sup = self._SUPERSCRIPT_DIGITS.get(rank, str(rank))
+                    new_title = f'{base}  {sup}'
+                # AutoFilter-Indikator (▾) als Präfix, wenn Spalte gefiltert
+                try:
+                    if model_idx >= 0 and self.has_column_filter(model_idx):
+                        new_title = f'▾ {new_title}'
+                except Exception:
+                    pass
+                try:
+                    if hasattr(dv_col, 'SetTitle'):
+                        dv_col.SetTitle(new_title)
+                except Exception:
+                    pass
+            # Primärsortierung: nativen Pfeil setzen
+            if self._sort_keys:
+                model_idx, ascending = self._sort_keys[0]
+                for i in range(cnt):
+                    if self._visible_to_model(i) == model_idx:
+                        dv_col = super(LoglistDV, self).GetColumn(i)
+                        try:
+                            dv_col.SetSortOrder(bool(ascending))
+                        except Exception:
+                            pass
+                        break
+        except Exception:
+            pass
+
+    def _on_header_click_sort(self, event):
+        """Header-Klick: Primärsortierung. Mit Shift: Sekundärsortierung."""
+        try:
+            dv_col = event.GetDataViewColumn()
+        except Exception:
+            dv_col = None
+        if dv_col is None:
+            event.Skip()
+            return
+        model_idx = self._model_idx_from_dv_column(dv_col)
+        if model_idx < 0:
+            event.Skip()
+            return
+        shift_down = bool(wx.GetKeyState(wx.WXK_SHIFT))
+        self._mutate_sort_keys(model_idx, shift_down)
+        self._update_sort_indicators()
+        self.RepopulateList()
+
+    def _mutate_sort_keys(self, model_idx: int, shift_down: bool):
+        """Reine Logik: ändert `self._sort_keys` gemäß Klick-Verhalten.
+
+        - Klick ohne Shift: Sortierung zyklisch durchschalten:
+          aufsteigend → absteigend → deaktiviert (Originalreihenfolge,
+          wie die Daten empfangen wurden). Bestehende Sekundärschlüssel
+          werden dabei immer verworfen.
+        - Shift-Klick auf eine Spalte, die bereits in der Reihenfolge ist:
+          Spalte aus der Sortier-Reihenfolge entfernen (Lücken schließen
+          sich durch `del` automatisch); bei nur noch einer Spalte bleibt
+          diese als Primärsortierung übrig.
+        - Shift-Klick auf eine noch nicht enthaltene Spalte: anhängen
+          (max. MAX_SORT_KEYS; bei Limit wird der letzte Eintrag ersetzt).
+        """
+        if shift_down and self._sort_keys:
+            existing_pos = -1
+            for i, (midx, _asc) in enumerate(self._sort_keys):
+                if midx == model_idx:
+                    existing_pos = i
+                    break
+            if existing_pos >= 0:
+                del self._sort_keys[existing_pos]
+            else:
+                if len(self._sort_keys) >= self.MAX_SORT_KEYS:
+                    self._sort_keys[-1] = (model_idx, True)
+                else:
+                    self._sort_keys.append((model_idx, True))
+        else:
+            # Direkt-Klick: zyklus asc → desc → off (alle Sekundärschlüssel gehen verloren)
+            if self._sort_keys and self._sort_keys[0][0] == model_idx:
+                ascending = self._sort_keys[0][1]
+                if ascending:
+                    # asc → desc (Sekundärschlüssel verwerfen)
+                    self._sort_keys = [(model_idx, False)]
+                else:
+                    # desc → deaktiviert (Originalreihenfolge)
+                    self._sort_keys = []
+            else:
+                self._sort_keys = [(model_idx, True)]
+
     def RepopulateList(self):
         # Alle Items entfernen
         try:
@@ -1039,6 +1671,9 @@ class LoglistDV(dv.DataViewListCtrl):
             self.filtered_data = list(self._filter_fn(self.all_data))
         else:
             self.filtered_data = list(self.all_data)
+        # Sortierung anwenden (falls aktiv)
+        if self._sort_keys:
+            self.filtered_data = self._apply_sort(self.filtered_data)
 
         if not self.columns:
             return
@@ -1171,6 +1806,7 @@ class LoglistDV(dv.DataViewListCtrl):
     def AddObject(self, obj):
         self.all_data.append(obj)
         self.model_objects = self.all_data
+        self._col_unique_cache.clear()
         # Filter prüfen: nur anhängen wenn Objekt den Filter besteht
         if self._filter_fn:
             filtered = list(self._filter_fn([obj]))
@@ -1190,6 +1826,7 @@ class LoglistDV(dv.DataViewListCtrl):
             return
         self.all_data.extend(objs)
         self.model_objects = self.all_data
+        self._col_unique_cache.clear()
         if self._filter_fn:
             self.filtered_data = list(self._filter_fn(self.all_data))
             self._trim_to_max_count()
@@ -1572,6 +2209,7 @@ class LoglistDV(dv.DataViewListCtrl):
                 item, visible_col = self.HitTest(client_pt)
             except Exception:
                 item, visible_col = (None, -1)
+            visible_col = self._normalize_visible_col(visible_col)
             try:
                 is_ok = item.IsOk()
             except Exception:
@@ -1605,6 +2243,11 @@ class LoglistDV(dv.DataViewListCtrl):
         exp_mkd_sub.Append(ID_EXPORT_MARKED_PDF, 'PDF-Dokument (*.pdf)')
         mn.AppendSubMenu(exp_mkd_sub, 'Markierte Zeilen exportieren')
         mn.AppendSeparator()
+        # AutoFilter (Excel-artig) pro Spalte
+        flt_item = mn.Append(ID_COL_FILTER, 'Filter…')
+        flt_clear_item = mn.Append(ID_COL_FILTER_CLEAR, 'Filter dieser Spalte entfernen')
+        flt_clear_all_item = mn.Append(ID_COL_FILTER_CLEAR_ALL, 'Alle Spalten-Filter entfernen')
+        mn.AppendSeparator()
         mn.Append(ID_EDIT_COL, 'Spalten bearbeiten...')
         hide = mn.Append(ID_HIDE_COL, 'Spalte ausblenden')
         align_sub = wx.Menu()
@@ -1617,7 +2260,17 @@ class LoglistDV(dv.DataViewListCtrl):
             hide.Enable(False)
         if model_col < 0:
             align_item.Enable(False)
+            flt_item.Enable(False)
+            flt_clear_item.Enable(False)
+        else:
+            if not self.has_column_filter(model_col):
+                flt_clear_item.Enable(False)
+        if not self._col_filters and not getattr(self, '_col_filter_subs', {}):
+            flt_clear_all_item.Enable(False)
 
+        self.Bind(wx.EVT_MENU, lambda evt: self._show_column_filter(model_col), id=ID_COL_FILTER)
+        self.Bind(wx.EVT_MENU, lambda evt: self._clear_column_filter(model_col), id=ID_COL_FILTER_CLEAR)
+        self.Bind(wx.EVT_MENU, lambda evt: self._clear_all_column_filters(), id=ID_COL_FILTER_CLEAR_ALL)
         self.Bind(wx.EVT_MENU, lambda evt: self.do_edit_columns(), id=ID_EDIT_COL)
         self.Bind(wx.EVT_MENU, lambda evt: self.on_copy_cell(row, visible_col), id=ID_COPY_CELL)
         self.Bind(wx.EVT_MENU, lambda evt: self.on_copy_table(None), id=ID_COPY_TABLE)
@@ -1638,6 +2291,398 @@ class LoglistDV(dv.DataViewListCtrl):
         self.Bind(wx.EVT_MENU, lambda evt: self.export_marked(4), id=ID_EXPORT_MARKED_PDF)
         self.PopupMenu(mn)
         mn.Destroy()
+
+    def _collect_unique_values(self, model_idx: int):
+        """Liefert sortierte Liste eindeutiger Anzeigewerte (Strings) für eine Modell-Spalte.
+        Basis sind ALLE Daten (`self.all_data`), nicht nur die gefilterten — damit der
+        AutoFilter-Dialog auch nach aktiviertem Filter alle wählbaren Werte zeigt."""
+        if not (0 <= model_idx < len(self.columns)):
+            return []
+        cached = self._col_unique_cache.get(model_idx)
+        if cached is not None:
+            return cached
+        seen = set()
+        values = []
+        for obj in self.all_data:
+            try:
+                s = self.GetStringValueAt(obj, model_idx)
+            except Exception:
+                s = ''
+            if s is None:
+                s = ''
+            s = str(s)
+            key = s.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            values.append(s)
+        # Stabile, case-insensitive Sortierung; leere Werte zuerst
+        values.sort(key=lambda v: (v != '', v.lower()))
+        self._col_unique_cache[model_idx] = values
+        return values
+
+    def _get_user_substrings(self, model_idx: int) -> list:
+        """Liefert die persistente Liste eigener Substring-Filter für eine Modell-Spalte
+        (Original-Schreibweise, Reihenfolge wie eingegeben)."""
+        if not (0 <= model_idx < len(self.columns)):
+            return []
+        store = getattr(self, '_col_user_substrings', None)
+        if not store:
+            return []
+        col_id = getattr(self.columns[model_idx], 'id', None)
+        if not col_id:
+            return []
+        return list(store.get(col_id, []))
+
+    def _set_user_substrings(self, model_idx: int, substrings):
+        """Speichert die Liste eigener Substring-Filter für eine Modell-Spalte (persistent)."""
+        if not (0 <= model_idx < len(self.columns)):
+            return
+        col_id = getattr(self.columns[model_idx], 'id', None)
+        if not col_id:
+            return
+        if not hasattr(self, '_col_user_substrings') or self._col_user_substrings is None:
+            self._col_user_substrings = {}
+        # Doppelte (case-insensitive) entfernen, Reihenfolge erhalten
+        seen = set()
+        out = []
+        for s in substrings:
+            s = (s or '').strip()
+            if not s:
+                continue
+            key = s.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(s)
+        if out:
+            self._col_user_substrings[col_id] = out
+        else:
+            self._col_user_substrings.pop(col_id, None)
+        # Aktive Substring-Auswahl auf die noch existierenden Einträge zuschneiden
+        try:
+            active = self._col_filter_subs.get(model_idx)
+            if active:
+                allowed = {s.lower() for s in out}
+                self._col_filter_subs[model_idx] = {s for s in active if s in allowed}
+                if not self._col_filter_subs[model_idx]:
+                    del self._col_filter_subs[model_idx]
+        except Exception:
+            pass
+
+    def apply_column_filters(self, objects):
+        """Wendet die aktiven Spalten-AutoFilter an.
+
+        Regeln (pro Spalte ODER, über alle Spalten UND):
+          - Pro Spalte gilt: Werte-Auswahl-Match ODER Substring-Match.
+          - Spalten, in denen weder Werte-Filter noch Substring-Filter aktiv sind,
+            werden ignoriert (keine Einschränkung).
+          - Sind in einer Spalte ausschließlich Substring-Filter aktiv (Werte-Auswahl
+            leer/deaktiv), entscheidet allein der Substring — es werden NICHT
+            automatisch alle Werte zugelassen.
+        """
+        col_filters = getattr(self, '_col_filters', {}) or {}
+        col_subs = getattr(self, '_col_filter_subs', {}) or {}
+        if not col_filters and not col_subs:
+            return objects
+
+        # Pro Spalte zusammenführen: (midx, allowed_set_or_None, subs_list_or_None)
+        per_col = {}
+        for midx, allowed in col_filters.items():
+            if not (0 <= midx < len(self.columns)):
+                continue
+            if allowed:
+                per_col.setdefault(midx, [None, None])[0] = allowed
+        for midx, subs in col_subs.items():
+            if not (0 <= midx < len(self.columns)):
+                continue
+            if subs:
+                per_col.setdefault(midx, [None, None])[1] = subs
+
+        if not per_col:
+            return objects
+
+        active = list(per_col.items())
+
+        def _passes(obj):
+            for midx, (allowed, subs) in active:
+                try:
+                    val = self.GetStringValueAt(obj, midx)
+                except Exception:
+                    val = ''
+                vl = (val or '').lower()
+                ok = False
+                if allowed and vl in allowed:
+                    ok = True
+                if not ok and subs:
+                    for s in subs:
+                        if s and s in vl:
+                            ok = True
+                            break
+                if not ok:
+                    return False
+            return True
+
+        return [o for o in objects if _passes(o)]
+
+    def has_column_filter(self, model_idx: int) -> bool:
+        allowed = getattr(self, '_col_filters', {}).get(model_idx)
+        subs = getattr(self, '_col_filter_subs', {}).get(model_idx)
+        return bool(allowed) or bool(subs)
+
+    def _clear_column_filter(self, model_idx: int):
+        changed = False
+        if model_idx in self._col_filters:
+            del self._col_filters[model_idx]
+            changed = True
+        subs_state = getattr(self, '_col_filter_subs', None)
+        if subs_state is not None and model_idx in subs_state:
+            del subs_state[model_idx]
+            changed = True
+        if changed:
+            self._update_sort_indicators()
+            self._request_refilter()
+
+    def _clear_all_column_filters(self):
+        has_any = bool(self._col_filters) or bool(getattr(self, '_col_filter_subs', {}))
+        if not has_any:
+            return
+        self._col_filters.clear()
+        try:
+            self._col_filter_subs.clear()
+        except Exception:
+            pass
+        self._update_sort_indicators()
+        self._request_refilter()
+
+    def _request_refilter(self):
+        """Sagt dem LoglistPanel, dass neu gefiltert werden muss."""
+        try:
+            panel = self.GetParent()
+            if panel is not None:
+                # Bevorzugt: über das dirty-Flag den nächsten IDLE triggern
+                if hasattr(panel, '_dirty'):
+                    panel._dirty = True
+                else:
+                    self.RepopulateList()
+        except Exception:
+            try:
+                self.RepopulateList()
+            except Exception:
+                pass
+        # Filterleisten-Checkboxen aktualisieren
+        try:
+            fb = getattr(self, '_filterbar', None)
+            if fb is not None and fb.IsShown():
+                fb.refresh_states()
+        except Exception:
+            pass
+
+    def _show_column_filter(self, model_idx: int):
+        """Öffnet einen Dialog zur Werte-Auswahl + eigenen Substring-Filtern für eine
+        Modell-Spalte (AutoFilter). Die Liste eigener Substrings ist persistent;
+        der Aktiv-Zustand (Häkchen) ist es nicht."""
+        if not (0 <= model_idx < len(self.columns)):
+            return
+        values = self._collect_unique_values(model_idx)
+        title = self._base_title_for_model(model_idx) or 'Filter'
+        has_current = model_idx in self._col_filters
+        current = self._col_filters.get(model_idx)
+        if not has_current:
+            # Noch kein fester Filter aktiv → alle ausgewählt
+            checked_keys = {v.lower() for v in values}
+        else:
+            # Auch leeres Set wird explizit übernommen (= alle Häkchen aus,
+            # i. d. R. weil nur Substring-Filter aktiv sind).
+            checked_keys = set(current) if current is not None else set()
+
+        # Persistente Substrings + aktive Substring-Auswahl
+        user_subs = list(self._get_user_substrings(model_idx))
+        active_subs = set(getattr(self, '_col_filter_subs', {}).get(model_idx, set()))
+
+        dlg = wx.Dialog(self, title=f'Filter: {title}',
+                        size=(360, 520),
+                        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        szr = wx.BoxSizer(wx.VERTICAL)
+        txt_search = wx.TextCtrl(dlg, value='', style=wx.TE_PROCESS_ENTER)
+        txt_search.SetHint('Suchen…')
+        szr.Add(txt_search, 0, wx.EXPAND | wx.ALL, 5)
+
+        chk_all = wx.CheckBox(dlg, label='(Alle auswählen)')
+        szr.Add(chk_all, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
+
+        clb = wx.CheckListBox(dlg, choices=[(v if v != '' else '(leer)') for v in values])
+        szr.Add(clb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+
+        # --- Eigene Substring-Filter (persistent) ---
+        szr.Add(wx.StaticLine(dlg), 0, wx.EXPAND | wx.TOP | wx.BOTTOM, 6)
+        lbl_subs = wx.StaticText(dlg, label='Eigene Filter (enthält-Suche, persistent):')
+        szr.Add(lbl_subs, 0, wx.LEFT | wx.RIGHT, 5)
+        clb_subs = wx.CheckListBox(dlg, choices=list(user_subs))
+        szr.Add(clb_subs, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 5)
+        # Initial-Checks der Substring-Liste
+        for i, s in enumerate(user_subs):
+            if s.lower() in active_subs:
+                clb_subs.Check(i, True)
+
+        # Reihe: Textfeld + Hinzufügen + Entfernen
+        row_subs = wx.BoxSizer(wx.HORIZONTAL)
+        txt_new_sub = wx.TextCtrl(dlg, value='', style=wx.TE_PROCESS_ENTER)
+        txt_new_sub.SetHint('Neuer Filtertext…')
+        btn_add_sub = wx.Button(dlg, wx.ID_ANY, 'Hinzufügen')
+        btn_del_sub = wx.Button(dlg, wx.ID_ANY, 'Entfernen')
+        row_subs.Add(txt_new_sub, 1, wx.EXPAND | wx.RIGHT, 4)
+        row_subs.Add(btn_add_sub, 0, wx.RIGHT, 4)
+        row_subs.Add(btn_del_sub, 0)
+        szr.Add(row_subs, 0, wx.EXPAND | wx.ALL, 5)
+
+        btns = wx.StdDialogButtonSizer()
+        btn_ok = wx.Button(dlg, wx.ID_OK, 'OK')
+        btn_cancel = wx.Button(dlg, wx.ID_CANCEL, 'Abbrechen')
+        btn_clear = wx.Button(dlg, wx.ID_ANY, 'Filter löschen')
+        btns.AddButton(btn_ok)
+        btns.AddButton(btn_cancel)
+        btns.Realize()
+        bottom = wx.BoxSizer(wx.HORIZONTAL)
+        bottom.Add(btn_clear, 0, wx.ALL, 5)
+        bottom.AddStretchSpacer()
+        bottom.Add(btns, 0, wx.ALL, 5)
+        szr.Add(bottom, 0, wx.EXPAND)
+        dlg.SetSizer(szr)
+
+        # Mapping clb-Index → original value
+        index_to_value = list(values)
+
+        # Initial-Checks setzen
+        for i, v in enumerate(index_to_value):
+            clb.Check(i, v.lower() in checked_keys)
+
+        def _update_all_checkbox():
+            total = clb.GetCount()
+            n_checked = sum(1 for i in range(total) if clb.IsChecked(i))
+            if n_checked == 0:
+                chk_all.Set3StateValue(wx.CHK_UNCHECKED) if hasattr(chk_all, 'Set3StateValue') else chk_all.SetValue(False)
+            elif n_checked == total:
+                chk_all.Set3StateValue(wx.CHK_CHECKED) if hasattr(chk_all, 'Set3StateValue') else chk_all.SetValue(True)
+            else:
+                if hasattr(chk_all, 'Set3StateValue'):
+                    chk_all.Set3StateValue(wx.CHK_UNCHECKED)
+                chk_all.SetValue(False)
+
+        _update_all_checkbox()
+
+        def _on_search(_evt):
+            needle = txt_search.GetValue().strip().lower()
+            # Aktuelle Checked-States merken
+            current_checked = {index_to_value[i].lower() for i in range(clb.GetCount()) if clb.IsChecked(i)}
+            clb.Clear()
+            nonlocal_index = []
+            for v in values:
+                if not needle or needle in v.lower():
+                    nonlocal_index.append(v)
+            for v in nonlocal_index:
+                clb.Append(v if v != '' else '(leer)')
+            # index_to_value komplett ersetzen
+            index_to_value[:] = nonlocal_index
+            for i, v in enumerate(index_to_value):
+                clb.Check(i, v.lower() in current_checked)
+            _update_all_checkbox()
+
+        def _on_all(_evt):
+            val = chk_all.GetValue()
+            for i in range(clb.GetCount()):
+                clb.Check(i, val)
+
+        def _on_item_check(_evt):
+            _update_all_checkbox()
+
+        def _on_clear(_evt):
+            self._clear_column_filter(model_idx)
+            dlg.EndModal(wx.ID_CANCEL)
+
+        def _on_add_sub(_evt):
+            txt = txt_new_sub.GetValue().strip()
+            if not txt:
+                return
+            # Aktuelle Liste rekonstruieren (Original-Reihenfolge inkl. Checked-Stand)
+            existing = [clb_subs.GetString(i) for i in range(clb_subs.GetCount())]
+            existing_lower = {e.lower() for e in existing}
+            if txt.lower() in existing_lower:
+                # Schon vorhanden → nur fokussieren/auswählen
+                for i, e in enumerate(existing):
+                    if e.lower() == txt.lower():
+                        clb_subs.Check(i, True)
+                        clb_subs.SetSelection(i)
+                        break
+            else:
+                clb_subs.Append(txt)
+                new_idx = clb_subs.GetCount() - 1
+                clb_subs.Check(new_idx, True)
+                clb_subs.SetSelection(new_idx)
+            txt_new_sub.SetValue('')
+            txt_new_sub.SetFocus()
+
+        def _on_del_sub(_evt):
+            # Entfernt: aktuell ausgewählter Eintrag; Fallback: alle angehakten.
+            sel = clb_subs.GetSelection()
+            if sel != wx.NOT_FOUND:
+                clb_subs.Delete(sel)
+                return
+            # Fallback
+            to_delete = [i for i in range(clb_subs.GetCount()) if clb_subs.IsChecked(i)]
+            for i in reversed(to_delete):
+                clb_subs.Delete(i)
+
+        txt_search.Bind(wx.EVT_TEXT, _on_search)
+        chk_all.Bind(wx.EVT_CHECKBOX, _on_all)
+        clb.Bind(wx.EVT_CHECKLISTBOX, _on_item_check)
+        btn_clear.Bind(wx.EVT_BUTTON, _on_clear)
+        btn_add_sub.Bind(wx.EVT_BUTTON, _on_add_sub)
+        btn_del_sub.Bind(wx.EVT_BUTTON, _on_del_sub)
+        txt_new_sub.Bind(wx.EVT_TEXT_ENTER, _on_add_sub)
+
+        if dlg.ShowModal() == wx.ID_OK:
+            # --- Werte-Auswahl auswerten (wie bisher) ---
+            new_allowed = set(checked_keys)
+            visible_values_lower = {v.lower() for v in index_to_value}
+            new_allowed -= visible_values_lower
+            for i in range(clb.GetCount()):
+                if clb.IsChecked(i):
+                    new_allowed.add(index_to_value[i].lower())
+            all_values_lower = {v.lower() for v in values}
+
+            # --- Eigene Substrings: persistente Liste + Aktiv-State auswerten ---
+            new_user_subs = [clb_subs.GetString(i) for i in range(clb_subs.GetCount())]
+            new_active_subs = {clb_subs.GetString(i).lower() for i in range(clb_subs.GetCount())
+                               if clb_subs.IsChecked(i)}
+            # Persistente Liste speichern (vor State-Bereinigung)
+            self._set_user_substrings(model_idx, new_user_subs)
+
+            # Aktive Substrings übernehmen
+            if new_active_subs:
+                self._col_filter_subs[model_idx] = new_active_subs
+            else:
+                if model_idx in self._col_filter_subs:
+                    del self._col_filter_subs[model_idx]
+
+            # Werte-Filter wie zuvor: ALLES gewählt → Filter entfernen.
+            # Bei aktiven Substrings dürfen wir bei „nichts gewählt“ den Eintrag
+            # nicht setzen (das würde alle Zeilen verwerfen) — Substrings fungieren
+            # dann allein als Filter.
+            if new_allowed == all_values_lower:
+                if model_idx in self._col_filters:
+                    del self._col_filters[model_idx]
+            elif not new_allowed:
+                # Bei aktiven Substrings die leere Werte-Auswahl ebenfalls
+                # explizit als leeres Set merken, damit beim erneuten Öffnen
+                # nicht wieder "alle Häkchen aktiv" angezeigt wird.
+                self._col_filters[model_idx] = new_allowed
+            else:
+                self._col_filters[model_idx] = new_allowed
+
+            self._update_sort_indicators()
+            self._request_refilter()
+        dlg.Destroy()
 
     def _show_header_menu(self, visible_col: int):
         self._log.debug('_show_header_menu: visible_col=%d', visible_col)
@@ -1663,6 +2708,11 @@ class LoglistDV(dv.DataViewListCtrl):
             exp_mkd_sub.Append(ID_EXPORT_MARKED_PDF, 'PDF-Dokument (*.pdf)')
             mn.AppendSubMenu(exp_mkd_sub, 'Markierte Zeilen exportieren')
             mn.AppendSeparator()
+        # AutoFilter (Excel-artig) pro Spalte
+        flt_item = mn.Append(ID_COL_FILTER, 'Filter…')
+        flt_clear_item = mn.Append(ID_COL_FILTER_CLEAR, 'Filter dieser Spalte entfernen')
+        flt_clear_all_item = mn.Append(ID_COL_FILTER_CLEAR_ALL, 'Alle Spalten-Filter entfernen')
+        mn.AppendSeparator()
         mn.Append(ID_EDIT_COL, 'Spalten bearbeiten...')
         hide = mn.Append(ID_HIDE_COL, 'Spalte ausblenden')
         align_sub = wx.Menu()
@@ -1674,11 +2724,21 @@ class LoglistDV(dv.DataViewListCtrl):
             hide.Enable(False)
         if model_col < 0:
             align_item.Enable(False)
+            flt_item.Enable(False)
+            flt_clear_item.Enable(False)
+        else:
+            if not self.has_column_filter(model_col):
+                flt_clear_item.Enable(False)
+        if not self._col_filters and not getattr(self, '_col_filter_subs', {}):
+            flt_clear_all_item.Enable(False)
         self.Bind(wx.EVT_MENU, lambda evt: self.do_edit_columns(), id=ID_EDIT_COL)
         self.Bind(wx.EVT_MENU, lambda evt: self._on_hide_column_model(model_col), id=ID_HIDE_COL)
         self.Bind(wx.EVT_MENU, lambda evt: self.on_set_column_align(model_col, 'left'), id=ID_COL_ALIGN_LEFT)
         self.Bind(wx.EVT_MENU, lambda evt: self.on_set_column_align(model_col, 'center'), id=ID_COL_ALIGN_CENTER)
         self.Bind(wx.EVT_MENU, lambda evt: self.on_set_column_align(model_col, 'right'), id=ID_COL_ALIGN_RIGHT)
+        self.Bind(wx.EVT_MENU, lambda evt: self._show_column_filter(model_col), id=ID_COL_FILTER)
+        self.Bind(wx.EVT_MENU, lambda evt: self._clear_column_filter(model_col), id=ID_COL_FILTER_CLEAR)
+        self.Bind(wx.EVT_MENU, lambda evt: self._clear_all_column_filters(), id=ID_COL_FILTER_CLEAR_ALL)
         if has_data:
             self.Bind(wx.EVT_MENU, lambda evt: self.export_table(0), id=ID_EXPORT_TABLE_CSV)
             self.Bind(wx.EVT_MENU, lambda evt: self.export_table(1), id=ID_EXPORT_TABLE_TSV)
@@ -1792,6 +2852,7 @@ class LoglistDV(dv.DataViewListCtrl):
         self.all_data.clear()
         self.filtered_data.clear()
         self.model_objects = self.all_data
+        self._col_unique_cache.clear()
         self.dirty = False
         self.update_statusbar()
         self.mark_page_unchanged()
@@ -2005,8 +3066,8 @@ class LoglistDV(dv.DataViewListCtrl):
         self.export_table(0)
 
 
-class ObjectListViewHandler(AbstractHandler):
-    """ Persistance Handler for an ObjectListView. """
+class LoglistDVHandler(AbstractHandler):
+    """ Persistance Handler for an LoglistDV. """
 
     def __init__(self, persistent_object):
         super().__init__(persistent_object)
@@ -2104,6 +3165,15 @@ class ObjectListViewHandler(AbstractHandler):
         except Exception:
             pass
         self._pObject.SaveValue('column_defn_infos', column_defn_info)
+        # Persistente eigene Substring-Filter (Key = Spalten-ID)
+        try:
+            user_subs = getattr(list_ctrl, '_col_user_substrings', None)
+            if user_subs is not None:
+                # Nur dicts mit nicht-leeren Listen speichern, sortiert nach Key
+                payload = {k: list(v) for k, v in user_subs.items() if v}
+                self._pObject.SaveValue('col_user_substrings', payload)
+        except Exception:
+            pass
         return True
 
     def Restore(self):
@@ -2213,6 +3283,23 @@ class ObjectListViewHandler(AbstractHandler):
             pass
         try:
             list_ctrl._dump_header_state('persist.restore/after_setcolumns')
+        except Exception:
+            pass
+        # Persistente eigene Substring-Filter wiederherstellen
+        try:
+            stored = self._pObject.RestoreValue('col_user_substrings')
+            if isinstance(stored, dict):
+                clean: Dict[str, list] = {}
+                for k, v in stored.items():
+                    if not isinstance(k, str) or not v:
+                        continue
+                    if isinstance(v, (list, tuple)):
+                        items = [str(s) for s in v if str(s).strip()]
+                    else:
+                        items = []
+                    if items:
+                        clean[k] = items
+                list_ctrl._col_user_substrings = clean
         except Exception:
             pass
         return True

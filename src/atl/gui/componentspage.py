@@ -43,7 +43,7 @@ from ..components import (
     modul_type_spec,
 )
 from .. import diagnostics, ids
-from ..atlevents import NBPageChanged, NBPageUnchanged
+from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
 
 if TYPE_CHECKING:
     from atl.components.importers.nf3000 import BMZDiffRow, MergeChoice
@@ -115,6 +115,16 @@ def _maint_lock_debug(msg: str) -> None:
         pass
 
 
+def _maint_auto_debug(msg: str) -> None:
+    """Debug-Logging für Wartungs-Auto-Regeln (stderr, mit eindeutigem Prefix)."""
+    import sys
+    try:
+        sys.stderr.write(f'[MAINT-AUTO] {msg}\n')
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
 _MAINTENANCE_REQUIREMENT_LABELS = {
     'required': 'Pflichtfeld',
     'optional': 'Optional',
@@ -167,13 +177,12 @@ def _maintenance_device_event_choices(device: str) -> list[str]:
         return []
     choices: list[str] = []
     seen: set[str] = set()
-    for key, value in events.items():
+    for value in events.values():
         label = value[0] if isinstance(value, (list, tuple)) and value else value
-        for candidate in (key, label):
-            text = str(candidate or '').strip()
-            if text and text not in seen:
-                seen.add(text)
-                choices.append(text)
+        text = str(label or '').strip()
+        if text and text not in seen:
+            seen.add(text)
+            choices.append(text)
     return sorted(choices, key=str.casefold)
 
 
@@ -388,7 +397,7 @@ class _StyledTreeItem:
         self.parent = parent
         self.children: list[_StyledTreeItem] = []
         self.data: Any = None
-        self.texts: list[str] = []
+        self.texts: list[Any] = []
         self.background_colour: Optional[wx.Colour] = None
         self.text_colour: Optional[wx.Colour] = None
 
@@ -409,14 +418,21 @@ class _StyledTreeModel(dv.PyDataViewModel):
         super().__init__()
         self.root = root
         self.column_count = 0
+        self.column_types: list[str] = []
 
-    def set_column_count(self, column_count: int) -> None:
+    def set_column_count(self, column_count: int, column_type: str = 'string') -> None:
         self.column_count = max(self.column_count, column_count)
+        while len(self.column_types) < column_count:
+            self.column_types.append('string')
+        if column_count:
+            self.column_types[column_count - 1] = column_type
 
     def GetColumnCount(self) -> int:
         return self.column_count
 
-    def GetColumnType(self, _col: int) -> str:
+    def GetColumnType(self, col: int) -> str:
+        if 0 <= col < len(self.column_types):
+            return self.column_types[col]
         return 'string'
 
     def GetChildren(self, item, children) -> int:
@@ -440,10 +456,10 @@ class _StyledTreeModel(dv.PyDataViewModel):
             return dv.DataViewItem()
         return self.ObjectToItem(parent)
 
-    def GetValue(self, item, col: int) -> str:
+    def GetValue(self, item, col: int):
         node = self.ItemToObject(item)
         if col >= len(node.texts):
-            return ''
+            return wx.NullBitmap if self.GetColumnType(col) == 'bitmap' else ''
         return node.texts[col]
 
     def SetValue(self, value: str, item, col: int) -> bool:
@@ -497,17 +513,30 @@ class _StyledTreeListCtrl(dv.DataViewCtrl):
     def AppendColumn(
         self, title: str, width: int = -1, align=wx.ALIGN_LEFT,
         flags: int = dv.DATAVIEW_COL_RESIZABLE,
+        renderer_type: str = 'text', tooltip: str = '', expander: Optional[bool] = None,
     ):
         model_column = self.GetColumnCount()
-        renderer = dv.DataViewTextRenderer(
-            'string', dv.DATAVIEW_CELL_INERT, align,
-        )
+        if renderer_type == 'bitmap':
+            renderer = dv.DataViewBitmapRenderer(
+                'bitmap', dv.DATAVIEW_CELL_INERT, align,
+            )
+            column_type = 'bitmap'
+        else:
+            renderer = dv.DataViewTextRenderer(
+                'string', dv.DATAVIEW_CELL_INERT, align,
+            )
+            column_type = 'string'
         column = dv.DataViewColumn(
             title, renderer, model_column, width, align, flags,
         )
+        if tooltip:
+            try:
+                column.SetTooltip(tooltip)
+            except Exception:
+                pass
         super().AppendColumn(column)
-        self._model.set_column_count(model_column + 1)
-        if model_column == 0:
+        self._model.set_column_count(model_column + 1, column_type)
+        if expander is True or (expander is None and model_column == 0):
             self.SetExpanderColumn(column)
         return column
 
@@ -556,6 +585,12 @@ class _StyledTreeListCtrl(dv.DataViewCtrl):
         while len(item.texts) <= column:
             item.texts.append('')
         item.texts[column] = str(text or '')
+        self._model.ValueChanged(self._model.ObjectToItem(item), column)
+
+    def SetItemBitmap(self, item, column: int, bitmap: wx.Bitmap) -> None:
+        while len(item.texts) <= column:
+            item.texts.append('')
+        item.texts[column] = bitmap if bitmap and bitmap.IsOk() else wx.NullBitmap
         self._model.ValueChanged(self._model.ObjectToItem(item), column)
 
     def GetItemText(self, item, column: int = 0) -> str:
@@ -683,37 +718,7 @@ class ComponentsPage(wx.Panel):
             self._splitter,
             style=dv.TL_SINGLE,
         )
-        self._tree.AppendColumn('Komponente', width=210)
-        self._tree.AppendColumn(
-            'Adr', width=60,
-            align=wx.ALIGN_CENTER,
-            flags=wx.COL_RESIZABLE,
-        )
-        self._tree.AppendColumn(
-            'MG', width=60,
-            align=wx.ALIGN_CENTER,
-            flags=wx.COL_RESIZABLE,
-        )
-        self._tree.AppendColumn(
-            'EM', width=60,
-            align=wx.ALIGN_CENTER,
-        )
-        self._tree.AppendColumn('Typ', width=120)
-        self._tree.AppendColumn('Meldertext', width=180)
-        self._tree.AppendColumn('Gruppentext', width=180)
-        # Spalten-Indizes als Konstanten für Lesbarkeit.
-        self._COL_NAME = 0
-        self._COL_ADR = 1
-        self._COL_GNR = 2
-        self._COL_MNR = 3
-        self._COL_TYP = 4
-        self._COL_MTEXT = 5
-        self._COL_GTEXT = 6
-        self._tree_column_titles = {
-            self._COL_ADR: 'Adr',
-            self._COL_GNR: 'MG',
-            self._COL_TYP: 'Typ',
-        }
+        self._append_tree_columns()
         self._set_tree_sort_indicator()
         self._tree.Bind(
             dv.EVT_TREELIST_SELECTION_CHANGED, self._on_tree_select,
@@ -751,6 +756,39 @@ class ComponentsPage(wx.Panel):
         szr.Add(self._top_panel, 0, wx.EXPAND)
         szr.Add(self._splitter, 1, wx.EXPAND)
         self.SetSizer(szr)
+
+    def _append_tree_columns(self) -> None:
+        self._tree.AppendColumn('Komponente', width=210)
+        self._tree.AppendColumn(
+            'Adr', width=60,
+            align=wx.ALIGN_CENTER,
+            flags=wx.COL_RESIZABLE,
+        )
+        self._tree.AppendColumn(
+            'MG', width=60,
+            align=wx.ALIGN_CENTER,
+            flags=wx.COL_RESIZABLE,
+        )
+        self._tree.AppendColumn(
+            'EM', width=60,
+            align=wx.ALIGN_CENTER,
+        )
+        self._tree.AppendColumn('Typ', width=120)
+        self._tree.AppendColumn('Meldertext', width=180)
+        self._tree.AppendColumn('Gruppentext', width=180)
+        # Spalten-Indizes als Konstanten für Lesbarkeit.
+        self._COL_NAME = 0
+        self._COL_ADR = 1
+        self._COL_GNR = 2
+        self._COL_MNR = 3
+        self._COL_TYP = 4
+        self._COL_MTEXT = 5
+        self._COL_GTEXT = 6
+        self._tree_column_titles = {
+            self._COL_ADR: 'Adr',
+            self._COL_GNR: 'MG',
+            self._COL_TYP: 'Typ',
+        }
 
     # ------------------------------------------------------------------
     # Tree
@@ -3075,11 +3113,13 @@ class MaintenancePage(ComponentsPage):
         self._maintenance_mode: str = 'wartung'
         self._maintenance_status: str = 'idle'
         self._maintenance_checkboxes: dict[tuple[int, str], wx.CheckBox] = {}
+        self._maintenance_status_bitmaps: dict[tuple[str, str], wx.Bitmap] = {}
         self._sync_store = MaintenanceSyncStore()
         self._sync_client = MaintenanceSyncClient(online=False)
         self._sync_logged_in = False
         super().__init__(parent)
         self.SetName('MaintenancePage')
+        self.Bind(EVT_NEW_ENTRY, self.on_new_entry)
         self._restore_maintenance_session()
         self._update_maintenance_buttons()
         self._update_sync_pending_ui()
@@ -3161,6 +3201,45 @@ class MaintenancePage(ComponentsPage):
         self._unchecked_panel.SetSizer(urow)
         self.GetSizer().Add(self._unchecked_panel, 0, wx.EXPAND)
         self._unchecked_panel.Hide()
+
+    def _append_tree_columns(self) -> None:
+        self._tree.AppendColumn('Komponente', width=210, expander=True)
+        self._tree.AppendColumn(
+            'Adr', width=60,
+            align=wx.ALIGN_CENTER,
+            flags=wx.COL_RESIZABLE,
+        )
+        self._tree.AppendColumn(
+            'MG', width=60,
+            align=wx.ALIGN_CENTER,
+            flags=wx.COL_RESIZABLE,
+        )
+        self._tree.AppendColumn(
+            'EM', width=60,
+            align=wx.ALIGN_CENTER,
+        )
+        self._tree.AppendColumn('Typ', width=120)
+        self._tree.AppendColumn('Meldertext', width=180)
+        self._tree.AppendColumn('Gruppentext', width=180)
+        self._COL_STATUS = None
+        self._COL_NAME = 0
+        self._COL_ADR = 1
+        self._COL_GNR = 2
+        self._COL_MNR = 3
+        self._COL_TYP = 4
+        self._COL_MTEXT = 5
+        self._COL_GTEXT = 6
+        self._tree_column_titles = {
+            self._COL_ADR: 'Adr',
+            self._COL_GNR: 'MG',
+            self._COL_TYP: 'Typ',
+        }
+
+    def _maintenance_status_column_width(self) -> int:
+        try:
+            return max(18, self._tree.GetCharHeight() + 8)
+        except Exception:
+            return 22
 
     def _on_destroy(self, event) -> None:
         if event.GetWindow() is self:
@@ -3485,6 +3564,271 @@ class MaintenancePage(ComponentsPage):
             self._sync_store.mark_sent(queue_id)
         self._update_sync_pending_ui()
 
+    def on_new_entry(self, event) -> None:
+        event.Skip()
+        items = getattr(event, 'item', None)
+        _maint_auto_debug(f'EVT_NEW_ENTRY empfangen: item={items!r}')
+        changed = self.apply_maintenance_auto_rules_for_entries(items)
+        _maint_auto_debug(f'EVT_NEW_ENTRY verarbeitet: changed={changed}')
+        if not changed:
+            return
+        self._refresh_maintenance_tree_colours()
+        self._refresh_unchecked_detectors()
+        if self._current_id is not None:
+            self._show_form(self._current_id, self._current_kind)
+
+    def apply_maintenance_auto_rules_for_entries(self, items) -> int:
+        if self._maintenance_session_id is None or self._maintenance_status != 'running':
+            _maint_auto_debug(
+                'Auto-Regeln übersprungen: keine laufende Wartung/Inspektion '
+                f'(session_id={self._maintenance_session_id!r}, status={self._maintenance_status!r})'
+            )
+            return 0
+        if isinstance(items, dict):
+            entries = [items]
+        elif isinstance(items, list):
+            entries = [item for item in items if isinstance(item, dict)]
+        else:
+            _maint_auto_debug(f'Auto-Regeln übersprungen: item ist kein dict/list[dict] ({type(items).__name__})')
+            return 0
+        _maint_auto_debug(f'Auto-Regeln prüfen: entries={len(entries)}')
+        changed = 0
+        for entry in entries:
+            changed += self._apply_maintenance_auto_rules_for_entry(entry)
+        return changed
+
+    def _apply_maintenance_auto_rules_for_entry(self, entry: dict[str, Any]) -> int:
+        changed = 0
+        device_key = self._maintenance_entry_device(entry)
+        entry_event = self._maintenance_entry_event_text(entry, device_key)
+        component_ids = set(self._maintenance_matching_component_ids(entry))
+        _maint_auto_debug(
+            'Logeintrag analysiert: '
+            f'device={device_key!r}, event_text={entry_event!r}, component_ids={sorted(component_ids)!r}, entry={entry!r}'
+        )
+        if not component_ids:
+            _maint_auto_debug('Keine passende Komponente gefunden (Gruppen-/Meldernummer prüfen).')
+            return 0
+        for component_id in component_ids:
+            comp = self._db.get_component(component_id)
+            if not comp:
+                _maint_auto_debug(f'Komponente nicht gefunden: component_id={component_id}')
+                continue
+            _cid, _parent_id, kind, _name, _position = comp
+            for key, _dtype, _value, _choices, _pos in self._db.get_props(component_id):
+                rule = self._db.get_maintenance_rule(kind, key, self._maintenance_mode)
+                if not rule or rule[0] == 'hidden':
+                    _maint_auto_debug(
+                        'Feld übersprungen: keine aktive Wartungsregel '
+                        f'(component_id={component_id}, kind={kind!r}, key={key!r}, rule={rule!r})'
+                    )
+                    continue
+                auto_rules = self._db.list_maintenance_auto_rules(kind, key, self._maintenance_mode)
+                if not auto_rules:
+                    _maint_auto_debug(
+                        'Feld übersprungen: keine Auto-Regeln '
+                        f'(component_id={component_id}, kind={kind!r}, key={key!r}, mode={self._maintenance_mode!r})'
+                    )
+                    continue
+                for rule_id, rule_device, event_pattern, action, source_column, enabled, _position in auto_rules:
+                    _maint_auto_debug(
+                        'Auto-Regel prüfen: '
+                        f'rule_id={rule_id}, component_id={component_id}, kind={kind!r}, key={key!r}, '
+                        f'rule_device={rule_device!r}, event_pattern={event_pattern!r}, action={action!r}, '
+                        f'source_column={source_column!r}, enabled={enabled!r}'
+                    )
+                    if not enabled:
+                        _maint_auto_debug(f'Auto-Regel abgelehnt: deaktiviert (rule_id={rule_id})')
+                        continue
+                    if not self._maintenance_device_matches(device_key, rule_device):
+                        _maint_auto_debug(
+                            'Auto-Regel abgelehnt: Device passt nicht '
+                            f'(rule_id={rule_id}, entry_device={device_key!r}, rule_device={rule_device!r})'
+                        )
+                        continue
+                    if not self._maintenance_event_matches(entry_event, event_pattern):
+                        _maint_auto_debug(
+                            'Auto-Regel abgelehnt: Ereignis-Muster passt nicht '
+                            f'(rule_id={rule_id}, entry_event={entry_event!r}, event_pattern={event_pattern!r})'
+                        )
+                        continue
+                    value = self._maintenance_auto_rule_value(entry, action, source_column)
+                    if action == 'check':
+                        value = self._db.get_prop_value(component_id, key)
+                    if value is None:
+                        _maint_auto_debug(
+                            'Auto-Regel abgelehnt: kein Wert ermittelbar '
+                            f'(rule_id={rule_id}, action={action!r}, source_column={source_column!r})'
+                        )
+                        continue
+                    _maint_auto_debug(
+                        'Auto-Regel trifft: '
+                        f'rule_id={rule_id}, component_id={component_id}, kind={kind!r}, key={key!r}, value={value!r}'
+                    )
+                    self._db.set_prop(component_id, key, value)
+                    self._db.set_maintenance_field_state(
+                        self._maintenance_session_id,
+                        component_id,
+                        key,
+                        value,
+                        True,
+                    )
+                    changed += 1
+                    break
+        return changed
+
+    def _maintenance_entry_device(self, entry: dict[str, Any]) -> str:
+        for key in ('device', 'geraet', 'gerät', 'device_key'):
+            value = entry.get(key)
+            if value:
+                return str(value)
+        fallback = getattr(self, '_maintenance_current_device', '')
+        if fallback:
+            return str(fallback)
+        try:
+            top = self.GetTopLevelParent()
+        except Exception:
+            top = None
+        devices = getattr(top, 'devices', None)
+        if devices:
+            try:
+                module_name = devices.get_module_name()
+            except Exception:
+                module_name = ''
+            if module_name:
+                return str(module_name)
+        return ''
+
+    @staticmethod
+    def _maintenance_entry_event_text(entry: dict[str, Any], device: str = '') -> str:
+        parts: list[str] = []
+        for key in ('event', 'ereignis', 'Ereignis', 'meldung', 'Meldung', 'Meldungsart', 'typ', 'Typ'):
+            value = entry.get(key)
+            if value is not None:
+                parts.append(str(value))
+        if parts:
+            raw_text = ' '.join(parts)
+        else:
+            raw_text = ' '.join(str(value) for value in entry.values() if value is not None)
+        translated = MaintenancePage._maintenance_translated_event_text(raw_text, device)
+        if translated and translated != raw_text:
+            return f'{translated} {raw_text}'
+        return raw_text
+
+    @staticmethod
+    def _maintenance_translated_event_text(raw_text: str, device: str) -> str:
+        device = MaintenancePage._maintenance_normalize_device_key(device)
+        if not device or device == '*':
+            return ''
+        try:
+            module = importlib.import_module(f'atl.devices.{device}')
+        except Exception:
+            return ''
+        events = getattr(module, 'DEVICE_EVENTS', None)
+        if not isinstance(events, dict):
+            return ''
+        text = str(raw_text or '').strip()
+        if not text:
+            return ''
+        lookup = text.casefold()
+        for raw_event, value in events.items():
+            raw_event_text = str(raw_event or '').strip()
+            if not raw_event_text or raw_event_text.casefold() not in lookup:
+                continue
+            label = value[0] if isinstance(value, (list, tuple)) and value else value
+            return str(label or '').strip()
+        return ''
+
+    @staticmethod
+    def _maintenance_device_matches(entry_device: str, rule_device: str) -> bool:
+        rule = MaintenancePage._maintenance_normalize_device_key(rule_device).casefold()
+        if not rule or rule == '*':
+            return True
+        return rule == MaintenancePage._maintenance_normalize_device_key(entry_device).casefold()
+
+    @staticmethod
+    def _maintenance_normalize_device_key(device: str) -> str:
+        text = str(device or '').strip()
+        if not text or text == '*':
+            return text
+        text = text.replace('\\', '.')
+        if text.startswith('atl.devices.'):
+            text = text.rsplit('.', 1)[-1]
+        return text
+
+    @staticmethod
+    def _maintenance_event_matches(entry_event: str, event_pattern: str) -> bool:
+        pattern = (event_pattern or '').strip()
+        if not pattern:
+            return False
+        if pattern == '*':
+            return True
+        return pattern.lower() in (entry_event or '').lower()
+
+    @staticmethod
+    def _maintenance_auto_rule_value(entry: dict[str, Any], action: str, source_column: str) -> Optional[str]:
+        if action == 'check':
+            return None
+        if action == 'copy_event_value':
+            value = MaintenancePage._maintenance_entry_value(entry, source_column)
+            return '' if value is None else str(value)
+        return wx.DateTime.Today().FormatISODate()
+
+    @staticmethod
+    def _maintenance_entry_value(entry: dict[str, Any], source_column: str):
+        if source_column in entry:
+            return entry.get(source_column)
+        wanted = str(source_column or '').strip().lower()
+        if not wanted:
+            return None
+        for key, value in entry.items():
+            if str(key).strip().lower() == wanted:
+                return value
+        return None
+
+    def _maintenance_matching_component_ids(self, entry: dict[str, Any]) -> list[int]:
+        group_value = self._maintenance_entry_number(entry, ('mg', 'gruppe', 'Gruppe', 'gruppen_nr', 'gruppennummer'))
+        detector_value = self._maintenance_entry_number(entry, ('em', 'melder', 'Melder', 'melder_nr', 'meldernummer'))
+        if group_value is None:
+            return []
+        result: list[int] = []
+        for cid, _parent_id, kind, _name, _pos in self._db.list_components():
+            if kind not in ('melder', 'modul', 'eingang', 'ausgang'):
+                continue
+            comp_group = self._maintenance_component_number(cid, 'gruppennummer')
+            if comp_group != group_value:
+                continue
+            if detector_value is not None:
+                comp_detector = self._maintenance_component_number(cid, 'meldernummer')
+                if comp_detector != detector_value:
+                    continue
+            result.append(cid)
+        return result
+
+    @staticmethod
+    def _maintenance_entry_number(entry: dict[str, Any], keys: tuple[str, ...]) -> Optional[str]:
+        for key in keys:
+            value = entry.get(key)
+            norm = MaintenancePage._maintenance_normalize_number(value)
+            if norm is not None:
+                return norm
+        return None
+
+    def _maintenance_component_number(self, component_id: int, key: str) -> Optional[str]:
+        return self._maintenance_normalize_number(self._db.get_prop_value(component_id, key))
+
+    @staticmethod
+    def _maintenance_normalize_number(value) -> Optional[str]:
+        if value is None:
+            return None
+        text = str(value).strip()
+        if not text or text == '—':
+            return None
+        try:
+            return str(int(text))
+        except ValueError:
+            return text
+
     def _rule_for(self, kind: str, key: str) -> Optional[tuple[str, Optional[str], Optional[str]]]:
         if self._maintenance_session_id is None:
             return None
@@ -3618,12 +3962,31 @@ class MaintenancePage(ComponentsPage):
         if not has_any_rule:
             return 'no_rules'
         elif required == 0:
+            optional_total, optional_checked = self._maintenance_optional_progress(component_id)
+            if optional_total and optional_checked:
+                return 'complete'
             return 'optional_only'
         elif checked == 0:
             return 'missing'
         elif checked < required:
             return 'partial'
         return 'complete'
+
+    def _maintenance_optional_progress(self, component_id: int) -> tuple[int, int]:
+        comp = self._db.get_component(component_id)
+        if not comp:
+            return 0, 0
+        total = 0
+        checked = 0
+        for key, _dtype, _value, _choices, _pos in self._db.get_props(component_id):
+            rule = self._db.get_maintenance_rule(comp[2], key, self._maintenance_mode)
+            if not rule or rule[0] != 'optional':
+                continue
+            total += 1
+            state = self._db.get_maintenance_field_state(self._maintenance_session_id, component_id, key)
+            if state and state[2]:
+                checked += 1
+        return total, checked
 
     @staticmethod
     def _higher_maintenance_status(current: str, candidate: str) -> str:
@@ -3655,15 +4018,65 @@ class MaintenancePage(ComponentsPage):
     def _apply_maintenance_item_colour(self, item, status: str) -> None:
         self._tree.SetItemBackgroundColour(item, _MAINTENANCE_TREE_COLOURS[status])
         self._tree.SetItemTextColour(item, _MAINTENANCE_TREE_TEXT)
+        col_status = getattr(self, '_COL_STATUS', None)
+        if col_status is not None:
+            self._tree.SetItemBitmap(
+                item,
+                col_status,
+                self._maintenance_status_bitmap_for_item(item, status),
+            )
+
+    def _maintenance_status_bitmap_for_item(self, item, inherited_status: str) -> wx.Bitmap:
+        data = self._tree.GetItemData(item) if self._item_ok(item) else None
+        own_status = self._maintenance_component_status(data[0]) if data else inherited_status
+        return self._maintenance_status_bitmap(own_status, inherited_status)
+
+    def _maintenance_status_bitmap(self, own_status: str, inherited_status: str) -> wx.Bitmap:
+        key = (own_status, inherited_status)
+        bitmap = self._maintenance_status_bitmaps.get(key)
+        if bitmap is not None and bitmap.IsOk():
+            return bitmap
+        size = self._maintenance_status_column_width()
+        bitmap = wx.Bitmap(size, size)
+        dc = wx.MemoryDC(bitmap)
+        try:
+            left = _MAINTENANCE_TREE_COLOURS.get(own_status, _MAINTENANCE_TREE_COLOURS['no_rules'])
+            right = _MAINTENANCE_TREE_COLOURS.get(inherited_status, left)
+            dc.SetPen(wx.Pen(wx.Colour(160, 160, 160)))
+            dc.SetBrush(wx.Brush(left))
+            dc.DrawRectangle(1, 1, size // 2, size - 2)
+            dc.SetBrush(wx.Brush(right))
+            dc.DrawRectangle(size // 2, 1, size - (size // 2) - 1, size - 2)
+            dc.SetBrush(wx.TRANSPARENT_BRUSH)
+            dc.DrawRectangle(0, 0, size, size)
+        finally:
+            dc.SelectObject(wx.NullBitmap)
+        self._maintenance_status_bitmaps[key] = bitmap
+        return bitmap
 
     def _refresh_maintenance_tree_colours(self) -> None:
         if self._maintenance_session_id is None:
+            self._clear_maintenance_status_bitmaps()
             return
         root = self._tree.GetRootItem()
         if not self._item_ok(root):
             return
         for child in self._iter_children(root):
             self._refresh_maintenance_item_colour_recursive(child)
+
+    def _clear_maintenance_status_bitmaps(self) -> None:
+        root = self._tree.GetRootItem()
+        if not self._item_ok(root):
+            return
+        for child in self._iter_children(root):
+            self._clear_maintenance_status_bitmap_recursive(child)
+
+    def _clear_maintenance_status_bitmap_recursive(self, item) -> None:
+        col_status = getattr(self, '_COL_STATUS', None)
+        if col_status is not None:
+            self._tree.SetItemBitmap(item, col_status, wx.NullBitmap)
+        for child in self._iter_children(item):
+            self._clear_maintenance_status_bitmap_recursive(child)
 
     def _refresh_maintenance_item_colour_recursive(self, item) -> None:
         for child in self._iter_children(item):
@@ -3712,6 +4125,7 @@ class MaintenanceAdminPage(wx.Panel):
         self._db_path = init_sample_database()
         self._db = ComponentsDB(self._db_path, autocommit=True)
         self._maintenance_admin_locked = False
+        self._rule_editor_open_pending = False
         self._build_ui()
         self._load_rules()
         self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
@@ -3740,6 +4154,8 @@ class MaintenanceAdminPage(wx.Panel):
         for idx, title in enumerate(('Feld', 'Modus', 'Regel', 'Auto-Regeln', 'Label')):
             self._grid.SetColLabelValue(idx, title)
         self._grid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self._on_grid_changed)
+        self._grid.Bind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, self._on_grid_cell_left_click)
+        self._grid.Bind(wx.grid.EVT_GRID_SELECT_CELL, self._on_grid_select_cell)
         self._grid.Bind(wx.grid.EVT_GRID_CELL_LEFT_DCLICK, self._on_grid_double_click)
 
         sizer = wx.BoxSizer(wx.VERTICAL)
@@ -3895,6 +4311,41 @@ class MaintenanceAdminPage(wx.Panel):
             if self._handle_admin_database_lock(exc):
                 return
             raise
+
+    def _on_grid_cell_left_click(self, event) -> None:
+        row = event.GetRow()
+        col = event.GetCol()
+        self._queue_rule_cell_editor(row, col)
+        event.Skip()
+
+    def _on_grid_select_cell(self, event) -> None:
+        row = event.GetRow()
+        col = event.GetCol()
+        self._queue_rule_cell_editor(row, col)
+        event.Skip()
+
+    def _queue_rule_cell_editor(self, row: int, col: int) -> None:
+        if col == 2 and not self._maintenance_admin_locked and not self._rule_editor_open_pending:
+            self._rule_editor_open_pending = True
+            wx.CallAfter(self._show_rule_cell_editor, row, col)
+
+    def _show_rule_cell_editor(self, row: int, col: int) -> None:
+        self._rule_editor_open_pending = False
+        if col != 2 or self._maintenance_admin_locked:
+            return
+        if not (0 <= row < self._grid.GetNumberRows()):
+            return
+        if hasattr(self._grid, 'IsReadOnly') and self._grid.IsReadOnly(row, col):
+            return
+        self._grid.MakeCellVisible(row, col)
+        self._grid.SetFocus()
+        if hasattr(self._grid, 'GetGridCursorRow') and hasattr(self._grid, 'GetGridCursorCol'):
+            if (self._grid.GetGridCursorRow(), self._grid.GetGridCursorCol()) != (row, col):
+                self._grid.SetGridCursor(row, col)
+        if hasattr(self._grid, 'EnableCellEditControl'):
+            self._grid.EnableCellEditControl(True)
+        else:
+            self._grid.ShowCellEditControl()
 
     def _selected_rule_row(self) -> Optional[int]:
         row = self._grid.GetGridCursorRow()

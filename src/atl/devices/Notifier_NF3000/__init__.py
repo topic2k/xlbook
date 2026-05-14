@@ -494,8 +494,9 @@ COLUMNS = (
         title='Wochentag',
         value_getter='wochentag',
         width=40,
-        min_width=40
-    ),
+        min_width=40,
+        align='center'
+),
     ATLColumn(
         id='datum',
         title='Datum',
@@ -503,6 +504,7 @@ COLUMNS = (
         width=50,
         min_width=40,
         string_converter='%d.%m.%Y',
+        align='center'
     ),
     ATLColumn(
         id='uhrzeit',
@@ -511,6 +513,7 @@ COLUMNS = (
         width=50,
         min_width=40,
         string_converter='%X',
+        align='center'
         # sortFunc=sortByTime
     ),
     ATLColumn(

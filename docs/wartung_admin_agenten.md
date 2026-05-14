@@ -10,10 +10,10 @@ Für eine nutzerorientierte Bedienungsanleitung der Admin-Seite siehe `docs\wart
 - Sie steuert aktive Wartungs- oder Inspektionssitzungen für ausgewählte BMZs.
 - Während einer Sitzung werden alte Feldwerte als `previous_value` zwischengespeichert, Eingabefelder geleert und der vorherige Wert als Tooltip `voriger Wert: ...` angezeigt.
 - Pflichtfelder bekommen links eine Checkbox; geänderte Pflichtfelder werden automatisch abgehakt.
-- Komponenten-Zeilen werden farblich nach Wartungsfortschritt markiert. Eingeklappte Knoten erben dabei die höchste Priorität ihrer darunterliegenden Elemente; die native Tree-Darstellung verwendet einen einfarbigen Hintergrund pro Zeile, kein mehrfarbiges Custom-Painting. Priorität von niedrig nach hoch:
+- Komponenten-Zeilen werden farblich nach Wartungsfortschritt markiert. Eingeklappte Knoten erben dabei die höchste Priorität ihrer darunterliegenden Elemente. Die zuvor getestete titellose Statusspalte mit zweigeteiltem Bitmap ist vorerst deaktiviert. Optionale Felder starten nicht abgehakt; sind bei Komponenten ohne Pflichtfelder alle optionalen Felder abgehakt, gilt die Zeile als erledigt und wird pastellgrün. Priorität von niedrig nach hoch:
   - keine Wartungs-/Inspektionsregeln: Hellgrau
   - nur optionale Felder, keine Pflichtfelder: Hellblau
-  - vollständig erledigte Pflichtfelder: Pastellgrün
+  - vollständig erledigte Pflichtfelder bzw. vollständig abgehakte optionale Felder ohne Pflichtfelder: Pastellgrün
   - teilweise erledigte Pflichtfelder: Pastellgelb
   - keine erledigten Pflichtfelder: Pastellrot
 - Eine Sitzung darf erst beendet werden, wenn alle Pflichtfelder im BMZ-Scope abgehakt sind.
@@ -22,6 +22,7 @@ Für eine nutzerorientierte Bedienungsanleitung der Admin-Seite siehe `docs\wart
 - Die Seite `Wartung Admin` verwaltet je Komponentenart, Feld und Modus die Regel `required`, `optional`, `readonly` oder `hidden` sowie optionale Auto-Abhak-Definitionen.
 - Die Seite `Wartung Admin` ist read-only gesperrt, solange eine Wartungs- oder Inspektionssitzung `running` oder `paused` ist; Komponentenauswahl, Grid und Auto-Regel-Button werden deaktiviert und Schreibpfade ignorieren späte Grid-Events.
 - Auto-Abhak-Definitionen werden als mehrere Regeln pro Feld/Modus gepflegt: Das Admin-Grid zeigt nur eine Zusammenfassung (`keine`, `1 Regel: ...`, `n Regeln`, `x aktiv / n Regeln`); Details werden über den Dialog `Auto-Abhak-Regeln bearbeiten` gepflegt. Wenn keine Regeln vorhanden sind, bleibt der Dialog leer und zeigt keine vorgefüllte Schein-Regel. Bei `copy_event_value` muss für ein konkretes Device eine `source_column` aus den Device-`COLUMNS` gewählt werden; für `*` ist diese Aktion nicht zulässig.
+- Bei aktiver laufender Wartung/Inspektion empfängt `MaintenancePage` zusätzlich `EVT_NEW_ENTRY` und wendet passende Auto-Abhak-Regeln auf Logeinträge an: Treffer werden über Gruppen-/Meldernummer-Aliasse (`mg`/`em`, `gruppe`/`melder`, deutsche Titel) der Komponente zugeordnet. Wenn ein Logeintrag kein Device-Feld enthält (z. B. importierte Logfile-Batches), wird auf das aktuell gesetzte Device der Wartungsseite bzw. des MainFrames zurückgefallen; dadurch können konkrete Device-Regeln wie `Notifier_NF3000` trotzdem greifen. Device-Werte werden vor dem Vergleich normalisiert, sodass Modulpfade wie `atl.devices.Notifier_NF3000` und Kurzschlüssel wie `Notifier_NF3000` als gleiches Device gelten. Device-Rohereignisse werden vor dem Matching über `DEVICE_EVENTS` in den übersetzten Ereignistext erweitert, das Ereignis-Muster wird case-insensitive im Ereignistext gesucht, danach wird der Feldwert gesetzt und der Field-State abgehakt. Zur Fehlersuche schreibt dieser Pfad Debug-Zeilen mit Prefix `[MAINT-AUTO]` nach `stderr` (Entry-Daten, Komponenten-Matching, geprüfte Regeln, Ablehnungsgründe, Treffer).
 - Unabhängig vom Wartungsmodus zeigen Komponentenfelder mit Verlauf rechts einen `...`-Button, der maximal 12 ältere Werte tabellarisch anzeigt.
 
 ## Relevante Dateien und Klassen
@@ -40,9 +41,11 @@ Für eine nutzerorientierte Bedienungsanleitung der Admin-Seite siehe `docs\wart
 - `src\atl\gui\componentspage.py`
   - `ComponentsPage`: Basisseite mit Tree, Formular, dreispaltigen Feldzeilen, Verlauf-Button und Komponentenbearbeitung.
   - `MaintenancePage`: Wartungs-/Inspektionsseite; erbt von `ComponentsPage` und erweitert sie um Sitzungssteuerung, BMZ-Scope, Pflichtfeld-Checkboxen, Tooltips, Fortschrittsfarben und ungeprüfte Melder.
-  - `MaintenanceAdminPage`: Grid zur Pflege der Wartungs-/Inspektionsregeln.
+  - `MaintenanceAdminPage`: Grid zur Pflege der Wartungs-/Inspektionsregeln; die Dropdown-Schaltfläche der Spalte `Regel` wird beim Aktivieren der Zelle sofort sichtbar.
 - `src\atl\gui\mainbook.py`
   - Bindet die Notebook-Seiten `Wartung/Inspektion` und `Wartung Admin` ein.
+- `src\atl\gui\mainframe.py`
+  - Leitet vorbereitete `NewEntryEvent`-Objekte parallel zur Ereignisliste an `MaintenancePage` weiter, damit laufende Wartungen/Inspektionen Auto-Regeln in Echtzeit anwenden können.
 - `src\atl\components\init_sample_db.py` und `init_sample_database(...)`
   - Bei Beispieldaten prüfen, ob neue Komponentenfelder oder Default-Regeln sinnvoll vorbelegt werden müssen.
 - `tests\components\test_componentspage_navigation.py`
@@ -64,7 +67,7 @@ Für eine nutzerorientierte Bedienungsanleitung der Admin-Seite siehe `docs\wart
 2. DB-API implementieren
    - Regelwerte strikt validieren: Modus nur `wartung` oder `inspektion`; Requirement nur `required`, `optional`, `readonly` oder `hidden`.
    - Auto-Abhak-Regeln über `set_maintenance_auto_rules(...)` als vollständige Liste ersetzen; leere Device-/Pattern-Zeilen ignorieren, unbekannte Aktionen auf `set_today` zurückfallen lassen. `copy_event_value` nur speichern, wenn `device != '*'` und `source_column` gesetzt ist; sonst auf `set_today` ohne `source_column` normalisieren.
-   - Beim Start einer Sitzung alle betroffenen Komponenten im BMZ-Scope ermitteln und für Felder mit Regel einen State mit altem Wert erzeugen; `hidden`-Felder dabei überspringen, damit vorhandene Werte unverändert bleiben.
+   - Beim Start einer Sitzung alle betroffenen Komponenten im BMZ-Scope ermitteln und für Felder mit Regel einen State mit altem Wert erzeugen; `hidden`-Felder dabei überspringen, damit vorhandene Werte unverändert bleiben. `required`- und `optional`-Felder starten mit `checked=False`; optionale Felder werden erst durch manuelle Änderung/Auto-Regel als erledigt markiert.
    - `maintenance_component_progress(...)` muss Pflichtfelder zählen, abgehakte Pflichtfelder zählen und erkennen, ob überhaupt Regeln existieren.
    - `can_finish_maintenance_session(...)` darf nur `True` liefern, wenn alle Pflichtfelder im Scope abgehakt sind.
    - `finish_maintenance_session(...)` muss alte Werte in `component_prop_history` sichern, neue Werte in `component_props` übernehmen und die Sitzung als `finished` markieren.
@@ -86,8 +89,10 @@ Für eine nutzerorientierte Bedienungsanleitung der Admin-Seite siehe `docs\wart
    - `readonly`-Felder deaktivieren; `optional`-Felder editierbar lassen; `required`-Felder zusätzlich mit Checkbox versehen; `hidden`-Felder vollständig aus dem Formular entfernen.
    - Änderungen an Pflichtfeldern müssen `set_maintenance_field_state(..., checked=True)` auslösen.
    - Manuelle Checkbox-Änderungen müssen ebenfalls den Field-State aktualisieren.
-   - Tree-Zeilen über `maintenance_component_progress(...)` einfärben und nach Änderungen aktualisieren. Bei eingeklappten Knoten muss `_maintenance_item_status(...)` die höchste Statuspriorität aller darunterliegenden Elemente übernehmen; beim Aufklappen zeigt der Knoten wieder seinen eigenen Status.
+   - Tree-Zeilen über `maintenance_component_progress(...)` und optionalen Field-State einfärben und nach Änderungen aktualisieren. Bei eingeklappten Knoten muss `_maintenance_item_status(...)` die höchste Statuspriorität aller darunterliegenden Elemente übernehmen; beim Aufklappen zeigt der Knoten wieder seinen eigenen Status. Die vordere Statusspalte mit zweifarbigem Bitmap bleibt vorerst deaktiviert.
    - Die Liste der ungeprüften Melder über `list_unchecked_detectors(...)` nach Start, Änderung und Abschluss aktualisieren.
+   - `EVT_NEW_ENTRY` in `MaintenancePage` binden und nur bei `status == 'running'` verarbeiten. Logeinträge können einzeln oder als Liste eintreffen; nur Dictionaries auswerten.
+   - Auto-Regeln gegen aktive Komponenten im BMZ-Scope anwenden: Device `*` oder passendes Device akzeptieren; fehlt im Entry das Device, muss auf das aktuell aktive Device zurückgegriffen werden. Device-Vergleiche müssen Modulpfade (`atl.devices.<Device>`) und Kurzschlüssel (`<Device>`) gleich behandeln. `event_pattern` `*` als Wildcard akzeptieren oder case-insensitive im Ereignistext suchen; bei konkretem Device muss der Ereignistext zusätzlich über `atl.devices.<Device>.DEVICE_EVENTS` übersetzt werden, damit Regeln wie `FEUER` auch Rohereignisse wie `* FEUERALARM *` treffen. Komponenten über Gruppen-/Meldernummern matchen und dann `set_prop(...)` sowie `set_maintenance_field_state(..., checked=True)` ausführen. `copy_event_value` muss die Quellspalte robust gegen Groß-/Kleinschreibung finden. Nach Treffern Tree-Farben, Formular und ungeprüfte-Melder-Liste aktualisieren. Für Debugging bei Kundenproblemen den `stderr`-Output mit Prefix `[MAINT-AUTO]` prüfen; dort stehen u. a. Session-Status, analysierter Ereignistext, passende Komponenten, jede Auto-Regel und der jeweilige Ablehnungsgrund.
    - Nach erfolgreichem Abschluss `_queue_or_upload_finished_checklist(...)` ausführen: Bei späterer Online-Verbindung direkt senden, sonst über `MaintenanceSyncStore.enqueue(...)` lokal speichern und `_update_sync_pending_ui()` aufrufen.
    - Pending-Upload-Anzeige muss aus der lokalen Queue berechnet werden, damit Button und Statuszeilentext `Checkliste(n) bereit zum Senden.` einen Neustart überstehen.
 
@@ -100,13 +105,15 @@ Für eine nutzerorientierte Bedienungsanleitung der Admin-Seite siehe `docs\wart
    - `MaintenanceAdminPage` als Regelpflege bauen: Komponentenart auswählen, Felder/Modi im Grid anzeigen, Requirement-Änderungen sofort mit `set_maintenance_rule(...)` speichern.
    - Vor jedem Schreibpfad `_refresh_admin_lock_state()` prüfen: Bei aktiver/pausierter Wartungs- oder Inspektionssitzung bleibt die Seite gesperrt und es darf kein `set_maintenance_rule(...)` oder `set_maintenance_auto_rules(...)` ausgeführt werden.
    - Auto-Abhak-Regeln nicht direkt als Einzel-Textspalten im Grid bearbeiten. Das Grid zeigt eine Zusammenfassung; der Button `Auto-Regeln bearbeiten...` oder Doppelklick auf die Zusammenfassung öffnet `_MaintenanceAutoRulesDialog`.
+   - In der Spalte `Regel` muss der `GridCellChoiceEditor` bereits beim ersten Zellklick bzw. Aktivieren der Zelle geöffnet werden (`EVT_GRID_CELL_LEFT_CLICK` / `EVT_GRID_SELECT_CELL` + `EnableCellEditControl(True)`), damit der Dropdown-Button ohne zweiten Aktivierungsklick sichtbar ist.
    - `_MaintenanceAutoRulesDialog` pflegt mehrere Zeilen mit `Aktiv`, `Device`, `Ereignis-Muster`, `Aktion` und `Wert-Spalte`. Devices können aus bekannten ATLogger-Devices gewählt oder als Freitext eingetragen werden; `*` steht als generischer Fallback.
-   - Für konkrete Devices kann über `Ereignisse wählen...` oder Doppelklick in die Spalte `Ereignis-Muster` ein Mehrfachauswahl-Dialog geöffnet werden. Die Liste kommt aus `DEVICE_EVENTS` des jeweiligen Device-Pakets; mehrere ausgewählte Ereignisse werden als mehrere Auto-Regel-Zeilen mit demselben Device übernommen.
+   - Für konkrete Devices kann über `Ereignisse wählen...` oder Doppelklick in die Spalte `Ereignis-Muster` ein Mehrfachauswahl-Dialog geöffnet werden. Die Liste kommt aus den übersetzten Ereignistexten (`DEVICE_EVENTS`-Werte) des jeweiligen Device-Pakets, nicht aus den originalen Rohtext-Keys; mehrere ausgewählte Ereignisse werden als mehrere Auto-Regel-Zeilen mit demselben Device übernommen.
    - Unterstützte Aktionen aus `MAINTENANCE_AUTO_ACTIONS`: `check` (nur abhaken), `set_today` (Datum setzen + abhaken), `copy_event_value` (Ereigniswert übernehmen + abhaken). `copy_event_value` darf im Dialog nicht für Device `*` angeboten werden; bei konkretem Device muss eine `Wert-Spalte` aus `atl.devices.<Device>.COLUMNS` gewählt werden. Konkrete Ereignisverarbeitung kann später pro Device ergänzt werden.
    - Neue Regelspalten oder neue Requirements immer gleichzeitig in DB-Konstanten, Admin-Grid, Tests und dieser Datei dokumentieren.
 
 6. Notebook-Integration
    - In `mainbook.py` die Seiten `Wartung/Inspektion` und `Wartung Admin` importieren und zum Notebook hinzufügen.
+   - In `mainframe.py` neue vorbereitete Logeinträge zusätzlich an `FindWindowByName('MaintenancePage')` queuen; dabei immer ein eigenes `NewEntryEvent` für die Wartungsseite erzeugen und nicht dasselbe Event-Objekt mehrfach queuen.
    - Bei neuen Seiten Tests/Diagnose anpassen, damit fehlende Imports oder Page-Konstruktoren auffallen.
 
 ## Tests und Verifikation

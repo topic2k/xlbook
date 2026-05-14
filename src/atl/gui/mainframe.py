@@ -39,11 +39,10 @@ from .dlg_config import ConfigDialog, OptInDialog, apply_opt_in_selection
 from .logctrl import LogCtrl
 from .loglistctrl import LoglistDV
 from .loglistctrl import LoglistPanel
-from .loglistctrl import ObjectListViewHandler
+from .loglistctrl import LoglistDVHandler
 from .mainbook import Mainbook
 from .mainbook import UINotebook
 from .menu import UIMenubar
-from .quickfilter import UIQuickFilter
 from .servicefilectrl import ServiceFileCtrl
 from .statusbar import CustomStatusBar
 from .toolbar import UIToolbars
@@ -77,7 +76,7 @@ class SearchData(wx.FindReplaceData):
     searched_whole_ctrl = False
 
 
-class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
+class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
     def __init__(self):
         super().__init__(
             parent=None,
@@ -196,8 +195,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_device_choice_ctrl = self.FindWindowByName('DeviceChoiceCtrl')
         self.gui_comport_choice_ctrl = self.FindWindowByName('ComportChoiceCtrl')
         # self.gui_device_toolbar = self.FindWindowByName('Toolbar_Device')
-        self.gui_event_filter = self.FindWindowByName('EventFilter')
-        self.gui_user_filter = self.FindWindowByName('UserFilter')
         self.gui_tb_device = self.aui_mgr.GetPaneByName('Pane_Device').window
         self.gui_tb_comport = self.aui_mgr.GetPaneByName('Pane_Comport').window
         self.gui_tb_ntfy = self.aui_mgr.GetPaneByName('Pane_ntfy').window
@@ -207,7 +204,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_tb_editxl_font: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_EditXl_Font').window
         self.gui_tb_logbook: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Logbook').window
         self.gui_tb_search: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Search').window
-        self.gui_quickfilter: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Quickfilter').window
         self.gui_tb_debug: aui.AuiToolBar = self.aui_mgr.GetPaneByName('Pane_Debug').window
         self.gui_menubar: wx.MenuBar = self.GetMenuBar()
         self.gui_loglist: LoglistDV = self.FindWindowById(ids.ID_LOGLIST)
@@ -215,18 +211,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_xlbook.devices = self.devices
         self.gui_mainbook: Mainbook = self.FindWindowByName('Mainbook')
         self.gui_statusbar: CustomStatusBar = self.GetStatusBar()
-        self.gui_user_filter.SetChoices(
-            sorted(
-                config.user_filter_active +
-                config.user_filter_inactive
-            )
-        )
         self.register_and_restore()
         if self._first_start:
             self.CentreOnScreen()
-        self.update_gui_event_filter()
         self.set_device(last_device)
-        self.gui_user_filter.SetChecked(config.user_filter_active)
         self.gui_device_choice_ctrl.SetItems(self.devices.get_names())
         self.gui_device_choice_ctrl.SetStringSelection(last_device)
         saved_port = config.serialcfg.get('port')
@@ -270,7 +258,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.SetStatusBar(CustomStatusBar(self))
         self.SetMenuBar(self.create_menubar())
         self.create_toolbars()
-        self.create_pane_quickfilter()
         self.create_notebook()
         self.aui_mgr.Update()
 
@@ -309,7 +296,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
         self.Bind(wx.EVT_MENU, self.on_open_logfile, id=ids.ID_OPEN_LOG)
         self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_TB_COMPORT, id2=ids.ID_TB_TOOLS)
-        self.Bind(wx.EVT_MENU, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
         self.Bind(wx.EVT_MENU, self.on_app_changelog, id=ids.ID_HISTORY)
         self.Bind(wx.EVT_MENU, self.on_email_app_msg, id=ids.ID_EMAIL_APP_MSG)
         self.Bind(wx.EVT_MENU, self.on_email_log_file, id=ids.ID_EMAIL_LOG_FILE)
@@ -339,7 +325,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
 
         # wx.wxEVT_MENU is the same as wx.wxEVT_TOOL
         # self.Bind(wx.EVT_TOOL, self.on_open_logfile, id=ids.ID_OPEN_LOG)
-        # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_QUICKFILTER)
         # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_EDITXL_ALIGN)
         # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_DEBUG)
         # self.Bind(wx.EVT_TOOL, self.on_toggle_pane, id=ids.ID_TB_DEVICE)
@@ -547,7 +532,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             # self.start_stop_pdf()
             self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
             self._update_ntfy_button(self.config.ntfy_enabled)
-            wx.CallAfter(self.update_gui_event_filter)
             pane = self.aui_mgr.GetPane('Pane_Debug')
             if pane.IsOk():
                 pane.Show(self.debug_active or self.verbose_active)
@@ -1192,7 +1176,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             (ids.ID_TB_SERVICE, self.gui_tb_service),
             (ids.ID_TB_TOOLS, self.gui_tb_tools),
             (ids.ID_TB_DEBUG, self.gui_tb_debug),
-            (ids.ID_QUICKFILTER, self.gui_quickfilter),
         ]
 
         mb = self.gui_menubar
@@ -1220,18 +1203,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.aui_mgr.DoFrameLayout()
         self.aui_mgr.Update()
 
-    def update_gui_event_filter(self):
-        self.gui_event_filter.SetChoices(self.devices.get_list_of_events())
-        self.gui_event_filter.SetChecked(self.config.event_filter[self.devices.get_name()])
-        self.gui_filter.update_filters()
-
     def update_serial_port(self):
         self.config.serialcfg['port'] = self.gui_comport_choice_ctrl.GetStringSelection()
         self.serial_proc_cmd.send(('set_config', self.config.serialcfg))
-
-    def save_eventfilter(self):
-        if self.devices.current:
-            self.config.event_filter[self.devices.get_name()] = self.gui_event_filter.GetChecked()
 
     def register_and_restore(self):
         self.persist_mgr.RegisterAndRestore(self)
@@ -1243,7 +1217,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
             self.gui_mainbook.ensure_all_pages_visible()
         except Exception:
             pass
-        self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
+        self.persist_mgr.Register(self.gui_loglist, LoglistDVHandler)
         # Wichtiger Schritt: Spaltenlayout der Logliste direkt wiederherstellen
         # (Reihenfolge, Sichtbarkeit, Breiten, Titel, ...)
         try:
@@ -1582,6 +1556,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         evt = NewEntryEvent(item=item, id=0)
         evt.SetEventObject(self)
         wx.QueueEvent(self.gui_loglist, evt)
+        self._queue_maintenance_new_entry(item)
 
     def process_new_items(self, item_list):
         new_events = []
@@ -1591,6 +1566,19 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         evt = NewEntryEvent(item=new_events, id=0)
         evt.SetEventObject(self)
         wx.QueueEvent(self.gui_loglist, evt)
+        self._queue_maintenance_new_entry(new_events)
+
+    def _queue_maintenance_new_entry(self, item):
+        page = None
+        try:
+            page = self.gui_mainbook.FindWindowByName('MaintenancePage')
+        except Exception:
+            page = None
+        if page is None:
+            return
+        evt = NewEntryEvent(item=item, id=0)
+        evt.SetEventObject(self)
+        wx.QueueEvent(page, evt)
 
     def open_logfile(self):
         log_dir = self.config.get('last_log_dir', os.path.dirname(__file__))
@@ -1640,7 +1628,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.serial_proc_cmd.send(('set_status', False))
         self.persist_mgr.SaveAndUnregister(self.gui_loglist)
         if self.devices.current:
-            self.save_eventfilter()
             idx = self.gui_menubar.FindMenu(self.devices.short_name)
             if idx != wx.NOT_FOUND:
                 self.gui_menubar.Remove(idx)
@@ -1655,16 +1642,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.gui_applog.on_clear()
 
         self.gui_loglist.SetName(f'Loglist_{self.devices.get_name()}')
-        self.persist_mgr.Register(self.gui_loglist, ObjectListViewHandler)
+        self.persist_mgr.Register(self.gui_loglist, LoglistDVHandler)
         columns = self.devices.get_columns()
         self.gui_loglist.SetColumns(columns, repopulate=False)
         self.persist_mgr.Restore(self.gui_loglist)
 
-        self.gui_filter.set_column_for_event_filter(self.devices.get_column_for_event_filter())
         self.parser_proc_cmd.send(('set_device', self.devices.get_module_name()))
         self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
         self.serial_proc_cmd.send(('set_device', self.devices.get_module_name(), self.devices.current.codepage))
-        self.update_gui_event_filter()
         
         self.serial_proc_cmd.send('get_status')
         if self.devices.can_read_serial():
@@ -1861,11 +1846,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIQuickFilter, UIMenubar):
         self.save_and_unregister()
         self.aui_mgr.UnInit()
 
-        self.save_eventfilter()
-        self.config.user_filter_active = self.gui_user_filter.GetChecked()
-        self.config.user_filter_inactive = list(
-            set(self.gui_user_filter.GetChoices()).difference(self.config.user_filter_active)
-        )
         self.config.save()
         return True
 

@@ -5,8 +5,6 @@
 # All Rights Reserved.
 #
 
-import sys
-
 import wx
 from wx.lib.agw import aui
 
@@ -16,6 +14,7 @@ from .loglistctrl import LoglistPanel
 from .servicefilectrl import ServiceFileCtrl
 from .. import logger
 from ..atlevents import EVT_NB_PAGE_CHANGED, EVT_NB_PAGE_UNCHANGED
+from ..cli import is_atl_mode
 
 
 class UINotebook:
@@ -57,8 +56,8 @@ class Mainbook(aui.AuiNotebook):
         self.AddPage(ServiceFileCtrl(self), 'Service')
         self.AddPage(AppLogCtrl(self), 'Programm-Meldungen')
 
-        # "Komponenten"-Seite nur im Quellcode-Modus, nicht im frozen Build.
-        if not getattr(sys, 'frozen', False):
+        # "Komponenten"-Seite nur im ATL-Modus (Quellcode-Modus oder --atl).
+        if is_atl_mode():
             try:
                 from .componentspage import ComponentsPage, MaintenanceAdminPage, MaintenancePage
                 self.AddPage(ComponentsPage(self), 'Komponenten')

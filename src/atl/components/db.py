@@ -1011,7 +1011,7 @@ class ComponentsDB:
                 requirement, _auto_device, _auto_event = rule
                 if requirement == 'hidden':
                     continue
-                checked = 1 if requirement != 'required' else 0
+                checked = 0
                 self._conn.execute(
                     "INSERT OR REPLACE INTO maintenance_field_state"
                     "(session_id, component_id, key, previous_value, current_value, checked, updated_at) "

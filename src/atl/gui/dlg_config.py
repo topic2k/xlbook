@@ -24,7 +24,7 @@ from .itemspicker import (
 )
 from .ultimatechecklist import UltimateChecklist
 from .. import logger
-from ..cli import cli_args
+from ..cli import cli_args, is_atl_mode
 
 
 DEFAULT_DIALOG_SIZE = wx.Size(1000, 900)
@@ -46,7 +46,7 @@ class OptInDialog(wx.Dialog):
             style=wx.DEFAULT_DIALOG_STYLE,
             name='OptInDialog',
         )
-        self.is_frozen = bool(getattr(sys, 'frozen', False))
+        self.is_frozen = not is_atl_mode()
 
         title = wx.StaticText(self, label='Diagnosedaten senden?')
         title_font = title.GetFont()
@@ -489,7 +489,7 @@ class GeneralPage(BasePage):
             label="Ausführliches Logging (Verbose)",
         )
         self.verbose_mode.SetValue(config.verbose)
-        self.is_frozen = bool(getattr(sys, 'frozen', False))
+        self.is_frozen = not is_atl_mode()
         self.sentry_error_reports = wx.CheckBox(
             parent=box_debug,
             label="Anonyme Fehlerberichte automatisch senden",
