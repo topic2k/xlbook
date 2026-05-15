@@ -147,7 +147,7 @@ class BaseDevice:
         import threading
 
         if self.parent:
-            wx.CallAfter(self.parent.set_status_text, f'Lade Datei: {os.path.basename(logfile)}')
+            wx.CallAfter(self.parent.set_timed_status_text, f'Lade Datei: {os.path.basename(logfile)}')
 
         def _thread_target():
             relativ_to_date, _ = self.get_file_info(logfile)
@@ -167,9 +167,14 @@ class BaseDevice:
                     continue
             if not bffr:
                 logger.warning(f'Datei ist leer: {logfile}')
+                if self.parent:
+                    wx.CallAfter(self.parent.set_timed_status_text, f'Datei ist leer: {os.path.basename(logfile)}')
+            
             self.serial_queue.put(bffr)
             self.raw_queue.put(bffr)
-
+            if self.parent:
+                wx.CallAfter(self.parent.set_timed_status_text, f'Datei geladen: {os.path.basename(logfile)}')
+        
         thread = threading.Thread(target=_thread_target, daemon=True)
         thread.start()
 

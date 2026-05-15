@@ -1362,12 +1362,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         row = col = -1
         for row in range(rowstart, rowend, step):
             for col in range(colstart, colend, step):
-                # nur in meiner Version mit UltimateListCtrl
-                # if not loglist.IsColumnShown(col):
-                #     # TODO: optional mit versteckten suchen (eigener SearchDialog?)
-                #     continue
-                item = loglist.GetItem(row, col)
-                searchtxt = item.GetText()
+                if not loglist.IsColumnShown(col):
+                    # TODO: optional mit versteckten suchen (eigener SearchDialog?)
+                    continue
+                try:
+                    searchtxt = loglist.GetTextValue(row, col)
+                except Exception:
+                    searchtxt = ''
                 if not searchtxt:
                     continue
                 if not isinstance(searchtxt, str):
@@ -1389,11 +1390,20 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         if found:
             self.search_data.last_searched_from = (row, col, 0)
             self.search_data.last_searched_for = searchfor
-            loglist.DeselectAll()
-            loglist.EnsureCellVisible(row, col)
+            try:
+                loglist.UnselectAll()
+            except Exception:
+                pass
+            try:
+                loglist.EnsureVisible(loglist.RowToItem(row))
+            except Exception:
+                pass
 
             def select(loglist_ctrl, select_row):
-                loglist_ctrl.Select(select_row)
+                try:
+                    loglist_ctrl.SelectRow(select_row)
+                except Exception:
+                    pass
                 loglist_ctrl.Refresh()
             wx.CallAfter(select, loglist, row)
         else:
@@ -1513,12 +1523,15 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
     def set_status_text(self, text, i=0):
         self.gui_statusbar.SetStatusText(text, i)
 
+    def set_timed_status_text(self, text, timeout=5000):
+        self.gui_statusbar.set_timed_status_text(text, timeout)
+
     def start_gauge(self):
         pass
 
     def stop_gauge(self):
-        # Leere permanenten Status (Feld 0)
-        self.set_status_text('')
+        # Zeige temporär "Fertig." an; der vorherige Statustext wird nach
+        # Ablauf des Timers automatisch von der Statusbar wiederhergestellt.
         self.gui_statusbar.set_timed_status_text("Fertig.", 3000)
 
     def check_event_queue(self):

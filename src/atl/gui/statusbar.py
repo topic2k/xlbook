@@ -74,10 +74,14 @@ class CustomStatusBar(wx.StatusBar):
         self._fields[idx] = tip
 
     def set_timed_status_text(self, txt="", eggs=5000):
-        self.egg_timer.old_status_text = self.GetStatusText(0)
+        # Wenn bereits ein temporärer Text angezeigt wird, den ursprünglichen
+        # Text NICHT überschreiben — sonst geht er verloren.
+        if not self.egg_timer.IsRunning():
+            self.egg_timer.old_status_text = self.GetStatusText(0)
         self.SetStatusText(txt, 0)
         self.egg_timer.Start(milliseconds=eggs, oneShot=True)
 
     def status_text_timed_out(self, _):
         # noinspection PyUnresolvedReferences
         self.SetStatusText(self.egg_timer.old_status_text, 0)
+        self.egg_timer.old_status_text = ''

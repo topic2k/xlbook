@@ -64,7 +64,7 @@ def test_maintenance_auto_rules_apply_to_new_log_entry(tmp_path):
             'melder',
             'zuletzt_geprueft',
             'wartung',
-            [{'device': '*', 'event_pattern': 'TEST ALARM', 'action': 'copy_event_value', 'source_column': 'datum'}],
+            [{'device': 'Esser_IQ8', 'event_pattern': 'TEST ALARM', 'action': 'copy_event_value', 'source_column': 'datum'}],
         )
         session_id = db.start_maintenance_session('wartung', [bmz_id])
 
@@ -79,6 +79,7 @@ def test_maintenance_auto_rules_apply_to_new_log_entry(tmp_path):
             'event': 'TEST ALARM',
             'mg': '012',
             'em': '003',
+            'device': 'Esser_IQ8',
         })
 
         assert changed == 1
