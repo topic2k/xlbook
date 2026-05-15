@@ -1,4 +1,7 @@
 {
+  "4.0.107": [
+    "Enhance Loglist search, add `set_timed_status_text`, and refine maintenance session handling"
+  ],
   "4.0.106": [
     "Remove `quickfilter.py` and integrate advanced Loglist filtering and sorting tests"
   ],
