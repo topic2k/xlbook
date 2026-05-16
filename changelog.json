@@ -1,4 +1,7 @@
 {
+  "4.0.108": [
+    "Introduce custom `SearchDialog` and enhanced toolbar features"
+  ],
   "4.0.107": [
     "Enhance Loglist search, add `set_timed_status_text`, and refine maintenance session handling"
   ],
