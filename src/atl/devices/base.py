@@ -336,6 +336,17 @@ class ParserBase(CommonBase):
         finally:
             self.post_new_entry = original_post
             try:
+                # Ermöglicht Parsern, ein begonnenes, aber nicht abgeschlossenes
+                # Ereignis am Ende des Inputs noch zu finalisieren (z. B. bei
+                # Einzeilern mit bereits vollständigen Informationen wie
+                # „ext.scharf Ber.1“).
+                try:
+                    finalize = getattr(self, 'finalize_pending', None)
+                    if completed and callable(finalize):
+                        finalize()
+                except Exception:
+                    # Finalisierung ist optional – Fehler hier dürfen den Flush nicht verhindern.
+                    pass
                 if completed and self._cache:
                     self.post_new_entry(self._cache)
             finally:
@@ -453,9 +464,15 @@ class ParserBase(CommonBase):
 
     # @logger.log_it
     def prepare_evententry(self):
+        # Felder auf leere Strings setzen, wenn None
         for k, v in self.evententry.items():
             if v is None:
                 self.evententry[k] = ''
+
+        # Uhrzeit nach Bedarf normalisieren: „11h36“ -> „11:36“
+        ut = self.evententry.get('uhrzeit')
+        if isinstance(ut, str) and len(ut) == 5 and ut[2] == 'h' and ut[:2].isdigit() and ut[3:].isdigit():
+            self.evententry['uhrzeit'] = f"{ut[:2]}:{ut[3:]}"
 
     def clear_log(self):
         pass

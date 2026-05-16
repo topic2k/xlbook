@@ -6,6 +6,7 @@
 #
 
 from . import DEVICE_EVENTS, PATTERN
+import re
 from ..base import ParserBase
 from ... import logger
 
@@ -31,6 +32,9 @@ class Parser(ParserBase):
             self.parsing_4,
             self.parsing_7,
         )
+        # Kennzeichnet, ob das aktuelle (angefangene) Ereignis bei Input-Ende
+        # minimal vollständig ist und daher finalisiert werden darf.
+        self._can_finalize_minimal = False
 
     def reset_parser(self, dummy=None):
         """
@@ -62,9 +66,42 @@ class Parser(ParserBase):
                     self.evententry['event'] = DEVICE_EVENTS[self.event][0]
                     self.parse = self.next_stage[DEVICE_EVENTS[self.event][1]]
                     self.parse(eventstring)
+                    # Standard-Fall: noch nicht finalisierbar
+                    self._can_finalize_minimal = False
                 except KeyError:
+                    # Spezialfall: abgekürzte Events wie "ext.sch." bzw. "unsch." mit Bereichsrange (z. B. "1------8")
+                    abbr = re.match(
+                        r"^(?P<lognr>\d{4}) (?P<uhrzeit>\d{2}h\d{2}) (?P<datum>\d{2}\.\d{2})\s+"
+                        r"(?P<prefix>(?:ext\.sch\.|int\.sch\.|unsch\.))\s*(?P<bereich>[0-9\- ]+)$",
+                        eventstring,
+                    )
+                    if abbr:
+                        self.evententry.update(abbr.groupdict())
+                        pref = abbr.group('prefix')
+                        bereich = (abbr.group('bereich') or '').strip()
+                        # Normalisiere Bereich minimal (Leerzeichen raus), Dashes belassen (Infoverlust vermeiden)
+                        bereich = bereich.replace(' ', '')
+                        # Mappe abgekürzten Eventnamen auf Standard-Event für die Stufenauswahl
+                        if pref.startswith('ext.sch'):
+                            self.event = 'ext.scharf'
+                        elif pref.startswith('int.sch'):
+                            self.event = 'int.scharf'
+                        else:
+                            self.event = 'unscharf'
+                        try:
+                            self.evententry['event'] = DEVICE_EVENTS[self.event][0]
+                            # Bereich aus der ersten Zeile übernehmen
+                            self.evententry['bereich'] = bereich
+                            self.parse = self.next_stage[DEVICE_EVENTS[self.event][1]]
+                            self.parse(eventstring)
+                            # Abkürzungs-Einzeiler können am Input-Ende finalisiert werden
+                            self._can_finalize_minimal = True
+                            return
+                        except KeyError:
+                            # Sollte nicht passieren, aber zur Sicherheit in generischen Pfad fallen
+                            pass
                     # TODO: try Event + Nr
-                    if self.event and 'LogNr' in self.evententry:
+                    if self.event and 'lognr' in self.evententry:
                         logger.debug('parse_line: try pattern[6] ...')
                         mtch2 = PATTERN[6].match(eventstring)
                         if mtch2:
@@ -75,22 +112,48 @@ class Parser(ParserBase):
                                 self.evententry['event'] = DEVICE_EVENTS[self.event][0]
                                 self.parse = self.next_stage[DEVICE_EVENTS[self.event][1]]
                                 self.parse(eventstring)
+                                # Wenn Bereich schon in Zeile 1 enthalten ist und das Event
+                                # zu den 3‑Zeilern (Bereichsereignisse) gehört, können wir am
+                                # Ende der Eingabe finalisieren.
+                                if self.event in ('ext.scharf', 'int.scharf', 'unscharf') and (
+                                        self.evententry.get('bereich') not in (None, '')
+                                ):
+                                    self._can_finalize_minimal = True
                             except KeyError:
+                                # Fallback to generic multi-line parsing
+                                self.evententry['event'] = self.event  # ensure key exists
                                 self.parse = self.parsing_7
                                 self.parse(eventstring)
+                                self._can_finalize_minimal = False
                         else:
                             self.post_app_msg(f'Unbekannte Meldung (2) >>> {self.event} <<< {eventstring}')
+                            self.evententry['event'] = self.event  # ensure key exists
                             self.parse = self.parsing_7
                             self.parse(eventstring)
+                            self._can_finalize_minimal = False
                     else:
+                        # Wurde das Event nicht erkannt und es liegt keine LogNr vor,
+                        # gilt die Zeile als Fortsetzungsblock. Dabei MUSS eine
+                        # Nicht-parse_line-Stufe gesetzt werden, sonst kommt es bei
+                        # more=True zur Rekursion.
                         self.post_app_msg(f'Unbekannte Meldung (3) >>> {self.event} <<< {eventstring}')
                         self.more = True
+                        # Ensure 'event' is available for following stages
+                        if 'event' not in self.evententry:
+                            self.evententry['event'] = self.event
+                        self.parse = self.parsing_7
+                        self.parse(eventstring)
+                        self._can_finalize_minimal = False
             else:
                 self.post_app_msg(f'Zeile 1: Pattern passt nicht >>>{eventstring}<<<')
         elif eventstring and self.more:
             # print "woider gehts:",eventstring
             # wenn weitere Zeilen folgen, diese auswerten und
             # gegebenenfalls self.more wieder auf True setzen bzw. lassen
+            # Schutz vor Rekursion: Falls parse versehentlich noch auf parse_line zeigt,
+            # auf eine sichere Folgestufe (parsing_7) umstellen.
+            if self.parse is self.parse_line:
+                self.parse = self.parsing_7
             self.parse(eventstring)
 
     def parsing_1(self, eventstring):
@@ -129,17 +192,21 @@ class Parser(ParserBase):
         mtch = PATTERN[5].match(eventstring)
         if mtch:
             tmp = mtch.groupdict()
-            if tmp['Bereich'] is None:
-                tmp['Bereich'] = t
+            # Regex-Gruppen liefern Kleinbuchstaben ("bereich"), nicht "Bereich"
+            if tmp.get('bereich') is None:
+                # Fallback auf vorher bekannten Bereich; auch in diesem Pfad Dashes entfernen
+                tmp['bereich'] = (t or '')
+                tmp['bereich'] = (tmp['bereich'] or '').strip('-')
             else:
-                tmp['Bereich'] = tmp['Bereich'].strip('-')
+                tmp['bereich'] = (tmp['bereich'] or '').strip('-')
             self.evententry.update(tmp)
         else:
             self.post_app_msg(f'parsing_6 >>> {eventstring}')
         self.post_event()
 
     def parsing_7(self, eventstring):
-        self.evententry['meldebereich'] = self.evententry['event']
+        # Use the mapped event text if present, otherwise the raw event string
+        self.evententry['meldebereich'] = self.evententry.get('event', self.event)
         self.more = True
         self.parse = self.parsing_8
 
@@ -180,6 +247,22 @@ class Parser(ParserBase):
         self.prepare_evententry()
         self.post_new_entry(self.evententry)
         self.reset_parser()
+
+    # Wird am Ende eines Inputs von ParserBase.process_iterable aufgerufen.
+    # Postet minimal vollständige Einträge (Einzeiler mit Bereich) für bestimmte Events,
+    # die normalerweise 3 Zeilen erwarten, wenn weitere Zeilen fehlen.
+    def finalize_pending(self):
+        try:
+            if not self._can_finalize_minimal:
+                return
+            ev_key = self.event
+            if ev_key in ('ext.scharf', 'int.scharf', 'unscharf') and self.evententry.get('bereich') not in (None, ''):
+                # Bereich-Dashes bei Finalisierung analog parsing_6 entfernen
+                self.evententry['bereich'] = (self.evententry.get('bereich') or '').strip('-')
+                self.post_event()
+        finally:
+            # Rücksetzen, damit bei nachfolgenden Aufrufen nichts doppelt gepostet wird
+            self._can_finalize_minimal = False
 
     @logger.log_it_with_return
     def next_stage(self, event):

@@ -28,8 +28,14 @@ DEVICE_EVENTS = {
     'ext.scharf': ('ext.scharf', 3),
     'Fern ESP empf.': ('Fern ESP empf.', 1),
     'Fern PSP empf.': ('Fern PSP empf.', 1),
+    'Fern PSP senden': ('Fern PSP senden', 1),
+    # Senden/Errichter-Varianten
+    'Fern PSP senden Errichter': ('Fern PSP senden', 1),
     'Fernbedien.  ein': ('Fernbedien.  ein', 1),
     'Fernbedien.  aus': ('Fernbedien.  aus', 1),
+    # Errichter-Varianten (Einzeiler wie die normalen Fernbedien-Meldungen)
+    'Fernbedien.  einErrichter': ('Fernbedien.  ein', 1),
+    'Fernbedien.  ausErrichter': ('Fernbedien.  aus', 1),
     'Gehtest ein': ('Gehtest ein', 1),
     'gesperrt': ('MB gesperrt', 3),
     'int.scharf': ('int.scharf', 3),
@@ -43,7 +49,6 @@ DEVICE_EVENTS = {
     'Schaltfunkt.': ('Schaltfunktion', 3),
     'Scharf-Versuch M': ('Scharf-Versuch', 4),
     'Service ein': ('Service ein', 3),
-    'unbekannt': ('unbekannt (Einmannrevesion PC?)', 1),
     'unscharf': ('unscharf', 3),
 }
 

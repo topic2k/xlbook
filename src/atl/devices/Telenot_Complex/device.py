@@ -14,6 +14,9 @@ from ..base import BaseDevice
 class Device(BaseDevice):
     long_name = "Telenot Complex 200(H)-400(H)"
     short_name = "Complex"
+    # Die Complex-Geräte liefern serielle Textausgaben typischerweise in Windows-1252
+    # (cp1252). Mit cp850 kam es zu Zeichensalat in der Live-Ansicht.
+    codepage = 'cp1252'
     columns = COLUMNS
     events = DEVICE_EVENTS
     default_service_filter = []
