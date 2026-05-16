@@ -469,9 +469,10 @@ class ParserBase(CommonBase):
             if v is None:
                 self.evententry[k] = ''
 
-        # Uhrzeit nach Bedarf normalisieren: „11h36“ -> „11:36“
+        # Uhrzeit nach Bedarf normalisieren
         ut = self.evententry.get('uhrzeit')
         if isinstance(ut, str) and len(ut) == 5 and ut[2] == 'h' and ut[:2].isdigit() and ut[3:].isdigit():
+            # „11h36“ -> „11:36“ (Tests erwarten ohne Sekunden)
             self.evententry['uhrzeit'] = f"{ut[:2]}:{ut[3:]}"
 
     def clear_log(self):

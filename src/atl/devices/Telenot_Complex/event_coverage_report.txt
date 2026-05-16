@@ -31,5 +31,6 @@ Schaltfunkt.                                                 | Fehlt           |
 Scharf-Versuch M                                             | Getestet        |
 Service ein                                                  | Getestet        |
 unscharf                                                     | Getestet        |
+Uhrzeit (fern)                                               | Getestet        |
 
 Hinweis: Einige Einträge (z. B. DK-Slave, Einmannrevision, Scharf-Versuch M, Klarmeldung) treten als Teil eines 5‑Zeilers auf; der finale gespeicherte Event kann dabei variieren (z. B. Alarm), die Tests prüfen zusätzlich die zugehörigen Zwischenzeilen (Alarmtyp/HWTyp/Bereich/Meldebereich).

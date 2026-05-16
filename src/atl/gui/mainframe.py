@@ -193,6 +193,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.serial_proc.start()
 
         self.gui_logbook: LogCtrl = self.FindWindowByName('Logbook')
+        # Provide queues to the logbook control so it can dispatch pasted/file data
+        try:
+            self.gui_logbook.serial_queue = self.serial_queue
+            self.gui_logbook.raw_queue = self.raw_queue
+        except Exception:
+            pass
         self.gui_filter: LoglistPanel = self.FindWindowByName('LoglistPanel')
         self.gui_applog: AppLogCtrl = self.FindWindowByName('AppLog')
         self.gui_device_choice_ctrl = self.FindWindowByName('DeviceChoiceCtrl')

@@ -45,18 +45,17 @@ class Device(BaseDevice):
         if 'datum' in item:
             item['datum'] = self.datestring_to_wx_date(item['datum'])
         if 'uhrzeit' in item:
+            # Seit der zentralen Normalisierung in ParserBase.prepare_evententry
+            # kann die Uhrzeit bereits als "HH:MM" vorliegen. Ältere Pfade
+            # liefern ggf. noch "HHhMM". Beide Formate unterstützen.
             try:
-                parts = list(map(int, item['uhrzeit'].split('h')))
-                # Fallback für Formate ohne Sekunden
-                h = parts[0]
-                m = parts[1] if len(parts) > 1 else 0
-                s = parts[2] if len(parts) > 2 else 0
-                
-                if 0 <= h <= 23 and 0 <= m <= 59 and 0 <= s <= 59:
-                    item['uhrzeit'] = wx.DateTime().SetHMS(h, m, s)
-                else:
-                    item['uhrzeit'] = wx.DateTime()
-            except (ValueError, IndexError, wx.wxAssertionError):
+                uts = str(item['uhrzeit']) if item['uhrzeit'] is not None else ''
+                if 'h' in uts and ':' not in uts:
+                    uts = uts.replace('h', ':', 1)
+                # wx kann "HH:MM[:SS]" direkt parsen
+                t = self.timestring_to_wx_date(uts)
+                item['uhrzeit'] = t if t.IsValid() else wx.DateTime()
+            except Exception:
                 item['uhrzeit'] = wx.DateTime()
         return item
 

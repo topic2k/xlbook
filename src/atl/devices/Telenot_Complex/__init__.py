@@ -36,6 +36,8 @@ DEVICE_EVENTS = {
     # Errichter-Varianten (Einzeiler wie die normalen Fernbedien-Meldungen)
     'Fernbedien.  einErrichter': ('Fernbedien.  ein', 1),
     'Fernbedien.  ausErrichter': ('Fernbedien.  aus', 1),
+    # Uhrzeit-Fernabgleich (Errichter-Variante als Einzeiler)
+    'Uhrzeit (fern)  Errichter': ('Uhrzeit (fern)', 1),
     'Gehtest ein': ('Gehtest ein', 1),
     'gesperrt': ('MB gesperrt', 3),
     'int.scharf': ('int.scharf', 3),
@@ -72,7 +74,7 @@ PATTERN = (
 COLUMNS = (
     ATLColumn(id='lognr', title='LogNr', value_getter='lognr', align='left'),  #, width=80, min_width=40),
     ATLColumn(id='datum', title='Datum', value_getter='datum', align='center', width=80, min_width=40, string_converter='%x'),  # "%d.%m.%Y"),
-    ATLColumn(id='uhrzeit', title='Uhrzeit', value_getter='uhrzeit', align='center', width=80, min_width=40, string_converter='%X'),
+    ATLColumn(id='uhrzeit', title='Uhrzeit', value_getter='uhrzeit', align='center', width=80, min_width=40, string_converter='%H:%M'),
     ATLColumn(id='event', title='Ereignis', value_getter='event', align='left', width=80, min_width=40),
     ATLColumn(id='alarmtypnr', title='AlarmTypNr', value_getter='alarmtypnr', align='center', width=80, min_width=40),
     ATLColumn(id='alarmtyp', title='AlarmTyp', value_getter='alarmtyp', align='left', width=80, min_width=40),
