@@ -17,7 +17,17 @@ class XLCell(object):
         self.format_type = XLBOOK_FORMAT_UNKNOWN
         self.format_str = '@'
         self.dt_format_str = '%Ec'
-        self.attr = XLCellAttr()
+        self._attr = None
+
+    @property
+    def attr(self):
+        if self._attr is None:
+            self._attr = XLCellAttr()
+        return self._attr
+
+    @attr.setter
+    def attr(self, value):
+        self._attr = value
 
 
 # noinspection PyPep8Naming
@@ -159,27 +169,27 @@ class XLCellAttr(wx.grid.GridCellAttr):
 
     def SetBorder(self, border, line_style=None, colour=None):
         if border == XLBOOK_BORDER_TOP:
-            if line_style:
+            if line_style is not None:
                 self.border_top_line_style = line_style
             if colour:
                 self.border_top_line_colour = colour
         if border == XLBOOK_BORDER_RIGHT:
-            if line_style:
+            if line_style is not None:
                 self.border_right_line_style = line_style
             if colour:
                 self.border_right_line_colour = colour
         if border == XLBOOK_BORDER_BOTTOM:
-            if line_style:
+            if line_style is not None:
                 self.border_bottom_line_style = line_style
             if colour:
                 self.border_bottom_line_colour = colour
         if border == XLBOOK_BORDER_LEFT:
-            if line_style:
+            if line_style is not None:
                 self.border_left_line_style = line_style
             if colour:
                 self.border_left_line_colour = colour
         if border == XLBOOK_BORDER_DIAG_UP:
-            if line_style:
+            if line_style is not None:
                 if line_style == XLBOOK_LINE_STYLE_NO_LINE:
                     self.border_diag_up = False
                 else:
@@ -188,7 +198,7 @@ class XLCellAttr(wx.grid.GridCellAttr):
             if colour:
                 self.border_diag_line_colour = colour
         if border == XLBOOK_BORDER_DIAG_DOWN:
-            if line_style:
+            if line_style is not None:
                 if line_style == XLBOOK_LINE_STYLE_NO_LINE:
                     self.border_diag_down = False
                 else:

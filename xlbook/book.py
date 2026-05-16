@@ -287,11 +287,56 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 grid_sheet.GetNumberRows(),
                 grid_sheet.GetNumberCols()
             )
+            # Active cell & Selection
+            if sheet.views.sheetView:
+                view = sheet.views.sheetView[0]
+                if view.selection:
+                    sel = view.selection[0]
+                    from openpyxl.utils.cell import coordinate_to_tuple, range_boundaries
+                    if sel.activeCell:
+                        try:
+                            r, c = coordinate_to_tuple(sel.activeCell)
+                            # Bounds check for cursor
+                            if 1 <= r <= grid_sheet.GetNumberRows() and 1 <= c <= grid_sheet.GetNumberCols():
+                                grid_sheet.SetGridCursor(r - 1, c - 1)
+                                grid_sheet.MakeCellVisible(r - 1, c - 1)
+                                # Scroll slightly more if at the top to avoid header overlap
+                                try:
+                                    row_to_show = min(grid_sheet.GetNumberRows() - 1, r + 2)
+                                    grid_sheet.MakeCellVisible(row_to_show, c - 1)
+                                    grid_sheet.MakeCellVisible(r - 1, c - 1)
+                                except:
+                                    pass
+                        except Exception as e:
+                            logger.error("Error setting grid cursor from XLSX: %s", e)
+                    if sel.sqref:
+                        try:
+                            for range_str in str(sel.sqref).split(' '):
+                                min_col, min_row, max_col, max_row = range_boundaries(range_str)
+                                # Only select if it's not just the active cell
+                                if sel.activeCell:
+                                    ar, ac = coordinate_to_tuple(sel.activeCell)
+                                    if min_row == max_row == ar and min_col == max_col == ac:
+                                        continue
+                                # Bounds check for selection block
+                                max_rows = grid_sheet.GetNumberRows()
+                                max_cols = grid_sheet.GetNumberCols()
+                                if 1 <= min_row <= max_rows and 1 <= max_row <= max_rows and \
+                                   1 <= min_col <= max_cols and 1 <= max_col <= max_cols:
+                                    grid_sheet.SelectBlock(min_row - 1, min_col - 1, max_row - 1, max_col - 1, addToSelected=True)
+                                    grid_sheet.ForceRefresh()
+                        except Exception as e:
+                            logger.error("Error setting selection from XLSX: %s", e)
+
             step = time.perf_counter()
             self.append_sheet(grid_sheet, sheet.title, select=select)
             logger.info('Book._read_xlsx append_sheet "%s": %.1f ms', sheet.title, _elapsed_ms(step))
         if select:
-            self.SetSelection(first_new_page + wb.index(wb.active))
+            idx = first_new_page + wb.index(wb.active)
+            self.SetSelection(idx)
+            grid = self.GetPage(idx)
+            if grid:
+                grid.SetFocus()
         logger.info('Book._read_xlsx done: %.1f ms, sheets=%s', _elapsed_ms(start), len(wb.worksheets))
         return True
 
@@ -560,10 +605,17 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def _read_ods(self, filename, select=True):
         from odfdo import Document as OdfdoDocument
+        import traceback
 
         start = time.perf_counter()
         step = time.perf_counter()
-        doc = OdfdoDocument(filename)
+        try:
+            doc = OdfdoDocument(filename)
+        except Exception as e:
+            msg = f'Failed to load document for file {filename}'
+            logger.error('Book._read_ods: %s: %s', msg, e)
+            wx.MessageBox(f'{msg}\n\n{e}', 'Error', wx.OK | wx.ICON_ERROR)
+            return False
         logger.info('Book._read_ods OdfdoDocument: %.1f ms', _elapsed_ms(step))
 
         self.colour_map = dict()
@@ -692,11 +744,20 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 return True
             return False
 
-        sheets = doc.body.get_sheets()
+        try:
+            sheets = doc.body.get_sheets()
+        except Exception as e:
+            msg = f'Failed to parse sheets for file {filename}'
+            logger.error('Book._read_ods: %s: %s', msg, e)
+            wx.MessageBox(f'{msg}\n\n{e}', 'Error', wx.OK | wx.ICON_ERROR)
+            return False
+
         for sheet_idx in range(len(sheets)):
             sheet_start = time.perf_counter()
             ods_sheet = doc.body.get_sheet(sheet_idx)
             new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
+            
+            style_attr_cache = {}
 
             # Rows and cells
             cells_start = time.perf_counter()
@@ -705,6 +766,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             created_cells = 0
             merged_count = 0
             for row_elem in ods_sheet._get_rows():
+                if row_idx % 500 == 0:
+                    wx.YieldIfNeeded()
                 row_repeat = row_elem.repeated or 1
                 # Skip large repeated empty rows at end of sheet
                 if row_repeat > 100:
@@ -748,105 +811,122 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         if isinstance(value, (_dt.date, _dt.datetime)):
                             value = wx.pydate2wxdate(value)
 
-                    # Get style properties (skip default style None)
-                    cp_attrs = {}
-                    tp_attrs = {}
-                    pp_attrs = {}
-                    if cell.style:
-                        st = doc.get_style('table-cell', cell.style)
-                        cp = st.get_element('style:table-cell-properties') if st else None
-                        tp = st.get_element('style:text-properties') if st else None
-                        pp = st.get_element('style:paragraph-properties') if st else None
-                        cp_attrs = cp.attributes if cp else {}
-                        tp_attrs = tp.attributes if tp else {}
-                        pp_attrs = pp.attributes if pp else {}
-
                     # Only treat as styled if there are meaningful (non-default) attributes
-                    has_style = (
-                        _is_meaningful(cp_attrs, _CP_DEFAULTS, _CP_IGNORED)
-                        or _is_meaningful(tp_attrs, _TP_DEFAULTS, _TP_IGNORED)
-                    )
+                    has_style = False
+                    style_name = cell.style
+                    cached_attr = None
+                    
+                    if style_name:
+                        if style_name in style_attr_cache:
+                            cached_attr = style_attr_cache[style_name]
+                            has_style = cached_attr is not None
+                        else:
+                            # Get style properties (skip default style None)
+                            cp_attrs = {}
+                            tp_attrs = {}
+                            pp_attrs = {}
+                            st = doc.get_style('table-cell', style_name)
+                            cp = st.get_element('style:table-cell-properties') if st else None
+                            tp = st.get_element('style:text-properties') if st else None
+                            pp = st.get_element('style:paragraph-properties') if st else None
+                            cp_attrs = cp.attributes if cp else {}
+                            tp_attrs = tp.attributes if tp else {}
+                            pp_attrs = pp.attributes if pp else {}
+
+                            if _is_meaningful(cp_attrs, _CP_DEFAULTS, _CP_IGNORED) or \
+                               _is_meaningful(tp_attrs, _TP_DEFAULTS, _TP_IGNORED):
+                                
+                                has_style = True
+                                # Use a temporary attribute for parsing to avoid creating many native objects
+                                temp_attr = XLCellAttr()
+
+                                # Background colour
+                                bg = cp_attrs.get('fo:background-color')
+                                if bg and bg not in ('transparent', 'none'):
+                                    c = _hex_to_wx_colour(bg)
+                                    if c:
+                                        temp_attr.SetBackgroundColour(c)
+
+                                # Borders (individual sides)
+                                for attr_key, border_side in border_sides.items():
+                                    border_val = cp_attrs.get(attr_key)
+                                    if not border_val or border_val == 'none':
+                                        # Check shorthand 'fo:border'
+                                        border_val = cp_attrs.get('fo:border')
+                                    line_style, colour = _parse_border(border_val)
+                                    if line_style:
+                                        temp_attr.SetBorder(border_side, line_style, colour)
+
+                                # Diagonal borders
+                                diag_bl_tr = cp_attrs.get('style:diagonal-bl-tr')
+                                if diag_bl_tr and diag_bl_tr != 'none':
+                                    line_style, colour = _parse_border(diag_bl_tr)
+                                    if line_style:
+                                        temp_attr.SetBorder(XLBOOK_BORDER_DIAG_UP, line_style, colour)
+                                diag_tl_br = cp_attrs.get('style:diagonal-tl-br')
+                                if diag_tl_br and diag_tl_br != 'none':
+                                    line_style, colour = _parse_border(diag_tl_br)
+                                    if line_style:
+                                        temp_attr.SetBorder(XLBOOK_BORDER_DIAG_DOWN, line_style, colour)
+
+                                # Font
+                                fontname = tp_attrs.get('style:font-name') or ''
+                                fontsize_str = tp_attrs.get('fo:font-size') or ''
+                                bold = tp_attrs.get('fo:font-weight') == 'bold'
+                                italic = tp_attrs.get('fo:font-style') == 'italic'
+                                underline = tp_attrs.get('style:text-underline-style') not in (None, 'none')
+                                strike = tp_attrs.get('style:text-line-through-style') not in (None, 'none')
+                                try:
+                                    fontsize = int(float(fontsize_str.replace('pt', ''))) if fontsize_str else 0
+                                except ValueError:
+                                    fontsize = 0
+                                if fontname or fontsize or bold or italic or underline or strike:
+                                    fnt = wx.Font(
+                                        fontsize if fontsize else 10,
+                                        wx.FONTFAMILY_DEFAULT,
+                                        wx.FONTSTYLE_ITALIC if italic else wx.FONTSTYLE_NORMAL,
+                                        wx.FONTWEIGHT_BOLD if bold else wx.FONTWEIGHT_NORMAL,
+                                        underline,
+                                        fontname
+                                    )
+                                    fnt.SetStrikethrough(strike)
+                                    temp_attr.SetFont(fnt)
+
+                                # Text colour
+                                color = tp_attrs.get('fo:color')
+                                if color:
+                                    c = _hex_to_wx_colour(color)
+                                    if c:
+                                        temp_attr.SetTextColour(c)
+
+                                # Alignment
+                                halign_str = pp_attrs.get('fo:text-align') or cp_attrs.get('fo:text-align', '')
+                                valign_str = cp_attrs.get('style:vertical-align', 'automatic')
+                                halign = align_h_map.get(halign_str, wx.ALIGN_INVALID)
+                                valign = align_v_map.get(valign_str, wx.ALIGN_BOTTOM)
+                                temp_attr.SetAlignment(halign, valign)
+                                temp_attr.align_h = halign
+                                temp_attr.align_v = valign
+                                
+                                cached_attr = temp_attr
+                                style_attr_cache[style_name] = cached_attr
+                            else:
+                                style_attr_cache[style_name] = None
 
                     if value is not None or has_style:
                         created_cells += 1
                         new_sheet.AddCell(row_idx, col_idx)
                         new_cell: XLCell = new_sheet.GetCell(row_idx, col_idx)
-                        attr = new_cell.attr
+
+                        if has_style and cached_attr:
+                            # Pool the attribute
+                            new_cell.attr = cached_attr.copy()
+                            new_sheet.GetTable().InternAttr(row_idx, col_idx)
 
                         if value is not None:
                             new_sheet.SetValueAutoType(row_idx, col_idx, value)
                             if val_type == 'date':
                                 new_cell.format_type = XLBOOK_FORMAT_DATE
-
-                        # Background colour
-                        bg = cp_attrs.get('fo:background-color')
-                        if bg and bg not in ('transparent', 'none'):
-                            c = _hex_to_wx_colour(bg)
-                            if c:
-                                attr.SetBackgroundColour(c)
-
-                        # Borders (individual sides)
-                        for attr_key, border_side in border_sides.items():
-                            border_val = cp_attrs.get(attr_key)
-                            if not border_val or border_val == 'none':
-                                # Check shorthand 'fo:border'
-                                border_val = cp_attrs.get('fo:border')
-                            line_style, colour = _parse_border(border_val)
-                            if line_style:
-                                attr.SetBorder(border_side, line_style, colour)
-
-                        # Diagonal borders
-                        diag_bl_tr = cp_attrs.get('style:diagonal-bl-tr')
-                        if diag_bl_tr and diag_bl_tr != 'none':
-                            line_style, colour = _parse_border(diag_bl_tr)
-                            if line_style:
-                                attr.SetBorder(XLBOOK_BORDER_DIAG_UP, line_style, colour)
-                        diag_tl_br = cp_attrs.get('style:diagonal-tl-br')
-                        if diag_tl_br and diag_tl_br != 'none':
-                            line_style, colour = _parse_border(diag_tl_br)
-                            if line_style:
-                                attr.SetBorder(XLBOOK_BORDER_DIAG_DOWN, line_style, colour)
-
-                        # Font
-                        fontname = tp_attrs.get('style:font-name') or ''
-                        fontsize_str = tp_attrs.get('fo:font-size') or ''
-                        bold = tp_attrs.get('fo:font-weight') == 'bold'
-                        italic = tp_attrs.get('fo:font-style') == 'italic'
-                        underline = tp_attrs.get('style:text-underline-style') not in (None, 'none')
-                        strike = tp_attrs.get('style:text-line-through-style') not in (None, 'none')
-                        try:
-                            fontsize = int(float(fontsize_str.replace('pt', ''))) if fontsize_str else 0
-                        except ValueError:
-                            fontsize = 0
-                        if fontname or fontsize or bold or italic or underline or strike:
-                            fnt = wx.Font(
-                                fontsize if fontsize else 10,
-                                wx.FONTFAMILY_DEFAULT,
-                                wx.FONTSTYLE_ITALIC if italic else wx.FONTSTYLE_NORMAL,
-                                wx.FONTWEIGHT_BOLD if bold else wx.FONTWEIGHT_NORMAL,
-                                underline,
-                                fontname
-                            )
-                            fnt.SetStrikethrough(strike)
-                            attr.SetFont(fnt)
-
-                        # Text colour
-                        color = tp_attrs.get('fo:color')
-                        if color:
-                            c = _hex_to_wx_colour(color)
-                            if c:
-                                attr.SetTextColour(c)
-
-                        # Alignment
-                        halign_str = pp_attrs.get('fo:text-align') or cp_attrs.get('fo:text-align', '')
-                        valign_str = cp_attrs.get('style:vertical-align', 'automatic')
-                        halign = align_h_map.get(halign_str, wx.ALIGN_INVALID)
-                        valign = align_v_map.get(valign_str, wx.ALIGN_BOTTOM)
-                        attr.SetAlignment(halign, valign)
-                        attr.align_h = halign
-                        attr.align_v = valign
-
-                        new_sheet.GetTable().InternAttr(row_idx, col_idx)
 
                     # Merged cells (cell spanning)
                     col_span = int(cell.get_attribute('table:number-columns-spanned') or 1)
@@ -897,8 +977,103 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             logger.info('Book._read_ods append_sheet "%s": %.1f ms', ods_sheet.name, _elapsed_ms(append_start))
             logger.info('Book._read_ods sheet "%s" done: %.1f ms', ods_sheet.name, _elapsed_ms(sheet_start))
 
-        if sheets and select:
+        if sheets and select and first_new_page != wx.NOT_FOUND:
             self.SetSelection(first_new_page)
+
+        # ODS settings.xml: Active cell / View settings
+        try:
+            settings_part = doc.get_part('settings.xml')
+            if settings_part:
+                # We need to find the CursorPositionX/Y for each sheet
+                # odfdo doesn't have a high-level API for this yet, so we use XPath or manual traversal
+                from lxml import etree
+                from io import BytesIO
+                # settings_part might be a bytes object or an odfdo Part object
+                data = settings_part
+                if hasattr(data, 'get_content'):
+                    data = data.get_content()
+                elif hasattr(data, 'content'):
+                    data = data.content
+                elif hasattr(data, 'serialize'):
+                    data = data.serialize()
+                root = etree.parse(BytesIO(data)).getroot()
+                namespaces = {'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'}
+                # Find all table view settings
+                view_settings = root.xpath("//config:config-item-map-named[@config:name='Tables']/config:config-item-map-entry",
+                                           namespaces=namespaces)
+
+                # Active sheet
+                active_table = root.xpath("//config:config-item[@config:name='ActiveTable']/text()", namespaces=namespaces)
+                if active_table:
+                    active_name = active_table[0]
+                    for idx in range(first_new_page, self.GetPageCount()):
+                        if self.GetPageText(idx) == active_name:
+                            self.SetSelection(idx)
+                            # Ensure the grid page is actually updated/shown
+                            # so SelectBlock works later
+                            wx.YieldIfNeeded()
+                            grid = self.GetPage(idx)
+                            if grid:
+                                grid.SetFocus()
+                            break
+
+                for entry in view_settings:
+                    sheet_name = entry.get('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name')
+                    # Find this sheet in our book
+                    for idx in range(first_new_page, self.GetPageCount()):
+                        if self.GetPageText(idx) == sheet_name:
+                            grid_sheet = self.GetPage(idx)
+                            pos_x = entry.xpath("config:config-item[@config:name='CursorPositionX']/text()",
+                                                namespaces={'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'})
+                            pos_y = entry.xpath("config:config-item[@config:name='CursorPositionY']/text()",
+                                                namespaces={'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'})
+                            if pos_x and pos_y:
+                                try:
+                                    r_cursor = int(pos_y[0])
+                                    c_cursor = int(pos_x[0])
+                                    if 0 <= r_cursor < grid_sheet.GetNumberRows() and 0 <= c_cursor < grid_sheet.GetNumberCols():
+                                        grid_sheet.SetGridCursor(r_cursor, c_cursor)
+                                        grid_sheet.MakeCellVisible(r_cursor, c_cursor)
+                                        # Scroll slightly more if at the top to avoid header overlap
+                                        try:
+                                            row_to_show = min(grid_sheet.GetNumberRows() - 1, r_cursor + 3)
+                                            grid_sheet.MakeCellVisible(row_to_show, c_cursor)
+                                            grid_sheet.MakeCellVisible(r_cursor, c_cursor)
+                                        except:
+                                            pass
+                                except Exception as e:
+                                    logger.error("Error setting ODS grid cursor for sheet %s: %s", sheet_name, e)
+
+                            # Selection Ranges
+                            selection_left = entry.xpath("config:config-item[@config:name='SelectionLeft']/text()",
+                                                         namespaces={'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'})
+                            selection_top = entry.xpath("config:config-item[@config:name='SelectionTop']/text()",
+                                                        namespaces={'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'})
+                            selection_right = entry.xpath("config:config-item[@config:name='SelectionRight']/text()",
+                                                          namespaces={'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'})
+                            selection_bottom = entry.xpath("config:config-item[@config:name='SelectionBottom']/text()",
+                                                           namespaces={'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'})
+                            if selection_left and selection_top and selection_right and selection_bottom:
+                                try:
+                                    r1, c1, r2, c2 = int(selection_top[0]), int(selection_left[0]), int(selection_bottom[0]), int(selection_right[0])
+                                    # Basic bounds check
+                                    max_rows = grid_sheet.GetNumberRows()
+                                    max_cols = grid_sheet.GetNumberCols()
+                                    if 0 <= r1 < max_rows and 0 <= c1 < max_cols and \
+                                       0 <= r2 < max_rows and 0 <= c2 < max_cols:
+                                        # Only select if it's not just the active cell
+                                        cursor_r = grid_sheet.GetGridCursorRow()
+                                        cursor_c = grid_sheet.GetGridCursorCol()
+                                        if not (r1 == r2 == cursor_r and c1 == c2 == cursor_c):
+                                            grid_sheet.SelectBlock(r1, c1, r2, c2, addToSelected=True)
+                                            # Ensure visual update
+                                            grid_sheet.ForceRefresh()
+                                except Exception as e:
+                                    logger.error("Error setting ODS selection for sheet %s: %s", sheet_name, e)
+                            break
+        except Exception as e:
+            logger.warning("Could not read ODS settings.xml for cursor positions: %s", e)
+
         logger.info('Book._read_ods done: %.1f ms, sheets=%s', _elapsed_ms(start), len(sheets))
         return True
 
@@ -1127,6 +1302,95 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     col += 1
                 ods_sheet.append(ods_row)
 
+        # Save view settings (active cell) to settings.xml
+        try:
+            # Create a basic settings.xml structure
+            settings_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:version="1.3">
+  <office:settings>
+    <config:config-item-set config:name="ooo:view-settings">
+      <config:config-item-map-indexed config:name="Views">
+        <config:config-item-map-entry>
+          <config:config-item-map-named config:name="Tables">
+          </config:config-item-map-named>
+        </config:config-item-map-entry>
+      </config:config-item-map-indexed>
+    </config:config-item-set>
+  </office:settings>
+</office:document-settings>"""
+            from lxml import etree
+            root = etree.fromstring(settings_xml.encode('utf-8'))
+            tables_map = root.xpath("//config:config-item-map-named[@config:name='Tables']",
+                                   namespaces={'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'})[0]
+
+            for idx in range(self.GetPageCount()):
+                gridsheet = self.GetPage(idx)
+                if not gridsheet: continue
+                sheet_name = self.GetPageText(idx)
+                r = gridsheet.GetGridCursorRow()
+                c = gridsheet.GetGridCursorCol()
+
+                entry = etree.SubElement(tables_map, '{urn:oasis:names:tc:opendocument:xmlns:config:1.0}config-item-map-entry')
+                entry.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name', sheet_name)
+
+                cur_x = etree.SubElement(entry, '{urn:oasis:names:tc:opendocument:xmlns:config:1.0}config-item')
+                cur_x.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name', 'CursorPositionX')
+                cur_x.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}type', 'int')
+                cur_x.text = str(max(0, c))
+
+                cur_y = etree.SubElement(entry, '{urn:oasis:names:tc:opendocument:xmlns:config:1.0}config-item')
+                cur_y.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name', 'CursorPositionY')
+                cur_y.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}type', 'int')
+                cur_y.text = str(max(0, r))
+
+                try:
+                    tl = gridsheet.GetSelectionBlockTopLeft()
+                    br = gridsheet.GetSelectionBlockBottomRight()
+                except Exception:
+                    tl = br = None
+
+                if tl and br and len(tl) > 0 and len(br) > 0:
+                    # ODS settings usually store one selection block
+                    r1, c1 = tl[0]
+                    r2, c2 = br[0]
+
+                    sel_left = etree.SubElement(entry, '{urn:oasis:names:tc:opendocument:xmlns:config:1.0}config-item')
+                    sel_left.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name', 'SelectionLeft')
+                    sel_left.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}type', 'int')
+                    sel_left.text = str(c1)
+
+                    sel_top = etree.SubElement(entry, '{urn:oasis:names:tc:opendocument:xmlns:config:1.0}config-item')
+                    sel_top.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name', 'SelectionTop')
+                    sel_top.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}type', 'int')
+                    sel_top.text = str(r1)
+
+                    sel_right = etree.SubElement(entry, '{urn:oasis:names:tc:opendocument:xmlns:config:1.0}config-item')
+                    sel_right.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name', 'SelectionRight')
+                    sel_right.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}type', 'int')
+                    sel_right.text = str(c2)
+
+                    sel_bottom = etree.SubElement(entry, '{urn:oasis:names:tc:opendocument:xmlns:config:1.0}config-item')
+                    sel_bottom.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name', 'SelectionBottom')
+                    sel_bottom.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}type', 'int')
+                    sel_bottom.text = str(r2)
+
+            # Set ActiveTable
+            active_idx = self.GetSelection()
+            if active_idx != wx.NOT_FOUND:
+                active_sheet_name = self.GetPageText(active_idx)
+                view_item_set = root.xpath("//config:config-item-set[@config:name='ooo:view-settings']",
+                                         namespaces={'config': 'urn:oasis:names:tc:opendocument:xmlns:config:1.0'})
+                if view_item_set:
+                    active_table = etree.SubElement(view_item_set[0], '{urn:oasis:names:tc:opendocument:xmlns:config:1.0}config-item')
+                    active_table.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}name', 'ActiveTable')
+                    active_table.set('{urn:oasis:names:tc:opendocument:xmlns:config:1.0}type', 'string')
+                    active_table.text = active_sheet_name
+
+            doc.set_part('settings.xml', etree.tostring(root, xml_declaration=True, encoding='UTF-8'))
+
+        except Exception as e:
+            logger.error("Could not save ODS settings.xml: %s", e)
+
         doc.save(filename)
 
     def _save_xlsx(self, filename):
@@ -1144,6 +1408,34 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             grid_data = gridsheet.GetTable()
             pagetext = self.GetPageText(idx)
             ws = wb.create_sheet(title=pagetext)
+
+            # Active cell & Selection
+            try:
+                r = gridsheet.GetGridCursorRow()
+                c = gridsheet.GetGridCursorCol()
+                if r >= 0 and c >= 0:
+                    ws.sheet_view.selection[0].activeCell = get_column_letter(c + 1) + str(r + 1)
+
+                    blocks = []
+                    try:
+                        tl = gridsheet.GetSelectionBlockTopLeft()
+                        br = gridsheet.GetSelectionBlockBottomRight()
+                    except Exception:
+                        tl = br = None
+
+                    if tl:
+                        for i in range(len(tl)):
+                            r1, c1 = tl[i]
+                            r2, c2 = br[i]
+                            blocks.append(f"{get_column_letter(c1 + 1)}{r1 + 1}:{get_column_letter(c2 + 1)}{r2 + 1}")
+                    else:
+                        # Single cell selection (the cursor)
+                        blocks.append(ws.sheet_view.selection[0].activeCell)
+
+                    ws.sheet_view.selection[0].sqref = " ".join(blocks)
+            except Exception as e:
+                logger.error("Error saving XLSX selection for sheet %s: %s", pagetext, e)
+
             for col in range(gridsheet.GetNumberCols()):
                 ws.column_dimensions[get_column_letter(col + 1)].width = ch_px(gridsheet.GetColSize(col), unit='px')
             for row in range(gridsheet.GetNumberRows()):
@@ -1250,7 +1542,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def set_selection_alignment(self, align_h, align_v):
         grid = self.GetCurrentPage()
-        if not grid():
+        if not grid:
             return
         if grid.IsSelection():
             self._align_cells(grid, align_h, align_v)
@@ -1261,6 +1553,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid.Refresh()
 
     def _align_cell(self, grid, row, col, align_h, align_v):
+        grid.GetTable().EnsureOwnAttr(row, col)
         halign, valign = grid.GetCellAlignment(row, col)
         if align_h:
             halign = align_h
@@ -1270,39 +1563,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.set_changed(True)
 
     def _align_cells(self, grid, halign, valign):
-        cols = grid.GetSelectedCols()
-        rows = grid.GetSelectedRows()
-        cells = grid.GetSelectedCells()
-        block_tl = grid.GetSelectionBlockTopLeft()
-        block_br = grid.GetSelectionBlockBottomRight()
-        col_cnt = grid.GetNumberCols()
-        row_cnt = grid.GetNumberRows()
-
-        # align a column
-        for row in range(row_cnt):
-            for col in cols:
-                self._align_cell(grid, row, col, halign, valign)
-
-        # align a row
-        for row in rows:
-            for col in range(col_cnt):
-                self._align_cell(grid, row, col, halign, valign)
-
-        # align single cells
-        for row, col in cells:
-            self._align_cell(grid, row, col, halign, valign)
-
-        # align blocks of cells
-        for nr in range(len(block_tl)):
-            row_start, col_start = block_tl[nr]
-            row_end, col_end = block_br[nr]
-            for row in range(row_start, row_end + 1):
-                for col in range(col_start, col_end + 1):
-                    self._align_cell(grid, row, col, halign, valign)
+        def _align(r, c):
+            self._align_cell(grid, r, c, halign, valign)
+        self._walk_selection(grid, _align)
 
     def set_selection_bold(self):
         grid = self.GetCurrentPage()
-        if not grid():
+        if not grid:
             return
         if grid.IsSelection():
             self._make_cells_bold(grid)
@@ -1313,6 +1580,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid.Refresh()
 
     def _make_cell_bold(self, grid, row, col):
+        grid.GetTable().EnsureOwnAttr(row, col)
         fnt = grid.GetCellFont(row, col)
         if fnt.GetWeight() != wx.FONTWEIGHT_BOLD:
             fnt.SetWeight(wx.FONTWEIGHT_BOLD)
@@ -1322,39 +1590,11 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.set_changed(True)
 
     def _make_cells_bold(self, grid):
-        cols = grid.GetSelectedCols()
-        rows = grid.GetSelectedRows()
-        cells = grid.GetSelectedCells()
-        block_tl = grid.GetSelectionBlockTopLeft()
-        block_br = grid.GetSelectionBlockBottomRight()
-        col_cnt = grid.GetNumberCols()
-        row_cnt = grid.GetNumberRows()
-
-        # a column
-        for row in range(row_cnt):
-            for col in cols:
-                self._make_cell_bold(grid, row, col)
-
-        # a row
-        for row in rows:
-            for col in range(col_cnt):
-                self._make_cell_bold(grid, row, col)
-
-        # single cells
-        for row, col in cells:
-            self._make_cell_bold(grid, row, col)
-
-        # blocks of cells
-        for nr in range(len(block_tl)):
-            row_start, col_start = block_tl[nr]
-            row_end, col_end = block_br[nr]
-            for row in range(row_start, row_end + 1):
-                for col in range(col_start, col_end + 1):
-                    self._make_cell_bold(grid, row, col)
+        self._walk_selection(grid, lambda r, c: self._make_cell_bold(grid, r, c))
 
     def set_selection_italic(self):
         grid = self.GetCurrentPage()
-        if not grid():
+        if not grid:
             return
         if grid.IsSelection():
             self._make_cells_italic(grid)
@@ -1365,6 +1605,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid.Refresh()
 
     def _make_cell_italic(self, grid, row, col):
+        grid.GetTable().EnsureOwnAttr(row, col)
         fnt = grid.GetCellFont(row, col)
         if fnt.GetStyle() != wx.FONTSTYLE_ITALIC:
             fnt.SetStyle(wx.FONTSTYLE_ITALIC)
@@ -1374,39 +1615,11 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         self.set_changed(True)
 
     def _make_cells_italic(self, grid):
-        cols = grid.GetSelectedCols()
-        rows = grid.GetSelectedRows()
-        cells = grid.GetSelectedCells()
-        block_tl = grid.GetSelectionBlockTopLeft()
-        block_br = grid.GetSelectionBlockBottomRight()
-        col_cnt = grid.GetNumberCols()
-        row_cnt = grid.GetNumberRows()
-
-        # a column
-        for row in range(row_cnt):
-            for col in cols:
-                self._make_cell_italic(grid, row, col)
-
-        # a row
-        for row in rows:
-            for col in range(col_cnt):
-                self._make_cell_italic(grid, row, col)
-
-        # single cells
-        for row, col in cells:
-            self._make_cell_italic(grid, row, col)
-
-        # blocks of cells
-        for nr in range(len(block_tl)):
-            row_start, col_start = block_tl[nr]
-            row_end, col_end = block_br[nr]
-            for row in range(row_start, row_end + 1):
-                for col in range(col_start, col_end + 1):
-                    self._make_cell_italic(grid, row, col)
+        self._walk_selection(grid, lambda r, c: self._make_cell_italic(grid, r, c))
 
     def set_selection_underline(self):
         grid = self.GetCurrentPage()
-        if not grid():
+        if not grid:
             return
         if grid.IsSelection():
             self._make_cells_underlined(grid)
@@ -1417,45 +1630,18 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid.Refresh()
 
     def _make_cell_underlined(self, grid, row, col):
+        grid.GetTable().EnsureOwnAttr(row, col)
         fnt = grid.GetCellFont(row, col)
         fnt.SetUnderlined(not fnt.GetUnderlined())
         grid.SetCellFont(row, col, fnt)
         self.set_changed(True)
 
     def _make_cells_underlined(self, grid):
-        cols = grid.GetSelectedCols()
-        rows = grid.GetSelectedRows()
-        cells = grid.GetSelectedCells()
-        block_tl = grid.GetSelectionBlockTopLeft()
-        block_br = grid.GetSelectionBlockBottomRight()
-        col_cnt = grid.GetNumberCols()
-        row_cnt = grid.GetNumberRows()
-
-        # a column
-        for row in range(row_cnt):
-            for col in cols:
-                self._make_cell_underlined(grid, row, col)
-
-        # a row
-        for row in rows:
-            for col in range(col_cnt):
-                self._make_cell_underlined(grid, row, col)
-
-        # single cells
-        for row, col in cells:
-            self._make_cell_underlined(grid, row, col)
-
-        # blocks of cells
-        for nr in range(len(block_tl)):
-            row_start, col_start = block_tl[nr]
-            row_end, col_end = block_br[nr]
-            for row in range(row_start, row_end + 1):
-                for col in range(col_start, col_end + 1):
-                    self._make_cell_underlined(grid, row, col)
+        self._walk_selection(grid, lambda r, c: self._make_cell_underlined(grid, r, c))
 
     def set_selection_strikethrough(self):
         grid = self.GetCurrentPage()
-        if not grid():
+        if not grid:
             return
         if grid.IsSelection():
             self._make_cells_strikethrough(grid)
@@ -1466,45 +1652,18 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid.Refresh()
 
     def _make_cell_strikethrough(self, grid, row, col):
+        grid.GetTable().EnsureOwnAttr(row, col)
         fnt = grid.GetCellFont(row, col)
         fnt.SetStrikethrough(not fnt.GetStrikethrough())
         grid.SetCellFont(row, col, fnt)
         self.set_changed(True)
 
     def _make_cells_strikethrough(self, grid):
-        cols = grid.GetSelectedCols()
-        rows = grid.GetSelectedRows()
-        cells = grid.GetSelectedCells()
-        block_tl = grid.GetSelectionBlockTopLeft()
-        block_br = grid.GetSelectionBlockBottomRight()
-        col_cnt = grid.GetNumberCols()
-        row_cnt = grid.GetNumberRows()
-
-        # a column
-        for row in range(row_cnt):
-            for col in cols:
-                self._make_cell_strikethrough(grid, row, col)
-
-        # a row
-        for row in rows:
-            for col in range(col_cnt):
-                self._make_cell_strikethrough(grid, row, col)
-
-        # single cells
-        for row, col in cells:
-            self._make_cell_strikethrough(grid, row, col)
-
-        # blocks of cells
-        for nr in range(len(block_tl)):
-            row_start, col_start = block_tl[nr]
-            row_end, col_end = block_br[nr]
-            for row in range(row_start, row_end + 1):
-                for col in range(col_start, col_end + 1):
-                    self._make_cell_strikethrough(grid, row, col)
+        self._walk_selection(grid, lambda r, c: self._make_cell_strikethrough(grid, r, c))
 
     def set_selection_font(self, font, color=wx.BLACK):
         grid = self.GetCurrentPage()
-        if not grid():
+        if not grid:
             return
         if grid.IsSelection():
             self._set_font_cells(grid, font, color)
@@ -1515,6 +1674,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid.Refresh()
 
     def _set_font_cell(self, grid, row, col, font, color):
+        grid.GetTable().EnsureOwnAttr(row, col)
         grid.SetCellFont(row, col, font)
         grid.SetCellTextColour(row, col, color)
         self.set_changed(True)
@@ -1552,15 +1712,79 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def set_selection_background_colour(self, color):
         grid = self.GetCurrentPage()
-        if not grid():
+        if not grid:
             return
         self._set_selection_colour(grid, grid.SetCellBackgroundColour, color)
 
+    def intern_selection_attrs(self):
+        grid = self.GetCurrentPage()
+        if not grid:
+            return
+        table = grid.GetTable()
+
+        def _intern(r, c):
+            table.InternAttr(r, c)
+
+        self._walk_selection(grid, _intern)
+        grid.Refresh()
+
+    def _walk_selection(self, grid, func):
+        cols = grid.GetSelectedCols()
+        rows = grid.GetSelectedRows()
+        cells = grid.GetSelectedCells()
+        block_tl = grid.GetSelectionBlockTopLeft()
+        block_br = grid.GetSelectionBlockBottomRight()
+        col_cnt = grid.GetNumberCols()
+        row_cnt = grid.GetNumberRows()
+
+        if not any([cols, rows, cells, block_tl]):
+            # No selection, use cursor
+            row = grid.GetGridCursorRow()
+            col = grid.GetGridCursorCol()
+            func(row, col)
+            return
+
+        # a column
+        for row in range(row_cnt):
+            for col in cols:
+                func(row, col)
+
+        # a row
+        for row in rows:
+            for col in range(col_cnt):
+                func(row, col)
+
+        # single cells
+        for row, col in cells:
+            func(row, col)
+
+        # blocks of cells
+        for nr in range(len(block_tl)):
+            row_start, col_start = block_tl[nr]
+            row_end, col_end = block_br[nr]
+            for row in range(row_start, row_end + 1):
+                for col in range(col_start, col_end + 1):
+                    func(row, col)
+
     def set_selection_text_colour(self, color):
         grid = self.GetCurrentPage()
-        if not grid():
+        if not grid:
             return
         self._set_selection_colour(grid, grid.SetCellTextColour, color)
+
+    def set_selection_border(self, border_side, line_style=XLBOOK_LINE_STYLE_THIN, color=wx.BLACK):
+        grid = self.GetCurrentPage()
+        if not grid:
+            return
+
+        def _set_border(r, c):
+            grid.GetTable().EnsureOwnAttr(r, c)
+            attr = grid.GetOrCreateCellAttr(r, c)
+            attr.SetBorder(border_side, line_style, color)
+            self.set_changed(True)
+
+        self._walk_selection(grid, _set_border)
+        grid.Refresh()
 
     def _set_selection_colour(self, grid, func, color):
         if grid.IsSelection():
@@ -1572,6 +1796,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid.Refresh()
 
     def _color_cell(self, grid, func, row, col, color):
+        grid.GetTable().EnsureOwnAttr(row, col)
         func(row, col, color)
         self.set_changed(True)
         grid.Refresh()

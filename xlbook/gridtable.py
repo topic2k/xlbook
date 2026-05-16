@@ -52,6 +52,7 @@ class XLTable(wx.grid.GridTableBase):
             self._register_attr_owner(attr)
             return attr
         if pooled is not attr:
+            self._unregister_attr_owner(attr)
             self.cells[row][col].attr = pooled
             self._orphan_attrs.append(attr)
             self._register_attr_owner(pooled)
@@ -206,10 +207,7 @@ class XLTable(wx.grid.GridTableBase):
         self.cells[row][col].attr = attr
 
     def GetAttr(self, row, col, kind=wx.grid.GridCellAttr.Cell):
-        try:
-            attr = self.cells[row][col].attr
-        except AttributeError:
-            attr = self.cells[row][col].attr = XLCellAttr()
+        attr = self.cells[row][col].attr
         attr.IncRef()
         return attr
 
@@ -258,7 +256,9 @@ class XLTable(wx.grid.GridTableBase):
         Font, Farben) der Zelle auf die Defaults zurück, indem die XLCell
         durch eine frische Instanz ersetzt wird."""
         try:
-            self._unregister_attr_owner(self.cells[row][col].attr)
+            cell = self.cells[row][col]
+            if cell._attr is not None:
+                self._unregister_attr_owner(cell._attr)
             self.cells[row][col] = XLCell()
         except IndexError:
             self.AddCell(row, col)

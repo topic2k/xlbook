@@ -24,19 +24,57 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         self._gridlinecolour = system_settings.GetColour(index=wx.SYS_COLOUR_3DLIGHT)
 
     @staticmethod
-    def DrawLine(dc, x, y, w, h, lineStyle, lineColour):
+    def DrawLine(dc, x, y, x2, y2, lineStyle, lineColour):
         if lineStyle == XLBOOK_LINE_STYLE_NO_LINE:
-            penColour = wx.LIGHT_GREY
-            penWidth = 1
-            penStyle = wx.PENSTYLE_SOLID
-        else:
-            penColour = lineColour
-            penWidth = 3 if lineStyle >= 2 else 1  # 2 if lineStyle == LINE_STYLE_MEDIUM else 1
-            penStyle = wx.PENSTYLE_SOLID
+            return
+        
+        penColour = lineColour
+        penWidth = 1
+        penStyle = wx.PENSTYLE_SOLID
+        
+        if lineStyle == XLBOOK_LINE_STYLE_THICK:
+            penWidth = 3
+        elif lineStyle == XLBOOK_LINE_STYLE_MEDIUM:
+            penWidth = 2
+        elif lineStyle == XLBOOK_LINE_STYLE_DASHED:
+            penStyle = wx.PENSTYLE_SHORT_DASH
+        elif lineStyle == XLBOOK_LINE_STYLE_DOTTED:
+            penStyle = wx.PENSTYLE_DOT
+        elif lineStyle == XLBOOK_LINE_STYLE_DOUBLE:
+            # Für DOUBLE zeichnen wir zwei dünne Linien
+            penlist = wx.PenList()
+            pen = penlist.FindOrCreatePen(penColour, 1, wx.PENSTYLE_SOLID)
+            dc.SetPen(pen)
+            if x == x2: # Vertikal
+                dc.DrawLine(int(x-1), int(y), int(x2-1), int(y2))
+                dc.DrawLine(int(x+1), int(y), int(x2+1), int(y2))
+            else: # Horizontal
+                dc.DrawLine(int(x), int(y-1), int(x2), int(y2-1))
+                dc.DrawLine(int(x), int(y+1), int(x2), int(y2+1))
+            return
+        elif lineStyle == XLBOOK_LINE_STYLE_HAIR:
+            penStyle = wx.PENSTYLE_DOT 
+        elif lineStyle == XLBOOK_LINE_STYLE_MEDIUM_DASHED:
+            penWidth = 2
+            penStyle = wx.PENSTYLE_LONG_DASH
+        elif lineStyle == XLBOOK_LINE_STYLE_THIN_DASH_DOTTED:
+            penStyle = wx.PENSTYLE_DOT_DASH
+        elif lineStyle == XLBOOK_LINE_STYLE_MEDIUM_DASH_DOTTED:
+            penWidth = 2
+            penStyle = wx.PENSTYLE_DOT_DASH
+        elif lineStyle == XLBOOK_LINE_STYLE_THIN_DASH_DOT_DOTTED:
+            penStyle = wx.PENSTYLE_DOT_DASH
+        elif lineStyle == XLBOOK_LINE_STYLE_MEDIUM_DASH_DOT_DOTTED:
+            penWidth = 2
+            penStyle = wx.PENSTYLE_DOT_DASH
+        elif lineStyle == XLBOOK_LINE_STYLE_SLANTED_MEDIUM_DASH_DOTTED:
+            penWidth = 2
+            penStyle = wx.PENSTYLE_DOT_DASH
+            
         penlist = wx.PenList()
         pen = penlist.FindOrCreatePen(penColour, penWidth, penStyle)
         dc.SetPen(pen)
-        dc.DrawLine(x, y, w, h)
+        dc.DrawLine(int(x), int(y), int(x2), int(y2))
 
     def DrawBG(self, grid, attr, dc, rect, row, col, isSelected):
         x = rect.GetX()
@@ -51,41 +89,52 @@ class XLBaseRenderer(wx.grid.GridCellRenderer):
         except AssertionError:
             print(row, col)
         dc.SetBrush(wx.Brush(colour, wx.BRUSHSTYLE_SOLID))
-        # dc.SetPen(wx.TRANSPARENT_PEN)
-        dc.DrawRectangle(x, y, w - 1, h - 1)
-        if isSelected:
-            dc.SetPen(wx.Pen(self._selectcolor))
-            dc.SetBrush(wx.Brush(self._selectcolor, wx.BRUSHSTYLE_SOLID))
-            dc.DrawRectangle(x - 1, y - 1, w + 1, h + 1)
+        dc.SetPen(wx.TRANSPARENT_PEN)
+        dc.DrawRectangle(rect)
 
-        # draw grid lines
+        if isSelected:
+            # Auswahlrahmen zeichnen
+            # Wir verwenden einen dicken Rahmen für die Auswahl, wie in Excel.
+            # Um zu verhindern, dass benachbarte Zellen beim Neuzeichnen den Rahmen
+            # überdecken, zeichnen wir ihn genau auf die Grenze.
+            dc.SetPen(wx.Pen(self._selectcolor, 2))
+            dc.SetBrush(wx.TRANSPARENT_BRUSH)
+            # Wir zeichnen den Rahmen minimal innerhalb, damit er nicht abgeschnitten wird
+            dc.DrawRectangle(x, y, w - 1, h - 1)
+
+        # Gitterlinien zeichnen (nur wenn keine Rahmen vorhanden sind?)
+        # Excel zeichnet Gitterlinien nur, wenn die Zelle keinen Rahmen in diese Richtung hat.
         dc.SetPen(wx.Pen(self._gridlinecolour))
-        dc.DrawRectangle(x - 1, y - 1, w + 1, h + 1)
+        
+        # Rechte Seite Gitterlinie
+        if not attr.HasBorder(XLBOOK_BORDER_RIGHT):
+            dc.DrawLine(x + w - 1, y, x + w - 1, y + h)
+        
+        # Untere Seite Gitterlinie
+        if not attr.HasBorder(XLBOOK_BORDER_BOTTOM):
+            dc.DrawLine(x, y + h - 1, x + w, y + h - 1)
 
         dc.SetBackgroundMode(wx.TRANSPARENT)
 
-        space_x = 1 if col == grid.GetNumberCols() - 1 else 0
-        space_y = 1 if row == grid.GetNumberRows() - 1 else 0
-
-        # dc.SetLogicalFunction(wx.SET)
+        # Rahmen zeichnen
         if attr.HasBorder(XLBOOK_BORDER_TOP):
             typ, clr = attr.GetBorder(XLBOOK_BORDER_TOP)
             self.DrawLine(dc, x, y, x + w, y, typ, clr)  # TOP
         if attr.HasBorder(XLBOOK_BORDER_RIGHT):
             typ, clr = attr.GetBorder(XLBOOK_BORDER_RIGHT)
-            self.DrawLine(dc, x + w - space_x, y, x + w - space_x, y + h, typ, clr)  # RIGHT
+            self.DrawLine(dc, x + w - 1, y, x + w - 1, y + h, typ, clr)  # RIGHT
         if attr.HasBorder(XLBOOK_BORDER_BOTTOM):
             typ, clr = attr.GetBorder(XLBOOK_BORDER_BOTTOM)
-            self.DrawLine(dc, x, y + h - space_y, x + w, y + h - space_y, typ, clr)  # BOTTOM
+            self.DrawLine(dc, x, y + h - 1, x + w, y + h - 1, typ, clr)  # BOTTOM
         if attr.HasBorder(XLBOOK_BORDER_LEFT):
             typ, clr = attr.GetBorder(XLBOOK_BORDER_LEFT)
             self.DrawLine(dc, x, y, x, y + h, typ, clr)  # LEFT
         if attr.HasBorder(XLBOOK_BORDER_DIAG_UP):
             typ, clr = attr.GetBorder(XLBOOK_BORDER_DIAG_UP)
-            self.DrawLine(dc, x, y + h - space_y, x + w, y - space_y, typ, clr)  # DIAGONAL UP
+            self.DrawLine(dc, x, y + h - 1, x + w, y - 1, typ, clr)  # DIAGONAL UP
         if attr.HasBorder(XLBOOK_BORDER_DIAG_DOWN):
             typ, clr = attr.GetBorder(XLBOOK_BORDER_DIAG_DOWN)
-            self.DrawLine(dc, x, y - space_y, x + w, y + h - space_y, typ, clr)  # DIAGONAL DOWN
+            self.DrawLine(dc, x, y - 1, x + w, y + h - 1, typ, clr)  # DIAGONAL DOWN
         dc.SetLogicalFunction(wx.COPY)
 
 
