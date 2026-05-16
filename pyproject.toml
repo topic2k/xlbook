@@ -21,6 +21,7 @@ dependencies = [
     "reportlab>=4.4.10",
     "tomli-w>=1.2.0",
     "qrcode>=8.2",
+    "pyrefly>=0.60.0",
 ]
 
 [tool.uv.sources]

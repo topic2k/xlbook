@@ -503,7 +503,6 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self._flush_sentry_outbox()
 
     def on_config(self, _, page=None):
-        self.save_eventfilter()
         config_dlg = ConfigDialog(self, self.config, self.devices)
         if page == 'ntfy':
             # ntfy-Seite ist Index 5 im LabelBook
@@ -778,18 +777,42 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
     def on_search_dlg(self, _=None):
         dlg = self.FindWindowByName('SearchDialog')
         if not dlg:
-            dlg = wx.FindReplaceDialog(self, self.search_data, "Suchen", wx.FR_NOWHOLEWORD)
-            dlg.SetName('SearchDialog')
-            self.persist_mgr.Register(dlg)
-        self.persist_mgr.Restore(dlg)
-        dlg.Show()
+            log.debug("SearchDialog: keine bestehende Instanz gefunden – neu erstellen")
+            try:
+                from .search_dialog import SearchDialog as _CustomSearchDialog
+                dlg = _CustomSearchDialog(self, self.search_data, "Suchen")
+                dlg.SetName('SearchDialog')
+            except Exception:
+                log.exception("SearchDialog: Eigener Dialog konnte nicht erstellt werden")
+                return
+        else:
+            log.debug("SearchDialog: bestehende Instanz gefunden (shown=%s)", dlg.IsShown())
+
+        # Persistenz nur beim Erst-Erzeugen: RegisterAndRestore
+        if not self.persist_mgr.Find(dlg):
+            try:
+                self.persist_mgr.RegisterAndRestore(dlg)
+            except Exception:
+                log.exception("SearchDialog: RegisterAndRestore fehlgeschlagen")
+
+        # Anzeigen/aktivieren
+        try:
+            dlg.Show()
+            dlg.Raise()
+        except Exception:
+            log.exception("SearchDialog: Fehler bei Show()/Raise()")
         wx.CallAfter(dlg.SetFocus)
 
     def on_search_dlg_close(self, event):
         dlg = event.GetEventObject()
-        self.persist_mgr.Save(dlg)
-        dlg.Show(False)
-        event.Skip()
+        try:
+            self.persist_mgr.SaveAndUnregister(dlg)
+        except Exception:
+            log.exception("SearchDialog: Fehler in SaveAndUnregister()")
+        try:
+            dlg.Destroy()
+        except Exception:
+            log.exception("SearchDialog: Fehler bei Destroy()")
         wx.CallAfter(self.SetFocus)
 
     def on_search_from_txtctrl(self, event):
@@ -1310,6 +1333,15 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
         searchfor, flags, rowstart, rowend, colstart, colend, step = self._find_helper(rows, cols)
 
+        # Regex für Ganzes-Wort-/MatchCase-Option aufbauen
+        import re
+        if flags & wx.FR_WHOLEWORD:
+            pattern = r"\b%s\b" % re.escape(searchfor)
+        else:
+            pattern = re.escape(searchfor)
+        re_flags = 0 if (flags & wx.FR_MATCHCASE) else re.IGNORECASE
+        regex = re.compile(pattern, re_flags)
+
         row = col = pos = -1
         found = False
         for row in range(rowstart, rowend, step):
@@ -1317,10 +1349,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                 searchtxt = source.GetCellValueAsString(row, col)
                 if not searchtxt:
                     continue
-                if not flags & wx.FR_MATCHCASE:
-                    searchtxt = searchtxt.upper()
-                pos = searchtxt.find(searchfor)
-                if pos > -1:
+                m = regex.search(searchtxt)
+                if m is not None:
+                    pos = m.start()
                     found = True
                     break
             if found:
@@ -1357,6 +1388,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         cols = loglist.GetColumnCount()
 
         searchfor, flags, rowstart, rowend, colstart, colend, step = self._find_helper(rows, cols)
+        # Regex für Ganzes-Wort-/MatchCase-Option aufbauen
+        import re
+        if flags & wx.FR_WHOLEWORD:
+            pattern = r"\b%s\b" % re.escape(searchfor)
+        else:
+            pattern = re.escape(searchfor)
+        re_flags = 0 if (flags & wx.FR_MATCHCASE) else re.IGNORECASE
+        regex = re.compile(pattern, re_flags)
 
         found = False
         row = col = -1
@@ -1373,9 +1412,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                     continue
                 if not isinstance(searchtxt, str):
                     searchtxt = str(searchtxt)
-                if not flags & wx.FR_MATCHCASE:
-                    searchtxt = searchtxt.upper()
-                if searchfor in searchtxt:
+                if regex.search(searchtxt) is not None:
                     found = True
                     break
             if found:
@@ -1422,61 +1459,71 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         return found
 
     def find_in_text_ctrl(self, source):
+        import re
         flags = self.search_data.GetFlags()
-        searchfor = self.search_data.GetFindString()
+        find_str = self.search_data.GetFindString()
+        text = source.GetValue()
 
-        searchtxt = source.GetValue()  # Groß-/Kleinschreibung beachten
-        if not flags & wx.FR_MATCHCASE:
-            searchfor = searchfor.upper()  # Groß-/Kleinschreibung wird ignoriert
-            searchtxt = searchtxt.upper()
-
-        # wenn ein weiteres vorkommen gesucht werden soll
-        if self.search_data.last_searched_for == searchfor:
-            if flags & wx.FR_DOWN:  # vorwärts suchen
-                # Startposition der Suche nach dem letzten Fund setzen
-                searchfrom = self.search_data.last_searched_from[3] + len(searchfor)
-                if searchfrom >= len(searchtxt) - len(searchfor) + 1:
-                    # Wenn am Ende des Logs, wieder von vorne beginnen
-                    searchfrom = 0
-            else:  # rückwärts suchen
-                # Startposition der Suche ein Zeichen vor dem letzten Fund setzen
-                searchfrom = self.search_data.last_searched_from[3] - len(searchfor)
-
-                # Wenn die Anzahl Zeichen vor der Position weniger sind als die Länge
-                # des zu suchenden Strings, am Ende des Logs beginnen
-                if searchfrom < len(searchfor):
-                    searchfrom = len(searchtxt) - 1
+        # Regex für Ganzes-Wort-/MatchCase-Option aufbauen
+        if flags & wx.FR_WHOLEWORD:
+            pattern = r"\b%s\b" % re.escape(find_str)
         else:
-            if flags & wx.FR_DOWN:  # vorwärts suchen
-                searchfrom = 0  # vom Anfang suchen
-            else:  # rückwärts suchen
-                searchfrom = len(searchtxt) - 1  # vom Ende suchen
+            pattern = re.escape(find_str)
+        re_flags = 0 if (flags & wx.FR_MATCHCASE) else re.IGNORECASE
+        regex = re.compile(pattern, re_flags)
 
-        if flags & wx.FR_DOWN:  # vorwärts suchen
-            newpos = searchtxt.find(searchfor, searchfrom)
-        else:  # rückwärts suchen
-            newpos = searchtxt.rfind(searchfor, 0, searchfrom)
-
-        if newpos == -1:  # Suchtext wurde nicht gefunden
+        # Startposition bestimmen
+        if self.search_data.last_searched_for == find_str:
             if flags & wx.FR_DOWN:  # vorwärts suchen
-                self.search_data.last_searched_from = (0, 0, 0)  # vom Anfang suchen
+                start = self.search_data.last_searched_from[3] + max(1, len(find_str))
             else:  # rückwärts suchen
-                self.search_data.last_searched_from = (0, 0, len(searchtxt) - 1)  # vom Ende suchen
-            if not self.search_data.searched_whole_ctrl:  # wurde schon alles durchsucht ohne Fund?
-                self.search_data.searched_whole_ctrl = True  # noch nicht,
-                ok = self.find_in_text_ctrl(source)  # aber...
-                self.search_data.searched_whole_ctrl = False  # jetzt schon
-                if not ok:  # und es wurde wirklich nix gefunden
-                    source.SetSelection(source.InsertionPoint, source.InsertionPoint)
-                    self.gui_statusbar.set_timed_status_text("Der Suchtext wurde nicht gefunden.")
-                    wx.Bell()
+                start = self.search_data.last_searched_from[3] - 1
         else:
-            self.search_data.last_searched_from = (0, 0, newpos)  # der Text wurde gefunden
-            self.search_data.last_searched_for = searchfor
-            source.SetSelection(newpos, newpos + len(searchfor))  # also markieren/hervorheben
-            source.ShowPosition(newpos)  # und in sichtbaren Bereich bringen
+            start = 0 if (flags & wx.FR_DOWN) else len(text) - 1
+
+        def _find_forward(t: str, s: int) -> int:
+            m = regex.search(t, max(0, s))
+            return -1 if m is None else m.start()
+
+        def _find_backward(t: str, s: int) -> int:
+            # Suche alle Treffer bis s und nimm den letzten
+            end = max(0, s)
+            last = -1
+            for m in regex.finditer(t[:end]):
+                last = m.start()
+            return last
+
+        if flags & wx.FR_DOWN:
+            pos = _find_forward(text, start)
+            # Wrap-Around
+            if pos == -1 and not self.search_data.searched_whole_ctrl:
+                self.search_data.searched_whole_ctrl = True
+                pos = _find_forward(text, 0)
+                self.search_data.searched_whole_ctrl = False
+        else:
+            pos = _find_backward(text, start)
+            if pos == -1 and not self.search_data.searched_whole_ctrl:
+                self.search_data.searched_whole_ctrl = True
+                pos = _find_backward(text, len(text))
+                self.search_data.searched_whole_ctrl = False
+
+        if pos == -1:
+            # nicht gefunden
+            if flags & wx.FR_DOWN:
+                self.search_data.last_searched_from = (0, 0, 0)
+            else:
+                self.search_data.last_searched_from = (0, 0, len(text) - 1)
+            source.SetSelection(source.InsertionPoint, source.InsertionPoint)
+            self.gui_statusbar.set_timed_status_text("Der Suchtext wurde nicht gefunden.")
+            wx.Bell()
+            return False
+        else:
+            self.search_data.last_searched_from = (0, 0, pos)
+            self.search_data.last_searched_for = find_str
+            end_pos = pos + (len(find_str) if find_str else 1)
+            source.SetSelection(pos, end_pos)
+            source.ShowPosition(pos)
             return True
-        return False
 
     # </editor-fold>
     # ---------------------------------------------------------------------------------------------------------------

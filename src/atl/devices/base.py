@@ -10,6 +10,7 @@ import os
 import re
 import sys
 from multiprocessing import Queue
+from typing import Tuple
 
 import wx
 from xlbook import Book
@@ -123,7 +124,7 @@ class BaseDevice:
         return item
 
     @logger.log_it_with_return
-    def get_file_info(self, filename: str) -> (wx.DateTime, int):
+    def get_file_info(self, filename: str) -> Tuple[wx.DateTime, int]:
         """
         Wird aufgerufen bevor ein Ereignisspeicher aus einer Datei
         geladen wird. Z.b. um das Jahr zu ermitteln, in dem die Datei

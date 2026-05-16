@@ -28,6 +28,7 @@ from .dialogs import MessageDialog
 from .dialogs import SingleChoiceDialog
 from .dlg_fillservice import FillServiceDialog
 from .dlg_itemspicker import ItemsPickerDialog
+from .colourchoice import ColourChoice
 from .loglistctrl import LoglistDV
 from .statusbar import CustomStatusBar
 from .. import ids
@@ -108,24 +109,40 @@ class ServiceFileCtrl(wx.Window):
         self.default_sheet = None
         self.col_idx = EMPTY_COLUMN_IDX.copy()
 
+        # Kombinierte Edit-Toolbar (Font & Align) oberhalb des Filter-Panels
+        self.tb_editxl = self._build_editxl_toolbar()
+        show_tb = self.config.get('show_editxl_tb', False)
+        self.tb_editxl.Show(show_tb)
+
         # Filter-Panel am oberen Rand
         self.filter_panel = wx.Panel(self)
+        self.btn_toggle_editxl = wx.BitmapButton(
+            self.filter_panel, id=ids.ID_TOGGLE_EDITXL_TB,
+            bitmap=get_bitmap('up.png' if show_tb else 'down.png', size=18)
+        )
+        self.btn_toggle_editxl.SetToolTip("Toolbar ein-/ausblenden")
+
         self.btn_toggle_autofilter = wx.ToggleButton(
             self.filter_panel, label="AutoFilter ein/aus"
         )
         self.btn_show_all = wx.Button(self.filter_panel, label="Alle anzeigen")
         self.btn_show_unchecked = wx.Button(self.filter_panel, label="ungeprüfte")
         fp_szr = wx.BoxSizer(wx.HORIZONTAL)
+        fp_szr.Add(self.btn_toggle_editxl, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 5)
+        fp_szr.AddStretchSpacer(1)
         fp_szr.Add(self.btn_toggle_autofilter, 0, wx.ALL, 5)
         fp_szr.Add(self.btn_show_all, 0, wx.ALL, 5)
         fp_szr.Add(self.btn_show_unchecked, 0, wx.ALL, 5)
+        fp_szr.AddStretchSpacer(2)
         self.filter_panel.SetSizer(fp_szr)
+        self.btn_toggle_editxl.Bind(wx.EVT_BUTTON, self.on_toggle_editxl_toolbar)
         self.btn_toggle_autofilter.Bind(wx.EVT_TOGGLEBUTTON, self.on_toggle_autofilter)
         self.btn_show_all.Bind(wx.EVT_BUTTON, self.on_show_all)
         self.btn_show_unchecked.Bind(wx.EVT_BUTTON, self.on_show_unchecked)
 
         szr = wx.BoxSizer(wx.VERTICAL)
-        szr.Add(self.filter_panel, 0, wx.CENTER)
+        szr.Add(self.tb_editxl, 0, wx.EXPAND)
+        szr.Add(self.filter_panel, 0, wx.EXPAND)
         szr.Add(self._book, 1, wx.EXPAND)
         self.SetSizer(szr)
 
@@ -175,6 +192,191 @@ class ServiceFileCtrl(wx.Window):
         self.Bind(xlbook.EVT_XLBOOK_ROW_INSERTED, self.on_change)
         self.Bind(xlbook.EVT_XLBOOK_ROW_DELETED, self.on_change)
 
+    def _build_editxl_toolbar(self) -> aui.AuiToolBar:
+        """Kombinierte Edit-Toolbar (Font & Align) oberhalb des servicefilectrl.
+
+        Die Tool-Events werden direkt an diese Toolbar gebunden, da sie nicht
+        mehr Teil des AUI-Managers ist.
+        """
+        tb = aui.AuiToolBar(
+            parent=self,
+            id=ids.ID_TB_EDITXL_FONT,  # Wir behalten eine ID bei
+            agwStyle=aui.AUI_TB_OVERFLOW
+        )
+        tb.SetName('Toolbar_EditXl')
+
+        # Initialisierung der Linien-Einstellungen
+        self._cur_line_style = xlbook.XLBOOK_LINE_STYLE_THIN
+
+        bg_colour = ColourChoice(
+            parent=tb,
+            wxid=ids.ID_BG_COLOUR,
+            choices=DEFAULT_COLOUR_CHOICES,
+            size=(50, 24),
+            name='TB_Background_Colour'
+        )
+        bg_colour.SetToolTip(wx.ToolTip('Hintergrundfarbe'))
+
+        font_colour = ColourChoice(
+            parent=tb,
+            wxid=ids.ID_TXT_COLOUR,
+            choices=DEFAULT_COLOUR_CHOICES,
+            size=(50, 24),
+            name='TB_Text_Colour'
+        )
+        font_colour.SetToolTip(wx.ToolTip('Schriftfarbe'))
+
+        # --- Font-Tools ---
+        tb.AddControl(control=bg_colour, label="Farbe für Zellenhintergrund")
+        tb.AddControl(control=font_colour, label="Schriftfarbe")
+        tb.AddSimpleTool(
+            tool_id=ids.ID_FONT,
+            label='Schriftauswahl',
+            bitmap=get_bitmap('font.png'),
+            short_help_string='Schriftauswahl'
+        )
+        tb.AddSeparator()
+        tb.AddSimpleTool(
+            tool_id=ids.ID_BOLD,
+            label='Fett',
+            bitmap=get_bitmap('text_bold.png'),
+            short_help_string='Fett'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ITALIC,
+            label='Kursiv',
+            bitmap=get_bitmap('text_italic.png'),
+            short_help_string='Kursiv'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_UNDERLINE,
+            label='Unterstrichen',
+            bitmap=get_bitmap('text_underline.png'),
+            short_help_string='Unterstrichen'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_STRIKETHROUGH,
+            label='Durchgestrichen',
+            bitmap=get_bitmap('text_strikethrough.png'),
+            short_help_string='Durchgestrichen'
+        )
+        
+        # --- Trenner zwischen Font und Align ---
+        tb.AddSeparator()
+
+        # --- Align-Tools ---
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_LEFT,
+            label='Linksbündig',
+            bitmap=get_bitmap('text_align_left.png'),
+            short_help_string='Linksbündig'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_HCENTER,
+            label='Horizontal zentrieren',
+            bitmap=get_bitmap('text_align_center.png'),
+            short_help_string='Horizontal zentrieren'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_RIGHT,
+            label='Rechtsbündig',
+            bitmap=get_bitmap('text_align_right.png'),
+            short_help_string='Rechtsbündig'
+        )
+        tb.AddSeparator()
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_TOP,
+            label='Oben',
+            bitmap=get_bitmap('align_above.png'),
+            short_help_string='Oben'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_VCENTER,
+            label='Vertikal zentrieren',
+            bitmap=get_bitmap('align_middle.png'),
+            short_help_string='Vertikal zentrieren'
+        )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_ALIGN_BOTTOM,
+            label='Unten',
+            bitmap=get_bitmap('align_below.png'),
+            short_help_string='Unten'
+        )
+
+        # # --- Trenner zwischen Align und Border ---
+        # tb.AddSeparator()
+        #
+        # # --- Border-Tools ---
+        # tb.AddSimpleTool(
+        #     tool_id=ids.ID_BORDER_LEFT,
+        #     label='Rand links',
+        #     bitmap=get_bitmap('icons8-grenze-links-24.png'),
+        #     short_help_string='Rand links'
+        # )
+        # tb.AddSimpleTool(
+        #     tool_id=ids.ID_BORDER_TOP,
+        #     label='Rand oben',
+        #     bitmap=get_bitmap('icons8-grenze-oben-24.png'),
+        #     short_help_string='Rand oben'
+        # )
+        # tb.AddSimpleTool(
+        #     tool_id=ids.ID_BORDER_RIGHT,
+        #     label='Rand rechts',
+        #     bitmap=get_bitmap('icons8-grenze-rechts-24.png'),
+        #     short_help_string='Rand rechts'
+        # )
+        # tb.AddSimpleTool(
+        #     tool_id=ids.ID_BORDER_BOTTOM,
+        #     label='Rand unten',
+        #     bitmap=get_bitmap('icons8-grenze-horizontal-24.png'),
+        #     short_help_string='Rand unten'
+        # )
+        # tb.AddSimpleTool(
+        #     tool_id=ids.ID_BORDER_HORIZONTAL,
+        #     label='Rand horizontal (innen)',
+        #     bitmap=get_bitmap('icons8-grenze-horizontal-24.png'),
+        #     short_help_string='Rand horizontal (innen)'
+        # )
+        # tb.AddSeparator()
+        #
+        # # Linienart Dropdown
+        # tb.AddSimpleTool(
+        #     tool_id=ids.ID_LINE_STYLE,
+        #     label='Linienart',
+        #     bitmap=get_bitmap('icons8-linienart-24.png'),
+        #     short_help_string='Linienart wählen'
+        # )
+        # tb.SetToolDropDown(ids.ID_LINE_STYLE, True)
+
+        tb.Realize()
+
+        # Event-Bindings
+        tb.Bind(wx.EVT_TOOL, self.on_bold, id=ids.ID_BOLD)
+        tb.Bind(wx.EVT_TOOL, self.on_italic, id=ids.ID_ITALIC)
+        tb.Bind(wx.EVT_TOOL, self.on_underline, id=ids.ID_UNDERLINE)
+        tb.Bind(wx.EVT_TOOL, self.on_strikethrough, id=ids.ID_STRIKETHROUGH)
+        tb.Bind(wx.EVT_TOOL, self.on_font, id=ids.ID_FONT)
+        tb.Bind(wx.EVT_COMBOBOX, self.on_text_colour, id=ids.ID_TXT_COLOUR)
+        tb.Bind(wx.EVT_COMBOBOX, self.on_background_colour, id=ids.ID_BG_COLOUR)
+
+        tb.Bind(wx.EVT_TOOL, self.on_align_left, id=ids.ID_ALIGN_LEFT)
+        tb.Bind(wx.EVT_TOOL, self.on_align_center, id=ids.ID_ALIGN_HCENTER)
+        tb.Bind(wx.EVT_TOOL, self.on_align_right, id=ids.ID_ALIGN_RIGHT)
+        tb.Bind(wx.EVT_TOOL, self.on_align_top, id=ids.ID_ALIGN_TOP)
+        tb.Bind(wx.EVT_TOOL, self.on_align_v_center, id=ids.ID_ALIGN_VCENTER)
+        tb.Bind(wx.EVT_TOOL, self.on_align_bottom, id=ids.ID_ALIGN_BOTTOM)
+
+        # tb.Bind(wx.EVT_TOOL, self.on_border_left, id=ids.ID_BORDER_LEFT)
+        # tb.Bind(wx.EVT_TOOL, self.on_border_top, id=ids.ID_BORDER_TOP)
+        # tb.Bind(wx.EVT_TOOL, self.on_border_right, id=ids.ID_BORDER_RIGHT)
+        # tb.Bind(wx.EVT_TOOL, self.on_border_bottom, id=ids.ID_BORDER_BOTTOM)
+        # tb.Bind(wx.EVT_TOOL, self.on_border_horizontal, id=ids.ID_BORDER_HORIZONTAL)
+        
+        # # Dropdown Handler
+        # tb.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_line_style_dropdown, id=ids.ID_LINE_STYLE)
+
+        return tb
+
     def on_change(self, event: wx.Event) -> None:
         event.Skip()
         if self._book.is_changed():
@@ -203,6 +405,58 @@ class ServiceFileCtrl(wx.Window):
     def on_align_bottom(self, _: wx.Event) -> None:
         self._book.set_selection_alignment(None, wx.ALIGN_BOTTOM)
         self.QueueEvent(NBPageChanged(page=self, id=0))
+
+    def on_border_left(self, _: wx.Event) -> None:
+        self._book.set_selection_border(xlbook.XLBOOK_BORDER_LEFT, line_style=self._cur_line_style)
+        self.QueueEvent(NBPageChanged(page=self, id=0))
+
+    def on_border_top(self, _: wx.Event) -> None:
+        self._book.set_selection_border(xlbook.XLBOOK_BORDER_TOP, line_style=self._cur_line_style)
+        self.QueueEvent(NBPageChanged(page=self, id=0))
+
+    def on_border_right(self, _: wx.Event) -> None:
+        self._book.set_selection_border(xlbook.XLBOOK_BORDER_RIGHT, line_style=self._cur_line_style)
+        self.QueueEvent(NBPageChanged(page=self, id=0))
+
+    def on_border_bottom(self, _: wx.Event) -> None:
+        self._book.set_selection_border(xlbook.XLBOOK_BORDER_BOTTOM, line_style=self._cur_line_style)
+        self.QueueEvent(NBPageChanged(page=self, id=0))
+
+    def on_border_horizontal(self, _: wx.Event) -> None:
+        self._book.set_selection_border(xlbook.XLBOOK_BORDER_TOP | xlbook.XLBOOK_BORDER_BOTTOM, line_style=self._cur_line_style)
+        self.QueueEvent(NBPageChanged(page=self, id=0))
+
+    def on_line_style_dropdown(self, event: aui.AuiToolBarEvent) -> None:
+        if event.IsDropDownClicked():
+            tb = event.GetEventObject()
+            
+            menu = wx.Menu()
+            styles = [
+                (xlbook.XLBOOK_LINE_STYLE_NO_LINE, 'Kein Rahmen'),
+                (xlbook.XLBOOK_LINE_STYLE_HAIR, 'Haarlinie'),
+                (xlbook.XLBOOK_LINE_STYLE_THIN, 'Dünn'),
+                (xlbook.XLBOOK_LINE_STYLE_MEDIUM, 'Mittel'),
+                (xlbook.XLBOOK_LINE_STYLE_THICK, 'Dick'),
+                (xlbook.XLBOOK_LINE_STYLE_DASHED, 'Gestrichelt'),
+                (xlbook.XLBOOK_LINE_STYLE_DOTTED, 'Gepunktet'),
+                (xlbook.XLBOOK_LINE_STYLE_DOUBLE, 'Doppelt'),
+            ]
+            
+            for style_id, label in styles:
+                item = menu.AppendRadioItem(wx.ID_ANY, label)
+                if self._cur_line_style == style_id:
+                    item.Check(True)
+                self.Bind(wx.EVT_MENU, lambda evt, s=style_id: self._set_line_style(s), item)
+                
+            rect = tb.GetToolRect(event.GetId())
+            pt = tb.ClientToScreen(rect.GetBottomLeft())
+            self.PopupMenu(menu, self.ScreenToClient(pt))
+            menu.Destroy()
+        else:
+            event.Skip()
+
+    def _set_line_style(self, style: int) -> None:
+        self._cur_line_style = style
 
     def on_bold(self, _: wx.Event) -> None:
         self._book.set_selection_bold()
@@ -249,22 +503,31 @@ class ServiceFileCtrl(wx.Window):
         book = self._book
         if not book.is_loaded() or book.GetCurrentPage() is None:
             return
-        row = book.GetGridCursorRow()
-        col = book.GetGridCursorCol()
+        grid = book.GetCurrentPage()
+        row = grid.GetGridCursorRow()
+        col = grid.GetGridCursorCol()
 
-        # colour = repr(book.GetCellTextColour(row, col).Get()[:3])
-        # choices = self.gui_txt_colour.GetItems()
-        # if colour not in choices:
-        #     choices.append(colour)
-        #     self.gui_txt_colour.SetItems(choices)
-        # self.gui_txt_colour.SetStringSelection(colour)
+        # Schriftfarbe aktualisieren
+        if self.gui_txt_colour:
+            txt_colour = grid.GetCellTextColour(row, col)
+            self._update_colour_choice(self.gui_txt_colour, txt_colour)
 
-        # colour = repr(book.GetCellBackgroundColour(row, col).Get()[:3])
-        # choices = self.gui_bg_colour.GetItems()
-        # if colour not in choices:
-        #     choices.append(colour)
-        #     self.gui_bg_colour.SetItems(choices)
-        # self.gui_bg_colour.SetStringSelection(colour)
+        # Hintergrundfarbe aktualisieren
+        if self.gui_bg_colour:
+            bg_colour = grid.GetCellBackgroundColour(row, col)
+            self._update_colour_choice(self.gui_bg_colour, bg_colour)
+
+    def _update_colour_choice(self, ctrl: ColourChoice, colour: wx.Colour):
+        """Aktualisiert eine ColourChoice-Komponente mit der gegebenen Farbe."""
+        c_tuple = colour.Get()[:3]
+        c_str = repr(c_tuple)
+        
+        choices = ctrl.GetItems()
+        if c_str not in choices:
+            choices.append(c_str)
+            ctrl.SetItems(choices)
+        
+        ctrl.SetStringSelection(c_str)
 
     def _get_active_sheet(self) -> Union[Sheet, None]:
         """ Aktuelles Blatt zurückgeben (für Filter-Aktionen). """
@@ -272,6 +535,17 @@ class ServiceFileCtrl(wx.Window):
             return None
         sheet = self._book.GetCurrentPage()
         return sheet
+
+    def on_toggle_editxl_toolbar(self, _: wx.Event) -> None:
+        """Blendet die Edit-Toolbar ein oder aus."""
+        is_shown = not self.tb_editxl.IsShown()
+        self.tb_editxl.Show(is_shown)
+        self.btn_toggle_editxl.SetBitmap(get_bitmap('up.png' if is_shown else 'down.png', size=18))
+        self.Layout()
+
+        # Zustand persistieren
+        self.config.show_editxl_tb = is_shown
+        self.config.save()
 
     def on_toggle_autofilter(self, _: wx.Event) -> None:
         sheet = self._get_active_sheet()
