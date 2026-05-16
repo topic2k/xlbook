@@ -65,6 +65,7 @@ from ..parser_process import ParserProcess
 from ..port_watcher import PortWatcher
 from ..serial_process import SerialProcess
 from ..utils import get_data_dir, get_prog_dir
+from serialx.tools.list_ports import comports as list_ports
 
 
 DEFAULT_MAINFRAME_SIZE = wx.Size(1124, 768)
@@ -162,6 +163,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             os.path.join(get_data_dir(), "persistence_data4")
         )
         self.create_gui()
+        # Poll-Mechanismus für Event-/Raw-Queues per Timer initialisieren
+        self._init_queue_timer()
         # self.activity = ActivityIndicator(self)
 
         self.raw_queue = raw_queue = multiprocessing.Queue()
@@ -526,6 +529,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                 log.set_loglevel(logging.WARNING)
             log.init_file_logging()
 
+            # Toolbar-ChoiceCtrl (COM/URL) neu befüllen und Auswahl anwenden
+            self.update_comport_choice_ctrl()
             self.gui_comport_choice_ctrl.SetStringSelection(self.config.serialcfg['port'])
             self.update_serial_port()
             # self.start_stop_pdf()
@@ -579,6 +584,28 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.check_event_queue()
         self.check_raw_queue()
         event.Skip()
+
+    # Timer-getriggerter Poll für Queues – entkoppelt von Idle-Phasen, um Latenz zu verringern
+    def _init_queue_timer(self):
+        try:
+            # bereits vorhanden? nichts tun
+            if getattr(self, '_queue_timer', None):
+                return
+        except Exception:
+            pass
+        self._queue_timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self.on_queue_timer, self._queue_timer)
+        # 30 ms: zügig, aber UI-freundlich
+        self._queue_timer.Start(30)
+
+    def on_queue_timer(self, _evt):
+        # Befehls-Pipes weiterhin im Idle prüfen (kurzlebig),
+        # hier nur die Datenpfade in kurzen Intervallen ziehen
+        # Während des Shutdowns nichts mehr pollen
+        if getattr(self, '_is_shutting_down', False):
+            return
+        self.check_event_queue()
+        self.check_raw_queue()
 
     def on_logging_switch(self, event):
         wx.CallAfter(
@@ -1218,13 +1245,39 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.aui_mgr.Update()
 
     def update_comport_choice_ctrl(self):
-        tb = self.FindWindowByName('Toolbar_Comport')
-        tb_item = tb.FindToolByIndex(0)
-        w, h = tb_item.window.GetBestSize()
-        tb_item.SetMinSize((w+10, h))
-        tb.Realize()
-        self.aui_mgr.DoFrameLayout()
-        self.aui_mgr.Update()
+        # Items (COM-Ports + gespeicherte URLs) aktualisieren und Layout anpassen
+        try:
+            tb = self.FindWindowByName('Toolbar_Comport')
+            tb_item = tb.FindToolByIndex(0)
+            choice: wx.Choice = tb_item.window
+            # Ports & URLs sammeln
+            ports = [p.device for p in list_ports()]
+            urls = list(dict.fromkeys(getattr(self.config, 'serial_urls', []) or []))
+            items = list(dict.fromkeys([*sorted(ports), *urls]))
+            # aktuelle Auswahl merken
+            current = self.config.serialcfg.get('path') or self.config.serialcfg.get('port') or ''
+            # neu setzen
+            choice.Clear()
+            if items:
+                choice.AppendItems([str(i) for i in items])
+            if current:
+                if current not in items:
+                    choice.Append(current)
+                choice.SetStringSelection(current)
+            # Größe/Layouts
+            w, h = choice.GetBestSize()
+            tb_item.SetMinSize((w+10, h))
+            tb.Realize()
+            self.aui_mgr.DoFrameLayout()
+            self.aui_mgr.Update()
+        except Exception:
+            # Fallback: Nur Layout aktualisieren
+            try:
+                tb = self.FindWindowByName('Toolbar_Comport')
+                tb.Realize()
+                self.aui_mgr.Update()
+            except Exception:
+                pass
 
     def update_serial_port(self):
         self.config.serialcfg['port'] = self.gui_comport_choice_ctrl.GetStringSelection()
@@ -1582,9 +1635,18 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.gui_statusbar.set_timed_status_text("Fertig.", 3000)
 
     def check_event_queue(self):
+        # Queue kann während des Shutdowns bereits geschlossen sein
+        if not getattr(self, 'event_queue', None):
+            return
         try:
             obj = self.event_queue.get_nowait()
         except queue.Empty:
+            return
+        except (ValueError, OSError, EOFError) as e:
+            # In Python 3.14 wirft multiprocessing.Queue ValueError("Queue ... is closed")
+            # wenn sie bereits geschlossen wurde. Danach nicht weiter pollen.
+            log.debug(f"event_queue not available (closed/broken): {e}; disabling further polling")
+            self.event_queue = None
             return
         if not obj:
             return
@@ -1594,22 +1656,33 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             self.process_single_new_item(obj)
 
     def check_raw_queue(self):
-        try:
-            rcv = self.raw_queue.get_nowait()
-        except queue.Empty:
+        # Alle aktuell verfügbaren Elemente bis zur Erschöpfung ziehen
+        out_chunks = []
+        if not getattr(self, 'raw_queue', None):
             return
-        if not rcv:
-            return
-        if type(rcv) is not list:
-            rcv = [rcv]
-        for item in rcv:
+        while True:
             try:
-                item = self.devices.decode_text(item)
-            except UnicodeEncodeError:
-                pass
-            # if self.config.create_pdf or cli_args.create_pdf:
-            #     self.pdfsaver.append_text(decoded)
-            self.gui_logbook.append_text(item)
+                rcv = self.raw_queue.get_nowait()
+            except queue.Empty:
+                break
+            except (ValueError, OSError, EOFError) as e:
+                log.debug(f"raw_queue not available (closed/broken): {e}; disabling further polling")
+                self.raw_queue = None
+                break
+            if not rcv:
+                continue
+            if type(rcv) is not list:
+                rcv = [rcv]
+            for item in rcv:
+                try:
+                    decoded = self.devices.decode_text(item)
+                except UnicodeEncodeError:
+                    decoded = item
+                out_chunks.append(decoded)
+
+        if out_chunks:
+            # In einem Rutsch einfügen, um UI-Overhead zu reduzieren
+            self.gui_logbook.append_text(''.join(out_chunks))
 
     def process_single_new_item(self, item):
         item = self.devices.prepare_for_loglist(item)
@@ -1867,9 +1940,30 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             log.debug(f"{name}: queue already closed or unavailable: {e}")
 
     def _close_multiprocessing_queues(self):
-        self._close_multiprocessing_queue(self.event_queue, 'event_queue')
-        self._close_multiprocessing_queue(self.raw_queue, 'raw_queue')
-        self._close_multiprocessing_queue(self.serial_queue, 'serial_queue')
+        # Setze Shutdown-Flag, damit Timer-Handler nicht mehr pollen
+        self._is_shutting_down = True
+        # Stoppe den Queue-Timer, falls aktiv
+        try:
+            if getattr(self, '_queue_timer', None) and self._queue_timer.IsRunning():
+                self._queue_timer.Stop()
+        except Exception:
+            pass
+        # Schliesse Queues und entferne Referenzen
+        try:
+            if getattr(self, 'event_queue', None):
+                self._close_multiprocessing_queue(self.event_queue, 'event_queue')
+        finally:
+            self.event_queue = None
+        try:
+            if getattr(self, 'raw_queue', None):
+                self._close_multiprocessing_queue(self.raw_queue, 'raw_queue')
+        finally:
+            self.raw_queue = None
+        try:
+            if getattr(self, 'serial_queue', None):
+                self._close_multiprocessing_queue(self.serial_queue, 'serial_queue')
+        finally:
+            self.serial_queue = None
 
     def _prepare_update_install(self, progress_dlg):
         log.info("Preparing ATLogger shutdown for update installation...")
@@ -1884,6 +1978,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             self.port_watcher.unregister_device_notifications()
         except Exception as e:
             log.debug(f"Could not unregister device notifications before update: {e}")
+        # während Update-Vorbereitung sofort Queue-Polling beenden
+        self._is_shutting_down = True
+        try:
+            if getattr(self, '_queue_timer', None) and self._queue_timer.IsRunning():
+                self._queue_timer.Stop()
+        except Exception:
+            pass
         self._stop_worker_processes()
         self._close_multiprocessing_queues()
 
@@ -1892,6 +1993,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             return False
 
         self.port_watcher.unregister_device_notifications()
+
+        # Markiere Shutdown und stoppe Timer vor dem Beenden der Prozesse/Queues
+        self._is_shutting_down = True
+        try:
+            if getattr(self, '_queue_timer', None) and self._queue_timer.IsRunning():
+                self._queue_timer.Stop()
+        except Exception:
+            pass
 
         self._stop_worker_processes()
 

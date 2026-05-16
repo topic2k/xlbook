@@ -8,7 +8,7 @@
 import wx
 from wx.lib.agw import aui
 from wx.adv import DP_DROPDOWN, DatePickerCtrl
-from serial.tools.list_ports_windows import comports
+from serialx.tools.list_ports import comports
 
 from .colourchoice import ColourChoice
 from .. import ids
@@ -126,7 +126,7 @@ class UIToolbars:
         )
         tb.SetName('Toolbar_Comport')
 
-        ports = [x.name for x in comports()]
+        ports = [x.device for x in comports()]
         ports.sort()
         port_select = wx.Choice(
             parent=tb,

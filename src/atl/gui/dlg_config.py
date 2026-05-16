@@ -6,12 +6,12 @@
 #
 
 import os
-import serial
+import serialx as serial
 import sys
 import wx
 import wx.lib.scrolledpanel as scrolled
 import wx.propgrid as pg
-from serial.tools.list_ports import comports as list_ports
+from serialx.tools.list_ports import comports as list_ports
 from wx.lib.agw import labelbook
 from wx.lib.agw.ultimatelistctrl import ULC_AUTOSIZE_FILL
 
@@ -157,7 +157,7 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
-        self.page_comport = ComPortPage(book, config.serialcfg)
+        self.page_comport = ComPortPage(book, config)
         book.AddPage(
             page=self.page_comport,
             text='Schnittstelle',
@@ -362,14 +362,14 @@ class ItemsPage(BasePage):
 
 
 class ComPortPage(BasePage):
-    def __init__(self, parent, comport):
+    def __init__(self, parent, config):
         BasePage.__init__(self, parent)
 
         self.infotext.SetValue(
             'Einstellungen für die serielle Schnittstelle, um'
             ' eine Verbindung mit der Anlage herzustellen.'
         )
-        self.serialConfig = SerialConfig(self.scroll_panel, serialcfg=comport)
+        self.serialConfig = SerialConfig(self.scroll_panel, serialcfg=config.serialcfg, config=config)
         self.prefsarea.Add(self.serialConfig, 1, wx.EXPAND)
         self.do_layout()
 
@@ -600,10 +600,11 @@ class GeneralPage(BasePage):
 
 
 class SerialConfig(wx.Panel):
-    def __init__(self, parent, serialcfg):
+    def __init__(self, parent, serialcfg, config=None):
         super().__init__(parent)
         self.serialcfg = serialcfg
         self.parent = parent
+        self.config = config  # gesamte Config (für serial_urls)
         self.__create_controls()
         self.__do_layout()
         self.__set_values()
@@ -613,7 +614,8 @@ class SerialConfig(wx.Panel):
         self.prop = pg.PropertyGrid(self, style=pg.PG_SPLITTER_AUTO_CENTER)
         add = self.prop.Append
         add(pg.PropertyCategory("Basics"))
-        self.pg_port = add(pg.EnumProperty("Port", "port"))
+        # Editierbares Enum: erlaubt Auswahl aus Liste (COM-Ports + URLs) sowie freie Texteingabe
+        self.pg_port = add(pg.EditEnumProperty("Port", "port"))
         self.pg_baud = add(pg.EnumProperty("Baudrate", "baudrate"))
         add(pg.PropertyCategory("Data Format"))
         self.pg_data = add(pg.EnumProperty("Data Bits", "bytesize"))
@@ -625,50 +627,102 @@ class SerialConfig(wx.Panel):
         self.prop.SetPropertyAttribute("rtscts", "UseCheckbox", True)
         self.prop.SetPropertyAttribute("xonxoff", "UseCheckbox", True)
 
+        # Sichtbare Port/URL-Eingabe: Textfeld + nur Benutzer-URL-Liste (keine Standard-COM-Ports)
+        self.lbl_port = wx.StaticText(self, label="Port/URL:")
+        self.txt_port = wx.TextCtrl(self, style=wx.TE_PROCESS_ENTER)
+        self.list_urls = wx.ListBox(self)
+
+        # Buttons zum Verwalten der Benutzer-URLs
+        self.btn_add_url = wx.Button(self, label="URL hinzufügen")
+        self.btn_remove_url = wx.Button(self, label="URL entfernen")
+        self.btn_add_url.Bind(wx.EVT_BUTTON, self._on_add_url)
+        self.btn_remove_url.Bind(wx.EVT_BUTTON, self._on_remove_url)
+        # Auswahl aus Liste in Textfeld spiegeln
+        self.list_urls.Bind(wx.EVT_LISTBOX, lambda e: self.txt_port.SetValue(self.list_urls.GetStringSelection() or ""))
+
     def __do_layout(self):
-        sizer_main = wx.BoxSizer()
-        sizer_main.Add(self.prop, 1, wx.EXPAND)
+        sizer_main = wx.BoxSizer(wx.VERTICAL)
+        # PropertyGrid größer machen: proportion=1 und vollständige Flags/Border setzen
+        sizer_main.Add(self.prop, 1, wx.EXPAND | wx.ALL, 10)
+        # horizontale Linie
+        sizer_main.AddSpacer(15)
+        sizer_main.Add(wx.StaticLine(self), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 50)
+        sizer_main.AddSpacer(10)
+        # Port/URL-Eingabezeile unterhalb
+        szr_port = wx.BoxSizer(wx.HORIZONTAL)
+        szr_port.Add(self.lbl_port, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+        szr_port.Add(self.txt_port, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 10)
+        szr_port.Add(self.btn_add_url, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 10)
+        szr_port.Add(self.btn_remove_url, 0, wx.ALIGN_CENTER_VERTICAL)
+        sizer_main.Add(szr_port, 0, wx.EXPAND | wx.ALL, 10)
+        # Liste der gespeicherten URLs (nur benutzerdefiniert)
+        sizer_main.Add(self.list_urls, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
+
         self.SetSizer(sizer_main)
 
     def __set_values(self):
-        # ports = [i for i, j, k in list_ports()]
-        ports = [p.device for p in list_ports()]
-        self.pg_port.SetChoices(pg.PGChoices(sorted(ports)))
-        if self.serialcfg['port'] in ports:
-            self.pg_port.SetValueFromString(self.serialcfg['port'])
+        # Standard-COM-Ports + gespeicherte Benutzer-URLs im PropertyGrid anbieten
+        urls = []
+        if self.config is not None:
+            urls = list(dict.fromkeys(getattr(self.config, 'serial_urls', []) or []))
+        # COM-Ports abrufen
+        try:
+            ports = [p.device for p in list_ports()]
+        except Exception:
+            ports = []
+        # Kombination: zuerst Ports, dann URLs (stabile Reihenfolge, Duplikate entfernen)
+        combined = list(dict.fromkeys([*(str(p) for p in ports), *urls]))
+        self.pg_port.SetChoices(pg.PGChoices(combined))
+        # Liste füllen
+        self.list_urls.Clear()
+        for c in urls:
+            self.list_urls.Append(str(c))
+        # Vorauswahl bestimmen
+        current = self.serialcfg.get('path') or self.serialcfg.get('port')
+        if current:
+            # In der Grid-Combo setzen (auch wenn nicht in URLs)
+            self.pg_port.SetValueFromString(str(current))
+            # Auswahl in Liste, falls vorhanden, und ins Eingabefeld spiegeln
+            try:
+                idx = urls.index(str(current))
+                self.list_urls.SetSelection(idx)
+            except ValueError:
+                pass
+            self.txt_port.SetValue(str(current))
+        elif combined:
+            # Fallback: ersten kombinierten Eintrag setzen; Liste zeigt weiterhin nur URLs
+            self.pg_port.SetValueFromString(str(combined[0]))
+            if urls:
+                self.list_urls.SetSelection(0)
+                self.txt_port.SetValue(str(urls[0]))
+        # SerialX stellt keine BAUDRATES/BYTESIZES/STOPBITS/PARITY_NAMES Konstanten bereit.
+        # Wir bieten daher gängige Auswahlwerte an und mappen direkt auf primitive Typen.
+        baudrates = [110, 300, 600, 1200, 2400, 4800, 9600,
+                     19200, 38400, 57600, 115200, 230400, 460800, 921600]
+        bytesizes = [5, 6, 7, 8]
+        stopbits_vals = [1, 2]  # 1.5 wird selten benötigt; bei Bedarf ergänzbar
+        # Paritäts-Labels (EnumProperty erwartet numerische Values)
+        # Wir halten eine eigene Key-Liste (N/E/O/M/S) und mappen über Indizes
+        parity_keys = ['N', 'E', 'O', 'M', 'S']
+        parity_labels = ['Keine', 'Gerade', 'Ungerade', 'Mark', 'Space']
+
+        # Baudrate
+        self.__set_property(self.pg_baud, baudrates, self.serialcfg.get('baudrate', 9600))
+        # Datenbits
+        self.__set_property(self.pg_data, bytesizes, self.serialcfg.get('bytesize', 8))
+        # Stopbits
+        self.pg_stop.SetChoices(wx.propgrid.PGChoices(labels=[str(v) for v in stopbits_vals], values=stopbits_vals))
+        if self.serialcfg.get('stopbits') in stopbits_vals:
+            self.pg_stop.SetValue(self.serialcfg['stopbits'])
         else:
-            if ports:
-                self.pg_port.SetChoiceSelection(0)
-        self.__set_property(
-            self.pg_baud,
-            serial.Serial.BAUDRATES,
-            self.serialcfg['baudrate']
-        )
-        self.__set_property(
-            self.pg_data,
-            serial.Serial.BYTESIZES,
-            self.serialcfg['bytesize']
-        )
-        self.pg_stop.SetChoices(
-            wx.propgrid.PGChoices(
-                labels=[str(val) for val in serial.Serial.STOPBITS],
-            )
-        )
-        self.pg_stop.SetChoiceSelection(
-            serial.Serial.STOPBITS.index(self.serialcfg['stopbits'])
-            if self.serialcfg['stopbits'] in serial.Serial.STOPBITS
-            else 0
-        )
-        self.pg_parity.SetChoices(
-            wx.propgrid.PGChoices(
-                labels=list(serial.PARITY_NAMES.values()),
-                values=[ord(k) for k in serial.PARITY_NAMES.keys()]
-            )
-        )
-        if self.serialcfg['parity'] in serial.PARITY_NAMES:
-            self.pg_parity.SetValueFromString(
-                serial.PARITY_NAMES[self.serialcfg['parity']]
-            )
+            self.pg_stop.SetChoiceSelection(0)
+        # Parität (EnumProperty numerische Werte 0..n-1)
+        self._parity_keys = parity_keys
+        parity_values = list(range(len(parity_keys)))
+        self.pg_parity.SetChoices(wx.propgrid.PGChoices(labels=parity_labels, values=parity_values))
+        current_parity = str(self.serialcfg.get('parity', 'N')).upper()
+        if current_parity in parity_keys:
+            self.pg_parity.SetValue(parity_keys.index(current_parity))
         else:
             self.pg_parity.SetChoiceSelection(0)
         self.pg_rts.SetValue(self.serialcfg['rtscts'])
@@ -690,14 +744,145 @@ class SerialConfig(wx.Panel):
             pg_property.SetChoiceSelection(0)
 
     def get_config(self, config):
-        config.serialcfg['port'] = self.pg_port.GetValueAsString()
+        # Wert aus ListBox/Textfeld bevorzugen; Fallback: PropertyGrid
+        sel = self.list_urls.GetSelection() if hasattr(self, 'list_urls') else wx.NOT_FOUND
+        if sel != wx.NOT_FOUND:
+            port_val = self.list_urls.GetString(sel).strip()
+        else:
+            txt = self.txt_port.GetValue().strip() if hasattr(self, 'txt_port') else ''
+            port_val = txt if txt else self.pg_port.GetValueAsString().strip()
+        # Schema-losen Host:Port automatisch in socket://… umwandeln
+        normalized = self._normalize_url_if_needed(port_val)
+        if normalized is not None:
+            port_val = normalized
+        config.serialcfg['port'] = port_val
+        # serialx bevorzugt 'path'
+        config.serialcfg['path'] = port_val
         config.serialcfg['baudrate'] = self.pg_baud.GetValue()
         config.serialcfg['bytesize'] = self.pg_data.GetValue()
-        config.serialcfg['stopbits'] = serial.Serial.STOPBITS[self.pg_stop.GetValue()]
-        config.serialcfg['parity'] = chr(self.pg_parity.GetValue())
+        config.serialcfg['stopbits'] = self.pg_stop.GetValue()
+        # Parität zurück auf Key ('N','E',...)
+        try:
+            parity_idx = int(self.pg_parity.GetValue())
+        except Exception:
+            parity_idx = 0
+        if not hasattr(self, '_parity_keys'):
+            self._parity_keys = ['N', 'E', 'O', 'M', 'S']
+        if parity_idx < 0 or parity_idx >= len(self._parity_keys):
+            parity_idx = 0
+        config.serialcfg['parity'] = self._parity_keys[parity_idx]
         config.serialcfg['rtscts'] = self.pg_rts.GetValue()
         config.serialcfg['xonxoff'] = self.pg_xon.GetValue()
         config.serialcfg['timeout'] = DEFAULT_TIMEOUT
+
+        # URLs verwalten: eingegebene URL hinzufügen (falls gültig bzw. normalisiert)
+        if self._is_url(port_val):
+            urls = list(getattr(config, 'serial_urls', []) or [])
+            if port_val not in urls:
+                urls.insert(0, port_val)
+            # Länge begrenzen (z. B. 10 letzte Einträge)
+            config.serial_urls = urls[:10]
+
+    # --- URL-Helfer & Events ---
+    @staticmethod
+    def _is_url(text: str) -> bool:
+        if not isinstance(text, str):
+            return False
+        low = text.strip().lower()
+        if low.startswith('socket://') or low.startswith('rfc2217://'):
+            return True
+        # schema-loser host:port wird auch akzeptiert
+        # einfache Heuristik: enthält genau einen ':' und keine Leerzeichen
+        if ' ' in low:
+            return False
+        if low.count(':') == 1:
+            host, port = low.split(':', 1)
+            if host and port.isdigit():
+                return True
+        return False
+
+    @staticmethod
+    def _normalize_url_if_needed(text: str) -> str | None:
+        """Gibt eine normalisierte URL zurück oder None, wenn keine URL."""
+        if not isinstance(text, str):
+            return None
+        s = text.strip()
+        if not s:
+            return None
+        low = s.lower()
+        if low.startswith('socket://') or low.startswith('rfc2217://'):
+            return s
+        # schema-losen host:port in socket://host:port wandeln
+        if ' ' not in s and s.count(':') == 1:
+            host, port = s.split(':', 1)
+            if host and port.isdigit():
+                return f"socket://{host}:{port}"
+        return None
+
+    def _refresh_port_choices(self):
+        # PropertyGrid: COM-Ports + gespeicherte URLs; ListBox: nur URLs
+        urls = []
+        if self.config is not None:
+            urls = list(dict.fromkeys(getattr(self.config, 'serial_urls', []) or []))
+        try:
+            ports = [p.device for p in list_ports()]
+        except Exception:
+            ports = []
+        combined = list(dict.fromkeys([*(str(p) for p in ports), *urls]))
+        self.pg_port.SetChoices(pg.PGChoices(combined))
+        # Liste aktualisieren (nur URLs)
+        current_txt = self.txt_port.GetValue().strip()
+        self.list_urls.Clear()
+        for c in urls:
+            self.list_urls.Append(str(c))
+        # Eingabefeld beibehalten
+        if current_txt:
+            self.txt_port.SetValue(current_txt)
+
+    def _on_add_url(self, evt):
+        raw = self.txt_port.GetValue().strip()
+        # Normalisieren (erlaubt auch schemalose host:port)
+        val = self._normalize_url_if_needed(raw) or raw
+        if not self._is_url(val):
+            wx.MessageBox('Bitte eine gültige URL eingeben (z. B. host:port, socket://host:port oder rfc2217://host:port)',
+                          'Ungültige URL', wx.OK | wx.ICON_WARNING, self)
+            return
+        if self.config is None:
+            return
+        urls = list(getattr(self.config, 'serial_urls', []) or [])
+        norm_for_store = self._normalize_url_if_needed(val) or val
+        if norm_for_store not in urls:
+            urls.insert(0, norm_for_store)
+        self.config.serial_urls = urls[:10]
+        self._refresh_port_choices()
+        # Auswahl setzen
+        try:
+            idx = urls.index(norm_for_store)
+            if 0 <= idx < self.list_urls.GetCount():
+                self.list_urls.SetSelection(idx)
+        except ValueError:
+            pass
+
+    def _on_remove_url(self, evt):
+        # zuerst Auswahl aus der Liste, sonst Textfeld
+        sel = self.list_urls.GetSelection()
+        if sel != wx.NOT_FOUND:
+            val = self.list_urls.GetString(sel)
+        else:
+            val = self.txt_port.GetValue().strip()
+        if self.config is None or not self._is_url(val):
+            return
+        urls = list(getattr(self.config, 'serial_urls', []) or [])
+        if val in urls:
+            urls.remove(val)
+        self.config.serial_urls = urls
+        self._refresh_port_choices()
+        # Auswahl zurücksetzen
+        if self.list_urls.GetCount():
+            self.list_urls.SetSelection(0)
+            self.txt_port.SetValue(self.list_urls.GetString(0))
+        else:
+            self.txt_port.SetValue("")
 
 
 class DeviceSpecialSettingsPage(BasePage):

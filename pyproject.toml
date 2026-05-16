@@ -5,7 +5,7 @@ requires-python = ">=3.14"
 dependencies = [
     "requests",
     "ObjectListView2==1.0.1",
-    "pyserial>=3.4",
+    "serialx>=0.3.0",
     "wxPython>=4.1.0",
     "xlrd>=1.2.0",
     "lxml>=4.9.2",
