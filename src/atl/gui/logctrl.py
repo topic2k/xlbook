@@ -79,11 +79,11 @@ class LogCtrl(wx.TextCtrl):
         # Block manual typing while keeping the control editable (no TE_READONLY),
         # so that context menu items remain enabled.
         self.Bind(wx.EVT_CHAR, self.on_char)
-        # Ensure the caret stays hidden (Windows specific).
-        try:
-            self.HideNativeCaret()
-        except Exception:
-            pass
+        self.Bind(wx.EVT_LEFT_DOWN, self.on_left_down)
+        self.Bind(wx.EVT_LEFT_UP, self.on_left_up)
+        self.Bind(wx.EVT_MOTION, self.on_mouse_motion)
+        # Ensure the caret stays hidden (Windows specific) unless text is selected.
+        self._hide_caret_if_no_selection()
         self.Bind(wx.EVT_SET_FOCUS, self._rehide_caret)
 
     def on_notebook_changed(self, event):
@@ -307,36 +307,43 @@ class LogCtrl(wx.TextCtrl):
 
     # ----- Input suppression & caret handling (no TE_READONLY) -----
     def _rehide_caret(self, _evt=None):
+        if _evt is not None:
+            _evt.Skip()
+        wx.CallAfter(self._hide_caret_if_no_selection)
+
+    def _has_selection(self) -> bool:
+        try:
+            start, end = self.GetSelection()
+            return start != end
+        except Exception:
+            return False
+
+    def _hide_caret_if_no_selection(self):
+        if self._has_selection():
+            return
         try:
             self.HideNativeCaret()
         except Exception:
             pass
 
-    def _move_caret_line(self, delta: int) -> None:
-        """Move the (hidden) caret up/down by one line and keep column if possible.
-
-        This also scrolls the view accordingly via ShowPosition.
-        """
+    def _refresh_selection(self):
         try:
-            pos = self.GetInsertionPoint()
-            col, row = self.PositionToXY(pos)
-            if row is None or row < 0:
-                return
-            max_row = max(0, self.GetNumberOfLines() - 1)
-            new_row = min(max(row + delta, 0), max_row)
-            # Keep column but clamp to line length
-            try:
-                line_len = self.GetLineLength(new_row)
-            except Exception:
-                line_len = 0
-            new_col = min(max(col, 0), max(0, line_len))
-            new_pos = self.XYToPosition(new_col, new_row)
-            if new_pos != wx.NOT_FOUND and new_pos >= 0:
-                self.SetInsertionPoint(new_pos)
-                self.ShowPosition(new_pos)
+            self.Refresh()
         except Exception:
-            # Be forgiving: if anything goes wrong, just ignore
             pass
+        self._hide_caret_if_no_selection()
+
+    def on_left_down(self, event: wx.MouseEvent):
+        event.Skip()
+
+    def on_left_up(self, event: wx.MouseEvent):
+        event.Skip()
+        wx.CallAfter(self._refresh_selection)
+
+    def on_mouse_motion(self, event: wx.MouseEvent):
+        event.Skip()
+        if event.Dragging() and event.LeftIsDown():
+            wx.CallAfter(self._refresh_selection)
 
     def on_char(self, event: wx.KeyEvent):
         """Suppress any text-editing keys while allowing navigation and our custom paste.

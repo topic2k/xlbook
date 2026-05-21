@@ -74,6 +74,7 @@ class SearchDialog(wx.Dialog):
         self.Bind(wx.EVT_BUTTON, self._on_find_prev, btn_find_prev)
         self.Bind(wx.EVT_BUTTON, self._on_close, btn_close)
         self.Bind(wx.EVT_CLOSE, self._on_close)
+        self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
         self.txt.Bind(wx.EVT_TEXT_ENTER, self._on_find_next)
 
     # Kompatibel zur AGW FindReplaceHandler-Nutzung
@@ -109,6 +110,18 @@ class SearchDialog(wx.Dialog):
 
     def _on_find_prev(self, _):
         self._post_find_event(wx.wxEVT_FIND, False)  # bestehende Logik invertiert in MainFrame
+
+    def _on_char_hook(self, evt):
+        if evt.GetKeyCode() == wx.WXK_ESCAPE:
+            self._on_close(evt)
+            return
+        if evt.GetKeyCode() == wx.WXK_F3:
+            if evt.ShiftDown():
+                self._on_find_prev(evt)
+            else:
+                self._on_find_next(evt)
+            return
+        evt.Skip()
 
     def _on_close(self, _):
         # EVT_FIND_CLOSE kompatibel posten, MainFrame räumt danach auf
