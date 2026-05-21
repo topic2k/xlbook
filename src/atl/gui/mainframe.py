@@ -64,6 +64,7 @@ from ..images import get_bitmap, get_logo, make_qr_bitmap
 from ..parser_process import ParserProcess
 from ..port_watcher import PortWatcher
 from ..serial_process import SerialProcess
+from ..single_instance import collect_app_urls
 from ..utils import get_data_dir, get_prog_dir
 from serialx.tools.list_ports import comports as list_ports
 
@@ -104,6 +105,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.gui_akku_dlg = None
         self._loglist_printer = None
         self.search_data = SearchData()
+        self.startup_urls = []
 
         self.config = config = Config()
         self._first_start = not os.path.exists(config.config_file_path)
@@ -254,6 +256,33 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
     def get_config(self):
         return self.config
+
+    def handle_single_instance_args(self, argv=None):
+        argv = list(argv or [])
+        app_urls = collect_app_urls(argv)
+        self.startup_urls.extend(app_urls)
+        self._activate_existing_window()
+        if app_urls:
+            for app_url in app_urls:
+                log.info(
+                    'URL-Aufruf empfangen: %s (Aktion=%s, Parameter=%s)',
+                    app_url.raw,
+                    app_url.action,
+                    dict(app_url.params),
+                )
+            if hasattr(self, 'gui_statusbar') and self.gui_statusbar is not None:
+                self.gui_statusbar.SetStatusText(f'URL-Aufruf empfangen: {app_urls[-1].raw}')
+        elif argv:
+            log.info('Startargumente von weiterer Instanz empfangen: %s', argv)
+
+    def _activate_existing_window(self):
+        try:
+            if self.IsIconized():
+                self.Iconize(False)
+            self.Raise()
+            self.RequestUserAttention()
+        except Exception:
+            log.exception('ATLogger-Fenster konnte nicht aktiviert werden')
 
     def _show_first_start_opt_in_dialog(self, config):
         with OptInDialog(self, config) as dlg:
@@ -1133,7 +1162,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             config_file = self.config.config_file_path
             atexit.register(lambda: pathlib.Path(config_file).unlink(missing_ok=True))
             import subprocess
-            subprocess.Popen([sys.executable] + sys.argv)
+            subprocess.Popen([sys.executable] + sys.argv + ['--new-instance'])
             self.on_close(wx.CommandEvent())
             return
 
@@ -1194,7 +1223,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
         if do_restart[0]:
             import subprocess
-            subprocess.Popen([sys.executable] + sys.argv)
+            subprocess.Popen([sys.executable] + sys.argv + ['--new-instance'])
             self.on_close(wx.CommandEvent())
 
     def on_reset_layout(self, _):
@@ -1211,7 +1240,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         persistence_file = os.path.join(get_data_dir(), "persistence_data4")
         atexit.register(lambda: pathlib.Path(persistence_file).unlink(missing_ok=True))
         import subprocess
-        subprocess.Popen([sys.executable] + sys.argv)
+        subprocess.Popen([sys.executable] + sys.argv + ['--new-instance'])
         self.on_close(wx.CommandEvent())
 
     # </editor-fold>

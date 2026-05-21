@@ -44,6 +44,16 @@ argparser.add_argument(
     metavar='PATH',
     help='Debug-Logging in rotierende Datei aktivieren (ATLogger.log); optionaler Pfad zur Log-Datei',
 )
+argparser.add_argument(
+    '--new-instance',
+    action='store_true',
+    help=argparse.SUPPRESS,
+)
+argparser.add_argument(
+    'startup_args',
+    nargs='*',
+    help=argparse.SUPPRESS,
+)
 
 cli_args, _ = argparser.parse_known_args()
 

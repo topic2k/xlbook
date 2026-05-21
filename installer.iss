@@ -88,6 +88,12 @@ Name: "{group}\Benutzerhandbuch"; Filename: "{app}\docs\Benutzerhandbuch.html"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
+[Registry]
+Root: HKCR; Subkey: "atlogger"; ValueType: string; ValueName: ""; ValueData: "URL:ATLogger Protocol"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "atlogger"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCR; Subkey: "atlogger\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"
+Root: HKCR; Subkey: "atlogger\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" "%1""
+
 [UninstallDelete]
 ; Löscht alle Dateien im App-Verzeichnis, auch solche die per In-App-Update hinzugekommen sind
 Type: filesandordirs; Name: "{app}"
