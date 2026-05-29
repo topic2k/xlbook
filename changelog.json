@@ -1,4 +1,5 @@
 {
+  "4.0.114": [],
   "4.0.113": [
     "Remove unused `inter_byte_timeout` parameter in `serial_process`; fix default message handling in `ntfy`",
     "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
