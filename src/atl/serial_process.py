@@ -185,7 +185,6 @@ class SerialProcess(multiprocessing.Process):
                             path,
                             read_timeout=DEFAULT_TIMEOUT,
                             write_timeout=None,
-                            inter_byte_timeout=None,
                         )
                         self.com = com = new_com
                     except (OSError, TimeoutError, serial.SerialException):
@@ -199,7 +198,6 @@ class SerialProcess(multiprocessing.Process):
                             path=path,
                             read_timeout=DEFAULT_TIMEOUT,
                             write_timeout=None,
-                            inter_byte_timeout=None,
                         )
                     except (OSError, TimeoutError, serial.SerialException):
                         self.log.warning('problem creating serial instance', exc_info=True)
@@ -228,7 +226,6 @@ class SerialProcess(multiprocessing.Process):
                     path,
                     read_timeout=DEFAULT_TIMEOUT,
                     write_timeout=None,
-                    inter_byte_timeout=None,
                 )
             else:
                 # Ohne/mit normalem Pfad: Standard-Serial erstellen (path kann None sein)
@@ -236,7 +233,6 @@ class SerialProcess(multiprocessing.Process):
                     path=path,
                     read_timeout=DEFAULT_TIMEOUT,
                     write_timeout=None,
-                    inter_byte_timeout=None,
                 )
         except (OSError, TimeoutError, serial.SerialException):
             self.log.error(f'ERROR on comport open: {sys.exc_info()}')

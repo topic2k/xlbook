@@ -314,5 +314,10 @@ def notify_event(config, entry: dict) -> None:
         app_name = 'Melder' if em else 'Gruppe'
         message = f'{mg} {em}' if em else mg
 
+    # ntfy ersetzt einen leeren Body durch "triggered"; ein einzelnes Leerzeichen
+    # verhindert das, der Inhalt bleibt als Titel erhalten.
+    if not message.strip() and app_name:
+        message = ' '
+
     logger.debug(f'ntfy: sende — app_name={app_name!r}, message={message!r}')
     send_notification_async(server, topic, app_name, message, priority, None, token, username, password)
