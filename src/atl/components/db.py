@@ -13,19 +13,22 @@ Datenmodell:
 
 `kind` ist ein technischer Bezeichner (z.B. 'netzteil', 'bmz', 'ring',
 'melder', 'modul', 'eingang', 'ausgang', 'hauptmelder', 'fibs',
-'schluesseldepot', 'freischaltelement', 'group'). 'group' steht fuer reine
-Container-Knoten ohne eigene Eingabefelder ('Netzteile', 'BMZ's',
-'Feuerwehr-Peripherie', 'Melder', 'Module', 'Ring 1', ...).
+'schluesseldepot', 'freischaltelement', 'wachdienst', 'group'). 'group'
+steht fuer reine Container-Knoten ohne eigene Eingabefelder ('Netzteile',
+'BMZ's', 'Sonstiges', 'Melder', 'Module', 'Ring 1', ...).
 
-`dtype` einer Property: 'text' | 'int' | 'float' | 'date' | 'bool' | 'choice'.
-Bei 'choice' enthaelt `choices` die durch '|' getrennten Optionen.
+`dtype` einer Property: 'text' | 'int' | 'float' | 'date' | 'bool' | 'choice'
+| 'combobox' | 'multiline' | 'linienbelegung'. Bei 'choice' enthaelt
+`choices` die durch '|' getrennten Optionen.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
-from typing import Iterable, List, Optional, Tuple
+from datetime import datetime
+from typing import Any, Iterable, List, Optional, Tuple
 
 from atl import logger
 
@@ -35,6 +38,29 @@ from atl import logger
 
 # (key, label, dtype, choices_or_None)
 FieldDef = Tuple[str, str, str, Optional[str]]
+
+MAINTENANCE_MODES = ('wartung', 'inspektion')
+MAINTENANCE_REQUIREMENTS = ('required', 'optional', 'readonly', 'hidden')
+MAINTENANCE_AUTO_ACTIONS = ('check', 'set_today', 'copy_event_value')
+
+DEFAULT_MAINTENANCE_RULES: tuple[tuple[str, str, str, str, Optional[str], Optional[str]], ...] = (
+    ('melder', 'zuletzt_geprueft', 'wartung', 'required', '*', 'feuer'),
+    ('melder', 'meldertext', 'wartung', 'optional', None, None),
+    ('melder', 'zuletzt_geprueft', 'inspektion', 'required', '*', 'feuer'),
+    ('modul', 'zuletzt_geprueft', 'wartung', 'required', '*', 'feuer'),
+    ('modul', 'meldertext', 'wartung', 'optional', None, None),
+    ('modul', 'zuletzt_geprueft', 'inspektion', 'required', '*', 'feuer'),
+    ('eingang', 'zuletzt_geprueft', 'wartung', 'required', '*', 'stoerung'),
+    ('eingang', 'funktion', 'wartung', 'optional', None, None),
+    ('ausgang', 'zuletzt_geprueft', 'wartung', 'required', '*', 'ansteuerung'),
+    ('ausgang', 'funktion', 'wartung', 'optional', None, None),
+    ('netzteil', 'akku_datum', 'wartung', 'required', None, None),
+    ('netzteil', 'ruhestrom', 'wartung', 'optional', None, None),
+    ('netzteil', 'alarmstrom', 'wartung', 'optional', None, None),
+    ('netzteil', 'ladespannung', 'wartung', 'required', None, None),
+    ('netzteil', 'akkuspannung', 'wartung', 'required', None, None),
+    ('netzteil', 'spannung_10min', 'wartung', 'required', None, None),
+)
 
 FIELD_SCHEMA: dict[str, List[FieldDef]] = {
     'netzteil': [
@@ -123,6 +149,14 @@ FIELD_SCHEMA: dict[str, List[FieldDef]] = {
         ('hersteller', 'Hersteller', 'text', None),
         ('modell', 'Modell', 'text', None),
         ('einbaudatum', 'Einbau-Datum', 'date', None),
+    ],
+    'wachdienst': [
+        ('name', 'Name', 'combobox', None),
+        ('telefonnummer', 'Telefonnummer', 'combobox', None),
+        ('ident_nr', 'Ident-Nr', 'text', None),
+        ('kennwort', 'Kennwort', 'text', None),
+        ('linienbelegung', 'Linienbelegung', 'linienbelegung', None),
+        ('bemerkungen', 'Bemerkungen', 'multiline', None),
     ],
     # 'group' hat keine eigenen Felder
     'group': [],
@@ -325,6 +359,7 @@ KIND_LABEL: dict[str, str] = {
     'fibs': 'FIBS',
     'schluesseldepot': 'Schlüsseldepot',
     'freischaltelement': 'Freischaltelement',
+    'wachdienst': 'Wachdienst',
 }
 
 
@@ -366,6 +401,67 @@ CREATE TABLE IF NOT EXISTS zone_texts (
     nummer     INTEGER NOT NULL,
     text       TEXT,
     PRIMARY KEY (bmz_id, kind_class, nummer)
+);
+
+CREATE TABLE IF NOT EXISTS component_prop_history (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    component_id INTEGER NOT NULL REFERENCES components(id) ON DELETE CASCADE,
+    key          TEXT NOT NULL,
+    changed_at   TEXT NOT NULL,
+    value        TEXT,
+    source       TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_prop_history_component_key
+ON component_prop_history(component_id, key, changed_at DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS maintenance_rules (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind         TEXT NOT NULL,
+    key          TEXT NOT NULL,
+    mode         TEXT NOT NULL,
+    requirement  TEXT NOT NULL,
+    auto_device  TEXT,
+    auto_event   TEXT,
+    UNIQUE(kind, key, mode)
+);
+
+CREATE TABLE IF NOT EXISTS maintenance_auto_rules (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind          TEXT NOT NULL,
+    key           TEXT NOT NULL,
+    mode          TEXT NOT NULL,
+    device        TEXT NOT NULL,
+    event_pattern TEXT NOT NULL,
+    action        TEXT NOT NULL DEFAULT 'set_today',
+    source_column TEXT,
+    enabled       INTEGER NOT NULL DEFAULT 1,
+    position      INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(kind, key, mode, device, event_pattern)
+);
+
+CREATE INDEX IF NOT EXISTS idx_maintenance_auto_rules_rule
+ON maintenance_auto_rules(kind, key, mode, position, id);
+
+CREATE TABLE IF NOT EXISTS maintenance_sessions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    mode        TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    bmz_ids     TEXT NOT NULL,
+    started_at  TEXT NOT NULL,
+    stopped_at  TEXT,
+    ended_at    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS maintenance_field_state (
+    session_id     INTEGER NOT NULL REFERENCES maintenance_sessions(id) ON DELETE CASCADE,
+    component_id   INTEGER NOT NULL REFERENCES components(id) ON DELETE CASCADE,
+    key            TEXT NOT NULL,
+    previous_value TEXT,
+    current_value  TEXT,
+    checked        INTEGER NOT NULL DEFAULT 0,
+    updated_at     TEXT NOT NULL,
+    PRIMARY KEY(session_id, component_id, key)
 );
 """
 
@@ -425,6 +521,9 @@ class ComponentsDB:
         damit das UI die neuen Felder unmittelbar anzeigen kann.
         """
         self._migrate_netzteil_typ_to_modell()
+        self._migrate_maintenance_auto_rule_source_column()
+        self._seed_default_maintenance_rules()
+        self._migrate_legacy_maintenance_auto_rules()
         cur = self._conn.execute("SELECT DISTINCT kind FROM components")
         kinds = [row[0] for row in cur.fetchall()]
         for kind in kinds:
@@ -479,6 +578,53 @@ class ComponentsDB:
                 if kind in ('netzteil', 'bmz'):
                     self._sync_prop_positions_to_schema(cid, schema)
         self._conn.commit()
+
+    def _seed_default_maintenance_rules(self) -> None:
+        """Legt eine bearbeitbare Startkonfiguration fuer Wartung/Inspektion an."""
+        for kind, key, mode, requirement, auto_device, auto_event in DEFAULT_MAINTENANCE_RULES:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO maintenance_rules"
+                "(kind, key, mode, requirement, auto_device, auto_event) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (kind, key, mode, requirement, auto_device, auto_event),
+            )
+
+    def _migrate_maintenance_auto_rule_source_column(self) -> None:
+        columns = {
+            row[1]
+            for row in self._conn.execute("PRAGMA table_info(maintenance_auto_rules)").fetchall()
+        }
+        if 'source_column' not in columns:
+            self._conn.execute("ALTER TABLE maintenance_auto_rules ADD COLUMN source_column TEXT")
+        self._conn.execute(
+            "UPDATE maintenance_auto_rules "
+            "SET action = 'set_today', source_column = NULL "
+            "WHERE action = 'copy_event_value' "
+            "AND (device = '*' OR source_column IS NULL OR TRIM(source_column) = '')",
+        )
+        self._conn.execute(
+            "UPDATE maintenance_auto_rules SET source_column = NULL "
+            "WHERE action != 'copy_event_value'",
+        )
+
+    def _migrate_legacy_maintenance_auto_rules(self) -> None:
+        """Uebernimmt alte Einzel-Auto-Regeln in die Mehrfachregel-Tabelle."""
+        rows = self._conn.execute(
+            "SELECT kind, key, mode, auto_device, auto_event "
+            "FROM maintenance_rules "
+            "WHERE COALESCE(auto_device, '') <> '' OR COALESCE(auto_event, '') <> ''",
+        ).fetchall()
+        for kind, key, mode, auto_device, auto_event in rows:
+            device = str(auto_device or '*').strip() or '*'
+            event_pattern = str(auto_event or '').strip()
+            if not event_pattern:
+                continue
+            self._conn.execute(
+                "INSERT OR IGNORE INTO maintenance_auto_rules"
+                "(kind, key, mode, device, event_pattern, action, enabled, position) "
+                "VALUES (?, ?, ?, ?, ?, 'set_today', 1, 0)",
+                (kind, key, mode, device, event_pattern),
+            )
 
     def _sync_prop_positions_to_schema(
         self,
@@ -637,6 +783,538 @@ class ComponentsDB:
         )
         row = cur.fetchone()
         return row if row else None
+
+    def list_components(self, kind: Optional[str] = None) -> List[Tuple[int, Optional[int], str, str, int]]:
+        """Liefert Komponenten optional nach Art gefiltert."""
+        if kind is None:
+            cur = self._conn.execute(
+                "SELECT id, parent_id, kind, name, position FROM components "
+                "ORDER BY kind, name, id",
+            )
+        else:
+            cur = self._conn.execute(
+                "SELECT id, parent_id, kind, name, position FROM components "
+                "WHERE kind = ? ORDER BY name, id",
+                (kind,),
+            )
+        return list(cur.fetchall())
+
+    def get_prop_value(self, component_id: int, key: str) -> Optional[str]:
+        cur = self._conn.execute(
+            "SELECT value FROM component_props WHERE component_id = ? AND key = ?",
+            (component_id, key),
+        )
+        row = cur.fetchone()
+        return row[0] if row else None
+
+    def list_field_history(
+        self,
+        component_id: int,
+        key: str,
+        limit: int = 12,
+    ) -> List[Tuple[str, Optional[str], Optional[str]]]:
+        cur = self._conn.execute(
+            "SELECT changed_at, value, source FROM component_prop_history "
+            "WHERE component_id = ? AND key = ? "
+            "ORDER BY changed_at DESC, id DESC LIMIT ?",
+            (component_id, key, int(limit)),
+        )
+        return list(cur.fetchall())
+
+    def add_field_history(
+        self,
+        component_id: int,
+        key: str,
+        value: Optional[str],
+        source: Optional[str] = None,
+        changed_at: Optional[str] = None,
+    ) -> None:
+        self._conn.execute(
+            "INSERT INTO component_prop_history(component_id, key, changed_at, value, source) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (component_id, key, changed_at or datetime.now().isoformat(timespec='seconds'), value, source),
+        )
+        self._maybe_commit()
+
+    def list_maintenance_rules(
+        self,
+        kind: Optional[str] = None,
+        mode: Optional[str] = None,
+    ) -> List[Tuple[str, str, str, str, Optional[str], Optional[str]]]:
+        where: list[str] = []
+        params: list[str] = []
+        if kind is not None:
+            where.append('kind = ?')
+            params.append(kind)
+        if mode is not None:
+            where.append('mode = ?')
+            params.append(mode)
+        sql = (
+            "SELECT kind, key, mode, requirement, auto_device, auto_event "
+            "FROM maintenance_rules"
+        )
+        if where:
+            sql += ' WHERE ' + ' AND '.join(where)
+        sql += " ORDER BY kind, key, mode"
+        cur = self._conn.execute(sql, tuple(params))
+        return list(cur.fetchall())
+
+    def get_maintenance_rule(
+        self,
+        kind: str,
+        key: str,
+        mode: str,
+    ) -> Optional[Tuple[str, Optional[str], Optional[str]]]:
+        cur = self._conn.execute(
+            "SELECT requirement, auto_device, auto_event FROM maintenance_rules "
+            "WHERE kind = ? AND key = ? AND mode = ?",
+            (kind, key, mode),
+        )
+        row = cur.fetchone()
+        return row if row else None
+
+    def set_maintenance_rule(
+        self,
+        kind: str,
+        key: str,
+        mode: str,
+        requirement: str,
+        auto_device: Optional[str] = None,
+        auto_event: Optional[str] = None,
+    ) -> None:
+        if mode not in MAINTENANCE_MODES:
+            raise ValueError(f'Ungueltiger Wartungsmodus: {mode}')
+        if requirement not in MAINTENANCE_REQUIREMENTS:
+            raise ValueError(f'Ungueltige Feldregel: {requirement}')
+        self._conn.execute(
+            "INSERT INTO maintenance_rules(kind, key, mode, requirement, auto_device, auto_event) "
+            "VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(kind, key, mode) DO UPDATE SET "
+            "requirement = excluded.requirement, "
+            "auto_device = excluded.auto_device, "
+            "auto_event = excluded.auto_event",
+            (kind, key, mode, requirement, auto_device, auto_event),
+        )
+        if auto_device or auto_event:
+            device = str(auto_device or '*').strip() or '*'
+            event_pattern = str(auto_event or '').strip()
+            if event_pattern:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO maintenance_auto_rules"
+                    "(kind, key, mode, device, event_pattern, action, enabled, position) "
+                    "VALUES (?, ?, ?, ?, ?, 'set_today', 1, 0)",
+                    (kind, key, mode, device, event_pattern),
+                )
+        self._maybe_commit()
+
+    def list_maintenance_auto_rules(
+        self,
+        kind: str,
+        key: str,
+        mode: str,
+    ) -> List[Tuple[int, str, str, str, str, bool, int]]:
+        cur = self._conn.execute(
+            "SELECT id, device, event_pattern, action, source_column, enabled, position "
+            "FROM maintenance_auto_rules "
+            "WHERE kind = ? AND key = ? AND mode = ? "
+            "ORDER BY position, id",
+            (kind, key, mode),
+        )
+        return [
+            (
+                int(rule_id),
+                device or '',
+                event_pattern or '',
+                action or 'set_today',
+                source_column or '',
+                bool(enabled),
+                int(position or 0),
+            )
+            for rule_id, device, event_pattern, action, source_column, enabled, position in cur.fetchall()
+        ]
+
+    def set_maintenance_auto_rules(
+        self,
+        kind: str,
+        key: str,
+        mode: str,
+        rules: Iterable[dict[str, Any] | tuple],
+    ) -> None:
+        if mode not in MAINTENANCE_MODES:
+            raise ValueError(f'Ungueltiger Wartungsmodus: {mode}')
+        self._conn.execute(
+            "DELETE FROM maintenance_auto_rules WHERE kind = ? AND key = ? AND mode = ?",
+            (kind, key, mode),
+        )
+        for position, rule in enumerate(rules):
+            if isinstance(rule, dict):
+                device = str(rule.get('device') or '').strip()
+                event_pattern = str(
+                    rule.get('event_pattern') or rule.get('auto_event') or '',
+                ).strip()
+                action = str(rule.get('action') or 'set_today').strip()
+                source_column = str(rule.get('source_column') or '').strip()
+                enabled = bool(rule.get('enabled', True))
+            else:
+                values = list(rule)
+                device = str(values[0] if len(values) > 0 and values[0] is not None else '').strip()
+                event_pattern = str(values[1] if len(values) > 1 and values[1] is not None else '').strip()
+                action = str(values[2] if len(values) > 2 and values[2] is not None else 'set_today').strip()
+                if len(values) > 4:
+                    source_column = str(values[3] if values[3] is not None else '').strip()
+                    enabled = bool(values[4])
+                else:
+                    source_column = ''
+                    enabled = bool(values[3]) if len(values) > 3 else True
+            if not device or not event_pattern:
+                continue
+            if action not in MAINTENANCE_AUTO_ACTIONS:
+                action = 'set_today'
+            if action == 'copy_event_value':
+                if device == '*' or not source_column:
+                    action = 'set_today'
+                    source_column = ''
+            else:
+                source_column = ''
+            self._conn.execute(
+                "INSERT OR IGNORE INTO maintenance_auto_rules"
+                "(kind, key, mode, device, event_pattern, action, source_column, enabled, position) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    kind, key, mode, device, event_pattern, action, source_column,
+                    1 if enabled else 0, position,
+                ),
+            )
+        self._maybe_commit()
+
+    def start_maintenance_session(self, mode: str, bmz_ids: Iterable[int]) -> int:
+        """Startet eine Sitzung und leert regelbasierte Felder im Arbeitsbestand."""
+        if mode not in MAINTENANCE_MODES:
+            raise ValueError(f'Ungueltiger Wartungsmodus: {mode}')
+        bmz_list = [int(bid) for bid in bmz_ids]
+        now = datetime.now().isoformat(timespec='seconds')
+        cur = self._conn.execute(
+            "INSERT INTO maintenance_sessions(mode, status, bmz_ids, started_at) "
+            "VALUES (?, 'running', ?, ?)",
+            (mode, json.dumps(bmz_list), now),
+        )
+        session_id = int(cur.lastrowid)
+        for component_id in self._component_ids_for_bmz_scope(bmz_list):
+            comp = self.get_component(component_id)
+            if not comp:
+                continue
+            kind = comp[2]
+            for key, _dtype, value, _choices, _pos in self.get_props(component_id):
+                rule = self.get_maintenance_rule(kind, key, mode)
+                if not rule:
+                    continue
+                requirement, _auto_device, _auto_event = rule
+                if requirement == 'hidden':
+                    continue
+                checked = 0
+                self._conn.execute(
+                    "INSERT OR REPLACE INTO maintenance_field_state"
+                    "(session_id, component_id, key, previous_value, current_value, checked, updated_at) "
+                    "VALUES (?, ?, ?, ?, '', ?, ?)",
+                    (session_id, component_id, key, value, checked, now),
+                )
+                self._conn.execute(
+                    "UPDATE component_props SET value = '' WHERE component_id = ? AND key = ?",
+                    (component_id, key),
+                )
+        # Wartungs-/Inspektionssitzungen muessen ueber Connection-Grenzen hinweg
+        # sofort sichtbar sein (z.B. damit MaintenanceAdminPage in einer anderen
+        # SQLite-Verbindung den Admin-Lock korrekt setzen kann). Deshalb hier
+        # unabhaengig vom Autocommit-Modus explizit committen.
+        self._conn.commit()
+        return session_id
+
+    def find_maintenance_session(self, statuses: Iterable[str] = ('running', 'paused')) -> Optional[Tuple[int, str, str, List[int]]]:
+        placeholders = ','.join('?' for _ in statuses)
+        cur = self._conn.execute(
+            "SELECT id, mode, status, bmz_ids FROM maintenance_sessions "
+            f"WHERE status IN ({placeholders}) ORDER BY id DESC LIMIT 1",
+            tuple(statuses),
+        )
+        row = cur.fetchone()
+        if not row:
+            return None
+        sid, mode, status, bmz_json = row
+        try:
+            bmz_ids = [int(v) for v in json.loads(bmz_json or '[]')]
+        except Exception:
+            bmz_ids = []
+        return int(sid), mode, status, bmz_ids
+
+    def set_maintenance_session_status(self, session_id: int, status: str) -> None:
+        if status == 'paused':
+            self._conn.execute(
+                "UPDATE maintenance_sessions SET status = ?, stopped_at = ? WHERE id = ?",
+                (status, datetime.now().isoformat(timespec='seconds'), session_id),
+            )
+        elif status == 'running':
+            self._conn.execute(
+                "UPDATE maintenance_sessions SET status = ?, stopped_at = NULL WHERE id = ?",
+                (status, session_id),
+            )
+        else:
+            self._conn.execute(
+                "UPDATE maintenance_sessions SET status = ? WHERE id = ?",
+                (status, session_id),
+            )
+        # Status-Wechsel (running/paused/finished) muss connection-uebergreifend
+        # sofort sichtbar sein, damit der Admin-Lock korrekt greift.
+        self._conn.commit()
+
+    def get_maintenance_field_state(
+        self,
+        session_id: int,
+        component_id: int,
+        key: str,
+    ) -> Optional[Tuple[Optional[str], Optional[str], bool]]:
+        cur = self._conn.execute(
+            "SELECT previous_value, current_value, checked FROM maintenance_field_state "
+            "WHERE session_id = ? AND component_id = ? AND key = ?",
+            (session_id, component_id, key),
+        )
+        row = cur.fetchone()
+        if not row:
+            return None
+        return row[0], row[1], bool(row[2])
+
+    def set_maintenance_field_state(
+        self,
+        session_id: int,
+        component_id: int,
+        key: str,
+        current_value: Optional[str],
+        checked: bool,
+    ) -> None:
+        self._conn.execute(
+            "UPDATE maintenance_field_state SET current_value = ?, checked = ?, updated_at = ? "
+            "WHERE session_id = ? AND component_id = ? AND key = ?",
+            (
+                current_value,
+                1 if checked else 0,
+                datetime.now().isoformat(timespec='seconds'),
+                session_id,
+                component_id,
+                key,
+            ),
+        )
+        self._maybe_commit()
+
+    def maintenance_component_progress(
+        self,
+        session_id: int,
+        component_id: int,
+        mode: str,
+    ) -> Tuple[int, int, bool]:
+        comp = self.get_component(component_id)
+        if not comp:
+            return 0, 0, False
+        required = 0
+        checked = 0
+        has_any_rule = False
+        for key, _dtype, _value, _choices, _pos in self.get_props(component_id):
+            rule = self.get_maintenance_rule(comp[2], key, mode)
+            if not rule:
+                continue
+            requirement, _auto_device, _auto_event = rule
+            if requirement == 'hidden':
+                continue
+            if requirement in ('required', 'optional'):
+                has_any_rule = True
+            if requirement != 'required':
+                continue
+            required += 1
+            state = self.get_maintenance_field_state(session_id, component_id, key)
+            if state and state[2]:
+                checked += 1
+        return required, checked, has_any_rule
+
+    def can_finish_maintenance_session(self, session_id: int) -> bool:
+        session = self._conn.execute(
+            "SELECT mode, bmz_ids FROM maintenance_sessions WHERE id = ?",
+            (session_id,),
+        ).fetchone()
+        if not session:
+            return False
+        mode, bmz_json = session
+        try:
+            bmz_ids = [int(v) for v in json.loads(bmz_json or '[]')]
+        except Exception:
+            bmz_ids = []
+        for component_id in self._component_ids_for_bmz_scope(bmz_ids):
+            required, checked, _has_any_rule = self.maintenance_component_progress(session_id, component_id, mode)
+            if required and checked < required:
+                return False
+        return True
+
+    def finish_maintenance_session(self, session_id: int) -> None:
+        if not self.can_finish_maintenance_session(session_id):
+            raise ValueError('Wartung/Inspektion kann erst beendet werden, wenn alle Pflichtfelder abgehakt sind.')
+        now = datetime.now().isoformat(timespec='seconds')
+        rows = self._conn.execute(
+            "SELECT component_id, key, previous_value, current_value FROM maintenance_field_state "
+            "WHERE session_id = ?",
+            (session_id,),
+        ).fetchall()
+        for component_id, key, previous_value, current_value in rows:
+            self._conn.execute(
+                "INSERT INTO component_prop_history(component_id, key, changed_at, value, source) "
+                "VALUES (?, ?, ?, ?, 'maintenance')",
+                (component_id, key, now, previous_value),
+            )
+            self._conn.execute(
+                "UPDATE component_props SET value = ? WHERE component_id = ? AND key = ?",
+                (current_value, component_id, key),
+            )
+        self._conn.execute(
+            "UPDATE maintenance_sessions SET status = 'finished', ended_at = ? WHERE id = ?",
+            (now, session_id),
+        )
+        # Wartungsabschluss muss connection-uebergreifend sofort sichtbar sein,
+        # damit MaintenanceAdminPage den Lock nach Beenden zuverlaessig loest
+        # und keine zweite Connection beim Schreiben einen 'database is locked'
+        # Fehler bekommt (der den Admin-Lock erneut aktivieren wuerde).
+        self._conn.commit()
+
+    def build_maintenance_checklist_payload(
+        self,
+        session_id: int,
+        history_limit: int = 4,
+    ) -> dict[str, Any]:
+        """Erzeugt das lokale Upload-Payload fuer eine abgeschlossene Checkliste."""
+        row = self._conn.execute(
+            "SELECT id, mode, status, bmz_ids, started_at, stopped_at, ended_at "
+            "FROM maintenance_sessions WHERE id = ?",
+            (session_id,),
+        ).fetchone()
+        if not row:
+            raise ValueError(f'Unbekannte Wartungs-/Inspektionssitzung: {session_id}')
+        sid, mode, status, bmz_json, started_at, stopped_at, ended_at = row
+        try:
+            bmz_ids = [int(v) for v in json.loads(bmz_json or '[]')]
+        except Exception:
+            bmz_ids = []
+        label_by_kind_key = {
+            (kind, key): label
+            for kind, fields in FIELD_SCHEMA.items()
+            for key, label, _dtype, _choices in fields
+        }
+        state_rows = self._conn.execute(
+            "SELECT component_id, key, previous_value, current_value, checked, updated_at "
+            "FROM maintenance_field_state WHERE session_id = ? "
+            "ORDER BY component_id, key",
+            (session_id,),
+        ).fetchall()
+        state_by_component: dict[int, list[tuple[str, Optional[str], Optional[str], bool, str]]] = {}
+        for component_id, key, previous_value, current_value, checked, updated_at in state_rows:
+            state_by_component.setdefault(int(component_id), []).append(
+                (key, previous_value, current_value, bool(checked), updated_at),
+            )
+        component_payload: list[dict[str, Any]] = []
+        checklist_payload: list[dict[str, Any]] = []
+        for component_id in self._component_ids_for_bmz_scope(bmz_ids):
+            comp = self.get_component(component_id)
+            if not comp:
+                continue
+            cid, parent_id, kind, name, position = comp
+            props = self.get_props(cid)
+            component_payload.append({
+                'id': cid,
+                'parent_id': parent_id,
+                'kind': kind,
+                'name': name,
+                'position': position,
+                'props': [
+                    {
+                        'key': key,
+                        'label': label_by_kind_key.get((kind, key), key),
+                        'dtype': dtype,
+                        'value': value,
+                        'choices': choices,
+                        'position': prop_position,
+                    }
+                    for key, dtype, value, choices, prop_position in props
+                ],
+            })
+            for key, previous_value, current_value, checked, updated_at in state_by_component.get(cid, []):
+                rule = self.get_maintenance_rule(kind, key, mode)
+                requirement, _auto_device, _auto_event = rule or ('readonly', None, None)
+                auto_rules = [
+                    {
+                        'id': rule_id,
+                        'device': device,
+                        'event_pattern': event_pattern,
+                        'action': action,
+                        'source_column': source_column,
+                        'enabled': enabled,
+                        'position': rule_position,
+                    }
+                    for rule_id, device, event_pattern, action, source_column, enabled, rule_position
+                    in self.list_maintenance_auto_rules(kind, key, mode)
+                ]
+                checklist_payload.append({
+                    'component_id': cid,
+                    'kind': kind,
+                    'key': key,
+                    'label': label_by_kind_key.get((kind, key), key),
+                    'requirement': requirement,
+                    'previous_value': previous_value,
+                    'current_value': current_value,
+                    'checked': checked,
+                    'updated_at': updated_at,
+                    'auto_rules': auto_rules,
+                    'history': [
+                        {'changed_at': changed_at, 'value': value, 'source': source}
+                        for changed_at, value, source in self.list_field_history(cid, key, history_limit)
+                    ],
+                })
+        return {
+            'schema_version': 1,
+            'session': {
+                'id': int(sid),
+                'mode': mode,
+                'status': status,
+                'bmz_ids': bmz_ids,
+                'started_at': started_at,
+                'stopped_at': stopped_at,
+                'ended_at': ended_at,
+            },
+            'components': component_payload,
+            'checklist': checklist_payload,
+        }
+
+    def list_unchecked_detectors(
+        self,
+        session_id: int,
+    ) -> List[Tuple[int, str, Optional[str], Optional[str], Optional[str]]]:
+        """Melder/Module mit nicht abgehaktem Feld ``zuletzt_geprueft``."""
+        cur = self._conn.execute(
+            "SELECT c.id, c.name, g.value, m.value, t.value "
+            "FROM components c "
+            "JOIN maintenance_field_state s ON s.component_id = c.id "
+            "LEFT JOIN component_props g ON g.component_id = c.id AND g.key = 'gruppennummer' "
+            "LEFT JOIN component_props m ON m.component_id = c.id AND m.key = 'meldernummer' "
+            "LEFT JOIN component_props t ON t.component_id = c.id AND t.key = 'meldertext' "
+            "WHERE s.session_id = ? AND c.kind IN ('melder', 'modul') "
+            "AND s.key = 'zuletzt_geprueft' AND s.checked = 0 "
+            "ORDER BY CAST(g.value AS INTEGER), CAST(m.value AS INTEGER), c.name",
+            (session_id,),
+        )
+        return list(cur.fetchall())
+
+    def _component_ids_for_bmz_scope(self, bmz_ids: Iterable[int]) -> List[int]:
+        bmz_set = {int(bid) for bid in bmz_ids}
+        if not bmz_set:
+            return [int(row[0]) for row in self._conn.execute("SELECT id FROM components")]
+        result: list[int] = []
+        for cid, _parent_id, _kind, _name, _pos in self.list_components():
+            if int(cid) in bmz_set or self.get_bmz_for_component(int(cid)) in bmz_set:
+                result.append(int(cid))
+        return result
 
     # ------------------------------------------------------------------
     # Schreiben
@@ -1013,10 +1691,15 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         nt_extra = db.add_component(
             'netzteil', 'Netzteil 1', parent_id=g_nt, position=0,
             props=_props_with_values('netzteil', {
-                'anzahl_akkus': 2,
+                'standort': 'Technikraum UG',
                 'hersteller': 'FG',
-                'typ': 'FG24204',
+                'modell': 'FG24204',
                 'einbaudatum': '2022-05-12',
+                'sicherung': 'UV-UG/F12',
+                'anzahl_akkus': 2,
+                'akku_hersteller': 'Yuasa',
+                'akku_typ': 'NP12-12',
+                'akku_datum': '2025-02-10',
                 'ruhestrom': '120 mA',
                 'alarmstrom': '450 mA',
                 'ladespannung': '27,3 V',
@@ -1027,10 +1710,15 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         nt_bmz1 = db.add_component(
             'netzteil', 'Netzteil BMZ 1', parent_id=g_nt, position=1,
             props=_props_with_values('netzteil', {
-                'anzahl_akkus': 2,
+                'standort': 'BMZ-Raum EG',
                 'hersteller': 'Notifier',
-                'typ': 'NF-PSU',
+                'modell': 'NF-PSU',
                 'einbaudatum': '2023-09-01',
+                'sicherung': 'UV-EG/F3',
+                'anzahl_akkus': 2,
+                'akku_hersteller': 'Yuasa',
+                'akku_typ': 'NP17-12',
+                'akku_datum': '2025-01-20',
                 'ruhestrom': '95 mA',
                 'alarmstrom': '380 mA',
                 'ladespannung': '27,4 V',
@@ -1041,10 +1729,15 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         nt_bmz2 = db.add_component(
             'netzteil', 'Netzteil BMZ 2', parent_id=g_nt, position=2,
             props=_props_with_values('netzteil', {
-                'anzahl_akkus': 2,
+                'standort': 'BMZ-Raum 1. OG',
                 'hersteller': 'Esser',
-                'typ': 'IQ8-PSU',
+                'modell': 'IQ8-PSU',
                 'einbaudatum': '2024-04-15',
+                'sicherung': 'UV-OG/F7',
+                'anzahl_akkus': 2,
+                'akku_hersteller': 'Panasonic',
+                'akku_typ': 'LC-R127R2PG',
+                'akku_datum': '2025-03-05',
                 'ruhestrom': '110 mA',
                 'alarmstrom': '420 mA',
                 'ladespannung': '27,5 V',
@@ -1060,9 +1753,11 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         bmz1 = db.add_component(
             'bmz', 'BMZ 1', parent_id=g_bmz, position=0,
             props=_props_with_values('bmz', {
+                'standort': 'BMZ-Raum EG',
                 'hersteller': 'Notifier',
                 'modell': 'NF3000',
                 'einbaudatum': '2023-09-01',
+                'sicherung': 'UV-EG/F3',
                 'vernetzt': '1',
                 'netzteil_id': nt_bmz1,
             }),
@@ -1077,8 +1772,10 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'OOH',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 1,
                 'gruppennummer': 1,
                 'meldernummer': 1,
+                'meldertext': 'Foyer EG',
             }),
         )
         db.add_component(
@@ -1087,10 +1784,13 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'OOH',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 2,
                 'gruppennummer': 1,
                 'meldernummer': 2,
+                'meldertext': 'Flur EG',
             }),
         )
+        db.set_zone_text(bmz1, 'melder', 1, 'Foyer / Flur EG')
         # Ring 1 -> Module (je ein Beispielmodul pro bekanntem Modul-Typ).
         g_modul = db.add_component('group', 'Module', parent_id=ring1, position=1)
 
@@ -1101,6 +1801,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'M701',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 11,
+                'meldertext': 'RWA-Ausgang',
             }),
         )
         db.add_component(
@@ -1120,17 +1822,20 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'M710',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 12,
+                'meldertext': 'Netzteil-Störmeldung',
             }),
         )
-        db.add_component(
+        m_m710_eingang = db.add_component(
             'eingang', 'Eingang 1', parent_id=m_m710, position=0,
             props=_props_with_values('eingang', {
-                'funktion': 'Stoerung Klima',
+                'funktion': 'Stoerung Netzteil 1',
                 'zuletzt_geprueft': '2026-03-15',
                 'gruppennummer': 6,
                 'meldernummer': 1,
             }),
         )
+        db.set_prop(nt_extra, 'eingang_id', str(m_m710_eingang))
 
         # M720: keine eigene Gruppen-/Meldernummer, zwei Eingaenge.
         m_m720 = db.add_component(
@@ -1139,6 +1844,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'M720',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 13,
+                'meldertext': 'Technik-Störungen',
             }),
         )
         db.add_component(
@@ -1167,6 +1874,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'M721',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 14,
+                'meldertext': 'Türsteuerung',
             }),
         )
         db.add_component(
@@ -1204,8 +1913,10 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                 'typ': 'eK 4/2',
                 'einbaudatum': '2023-09-01',
                 'zuletzt_geprueft': '2026-03-15',
+                'hardwareadresse': 15,
                 'gruppennummer': 9,
                 'meldernummer': 1,
+                'meldertext': 'Technikmodul eK 4/2',
             }),
         )
         for i in range(4):
@@ -1249,8 +1960,10 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                         'typ': 'OOH',
                         'einbaudatum': '2023-09-01',
                         'zuletzt_geprueft': '2026-03-15',
+                        'hardwareadresse': i + 1,
                         'gruppennummer': group_no,
                         'meldernummer': i + 1,
+                        'meldertext': f'Meldertext {group_no}.{i + 1}',
                     }),
                 )
             if not modul_specs:
@@ -1262,6 +1975,8 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
                     'typ': mtyp,
                     'einbaudatum': '2023-09-01',
                     'zuletzt_geprueft': '2026-03-15',
+                    'hardwareadresse': 100 + group_no * 10 + mi,
+                    'meldertext': mname,
                 }
                 if spec_.get('has_own_number'):
                     m_props['gruppennummer'] = group_no + 10 + mi
@@ -1311,9 +2026,11 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         bmz2 = db.add_component(
             'bmz', 'BMZ 2', parent_id=g_bmz, position=1,
             props=_props_with_values('bmz', {
+                'standort': 'BMZ-Raum 1. OG',
                 'hersteller': 'Esser',
                 'modell': 'IQ8Control C',
                 'einbaudatum': '2024-04-15',
+                'sicherung': 'UV-OG/F7',
                 'vernetzt': '1',
                 'netzteil_id': nt_bmz2,
             }),
@@ -1329,11 +2046,12 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
             modul_specs=[('M710', 'Modul 1'), ('M701', 'Modul 2')],
         )
 
-        # ---- Feuerwehr-Peripherie ------------------------------------
-        g_fw = db.add_component('group', 'Feuerwehr-Peripherie', position=2)
+        # ---- Sonstiges ------------------------------------------------
+        g_fw = db.add_component('group', 'Sonstiges', position=2)
         db.add_component(
             'hauptmelder', 'Hauptmelder', parent_id=g_fw, position=0,
             props=_props_with_values('hauptmelder', {
+                'standort': 'Feuerwehr-Zugang Haupteingang',
                 'konzessionaer': 'Bosch',
                 'min': 'FPI-510123',
                 'kennwort': 'geheim',
@@ -1342,6 +2060,7 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'fibs', 'FIBS', parent_id=g_fw, position=1,
             props=_props_with_values('fibs', {
+                'standort': 'Feuerwehr-Informationszentrale',
                 'hersteller': 'Sysco',
                 'modell': 'FIBS-2',
                 'einbaudatum': '2023-09-01',
@@ -1351,6 +2070,7 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'schluesseldepot', 'Schlüsseldepot', parent_id=g_fw, position=2,
             props=_props_with_values('schluesseldepot', {
+                'standort': 'Fassade Haupteingang',
                 'hersteller': 'Kruse',
                 'modell': 'SD3',
                 'einbaudatum': '2023-09-01',
@@ -1359,9 +2079,21 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         db.add_component(
             'freischaltelement', 'Freischaltelement', parent_id=g_fw, position=3,
             props=_props_with_values('freischaltelement', {
-                'hersteller': '',
-                'modell': '',
-                'einbaudatum': '',
+                'standort': 'Feuerwehr-Zugang Haupteingang',
+                'hersteller': 'Kruse',
+                'modell': 'FSE 2003',
+                'einbaudatum': '2023-09-01',
+            }),
+        )
+        db.add_component(
+            'wachdienst', 'Wachdienst', parent_id=g_fw, position=4,
+            props=_props_with_values('wachdienst', {
+                'name': 'Sicherheitsdienst Musterstadt',
+                'telefonnummer': '+49 123 456789',
+                'ident_nr': 'WD-4711',
+                'kennwort': 'Brandmeldeanlage',
+                'linienbelegung': '[{"nr": "1", "bezeichnung": "Haupteingang"}, {"nr": "2", "bezeichnung": "Nebeneingang"}]',
+                'bemerkungen': 'Interventionszeit ca. 20 Minuten.',
             }),
         )
 

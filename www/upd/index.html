@@ -46,6 +46,16 @@
             font-weight: bold;
             color: #2c3e50;
         }
+        .version-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .release-date {
+            color: #6c757d;
+            font-size: 0.9em;
+            font-weight: normal;
+        }
         .download-btn {
             background-color: #28a745;
             color: white;
@@ -111,7 +121,38 @@
 </footer>
 
 <script>
-    const INDEX_VERSION = "1.2.5-debug";
+    const INDEX_VERSION = "1.2.6-debug";
+
+    function formatReleaseDate(value) {
+        if (!value) {
+            return '';
+        }
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return '';
+        }
+        return 'Release: ' + new Intl.DateTimeFormat('de-DE', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric'
+        }).format(date);
+    }
+
+    function readReleaseDateFromResponse(response) {
+        return formatReleaseDate(response.headers.get('Last-Modified'));
+    }
+
+    async function fetchReleaseDateText(filename) {
+        try {
+            const resp = await fetch(filename, { method: 'HEAD', cache: 'no-cache' });
+            if (resp.ok) {
+                return readReleaseDateFromResponse(resp);
+            }
+        } catch (e) {
+            console.warn(`Release-Datum konnte nicht gelesen werden für ${filename}:`, e);
+        }
+        return '';
+    }
     
     function parseTextChangelog(text) {
         const lines = text.split(/\r?\n/);
@@ -160,8 +201,10 @@
                         if (Array.isArray(data)) {
                             const pattern = /ATLogger[-_]v?([\d\.]+)[-_]Setup\.exe/i;
                             data.forEach(f => {
-                                const m = f.match(pattern);
-                                if (m && !foundFiles.find(x => x.version === m[1])) foundFiles.push({version: m[1], filename: f});
+                                const filename = typeof f === 'string' ? f : (f.name || f.filename || f.path || '');
+                                const releaseDateText = typeof f === 'string' ? '' : formatReleaseDate(f.releaseDate || f.date || f.mtime || f.modified || f.lastModified);
+                                const m = filename.match(pattern);
+                                if (m && !foundFiles.find(x => x.version === m[1])) foundFiles.push({version: m[1], filename, releaseDateText});
                             });
                             if (foundFiles.length > 0) { console.log(`Found files via ${source}`); break; }
                         }
@@ -245,7 +288,8 @@
                     finalVersions.push({
                         version: file.version,
                         filename: file.filename,
-                        content: changelog[file.version] || 'Keine Details für diese Version im Changelog gefunden.'
+                        content: changelog[file.version] || 'Keine Details für diese Version im Changelog gefunden.',
+                        releaseDateText: file.releaseDateText || ''
                     });
                 });
             } else {
@@ -273,7 +317,8 @@
                                 return {
                                     version: v,
                                     filename: setupFilename,
-                                    content: changelog[v]
+                                    content: changelog[v],
+                                    releaseDateText: readReleaseDateFromResponse(resp)
                                 };
                             }
                         } catch (e) {
@@ -290,6 +335,11 @@
                 finalVersions = existenceChecks.filter(v => v !== null);
                 console.log('Fallback detection finished. Found versions:', finalVersions.length);
             }
+
+            finalVersions = await Promise.all(finalVersions.map(async (item) => {
+                const releaseDateText = item.releaseDateText || await fetchReleaseDateText(item.filename);
+                return { ...item, releaseDateText };
+            }));
 
             // Sort by version (semantic)
             finalVersions.sort((a, b) => {
@@ -316,10 +366,14 @@
                 
                 const isLatest = index === 0;
                 const badgeHtml = isLatest ? '<span class="badge-new">Latest in Archive</span>' : '';
+                const releaseDateHtml = item.releaseDateText ? `<div class="release-date">${item.releaseDateText}</div>` : '';
                 
                 card.innerHTML = `
                     <div class="version-header">
-                        <div class="version-title">Version ${item.version} ${badgeHtml}</div>
+                        <div class="version-meta">
+                            <div class="version-title">Version ${item.version} ${badgeHtml}</div>
+                            ${releaseDateHtml}
+                        </div>
                         <a href="${item.filename}" class="download-btn">Download Setup</a>
                     </div>
                     <div class="changelog">

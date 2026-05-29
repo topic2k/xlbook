@@ -17,8 +17,8 @@ from os.path import exists
 from typing import Any
 
 import wx
-from serial import Serial
-from serial.tools.list_ports import comports as list_ports
+import serialx as serial
+from serialx.tools.list_ports import comports as list_ports
 
 from . import __version__, __app__
 from . import logger
@@ -124,9 +124,31 @@ class Config(Section):
     last_device = ''
     last_servicefile = ''
     last_path = ''
-    serialcfg = Serial().get_settings()
-    serialcfg['port'] = def_port
-    serialcfg['timeout'] = DEFAULT_TIMEOUT
+    # Benutzerdefinierte Endpunkte (URLs) für serielle Verbindungen
+    # z. B. "socket://host:port" oder "rfc2217://host:port"
+    serial_urls = list()
+    # Default-Seriell-Konfiguration ohne Aufruf von get_settings()
+    # Hinweis: serialx stellt kein get_settings() bereit. Wir definieren
+    # sinnvolle Standardwerte und unterstützen sowohl neue als auch
+    # ältere Schlüssel (Kompatibilität zu bestehendem Code/UI).
+    serialcfg = {
+        # Pfad/Port
+        'path': def_port,
+        'port': def_port,  # Fallback für abwärtskompatible Aufrufer
+        # Geschwindigkeiten / Protokollparameter (übliche Defaults)
+        'baudrate': 9600,
+        'bytesize': 8,     # Datenbits
+        'parity': 'N',     # None
+        'stopbits': 1,
+        'xonxoff': False,
+        'rtscts': False,
+        'dsrdtr': False,
+        # Timeouts
+        'read_timeout': DEFAULT_TIMEOUT,
+        'timeout': DEFAULT_TIMEOUT,  # Fallback-Schlüssel (alt)
+        'write_timeout': None,
+        'inter_byte_timeout': None,
+    }
     version = __version__
     event_filter = defaultdict(list)
     service_filter = defaultdict(list)
@@ -161,6 +183,7 @@ class Config(Section):
     sentry_unknown_component_reports_enabled = False
     sentry_dsn = "https://41b3813f4c8942b19009da1f41bc699f@o194806.ingest.us.sentry.io/4511365718278144"
     max_log_entries = 50000
+    show_editxl_tb = False
 
     def __init__(self):
         Section.__init__(self)

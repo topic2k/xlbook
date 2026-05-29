@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 #
-# Eigene, OLV-unabhängige Spaltendefinitionen für die Logliste
+# Spaltendefinitionen für die Logliste
 #
 from __future__ import annotations
 

@@ -215,16 +215,6 @@ def create_menu_view(config=None):
         )
         mnu.Append(mn_item)
 
-    mnu.AppendSeparator()
-
-    item = wx.MenuItem(
-        id=ids.ID_QUICKFILTER,
-        text='Filter für Ereignisse',
-        helpString='Schnellfilter-Panel anzeigen/ausblenden',
-        kind=wx.ITEM_CHECK
-    )
-    mnu.Append(item)
-
     return mnu
 
 

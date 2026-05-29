@@ -1,34 +1,36 @@
 Telenot Complex - Ereignis-Testabdeckung
 ============================================================
 
-Ereignis (Key)                                               | Status          | Begründung (falls kein Test)
+Ereignis (Key)                                               | Status          | Begründung / Referenz
 ---------------------------------------------------------------------------------------------------------------------------------------
-Akku ok                                                      | Fehlt           | Kein Realdaten-Test vorhanden.
-Akkustoerung                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
-Alarm                                                        | Fehlt           | Kein Realdaten-Test vorhanden.
-Code entsperrt                                               | Fehlt           | Kein Realdaten-Test vorhanden.
-Code geaendert                                               | Fehlt           | Kein Realdaten-Test vorhanden.
-Code gesperrt                                                | Fehlt           | Kein Realdaten-Test vorhanden.
-DK-Slave                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
-Einmannrevision                                              | Fehlt           | Kein Realdaten-Test vorhanden.
-entsperrt                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
-ext.scharf                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
-Fern ESP empf.                                               | Fehlt           | Kein Realdaten-Test vorhanden.
-Fern PSP empf.                                               | Fehlt           | Kein Realdaten-Test vorhanden.
-Fernbedien.  ein                                             | Fehlt           | Kein Realdaten-Test vorhanden.
-Fernbedien.  aus                                             | Fehlt           | Kein Realdaten-Test vorhanden.
-Gehtest ein                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
-gesperrt                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
-int.scharf                                                   | Fehlt           | Kein Realdaten-Test vorhanden.
-Klarmeldung                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
-Netz ok                                                      | Fehlt           | Kein Realdaten-Test vorhanden.
-Netzstoerung                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
-Neustart                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
-Neustart Master                                              | Fehlt           | Kein Realdaten-Test vorhanden.
-Ruecksetzen                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
-Sabo ruecksetzen                                             | Fehlt           | Kein Realdaten-Test vorhanden.
+Akku ok                                                      | Getestet        |
+Akkustoerung                                                 | Getestet        |
+Alarm                                                        | Getestet        |
+Code entsperrt                                               | Getestet        |
+Code geaendert                                               | Getestet        |
+Code gesperrt                                                | Getestet        |
+DK-Slave                                                     | Getestet        |
+Einmannrevision                                              | Getestet        |
+entsperrt                                                    | Getestet        |
+ext.scharf                                                   | Getestet        |
+Fern ESP empf.                                               | Getestet        |
+Fern PSP empf.                                               | Getestet        |
+Fernbedien.  ein                                             | Getestet        |
+Fernbedien.  aus                                             | Getestet        |
+Gehtest ein                                                  | Getestet        |
+gesperrt                                                     | Getestet        |
+int.scharf                                                   | Getestet        |
+Klarmeldung                                                  | Getestet        |
+Netz ok                                                      | Getestet        |
+Netzstoerung                                                 | Getestet        |
+Neustart                                                     | Getestet        |
+Neustart Master                                              | Getestet        |
+Ruecksetzen                                                  | Getestet        |
+Sabo ruecksetzen                                             | Getestet        |
 Schaltfunkt.                                                 | Fehlt           | Kein Realdaten-Test vorhanden.
-Scharf-Versuch M                                             | Fehlt           | Kein Realdaten-Test vorhanden.
-Service ein                                                  | Fehlt           | Kein Realdaten-Test vorhanden.
-unbekannt                                                    | Fehlt           | Kein Realdaten-Test vorhanden.
-unscharf                                                     | Fehlt           | Kein Realdaten-Test vorhanden.
+Scharf-Versuch M                                             | Getestet        |
+Service ein                                                  | Getestet        |
+unscharf                                                     | Getestet        |
+Uhrzeit (fern)                                               | Getestet        |
+
+Hinweis: Einige Einträge (z. B. DK-Slave, Einmannrevision, Scharf-Versuch M, Klarmeldung) treten als Teil eines 5‑Zeilers auf; der finale gespeicherte Event kann dabei variieren (z. B. Alarm), die Tests prüfen zusätzlich die zugehörigen Zwischenzeilen (Alarmtyp/HWTyp/Bereich/Meldebereich).

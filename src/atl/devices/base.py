@@ -10,6 +10,7 @@ import os
 import re
 import sys
 from multiprocessing import Queue
+from typing import Tuple
 
 import wx
 from xlbook import Book
@@ -123,7 +124,7 @@ class BaseDevice:
         return item
 
     @logger.log_it_with_return
-    def get_file_info(self, filename: str) -> (wx.DateTime, int):
+    def get_file_info(self, filename: str) -> Tuple[wx.DateTime, int]:
         """
         Wird aufgerufen bevor ein Ereignisspeicher aus einer Datei
         geladen wird. Z.b. um das Jahr zu ermitteln, in dem die Datei
@@ -147,7 +148,7 @@ class BaseDevice:
         import threading
 
         if self.parent:
-            wx.CallAfter(self.parent.set_status_text, f'Lade Datei: {os.path.basename(logfile)}')
+            wx.CallAfter(self.parent.set_timed_status_text, f'Lade Datei: {os.path.basename(logfile)}')
 
         def _thread_target():
             relativ_to_date, _ = self.get_file_info(logfile)
@@ -167,10 +168,14 @@ class BaseDevice:
                     continue
             if not bffr:
                 logger.warning(f'Datei ist leer: {logfile}')
-            bffr = [line.strip('\n') for line in bffr]
+                if self.parent:
+                    wx.CallAfter(self.parent.set_timed_status_text, f'Datei ist leer: {os.path.basename(logfile)}')
+            
             self.serial_queue.put(bffr)
             self.raw_queue.put(bffr)
-
+            if self.parent:
+                wx.CallAfter(self.parent.set_timed_status_text, f'Datei geladen: {os.path.basename(logfile)}')
+        
         thread = threading.Thread(target=_thread_target, daemon=True)
         thread.start()
 
@@ -331,6 +336,17 @@ class ParserBase(CommonBase):
         finally:
             self.post_new_entry = original_post
             try:
+                # Ermöglicht Parsern, ein begonnenes, aber nicht abgeschlossenes
+                # Ereignis am Ende des Inputs noch zu finalisieren (z. B. bei
+                # Einzeilern mit bereits vollständigen Informationen wie
+                # „ext.scharf Ber.1“).
+                try:
+                    finalize = getattr(self, 'finalize_pending', None)
+                    if completed and callable(finalize):
+                        finalize()
+                except Exception:
+                    # Finalisierung ist optional – Fehler hier dürfen den Flush nicht verhindern.
+                    pass
                 if completed and self._cache:
                     self.post_new_entry(self._cache)
             finally:
@@ -442,16 +458,22 @@ class ParserBase(CommonBase):
                 from ..ntfy import notify_event
                 for entry in entries:
                     if isinstance(entry, dict):
-                        logger.debug(f'ntfy: post_new_entry -> notify_event, entry keys: {list(entry.keys())}, event={entry.get("event", "?")}')
                         notify_event(self._ntfy_config, entry)
             except Exception as e:
                 logger.warning(f'ntfy: Fehler in post_new_entry: {e}')
 
     # @logger.log_it
     def prepare_evententry(self):
+        # Felder auf leere Strings setzen, wenn None
         for k, v in self.evententry.items():
             if v is None:
                 self.evententry[k] = ''
+
+        # Uhrzeit nach Bedarf normalisieren
+        ut = self.evententry.get('uhrzeit')
+        if isinstance(ut, str) and len(ut) == 5 and ut[2] == 'h' and ut[:2].isdigit() and ut[3:].isdigit():
+            # „11h36“ -> „11:36“ (Tests erwarten ohne Sekunden)
+            self.evententry['uhrzeit'] = f"{ut[:2]}:{ut[3:]}"
 
     def clear_log(self):
         pass

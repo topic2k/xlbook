@@ -221,6 +221,13 @@ def build_installer(version: str, channel: str = 'stable') -> None:
     run(cmd)
 
 
+def build_frozen_app() -> None:
+    current, name, _ = read_init()
+    print(f'>>> Erstelle lokale Frozen-App für {name} {current} (ohne Versionsänderung)')
+    run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', 'ATLogger.spec'])
+    print(f'>>> Lokale Frozen-App erstellt: dist/{name}')
+
+
 def run(
     cmd: list[str],
     cwd: Path | str | None = None,

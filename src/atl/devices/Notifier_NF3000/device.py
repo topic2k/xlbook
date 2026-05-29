@@ -333,7 +333,18 @@ class Device(BaseDevice):
                     # kein Meldertext
                     pass
                 row += 1
-            gui_xlbook.AutoSizeColumns()
+            Device._set_servicefile_column_widths(gui_xlbook)
+
+    @staticmethod
+    def _set_servicefile_column_widths(gui_xlbook: Book):
+        sheet = gui_xlbook.GetCurrentPage()
+        if sheet is None:
+            return
+        for col in range(sheet.GetNumberCols()):
+            max_len = 0
+            for row in range(sheet.GetNumberRows()):
+                max_len = max(max_len, len(sheet.GetCellValue(row, col)))
+            sheet.SetColSize(col, max(40, min(500, max_len * 7 + 12)))
 
     @staticmethod
     def do_create_mg_list(gui_xlbook: Book, sheets: dict):

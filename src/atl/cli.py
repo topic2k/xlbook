@@ -10,6 +10,12 @@ import sys
 
 argparser = argparse.ArgumentParser()
 argparser.add_argument(
+    '--atl',
+    action='store_true',
+    help='ATL-interne Programmteile aktivieren (Komponenten-/Wartungs-Seiten, '
+         'erweiterte Opt-In-Optionen). Im Quellcode-Modus implizit aktiv.',
+)
+argparser.add_argument(
     '-d',
     '--debug',
     action='store_true',
@@ -38,5 +44,25 @@ argparser.add_argument(
     metavar='PATH',
     help='Debug-Logging in rotierende Datei aktivieren (ATLogger.log); optionaler Pfad zur Log-Datei',
 )
+argparser.add_argument(
+    '--new-instance',
+    action='store_true',
+    help=argparse.SUPPRESS,
+)
+argparser.add_argument(
+    'startup_args',
+    nargs='*',
+    help=argparse.SUPPRESS,
+)
 
 cli_args, _ = argparser.parse_known_args()
+
+
+def is_atl_mode():
+    """True, wenn die ATL-internen Programmteile aktiv sein sollen.
+
+    Aktiv ausschließlich, wenn der CLI-Schalter ``--atl`` gesetzt wurde —
+    unabhängig davon, ob die Anwendung gefroren (``sys.frozen``) ist oder
+    aus dem Quellcode läuft.
+    """
+    return bool(cli_args.atl)

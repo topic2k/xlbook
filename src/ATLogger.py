@@ -15,6 +15,8 @@ multiprocessing.freeze_support()
 
 from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
 from atl.cli import cli_args
+from atl.single_instance import acquire_single_instance
+from atl.url_protocol import register_current_url_protocol
 # import sentry_sdk
 #
 #
@@ -66,6 +68,12 @@ class ATLogger(InspectableApp):
 
 def main():
 
+    single_instance = acquire_single_instance(cli_args.startup_args, bypass=cli_args.new_instance)
+    if not single_instance.is_primary:
+        return 0
+
+    register_current_url_protocol()
+
     app = ATLogger()
     if cli_args.debug:
         try:
@@ -82,8 +90,16 @@ def main():
             pass
     logging.info(f'ATLogger {__version__} gestartet')
     win = MainFrame()
+    if single_instance.server is not None:
+        single_instance.server.set_message_handler(lambda argv: wx.CallAfter(win.handle_single_instance_args, argv))
     win.Show()
-    app.MainLoop()
+    wx.CallAfter(win.handle_single_instance_args, cli_args.startup_args)
+    try:
+        app.MainLoop()
+    finally:
+        if single_instance.server is not None:
+            single_instance.server.close()
+    return 0
 
 
 if __name__ == '__main__':

@@ -46,6 +46,16 @@
             font-weight: bold;
             color: #2c3e50;
         }
+        .version-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .release-date {
+            color: #6c757d;
+            font-size: 0.9em;
+            font-weight: normal;
+        }
         .download-btn {
             background-color: #007bff;
             color: white;
@@ -121,7 +131,26 @@
 </footer>
 
 <script>
-    const INDEX_VERSION = "1.7.0";
+    const INDEX_VERSION = "1.7.1";
+
+    function formatReleaseDate(value) {
+        if (!value) {
+            return '';
+        }
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return '';
+        }
+        return 'Release: ' + new Intl.DateTimeFormat('de-DE', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric'
+        }).format(date);
+    }
+
+    function readReleaseDateFromResponse(response) {
+        return formatReleaseDate(response.headers.get('Last-Modified'));
+    }
     
     async function loadVersions() {
         console.log('--- ATLogger Index Debug ---');
@@ -187,19 +216,22 @@
                     const fullSetupUrl = new URL(setupUrl, window.location.href).href;
                     try {
                         let ok = false;
+                        let releaseDateText = '';
                         // Try HEAD first, fall back to GET with range if HEAD not allowed
                         const headResp = await fetch(setupUrl, { method: 'HEAD' });
                         console.log(`HEAD ${fullSetupUrl}: ${headResp.status} ${headResp.statusText}`);
                         if (headResp.ok) {
                             ok = true;
+                            releaseDateText = readReleaseDateFromResponse(headResp);
                         } else if (headResp.status === 405 || headResp.status === 403) {
                             // Server doesn't support HEAD – try GET with Range to avoid downloading the whole file
                             const getResp = await fetch(setupUrl, { method: 'GET', headers: { 'Range': 'bytes=0-0' } });
                             console.log(`GET(range) ${fullSetupUrl}: ${getResp.status} ${getResp.statusText}`);
                             ok = getResp.ok || getResp.status === 206;
+                            releaseDateText = readReleaseDateFromResponse(getResp);
                         }
                         if (ok) {
-                            found.push({ version: v, filename: candidate.filename, isBeta: candidate.isBeta });
+                            found.push({ version: v, filename: candidate.filename, isBeta: candidate.isBeta, releaseDateText });
                         }
                     } catch (e) {
                         console.error(`Error checking ${fullSetupUrl}:`, e);
@@ -255,6 +287,7 @@
                 let badgeHtml = '';
                 if (isLatestStable) badgeHtml += '<span class="badge-new">Latest</span>';
                 if (isBeta) badgeHtml += '<span class="badge-beta">Beta</span>';
+                const releaseDateHtml = entry.releaseDateText ? `<div class="release-date">${entry.releaseDateText}</div>` : '';
 
                 let changesHtml = '';
                 if (changes && Array.isArray(changes) && changes.length > 0) {
@@ -270,7 +303,10 @@
 
                 card.innerHTML = `
                     <div class="version-header">
-                        <div class="version-title">Version ${version} ${badgeHtml}</div>
+                        <div class="version-meta">
+                            <div class="version-title">Version ${version} ${badgeHtml}</div>
+                            ${releaseDateHtml}
+                        </div>
                         <a href="${filename}" class="download-btn">Download Setup</a>
                     </div>
                     ${changesHtml}

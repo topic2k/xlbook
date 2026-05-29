@@ -216,7 +216,7 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        # Ensure 'ereignis' and 'event' exist to avoid KeyErrors in ObjectListView
+        # Ensure 'ereignis' and 'event' exist to avoid KeyErrors in LoglistDV
         if 'ereignis' not in item:
             item['ereignis'] = ''
         if 'event' not in item:
