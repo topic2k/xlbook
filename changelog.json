@@ -1,41 +1,50 @@
 {
-  "4.0.109": [
-    "Add extensive unit tests for `Telenot_Complex` device parser, implement support for abbreviated events with range parsing, and update event coverage report.",
-    "Switch to `serialx` library with enhanced serial interface and URL-based endpoint configuration:"
+  "4.0.113": [
+    "Remove unused `inter_byte_timeout` parameter in `serial_process`; fix default message handling in `ntfy`",
+    "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
+    "Add keyboard shortcuts and enhanced input handling in `SearchDialog` and `LogCtrl`",
+    "Add single-instance mode with URL protocol registration and test coverage",
+    "Add extended remote time synchronization support and clipboard paste functionality",
+    "Add `README-Developer-Note.md` with modernization guidelines and remove unused dependency `bsdiff4`",
+    "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
+    "Ereignis ergänzt: \"Test beenden, Gruppe\""
   ],
-  "4.0.108": [
-    "Introduce custom `SearchDialog` and enhanced toolbar features"
+  "4.0.112": [
+    "Remove unused `inter_byte_timeout` parameter in `serial_process`; fix default message handling in `ntfy`",
+    "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
+    "Add keyboard shortcuts and enhanced input handling in `SearchDialog` and `LogCtrl`",
+    "Add single-instance mode with URL protocol registration and test coverage",
+    "Add extended remote time synchronization support and clipboard paste functionality",
+    "Add `README-Developer-Note.md` with modernization guidelines and remove unused dependency `bsdiff4`",
+    "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
+    "Ereignis ergänzt: \"Test beenden, Gruppe\""
   ],
-  "4.0.107": [
-    "Enhance Loglist search, add `set_timed_status_text`, and refine maintenance session handling"
+  "4.0.111": [
+    "Remove unused `inter_byte_timeout` parameter in `serial_process`; fix default message handling in `ntfy`",
+    "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
+    "Add keyboard shortcuts and enhanced input handling in `SearchDialog` and `LogCtrl`",
+    "Add single-instance mode with URL protocol registration and test coverage",
+    "Add extended remote time synchronization support and clipboard paste functionality",
+    "Add `README-Developer-Note.md` with modernization guidelines and remove unused dependency `bsdiff4`",
+    "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
+    "Ereignis ergänzt: \"Test beenden, Gruppe\""
   ],
-  "4.0.106": [
-    "Remove `quickfilter.py` and integrate advanced Loglist filtering and sorting tests"
-  ],
-  "4.0.105": [
-    "Add documentation and foundational implementation for maintenance and inspection workflows",
-    "Integrate release date handling into download pages, implement pre-commit hook for running tests, and streamline test execution in `release.py`.",
-    "Add pre-commit test execution to enforce stability during git operations"
-  ],
-  "4.0.104": [
-    "Remove redundant newline handling in `logctrl.append_text` and `base.py` file processing logic"
-  ],
-  "4.0.103": [
-    "Update changelog.json to remove outdated entries for cleanup purposes"
-  ],
-  "4.0.102": [
-    "Integrate Sentry diagnostics with persistent transport and outbox support, add opt-in dialog for error reporting, and include comprehensive unit tests.",
-    "Add column `id` attribute for all `ATLColumn` definitions and implement `default_service_filter` for device-specific service filters",
+  "4.0.110": [
+    "Switch to `serialx` library with enhanced serial interface and URL-based endpoint configuration.",
+    "Introduce custom `SearchDialog` and enhanced toolbar features.",
+    "Enhance Loglist search.",
+    "Remove quickfilter and integrate advanced Loglist filtering and sorting.",
+    "Remove redundant newline handling in `logctrl.append_text` and `base.py` file processing logic.",
+    "Integrate Sentry diagnostics, add opt-in dialog for error reporting.",
+    "Add column `id` attribute for all `ATLColumn` definitions and implement `default_service_filter` for device-specific service filters.",
     "Automatische Updates erweitert: Versionen können übersprungen und mit Changelog angezeigt werden.",
     "Update-Installation verbessert, inklusive automatischem Neustart und Unterstützung für geschützte Installationsverzeichnisse mit UAC.",
     "Beta-Update-Kanal ergänzt.",
-    "Offline-Changelog hinzugefügt, damit Änderungen auch ohne Internetverbindung angezeigt werden können.",
-    "ATLogger-4-Handbuch in HTML- und Markdown-Format ergänzt.",
+    "ATLogger-4-Handbuch in HTML- und Markdown-Format ergänzt. (Noch in Bearbeitung)",
     "ntfy.sh-Push-Benachrichtigungen hinzugefügt, inklusive Konfigurationsdialog, Toolbar-/Menüintegration, QR-Code und anpassbarem Nachrichtenformat.",
-    "Logverarbeitung beschleunigt und robuster gemacht, unter anderem durch Batch-Verarbeitung und Hintergrundverarbeitung.",
+    "Logverarbeitung beschleunigt und robuster gemacht.",
     "Konfigurierbares Limit für Logeinträge ergänzt.",
     "GUI-Reaktionsfähigkeit und Queue-Verarbeitung verbessert.",
-    "Absturz beim Scrollen in leeren Loglisten behoben.",
     "Toolbar, Menü und Statusleiste überarbeitet, inklusive Sichtbarkeit und Reset-Optionen für Layout und Konfiguration.",
     "Konfigurationsdialog übersichtlicher und besser bedienbar gemacht.",
     "About-Dialog erweitert, unter anderem mit Laufzeitumgebung und verbesserter Versionsanzeige.",
