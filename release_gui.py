@@ -9,34 +9,10 @@ from release import (
     read_init, bump, perform_release, run,
     build_frozen_app,
     list_repo_versions, remove_bundle_version, ftp_upload_dir, ftp_delete_setup_files,
-    DEF_HOST, DEF_USER, DEF_PATH, DEF_PATH_BETA, DEF_SETUP_PATH, DEF_KEYSTORE_BETA
+    DEF_HOST, DEF_USER, DEF_PATH, DEF_PATH_BETA, DEF_SETUP_PATH, DEF_KEYSTORE_BETA,
+    ReleaseTestError
 )
 
-
-class ReleaseTestError(Exception):
-    def __init__(self, code):
-        super().__init__(f"Tests fehlgeschlagen (Exit-Code {code}). Release wurde abgebrochen.")
-        self.code = code
-
-
-def _pytest_env(project_root: Path) -> dict[str, str]:
-    src_path = str(project_root / 'src')
-    pythonpath = os.environ.get('PYTHONPATH')
-    if pythonpath:
-        src_path = f'{src_path}{os.pathsep}{pythonpath}'
-    return {'PYTHONPATH': src_path}
-
-
-def run_release_tests() -> None:
-    project_root = Path(__file__).resolve().parent
-    print(">>> Führe Tests vor dem Release aus ...")
-    try:
-        run([sys.executable, '-m', 'pytest', 'tests'], cwd=project_root, extra_env=_pytest_env(project_root))
-    except SystemExit as e:
-        if e.code == 0 or e.code is None:
-            return
-        raise ReleaseTestError(e.code) from e
-    print(">>> Tests erfolgreich abgeschlossen.")
 
 class RedirectText:
     def __init__(self, text_ctrl):
@@ -82,6 +58,13 @@ class ReleaseGui(wx.Frame):
         self.notebook.AddPage(self.tab_repo, "Repo-Verwaltung (TUF)")
         self._build_repo_tab()
 
+        pw_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.ftp_pw_label = wx.StaticText(panel, label="FTP Passwort:")
+        pw_sizer.Add(self.ftp_pw_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.ftp_pw_ctrl = wx.TextCtrl(panel, style=wx.TE_PASSWORD)
+        pw_sizer.Add(self.ftp_pw_ctrl, 1, wx.EXPAND)
+
+        main_sizer.Add(pw_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 15)
         main_sizer.Add(self.notebook, 0, wx.EXPAND | wx.ALL, 5)
 
         # Log-Bereich (gemeinsam, unterhalb des Notebooks)
@@ -109,6 +92,7 @@ class ReleaseGui(wx.Frame):
         self.bump_choice.SetStringSelection(cfg.Read('bump_type', 'patch'))
         self.channel_choice.SetStringSelection(cfg.Read('channel', 'Stable'))
         self.dry_run_cb.SetValue(cfg.ReadBool('dry_run', False))
+        self.skip_tests_cb.SetValue(cfg.ReadBool('skip_tests', False))
         self.tufup_cb.SetValue(cfg.ReadBool('tufup', True))
         self.upload_cb.SetValue(cfg.ReadBool('upload', True))
         self.overwrite_cb.SetValue(cfg.ReadBool('overwrite', False))
@@ -127,6 +111,7 @@ class ReleaseGui(wx.Frame):
         cfg.Write('bump_type', self.bump_choice.GetStringSelection())
         cfg.Write('channel', self.channel_choice.GetStringSelection())
         cfg.WriteBool('dry_run', self.dry_run_cb.GetValue())
+        cfg.WriteBool('skip_tests', self.skip_tests_cb.GetValue())
         cfg.WriteBool('tufup', self.tufup_cb.GetValue())
         cfg.WriteBool('upload', self.upload_cb.GetValue())
         cfg.WriteBool('overwrite', self.overwrite_cb.GetValue())
@@ -182,6 +167,9 @@ class ReleaseGui(wx.Frame):
 
         self.dry_run_cb = wx.CheckBox(opt_box, label="Dry Run (keine Änderungen)")
         opt_sizer.Add(self.dry_run_cb, 0, wx.ALL, 5)
+
+        self.skip_tests_cb = wx.CheckBox(opt_box, label="Tests überspringen")
+        opt_sizer.Add(self.skip_tests_cb, 0, wx.ALL, 5)
 
         self.tufup_cb = wx.CheckBox(opt_box, label="In tufup Repository aufnehmen")
         self.tufup_cb.SetValue(True)
@@ -263,11 +251,6 @@ class ReleaseGui(wx.Frame):
         fgs.Add(self.ftp_setup_label, 0, wx.ALIGN_CENTER_VERTICAL)
         self.ftp_setup_ctrl = wx.TextCtrl(details_box, value=DEF_SETUP_PATH)
         fgs.Add(self.ftp_setup_ctrl, 1, wx.EXPAND)
-
-        self.ftp_pw_label = wx.StaticText(details_box, label="FTP Passwort:")
-        fgs.Add(self.ftp_pw_label, 0, wx.ALIGN_CENTER_VERTICAL)
-        self.ftp_pw_ctrl = wx.TextCtrl(details_box, style=wx.TE_PASSWORD)
-        fgs.Add(self.ftp_pw_ctrl, 1, wx.EXPAND)
 
         self.details_sizer.Add(fgs, 1, wx.EXPAND | wx.ALL, 5)
         vbox.Add(self.details_sizer, 0, wx.EXPAND | wx.ALL, 10)
@@ -417,6 +400,7 @@ class ReleaseGui(wx.Frame):
     def OnStartRelease(self, event):
         part = self.bump_choice.GetStringSelection()
         dry_run = self.dry_run_cb.GetValue()
+        skip_tests = self.skip_tests_cb.GetValue()
         tufup = self.tufup_cb.GetValue()
         upload = self.upload_cb.GetValue()
         keystore = self.keystore_ctrl.GetValue()
@@ -442,7 +426,7 @@ class ReleaseGui(wx.Frame):
         thread = threading.Thread(target=self.RunRelease, args=(
             part, dry_run, tufup, upload, keystore, ftp_host, ftp_user, ftp_path,
             ftp_setup_path, ftp_password, keystore_password, overwrite, git_tag, git_push_tag,
-            changelog, channel
+            changelog, channel, skip_tests
         ))
         thread.daemon = True
         thread.start()
@@ -458,8 +442,14 @@ class ReleaseGui(wx.Frame):
 
     def RunRelease(self, *args):
         try:
-            run_release_tests()
-            perform_release(*args)
+            skip_tests = False
+            release_args = args
+            if args and isinstance(args[-1], bool):
+                *release_args, skip_tests = args
+
+            # `perform_release` führt (sofern nicht übersprungen) selbst die Tests aus.
+            # Bei `skip_tests=True` werden außerdem lokale Git-Hooks (pre-commit) im Commit umgangen.
+            perform_release(*release_args, skip_tests=skip_tests)
             wx.CallAfter(wx.MessageBox, "Release erfolgreich abgeschlossen!", "Erfolg", wx.OK | wx.ICON_INFORMATION)
         except ReleaseTestError as e:
             print(f"\nFEHLER: {e}")

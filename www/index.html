@@ -1,7 +1,39 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
-<html><head><meta content="text/html; charset=ISO-8859-1" http-equiv="content-type"><title>ATLogger</title></head><body>
-<div style="text-align: center;"><img style="width: 1007px; height: 668px;" alt="" src="app.png">&nbsp;<br>
-
-
-</div>
-</body></html>
+<html>
+  <head>
+    <meta content="text/html; charset=ISO-8859-1" http-equiv="content-type">
+    <title>ATLogger</title>
+    <style type="text/css">
+      .app {
+        position: relative;
+        display: inline-block;
+      }
+      .app img {
+        max-width: 100%;
+        height: auto;
+      }
+      /* versteckter Link: Klickbereich liegt über der Versionsnummer im Fenstertitel im Screenshot */
+      .app .v4-link {
+        position: absolute;
+        /* Bereich um die Versionsnummer im Fenstertitel (siehe app2.png, rot markiert) */
+        /* app.png: x=166, y=9, w=34, h=10 (Bildgröße 1333×722) */
+        left: 12.45%;
+        top: 1.25%;
+        width: 2.55%;
+        height: 1.39%;
+        display: block;
+        cursor: default;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div style="text-align: center;">
+      <div class="app">
+        <img alt="" src="app.png">
+        <a class="v4-link" href="v4/"></a>
+      </div>
+      &nbsp;<br>
+    </div>
+  </body>
+</html>

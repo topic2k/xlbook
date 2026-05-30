@@ -21,6 +21,8 @@ dependencies = [
     "tomli-w>=1.2.0",
     "qrcode>=8.2",
     "pyrefly>=0.60.0",
+    "pymupdf>=1.27.2.3",
+    "rich>=15.0.0",
 ]
 
 [tool.uv.sources]
@@ -31,6 +33,14 @@ dev = [
     "nuitka",
     "cx_Freeze",
     "pyinstaller",
+    # Required by components admin tests and (when installed) by PyInstaller's
+    # SQLAlchemy hook during analysis.
+    "fastapi",
+    "httpx",
+    "sqlalchemy>=2.0",
+    "greenlet>=3.0",
+    "sqladmin",
+    "itsdangerous",
 ]
 
 [[tool.cxfreeze.executables]]
@@ -60,6 +70,12 @@ report = "nuitka-out/compilation-report.xml"
 [dependency-groups]
 dev = [
     "pytest>=9.0.3",
+    "fastapi",
+    "httpx",
+    "sqlalchemy>=2.0",
+    "greenlet>=3.0",
+    "sqladmin",
+    "itsdangerous",
 ]
 
 [tool.cxfreeze.build_exe]

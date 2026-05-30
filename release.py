@@ -103,7 +103,7 @@ def push_git_tags(dry_run: bool = False) -> None:
         print(f'!!! Failed to push git tags: {e}')
 
 
-def git_commit(version: str, files: list[Path], dry_run: bool = False) -> bool:
+def git_commit(version: str, files: list[Path], dry_run: bool = False, no_verify: bool = False) -> bool:
     """Commit specified files to git repository."""
     print(f'>>> Git Commit: Release {version}')
     if dry_run:
@@ -112,7 +112,10 @@ def git_commit(version: str, files: list[Path], dry_run: bool = False) -> bool:
         # git add
         run(['git', 'add'] + [str(f) for f in files])
         # git commit
-        run(['git', 'commit', '-m', f'Release {version}'])
+        cmd = ['git', 'commit', '-m', f'Release {version}']
+        if no_verify:
+            cmd.append('--no-verify')
+        run(cmd)
         print(f'>>> Created commit for {version}')
         return True
     except (SystemExit, FileNotFoundError) as e:
@@ -560,6 +563,32 @@ def remove_bundle_version(repo_root: Path, app_name: str, version: str,
         os.chdir(old_cwd)
 
 
+class ReleaseTestError(Exception):
+    def __init__(self, code: int):
+        super().__init__(f"Tests fehlgeschlagen (Exit-Code {code}). Release wurde abgebrochen.")
+        self.code = code
+
+
+def _pytest_env(project_root: Path) -> dict[str, str]:
+    src_path = str(project_root / 'src')
+    pythonpath = os.environ.get('PYTHONPATH')
+    if pythonpath:
+        src_path = f'{src_path}{os.pathsep}{pythonpath}'
+    return {'PYTHONPATH': src_path}
+
+
+def run_release_tests() -> None:
+    project_root = Path(__file__).resolve().parent
+    print(">>> Führe Tests vor dem Release aus ...")
+    try:
+        run([sys.executable, '-m', 'pytest', 'tests'], cwd=project_root, extra_env=_pytest_env(project_root))
+    except SystemExit as e:
+        if e.code == 0 or e.code is None:
+            return
+        raise ReleaseTestError(int(e.code)) from e
+    print(">>> Tests erfolgreich abgeschlossen.")
+
+
 def perform_release(part: str, dry_run: bool = False, tufup: bool = False, upload: bool = False,
                     keystore: str = '../ATLogger4-upd-repo/keystore', ftp_host: str = DEF_HOST,
                     ftp_user: str = DEF_USER, ftp_path: str = DEF_PATH,
@@ -567,7 +596,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
                     ftp_password: str = None,
                     keystore_password: str = None, overwrite: bool = False,
                     git_tag: bool = False, git_push_tag: bool = False, changelog: bool = False,
-                    channel: str = 'stable') -> None:
+                    channel: str = 'stable', skip_tests: bool = False) -> None:
     current, name, _ = read_init()
     new = bump(current, part)
     print(f'Version: {current}  →  {new}')
@@ -575,6 +604,9 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
     if dry_run:
         print('(dry-run, no changes made)')
         return
+
+    if not skip_tests:
+        run_release_tests()
 
     # Git info for changelog
     commits = []
@@ -596,7 +628,9 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
 
     # Git Commit (must happen before tagging to include the changes in the tag)
     if git_tag or changelog:
-        if not git_commit(new, files_to_commit, dry_run=dry_run):
+        # If tests are explicitly skipped, also bypass local git hooks (pre-commit),
+        # because they frequently run the same test suite.
+        if not git_commit(new, files_to_commit, dry_run=dry_run, no_verify=skip_tests):
             # If commit fails, we might still want to continue with the build, 
             # but we should probably not tag if git_tag was requested.
             git_tag = False
@@ -757,6 +791,7 @@ def main() -> None:
     parser.add_argument('--overwrite', action='store_true', help='Overwrite existing archive in tufup repository')
     parser.add_argument('--git-tag', action='store_true', help='Create a git tag for the new version')
     parser.add_argument('--changelog', action='store_true', help='Generate/Update changelog.json from git commits')
+    parser.add_argument('--skip-tests', action='store_true', help='Überspringe pytest vor dem Release')
     parser.add_argument('--channel', type=str, choices=['stable', 'beta'], default='stable',
                         help='Release-Kanal: stable (Standard) oder beta')
 
@@ -788,7 +823,8 @@ def main() -> None:
         overwrite=args.overwrite,
         channel=args.channel,
         git_tag=args.git_tag,
-        changelog=args.changelog
+        changelog=args.changelog,
+        skip_tests=args.skip_tests
     )
 
 
