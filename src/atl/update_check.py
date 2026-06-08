@@ -1,0 +1,235 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+
+"""Update-Check-Logik für ATLogger.
+
+Dieses Modul kapselt die Prüfung auf neue Programmversionen über die
+tufup-Repository-Infrastruktur. Es ist bewusst frei von harten
+GUI-/wx-Abhängigkeiten, damit es auch vom Hintergrund-Dienst und aus
+Unit-Tests heraus benutzt werden kann.
+
+Die eigentliche Steuerung erfolgt über die Benutzer-Einstellungen in der
+``Config`` (``update_check``, ``update_interval``, ``update_beta``,
+``last_update_check``). Alle Funktionen sind defensiv implementiert: bei
+fehlender Netzwerkverbindung oder Fehlern wird ``None`` bzw. ``False``
+zurückgegeben, ohne eine Exception nach außen zu reichen.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import socket
+from datetime import datetime, timezone
+from typing import Any, Optional
+from urllib.parse import urlparse
+
+from . import __app__, __channel__, __version__
+
+logger = logging.getLogger(__name__)
+
+# Unterverzeichnis im Daten-/Cache-Verzeichnis für den Update-Client.
+UPDATE_CACHE_DIRNAME = 'update-cache'
+
+# Mapping der in der GUI angebotenen Intervall-Bezeichnungen auf Sekunden.
+# ``Bei jedem Start`` entspricht 0 Sekunden -> der Check ist immer fällig.
+_INTERVAL_SECONDS = {
+    'Bei jedem Start': 0,
+    'Täglich': 24 * 60 * 60,
+    'Wöchentlich': 7 * 24 * 60 * 60,
+    'Monatlich': 30 * 24 * 60 * 60,
+}
+_DEFAULT_INTERVAL_SECONDS = _INTERVAL_SECONDS['Täglich']
+
+
+def interval_seconds(interval: Any) -> int:
+    """Liefert das Prüfintervall in Sekunden für eine Intervall-Bezeichnung."""
+    return _INTERVAL_SECONDS.get(str(interval or '').strip(), _DEFAULT_INTERVAL_SECONDS)
+
+
+def _parse_timestamp(value: Any) -> Optional[datetime]:
+    """Parst einen gespeicherten ISO-Zeitstempel; ``None`` bei Fehler/leer."""
+    text = str(value or '').strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def _now(now: Optional[datetime] = None) -> datetime:
+    if now is None:
+        return datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        return now.replace(tzinfo=timezone.utc)
+    return now
+
+
+def is_update_check_due(config: Any, now: Optional[datetime] = None) -> bool:
+    """Prüft, ob ein Update-Check gemäß Einstellungen jetzt fällig ist.
+
+    Berücksichtigt das „Nachholen": Wenn noch nie geprüft wurde (oder der
+    Zeitstempel ungültig ist), gilt der Check als fällig. Andernfalls ist er
+    fällig, sobald seit dem letzten Check mindestens das eingestellte
+    Intervall verstrichen ist.
+    """
+    if not bool(getattr(config, 'update_check', True)):
+        return False
+    last = _parse_timestamp(getattr(config, 'last_update_check', ''))
+    if last is None:
+        # Noch nie (erfolgreich) geprüft -> nachholen.
+        return True
+    elapsed = (_now(now) - last).total_seconds()
+    return elapsed >= interval_seconds(getattr(config, 'update_interval', None))
+
+
+def mark_update_checked(config: Any, now: Optional[datetime] = None) -> None:
+    """Speichert den Zeitpunkt des letzten Update-Checks in der Config."""
+    config.last_update_check = _now(now).isoformat()
+    save = getattr(config, 'save', None)
+    if callable(save):
+        try:
+            save()
+        except Exception:
+            logger.exception('Konnte Config nach Update-Check nicht speichern.')
+
+
+def _update_base_url(config: Any) -> str:
+    """Liefert die Repository-Basis-URL passend zum gewählten Kanal."""
+    use_beta = bool(getattr(config, 'update_beta', True)) or __channel__ == 'beta'
+    if use_beta:
+        return str(getattr(config, 'update_url_beta', '') or '').rstrip('/')
+    return str(getattr(config, 'update_url', '') or '').rstrip('/')
+
+
+def has_internet(config: Any = None, timeout: float = 3.0) -> bool:
+    """Prüft (best-effort), ob eine Internetverbindung zum Update-Server besteht.
+
+    Es wird versucht, eine TCP-Verbindung zum Host der Update-URL aufzubauen.
+    Schlägt dies fehl, wird ein generischer Fallback-Host kontaktiert.
+    """
+    hosts: list[tuple[str, int]] = []
+    if config is not None:
+        base = _update_base_url(config)
+        parsed = urlparse(base)
+        if parsed.hostname:
+            port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+            hosts.append((parsed.hostname, port))
+    # Fallbacks (robuste, weit verfügbare Endpunkte).
+    hosts.append(('atlogger.de', 443))
+    hosts.append(('1.1.1.1', 443))
+    for host, port in hosts:
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _bundled_root_metadata() -> Optional[str]:
+    """Pfad zur mitgelieferten TUF-Root-Metadatendatei (Kanal-abhängig)."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    use_beta = __channel__ == 'beta'
+    filename = 'root-beta.json' if use_beta else 'root.json'
+    path = os.path.join(base_dir, filename)
+    if os.path.exists(path):
+        return path
+    fallback = os.path.join(base_dir, 'root.json')
+    return fallback if os.path.exists(fallback) else None
+
+
+def _prog_dir() -> str:
+    import sys
+    return os.path.dirname(os.path.abspath(sys.argv[0]))
+
+
+def build_client(config: Any, data_dir: str):
+    """Baut einen tufup-Client auf. Gibt ``None`` zurück, wenn nicht möglich."""
+    try:
+        import pathlib
+
+        from tufup.client import Client
+    except Exception:
+        logger.warning('tufup ist nicht verfügbar – Update-Check übersprungen.')
+        return None
+
+    base_url = _update_base_url(config)
+    if not base_url:
+        logger.warning('Keine Update-URL konfiguriert – Update-Check übersprungen.')
+        return None
+
+    cache_dir = os.path.join(data_dir, UPDATE_CACHE_DIRNAME)
+    metadata_dir = os.path.join(cache_dir, 'metadata')
+    target_dir = os.path.join(cache_dir, 'targets')
+    os.makedirs(metadata_dir, exist_ok=True)
+    os.makedirs(target_dir, exist_ok=True)
+
+    # Beim ersten Lauf muss eine vertrauenswürdige root.json vorhanden sein.
+    root_dest = os.path.join(metadata_dir, 'root.json')
+    if not os.path.exists(root_dest):
+        bundled = _bundled_root_metadata()
+        if not bundled:
+            logger.warning('Keine root.json gefunden – Update-Check übersprungen.')
+            return None
+        shutil.copyfile(bundled, root_dest)
+
+    try:
+        return Client(
+            app_name=__app__,
+            app_install_dir=pathlib.Path(_prog_dir()),
+            current_version=__version__,
+            metadata_dir=pathlib.Path(metadata_dir),
+            metadata_base_url=f'{base_url}/metadata/',
+            target_dir=pathlib.Path(target_dir),
+            target_base_url=f'{base_url}/targets/',
+            refresh_required=False,
+        )
+    except Exception:
+        logger.exception('tufup-Client konnte nicht erstellt werden.')
+        return None
+
+
+def check_for_update(config: Any, data_dir: str) -> Optional[str]:
+    """Führt den eigentlichen Update-Check durch.
+
+    Gibt die Versionsnummer einer verfügbaren neuen Version als String zurück
+    oder ``None``, wenn kein Update verfügbar ist bzw. der Check nicht
+    durchgeführt werden konnte. Bei einem (auch erfolglosen) Netzwerkkontakt
+    wird der Zeitstempel ``last_update_check`` aktualisiert.
+    """
+    client = build_client(config, data_dir)
+    if client is None:
+        return None
+
+    use_beta = bool(getattr(config, 'update_beta', True)) or __channel__ == 'beta'
+    pre = 'b' if use_beta else None
+    try:
+        new_archive = client.check_for_updates(pre=pre)
+    except SystemExit:
+        # tufup kann bei "refresh_required" sys.exit() aufrufen; hier abfangen.
+        logger.warning('Update-Check abgebrochen (refresh erforderlich).')
+        return None
+    except Exception:
+        logger.exception('Update-Check fehlgeschlagen.')
+        return None
+
+    # Erfolgreich kontaktiert -> Zeitstempel merken (auch wenn kein Update).
+    mark_update_checked(config)
+
+    if new_archive is None:
+        logger.info('Kein neues Update verfügbar.')
+        return None
+
+    version = str(getattr(new_archive, 'version', '') or '')
+    logger.info('Neue Version verfügbar: %s', version)
+    return version

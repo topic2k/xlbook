@@ -10,6 +10,8 @@
 #define MyAppExeName "ATLogger.exe"
 #define MyCompany "ALARM-TEC GmbH"
 #define MyCompanyURL "https://www.ALARM-TEC.de/"
+; Name der geplanten Aufgabe für den Hintergrund-Dienst (Update-Check + Sentry-Versand)
+#define MyTaskName "ATLogger4 Background Service"
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application.
@@ -99,7 +101,19 @@ Root: HKCR; Subkey: "atlogger\shell\open\command"; ValueType: string; ValueName:
 Type: filesandordirs; Name: "{app}"
 
 [Run]
+; Geplante Aufgabe für den Hintergrund-Dienst registrieren: prüft regelmäßig
+; (stündlich) bei vorhandener Internetverbindung auf Updates und versendet
+; zwischengespeicherte Sentry-Fehlerberichte – jeweils abhängig von den
+; ATLogger-Einstellungen. Die Aufgabe läuft interaktiv im Kontext des
+; angemeldeten Benutzers (/IT), damit sie auf dessen Konfiguration zugreift.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""{#MyTaskName}"" /TR ""\""{app}\{#MyAppExeName}\"" --background-service"" /SC HOURLY /MO 1 /IT"; Flags: runhidden; StatusMsg: "Hintergrund-Dienst wird eingerichtet..."
+; Aufgabe direkt nach der Installation einmal starten.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""{#MyTaskName}"""; Flags: runhidden
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; Geplante Aufgabe des Hintergrund-Dienstes bei der Deinstallation entfernen.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""{#MyTaskName}"""; Flags: runhidden; RunOnceId: "DelBackgroundServiceTask"
 
 [Code]
 { Fragt beim Deinstallieren, ob Benutzerdaten ebenfalls gelöscht werden sollen. }

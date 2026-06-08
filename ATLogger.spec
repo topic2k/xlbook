@@ -30,6 +30,9 @@ a = Analysis(
     ],
     hiddenimports=[
         *collect_submodules('atl.devices'),
+        'atl.background_service',
+        'atl.update_check',
+        'tufup.client',
     ],
     hookspath=[],
     hooksconfig={},

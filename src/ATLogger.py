@@ -68,6 +68,10 @@ class ATLogger(InspectableApp):
 
 def main():
 
+    if getattr(cli_args, 'background_service', False):
+        from atl.background_service import main as run_service
+        return run_service(cli_args.startup_args)
+
     single_instance = acquire_single_instance(cli_args.startup_args, bypass=cli_args.new_instance)
     if not single_instance.is_primary:
         return 0

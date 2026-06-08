@@ -45,6 +45,13 @@ argparser.add_argument(
     help='Debug-Logging in rotierende Datei aktivieren (ATLogger.log); optionaler Pfad zur Log-Datei',
 )
 argparser.add_argument(
+    '--background-service',
+    dest='background_service',
+    action='store_true',
+    help='Hintergrund-Dienst ausführen (Update-Check und Sentry-Versand ohne GUI). '
+         'Wird durch die geplante Aufgabe des Setups verwendet.',
+)
+argparser.add_argument(
     '--new-instance',
     action='store_true',
     help=argparse.SUPPRESS,

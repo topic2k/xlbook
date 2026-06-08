@@ -27,7 +27,7 @@ from .. import logger
 from ..cli import cli_args, is_atl_mode
 
 
-DEFAULT_DIALOG_SIZE = wx.Size(1000, 900)
+DEFAULT_DIALOG_SIZE = wx.Size(1000, 700)
 
 
 def apply_opt_in_selection(config, error_reports_enabled, unknown_components_enabled, is_frozen=False):
@@ -244,17 +244,22 @@ class ConfigDialog(wx.Dialog):
         )
 
         # std dialog buttons
+        btn_help = wx.BitmapButton(self, bitmap=wx.ArtProvider.GetBitmap(wx.ART_HELP, size=wx.Size(20, 20)))
+        self._btn_help = btn_help
+        self._help_popup = None
+        btn_help.Bind(wx.EVT_BUTTON, self._on_help)
         btn_cancel = wx.Button(self, id=wx.ID_CANCEL, label='&Abbruch')
         # self.Bind(wx.EVT_BUTTON, self.OnLeaveDialog, btn_cancel)
         btn_ok = wx.Button(self, id=wx.ID_OK, label='&OK')
         # btn_ok.Bind(wx.EVT_BUTTON, self.on_ok)
         # self.Bind(wx.EVT_CLOSE, self.OnLeaveDialog)
-
+        
         # Sizer fuer die Buttons
         hbox_buttons = wx.BoxSizer(wx.HORIZONTAL)
+        hbox_buttons.Add(btn_help, 0, wx.ALL, 5)
         hbox_buttons.AddStretchSpacer()
-        hbox_buttons.Add(btn_cancel, 0, wx.ALL, 5)
-        hbox_buttons.Add(btn_ok, 0, wx.ALL, 5)
+        hbox_buttons.Add(btn_cancel, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 5)
+        hbox_buttons.Add(btn_ok, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 5)
 
         # Book sizer
         szr_book = wx.BoxSizer(wx.HORIZONTAL)
@@ -272,6 +277,84 @@ class ConfigDialog(wx.Dialog):
         self.SetSize(DEFAULT_DIALOG_SIZE)
         self.CenterOnParent()
 
+    def _get_current_help_text(self) -> str:
+        page = None
+        try:
+            page = self.book.GetCurrentPage()
+        except Exception:
+            page = None
+
+        if page is None:
+            return ''
+
+        get_txt = getattr(page, 'get_help_text', None)
+        if callable(get_txt):
+            try:
+                return str(get_txt() or '')
+            except Exception:
+                return ''
+        return str(getattr(page, 'help_text', '') or '')
+
+    def _on_help(self, event):
+        text = self._get_current_help_text().strip()
+        if not text:
+            return
+
+        if self._help_popup is not None:
+            try:
+                self._help_popup.Dismiss()
+            except Exception:
+                pass
+            try:
+                self._help_popup.Destroy()
+            except Exception:
+                pass
+            self._help_popup = None
+
+        popup = wx.PopupTransientWindow(self, wx.BORDER_SIMPLE)
+        self._help_popup = popup
+
+        pnl = wx.Panel(popup)
+        txt = wx.StaticText(pnl, label=text)
+        # Einfache Wort-Umbrüche; Breite wird unten fixiert.
+        txt.Wrap(420)
+        szr = wx.BoxSizer(wx.VERTICAL)
+        szr.Add(txt, 0, wx.ALL, 10)
+        pnl.SetSizerAndFit(szr)
+        popup.SetSize(pnl.GetSize())
+
+        # Popup oberhalb des Help-Buttons positionieren.
+        try:
+            btn_screen = self._btn_help.ClientToScreen(wx.Point(0, 0))
+            btn_size = self._btn_help.GetSize()
+            pop_size = popup.GetSize()
+
+            # Untenkante Popup an Oberkante Button ausrichten.
+            gap = 2
+            x = int(btn_screen.x)
+            y = int(btn_screen.y - pop_size.height - gap)
+
+            # Wenn oben nicht genug Platz ist, alternativ unterhalb anzeigen.
+            if y < 0:
+                y = int(btn_screen.y + btn_size.height + gap)
+
+            # Innerhalb des sichtbaren Display-Bereichs klemmen.
+            try:
+                display = wx.Display.GetFromWindow(self)
+                if display == wx.NOT_FOUND:
+                    display = 0
+                area = wx.Display(display).GetClientArea()
+                x = max(area.x, min(x, area.x + area.width - pop_size.width))
+                y = max(area.y, min(y, area.y + area.height - pop_size.height))
+            except Exception:
+                pass
+
+            origin = wx.Point(x, y)
+        except Exception:
+            origin = wx.GetMousePosition()
+        popup.SetPosition(origin)
+        popup.Popup()
+
     def get_config(self):
         self.page_general.get_config(self.config)
         self.page_comport.get_config(self.config)
@@ -288,21 +371,17 @@ class BasePage(wx.Panel):
         super().__init__(parent)
 
         self.scroll_panel = scrolled.ScrolledPanel(self)
-        self.infotext = wx.TextCtrl(
-            self,
-            wx.ID_ANY,
-            size=(-1, 60),
-            style=wx.TE_READONLY | wx.TE_MULTILINE
-        )
-        self.infotext.SetMaxSize((-1, 60))
+        self.help_text = ''
 
         self.prefsarea = wx.BoxSizer(wx.VERTICAL)
         self.scroll_panel.SetSizer(self.prefsarea)
 
         page_sizer = wx.BoxSizer(wx.VERTICAL)
         page_sizer.Add(self.scroll_panel, 1, wx.EXPAND)
-        page_sizer.Add(self.infotext, 0, wx.EXPAND | wx.ALL, 10)
         self.SetSizer(page_sizer)
+
+    def get_help_text(self) -> str:
+        return self.help_text
 
     def do_layout(self):
         self.scroll_panel.Layout()
@@ -334,7 +413,7 @@ class ItemsPage(BasePage):
             src_label='verfügbare Elemente',
             dst_label='ausgewählte Elemente',
         )
-        self.infotext.SetValue(infotext)
+        self.help_text = infotext
 
         self.prefsarea.Add(btn_device, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
         self.prefsarea.Add(self.itemspicker, 1, wx.EXPAND)
@@ -365,7 +444,7 @@ class ComPortPage(BasePage):
     def __init__(self, parent, config):
         BasePage.__init__(self, parent)
 
-        self.infotext.SetValue(
+        self.help_text = (
             'Einstellungen für die serielle Schnittstelle, um'
             ' eine Verbindung mit der Anlage herzustellen.'
         )
@@ -386,7 +465,7 @@ class GeneralPage(BasePage):
         BasePage.__init__(self, parent)
         self.config = config
 
-        self.infotext.SetValue("Ein paar allgemeine Einstellungen.")
+        self.help_text = "Ein paar allgemeine Einstellungen."
 
         # box_pdf = wx.StaticBox(self.scroll_panel, label="Ordner für PDF-Dateien")
         # self.create_pdf = wx.CheckBox(
@@ -898,7 +977,7 @@ class DeviceSpecialSettingsPage(BasePage):
         btn_device = wx.Choice(self.scroll_panel, wx.ID_ANY, choices=devs)
         btn_device.SetStringSelection(self.selected_str)
         btn_device.Bind(wx.EVT_CHOICE, self._on_device_changed)
-        self.infotext.SetValue("Geräteabhängige Einstellungen")
+        self.help_text = "Geräteabhängige Einstellungen"
 
         self.dev_prefs = devices.get_options_panel(
             parent=self.scroll_panel,
@@ -942,7 +1021,10 @@ class NtfyPage(BasePage):
         from ..ntfy import PRIORITIES, PRIORITY_LABELS, send_notification
         self._send_notification = send_notification
 
-        self.infotext.SetValue(
+        self._qr_url = ''
+        self._qr_topic = ''
+
+        self.help_text = (
             "Push-Benachrichtigungen via ntfy.sh auf das Smartphone senden.\n"
             "Kanal-Name (Topic) frei wählen – je länger, desto sicherer.\n"
             "QR-Code scannen → URL kopieren → in der ntfy-App unter 'Subscribe' "
@@ -988,9 +1070,10 @@ class NtfyPage(BasePage):
         # --- Hinweis TTS ---
         lbl_tts_info = wx.StaticText(
             box_main,
-            label="ℹ️  Vorlesen: Die ntfy iOS-App (v1.4.1) unterstützt kein automatisches"
-                  " Vorlesen. Diese Funktion ist nur in der Android-App verfügbar."
-                  " Alternativ: iOS-Fokus-Modus mit Siri-Ankündigungen nutzen."
+            label=(
+                "ℹ️  Vorlesen/Sprachausgabe: Ob und wie Benachrichtigungen vorgelesen werden, ist iOS/Endgerät-"
+                "abhängig (z. B. Siri 'Mitteilungen ankündigen' mit unterstützten AirPods/Beats oder CarPlay)."
+            )
         )
         lbl_tts_info.Wrap(400)
 
@@ -999,6 +1082,14 @@ class NtfyPage(BasePage):
         lbl_qr = wx.StaticText(box_main, label="QR-Code\n(Kanal-URL,\nöffnet Browser):")
         self.qr_bitmap2 = wx.StaticBitmap(box_main, size=(160, 160))
         lbl_qr2 = wx.StaticText(box_main, label="QR-Code\n(nur Kanal-Name):")
+
+        # QR-Interaktion
+        self.qr_bitmap.Bind(wx.EVT_LEFT_UP, self._on_qr_url_open)
+        self.qr_bitmap.Bind(wx.EVT_CONTEXT_MENU, lambda evt, kind='url': self._on_qr_context_menu(evt, kind))
+        self.qr_bitmap.Bind(wx.EVT_RIGHT_UP, lambda evt, kind='url': self._on_qr_context_menu(evt, kind))
+
+        self.qr_bitmap2.Bind(wx.EVT_CONTEXT_MENU, lambda evt, kind='topic': self._on_qr_context_menu(evt, kind))
+        self.qr_bitmap2.Bind(wx.EVT_RIGHT_UP, lambda evt, kind='topic': self._on_qr_context_menu(evt, kind))
 
         # --- Test-Button ---
         self.btn_test = wx.Button(box_main, label="Test-Benachrichtigung senden")
@@ -1100,6 +1191,8 @@ class NtfyPage(BasePage):
             if not topic:
                 self.qr_bitmap.SetBitmap(wx.NullBitmap)
                 self.qr_bitmap2.SetBitmap(wx.NullBitmap)
+                self._qr_url = ''
+                self._qr_topic = ''
                 return
             server_clean = server.rstrip('/')
             ntfy_url = f'{server_clean}/{topic}'
@@ -1109,12 +1202,75 @@ class NtfyPage(BasePage):
             # QR 2: nur Kanal-Name (Topic)
             self.qr_bitmap2.SetBitmap(self._make_qr_bitmap(topic))
             self.qr_bitmap2.SetToolTip(f'Kanal-Name: {topic}')
+
+            self._qr_url = ntfy_url
+            self._qr_topic = topic
         except Exception:
             self.qr_bitmap.SetBitmap(wx.NullBitmap)
             self.qr_bitmap2.SetBitmap(wx.NullBitmap)
+            self._qr_url = ''
+            self._qr_topic = ''
+
+    def _copy_to_clipboard(self, text: str) -> bool:
+        if not text:
+            return False
+        if not wx.TheClipboard.Open():
+            return False
+        try:
+            wx.TheClipboard.SetData(wx.TextDataObject(text))
+            wx.TheClipboard.Flush()
+            return True
+        finally:
+            wx.TheClipboard.Close()
+
+    def _on_qr_url_open(self, event):
+        """Linksklick auf QR-Code (Kanal-URL) öffnet Browser."""
+        url = (self._qr_url or '').strip()
+        if not url:
+            return
+        try:
+            wx.LaunchDefaultBrowser(url)
+        except Exception:
+            # Fallback: zumindest kopierbar machen
+            self._copy_to_clipboard(url)
+
+    def _on_qr_context_menu(self, event, kind: str):
+        """Rechtsklick-Menü: Text kopieren (und optional URL öffnen)."""
+        if kind == 'url':
+            text = (self._qr_url or '').strip()
+            label_copy = 'Kanal-URL kopieren'
+        else:
+            text = (self._qr_topic or '').strip()
+            label_copy = 'Kanal-Name kopieren'
+
+        menu = wx.Menu()
+        mid_copy = wx.NewIdRef()
+        item_copy = menu.Append(mid_copy, label_copy)
+        item_copy.Enable(bool(text))
+
+        mid_open = None
+        if kind == 'url':
+            mid_open = wx.NewIdRef()
+            item_open = menu.Append(mid_open, 'URL im Browser öffnen')
+            item_open.Enable(bool(text))
+
+        def _on_menu(evt):
+            if evt.GetId() == int(mid_copy):
+                self._copy_to_clipboard(text)
+            elif mid_open and evt.GetId() == int(mid_open):
+                try:
+                    wx.LaunchDefaultBrowser(text)
+                except Exception:
+                    self._copy_to_clipboard(text)
+
+        self.Bind(wx.EVT_MENU, _on_menu)
+        try:
+            self.PopupMenu(menu)
+        finally:
+            menu.Destroy()
 
     def _on_test(self, event):
-        from ..ntfy import PRIORITIES, PRIORITY_LABELS
+        from ..ntfy import PRIORITIES
         server = self.txt_server.GetValue().strip() or 'https://ntfy.sh'
         topic = self.txt_topic.GetValue().strip()
         idx = self.cho_priority.GetSelection()
@@ -1135,10 +1291,11 @@ class NtfyPage(BasePage):
         import urllib.request, urllib.error
         hdrs = {
             'Priority': priority,
+            'Title': 'ATLogger',
             'Content-Type': 'text/plain; charset=utf-8',
         }
         try:
-            data = 'MG-EM'.encode('utf-8')
+            data = 'Push-Test'.encode('utf-8')
             req = urllib.request.Request(url, data=data, headers=hdrs, method='POST')
             with urllib.request.urlopen(req, timeout=10) as resp:
                 if resp.status in (200, 201):
@@ -1240,7 +1397,13 @@ class NtfyMsgFormatPage(BasePage):
         self._formats = {str(dev): [list(row) for row in config.ntfy_msg_format.get(str(dev), [])]
                          for dev in list(devices)}
         self._current_dev = str(devices)
-        self._free_texts = list(config.ntfy_free_texts)  # device-übergreifende Freitexte
+        # device-übergreifende Freitexte (werden als "literal" Tokens behandelt)
+        self._free_texts = list(config.ntfy_free_texts)
+        # Pausen-Zeichen (Siri / TTS): sollen immer als Baustein verfügbar sein
+        self._pause_tokens = [',', '.', '—', '…']
+        for t in self._pause_tokens:
+            if t not in self._free_texts:
+                self._free_texts.append(t)
         self._drag_state = None  # _ChipDragState oder None
         # Liste der (line_panel, line_idx, tokens_panel) für Hit-Test beim Drop
         self._line_panels = []
@@ -1248,11 +1411,14 @@ class NtfyMsgFormatPage(BasePage):
         self._caret_frame = None  # kleines wx.Frame als senkrechte Einfügemarke
         self._caret_rect = None           # zuletzt gezeichnetes Caret-Rect (screen coords)
 
-        self.infotext.SetValue(
+        self.help_text = (
             "Nachrichtenformat für Push-Benachrichtigungen je Anlage festlegen.\n"
             "Bausteine per Drag & Drop in eine Nachrichtenzeile ziehen. "
             "Token-Chips können zwischen Zeilen verschoben werden. "
-            "Zum Entfernen einen Token-Chip aus dem Nachrichtenblock herausziehen."
+            "Zum Entfernen einen Token-Chip aus dem Nachrichtenblock herausziehen.\n\n"
+            "Hinweis: Die 1. Zeile wird als Titel gesendet, weitere Zeilen als Nachricht (Body). "
+            "Leerer Titel → in der App wird meist der Kanal-Name als Titel angezeigt (App-abhängig). "
+            "Leerer Body → ntfy ersetzt den Body standardmäßig durch 'triggered'."
         )
 
         # --- Device-Auswahl ---
@@ -1284,27 +1450,19 @@ class NtfyMsgFormatPage(BasePage):
         freitext_row.Add(btn_add_free, 0, wx.ALIGN_CENTER_VERTICAL)
         self._freitext_szr.Add(freitext_row, 0, wx.EXPAND | wx.ALL, 4)
 
-        # --- Siri-Pause-Schnellbausteine ---
-        siri_row = wx.BoxSizer(wx.HORIZONTAL)
-        lbl_siri = wx.StaticText(self.scroll_panel, label="Siri-Pause:")
-        lbl_siri.SetToolTip("Sonderzeichen als Freitext-Baustein hinzufügen, um beim Vorlesen durch Siri eine Pause zu erzeugen")
-        siri_row.Add(lbl_siri, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
-        _siri_chars = [
-            (',',  'Komma  ,',   'Kurze Pause (Komma)'),
-            ('.',  'Punkt  .',   'Satzende-Pause (Punkt)'),
-            ('—',  'Gedankenstrich  —', 'Mittlere Pause (Gedankenstrich)'),
-            ('…',  'Ellipse  …',  'Lange Pause (Ellipse)'),
-        ]
-        for char, btn_label, tooltip in _siri_chars:
-            btn = wx.Button(self.scroll_panel, wx.ID_ANY, label=btn_label)
-            btn.SetToolTip(tooltip)
-            btn.Bind(wx.EVT_BUTTON, lambda evt, c=char: self._on_add_free_text_direct(c))
-            siri_row.Add(btn, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
-        self._freitext_szr.Add(siri_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 4)
         self._free_chips_win = wx.Panel(self.scroll_panel)
         self._free_chips_panel = wx.WrapSizer(wx.HORIZONTAL)
         self._free_chips_win.SetSizer(self._free_chips_panel)
         self._freitext_szr.Add(self._free_chips_win, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 4)
+
+        # --- Siri-Pause-Box (immer sichtbar) ---
+        self._box_pause = wx.StaticBox(self.scroll_panel, label="Siri-Pause")
+        self._pause_szr = wx.StaticBoxSizer(self._box_pause, wx.VERTICAL)
+
+        self._pause_chips_win = wx.Panel(self.scroll_panel)
+        self._pause_chips_panel = wx.WrapSizer(wx.HORIZONTAL)
+        self._pause_chips_win.SetSizer(self._pause_chips_panel)
+        self._pause_szr.Add(self._pause_chips_win, 0, wx.EXPAND | wx.ALL, 6)
 
         # --- Bausteine-Box ---
         self._box_bausteine = wx.StaticBox(self.scroll_panel, label="Bausteine")
@@ -1317,6 +1475,17 @@ class NtfyMsgFormatPage(BasePage):
         # --- Nachrichten-Editor ---
         self._box_msg = wx.StaticBox(self.scroll_panel, label="Nachricht")
         self._msg_szr = wx.StaticBoxSizer(self._box_msg, wx.VERTICAL)
+
+        self._lbl_title_body_hint = wx.StaticText(
+            self.scroll_panel,
+            label="1. Zeile = Titel   |   ab 2. Zeile = Body"
+        )
+        self._lbl_title_body_hint.SetToolTip(
+            "Titel: wird als Push-Titel gesetzt.\n"
+            "Body: der Nachrichtentext.\n"
+            "Sprachausgabe (Vorlesen) hängt vom iOS/Endgerät ab."
+        )
+        self._msg_szr.Add(self._lbl_title_body_hint, 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
 
         self._lines_panel = wx.ScrolledWindow(self.scroll_panel, style=wx.VSCROLL)
         self._lines_panel.SetScrollRate(0, 10)
@@ -1333,6 +1502,7 @@ class NtfyMsgFormatPage(BasePage):
         self.prefsarea.Add(self._dev_choice, 0, wx.CENTER | wx.TOP | wx.BOTTOM, 5)
         self.prefsarea.Add(self._chk_humanize, 0, wx.LEFT | wx.BOTTOM, 5)
         self.prefsarea.Add(self._freitext_szr, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
+        self.prefsarea.Add(self._pause_szr, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
         self.prefsarea.Add(self._bausteine_szr, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
         self.prefsarea.Add(self._msg_szr, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
 
@@ -1340,6 +1510,7 @@ class NtfyMsgFormatPage(BasePage):
         self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
 
         self._rebuild_bausteine()
+        self._rebuild_pause_chips()
         self._rebuild_free_chips()
         self._rebuild_lines()
         self.do_layout()
@@ -1372,8 +1543,35 @@ class NtfyMsgFormatPage(BasePage):
         self._free_chips_win.DestroyChildren()
         self._free_chips_panel.Clear(False)
         for ft in self._free_texts:
-            self._add_free_chip(ft)
+            if ft in self._pause_tokens:
+                continue
+            self._add_free_chip(ft, removable=True)
         self._free_chips_win.Layout()
+        self.scroll_panel.Layout()
+
+    def _rebuild_pause_chips(self):
+        """Baut die fest eingeblendeten Pausen-Bausteine neu auf."""
+        self._pause_chips_win.DestroyChildren()
+        self._pause_chips_panel.Clear(False)
+        labels = {
+            ',': 'Komma  ,',
+            '.': 'Punkt  .',
+            '—': 'Gedankenstrich  —',
+            '…': 'Ellipse  …',
+        }
+        tooltips = {
+            ',': 'Kurze Pause (Komma)',
+            '.': 'Satzende-Pause (Punkt)',
+            '—': 'Mittlere Pause (Gedankenstrich)',
+            '…': 'Lange Pause (Ellipse)',
+        }
+        for tok in self._pause_tokens:
+            panel, lbl_ctrl = self._make_pill_panel(self._pause_chips_win, labels.get(tok, tok), with_x=False)
+            panel.SetToolTip(tooltips.get(tok, 'Pause-Zeichen'))
+            for w in (panel, lbl_ctrl):
+                w.Bind(wx.EVT_LEFT_DOWN, lambda evt, lbl=tok, b=panel: self._on_chip_mouse_down(evt, lbl, b))
+            self._pause_chips_panel.Add(panel, 0, wx.ALL, 5)
+        self._pause_chips_win.Layout()
         self.scroll_panel.Layout()
 
     # Chip-Farben
@@ -1442,11 +1640,12 @@ class NtfyMsgFormatPage(BasePage):
             w.Bind(wx.EVT_LEFT_DOWN, lambda evt, lbl=label, b=panel: self._on_chip_mouse_down(evt, lbl, b))
         self._chips_panel.Add(panel, 0, wx.ALL, 5)
 
-    def _add_free_chip(self, label):
-        """Fügt einen Freitext-Chip zur Freitext-Box hinzu (mit X zum Löschen und Drag-Support)."""
+    def _add_free_chip(self, label, removable: bool = True):
+        """Fügt einen Freitext-Chip zur Freitext-Box hinzu (Drag-Support, optional mit X zum Löschen)."""
         panel, lbl_ctrl = self._make_pill_panel(
-            self._free_chips_win, label, with_x=True,
-            on_x=lambda lbl=label: self._on_remove_free_text(lbl)
+            self._free_chips_win, label,
+            with_x=bool(removable),
+            on_x=(lambda lbl=label: self._on_remove_free_text(lbl)) if removable else None
         )
         panel.SetToolTip(f'"{label}" per Drag in eine Zeile ziehen')
         for w in (panel, lbl_ctrl):
@@ -1462,6 +1661,9 @@ class NtfyMsgFormatPage(BasePage):
             self._formats[self._current_dev] = rows
         for idx, row in enumerate(rows):
             self._add_line_widget(idx, row)
+            # Visuelle Trennung zwischen Titel (Zeile 1) und Body (ab Zeile 2)
+            if idx == 0 and len(rows) > 1:
+                self._lines_szr.Add(wx.StaticLine(self._lines_panel), 0, wx.EXPAND | wx.TOP | wx.BOTTOM, 6)
         self._lines_panel.Layout()
         self._lines_szr.Layout()
 
@@ -1473,8 +1675,12 @@ class NtfyMsgFormatPage(BasePage):
         line_outer_szr = wx.BoxSizer(wx.HORIZONTAL)
         line_panel.SetSizer(line_outer_szr)
 
-        lbl = wx.StaticText(line_panel, label=f"{idx + 1}.")
-        lbl.SetMinSize((28, -1))
+        if idx == 0:
+            lbl = wx.StaticText(line_panel, label=f"{idx + 1}. Titel")
+        else:
+            lbl = wx.StaticText(line_panel, label=f"{idx + 1}.")
+        # Platz für "1. Titel" und die Zeilennummern
+        lbl.SetMinSize((70, -1))
         line_outer_szr.Add(lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
 
         tokens_panel = wx.Panel(line_panel)
@@ -1765,6 +1971,7 @@ class NtfyMsgFormatPage(BasePage):
     def _on_device_changed(self, event):
         self._current_dev = event.GetString()
         self._rebuild_bausteine()
+        self._rebuild_pause_chips()
         self._rebuild_free_chips()
         self._rebuild_lines()
         self.do_layout()
@@ -1799,6 +2006,8 @@ class NtfyMsgFormatPage(BasePage):
 
     def _on_remove_free_text(self, label):
         """Entfernt einen Freitext-Baustein. Warnt wenn er noch in Verwendung ist."""
+        if label in self._pause_tokens:
+            return
         in_use = any(
             label in row
             for rows in self._formats.values()

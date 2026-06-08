@@ -84,3 +84,7 @@ excludes = ["tkinter"]
 no_compress = true
 silent_level = 1
 path = ["src", "SITEPATH"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["tests-deaktiv"]

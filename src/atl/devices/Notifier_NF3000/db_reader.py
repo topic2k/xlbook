@@ -93,10 +93,10 @@ class NF3000Config:
         try:
             cursor.execute('SELECT DbVersion FROM tblDbVersion')
         except pyodbc.DatabaseError:
-            logger.warning(f'Keine Versionsinfo in Programmierdatei {database!r}')
+            logger.debug(f'Keine Versionsinfo in Programmierdatei {database!r}')
             return True
         dbver = cursor.fetchone()
-        logger.warning(f'DbVersion: {dbver.DbVersion!r}')
+        logger.debug(f'DbVersion: {dbver.DbVersion!r}')
         if dbver.DbVersion == '1.1':
             return True
         dlg = wx.MessageDialog(
