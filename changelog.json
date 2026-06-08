@@ -1,4 +1,5 @@
 {
+  "4.0.116": [],
   "4.0.115": [
     "Add background service support, improve UI with help features and popup handling, and implement update-check logic.",
     "Add support for skipping release tests and bypassing git hooks, enhance UI with new FTP password field, and update dependencies for FastAPI integration."
