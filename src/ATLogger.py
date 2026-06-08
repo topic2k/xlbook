@@ -72,6 +72,10 @@ def main():
         from atl.background_service import main as run_service
         return run_service(cli_args.startup_args)
 
+    if getattr(cli_args, 'tray', False):
+        from atl.tray_app import main as run_tray
+        return run_tray(cli_args.startup_args)
+
     single_instance = acquire_single_instance(cli_args.startup_args, bypass=cli_args.new_instance)
     if not single_instance.is_primary:
         return 0

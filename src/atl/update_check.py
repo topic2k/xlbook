@@ -233,3 +233,109 @@ def check_for_update(config: Any, data_dir: str) -> Optional[str]:
     version = str(getattr(new_archive, 'version', '') or '')
     logger.info('Neue Version verfügbar: %s', version)
     return version
+
+
+# ----------------------------------------------------------------------
+# Auto-Check-Schalter und ignorierte Versionen (für Tray-App)
+# ----------------------------------------------------------------------
+
+def _save_config(config: Any) -> None:
+    save = getattr(config, 'save', None)
+    if callable(save):
+        try:
+            save()
+        except Exception:
+            logger.exception('Konnte Config nicht speichern.')
+
+
+def is_auto_check_enabled(config: Any) -> bool:
+    """True, wenn der automatische Update-Check aktiviert ist."""
+    return bool(getattr(config, 'update_check', True))
+
+
+def set_auto_check(config: Any, enabled: bool) -> bool:
+    """Aktiviert/Deaktiviert den automatischen Update-Check und speichert."""
+    config.update_check = bool(enabled)
+    _save_config(config)
+    return config.update_check
+
+
+def is_version_ignored(config: Any, version: Any) -> bool:
+    """True, wenn die angegebene Version vom Benutzer ignoriert wurde."""
+    version = str(version or '').strip()
+    if not version:
+        return False
+    ignored = getattr(config, 'ignored_versions', None) or []
+    return version in {str(v).strip() for v in ignored}
+
+
+def ignore_version(config: Any, version: Any) -> bool:
+    """Merkt sich eine Version als ignoriert (kein erneuter Hinweis)."""
+    version = str(version or '').strip()
+    if not version:
+        return False
+    ignored = list(getattr(config, 'ignored_versions', None) or [])
+    if version in {str(v).strip() for v in ignored}:
+        return False
+    ignored.append(version)
+    config.ignored_versions = ignored
+    _save_config(config)
+    return True
+
+
+def _restart_batch_template() -> tuple[str, dict]:
+    """Liefert ein Windows-Batch-Template, das nach dem Kopieren ATLogger startet."""
+    from tufup.utils.platform_specific import (
+        WIN_BATCH_DELETE_SELF,
+        WIN_BATCH_TEMPLATE,
+    )
+
+    app_exe = os.path.join(_prog_dir(), f'{__app__}.exe')
+    # Das Standard-Template um einen Neustart von ATLogger.exe ergänzen.
+    template = WIN_BATCH_TEMPLATE.replace(
+        WIN_BATCH_DELETE_SELF,
+        'echo Starte {app_name}...\nstart "" "{app_exe}"\n' + WIN_BATCH_DELETE_SELF,
+    )
+    return template, {'app_name': __app__, 'app_exe': app_exe}
+
+
+def apply_update(config: Any, data_dir: str, as_admin: bool = True) -> bool:
+    """Lädt das verfügbare Update herunter und installiert es.
+
+    Bei Erfolg verlässt der aktuelle Prozess die Anwendung (tufup ruft intern
+    ``sys.exit(0)`` auf, nachdem das Installations-Batch gestartet wurde) und
+    ATLogger wird im Anschluss neu gestartet. Gibt ``False`` zurück, wenn kein
+    Update verfügbar ist oder der Vorgang nicht eingeleitet werden konnte.
+    """
+    client = build_client(config, data_dir)
+    if client is None:
+        return False
+
+    use_beta = bool(getattr(config, 'update_beta', True)) or __channel__ == 'beta'
+    pre = 'b' if use_beta else None
+    try:
+        if client.check_for_updates(pre=pre) is None:
+            logger.info('Kein Update zum Installieren verfügbar.')
+            return False
+    except SystemExit:
+        logger.warning('Update-Installation abgebrochen (refresh erforderlich).')
+        return False
+    except Exception:
+        logger.exception('Update-Prüfung vor Installation fehlgeschlagen.')
+        return False
+
+    try:
+        batch_template, extra_kwargs = _restart_batch_template()
+        client.download_and_apply_update(
+            skip_confirmation=True,
+            as_admin=as_admin,
+            batch_template=batch_template,
+            batch_template_extra_kwargs=extra_kwargs,
+        )
+        return True
+    except SystemExit:
+        # Erwarteter, sauberer Prozess-Exit nach dem Start des Batch-Skripts.
+        raise
+    except Exception:
+        logger.exception('Update-Installation fehlgeschlagen.')
+        return False

@@ -8,10 +8,11 @@
 #define MyAppPublisher "Torsten Pieper + ALARM-TEC GmbH"
 #define MyAppURL "https://www.atlogger.de/"
 #define MyAppExeName "ATLogger.exe"
+; Eigenständige Tray-Anwendung (Update-Dienst): Update-Check + Sentry-Versand,
+; gestartet per Autostart bei der Benutzeranmeldung.
+#define MyTrayExeName "ATLoggerTray.exe"
 #define MyCompany "ALARM-TEC GmbH"
 #define MyCompanyURL "https://www.ALARM-TEC.de/"
-; Name der geplanten Aufgabe für den Hintergrund-Dienst (Update-Check + Sentry-Versand)
-#define MyTaskName "ATLogger4 Background Service"
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application.
@@ -73,6 +74,8 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; Optionaler Autostart des Update-Dienstes (Tray-Symbol) bei der Anmeldung.
+Name: "autostarttray"; Description: "Update-Dienst (Tray-Symbol) bei der Anmeldung automatisch starten"; GroupDescription: "Update-Dienst:"
 
 [Files]
 Source: "dist\ATLogger\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -89,6 +92,8 @@ Name: "{group}\{cm:ProgramOnTheWeb,{#MyCompany}}"; Filename: "{#MyCompanyURL}"
 Name: "{group}\Benutzerhandbuch"; Filename: "{app}\docs\Benutzerhandbuch.html"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+; Autostart-Verknüpfung für den Update-Dienst (startet für alle Benutzer bei der Anmeldung).
+Name: "{commonstartup}\{#MyAppName} Update-Dienst"; Filename: "{app}\{#MyTrayExeName}"; Tasks: autostarttray
 
 [Registry]
 Root: HKCR; Subkey: "atlogger"; ValueType: string; ValueName: ""; ValueData: "URL:ATLogger Protocol"; Flags: uninsdeletekey
@@ -101,19 +106,15 @@ Root: HKCR; Subkey: "atlogger\shell\open\command"; ValueType: string; ValueName:
 Type: filesandordirs; Name: "{app}"
 
 [Run]
-; Geplante Aufgabe für den Hintergrund-Dienst registrieren: prüft regelmäßig
-; (stündlich) bei vorhandener Internetverbindung auf Updates und versendet
-; zwischengespeicherte Sentry-Fehlerberichte – jeweils abhängig von den
-; ATLogger-Einstellungen. Die Aufgabe läuft interaktiv im Kontext des
-; angemeldeten Benutzers (/IT), damit sie auf dessen Konfiguration zugreift.
-Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""{#MyTaskName}"" /TR ""\""{app}\{#MyAppExeName}\"" --background-service"" /SC HOURLY /MO 1 /IT"; Flags: runhidden; StatusMsg: "Hintergrund-Dienst wird eingerichtet..."
-; Aufgabe direkt nach der Installation einmal starten.
-Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""{#MyTaskName}"""; Flags: runhidden
+; Update-Dienst (Tray-Symbol) nach der Installation direkt starten, sofern der
+; Autostart gewählt wurde. Läuft ohne sichtbares Fenster im Infobereich.
+Filename: "{app}\{#MyTrayExeName}"; Description: "Update-Dienst (Tray-Symbol) starten"; Tasks: autostarttray; Flags: nowait postinstall skipifsilent
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; Geplante Aufgabe des Hintergrund-Dienstes bei der Deinstallation entfernen.
-Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""{#MyTaskName}"""; Flags: runhidden; RunOnceId: "DelBackgroundServiceTask"
+; Laufenden Update-Dienst vor der Deinstallation beenden, damit Dateien nicht
+; gesperrt sind.
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#MyTrayExeName}"; Flags: runhidden; RunOnceId: "StopTrayService"
 
 [Code]
 { Fragt beim Deinstallieren, ob Benutzerdaten ebenfalls gelöscht werden sollen. }

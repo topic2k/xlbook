@@ -52,6 +52,14 @@ argparser.add_argument(
          'Wird durch die geplante Aufgabe des Setups verwendet.',
 )
 argparser.add_argument(
+    '--tray',
+    dest='tray',
+    action='store_true',
+    help='Tray-Anwendung (Update-Dienst) starten: zeigt ein Symbol im '
+         'Infobereich, prüft regelmäßig auf Updates und versendet Sentry-Berichte. '
+         'Wird i. d. R. als eigene ATLoggerTray.exe per Autostart gestartet.',
+)
+argparser.add_argument(
     '--new-instance',
     action='store_true',
     help=argparse.SUPPRESS,
