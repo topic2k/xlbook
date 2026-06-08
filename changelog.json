@@ -1,4 +1,5 @@
 {
+  "4.0.119": [],
   "4.0.118": [],
   "4.0.117": [
     "Add tray application support with update checks and Sentry reporting"
