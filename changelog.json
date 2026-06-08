@@ -1,4 +1,7 @@
 {
+  "4.0.117": [
+    "Add tray application support with update checks and Sentry reporting"
+  ],
   "4.0.116": [],
   "4.0.115": [
     "Add background service support, improve UI with help features and popup handling, and implement update-check logic.",
