@@ -1,4 +1,7 @@
 {
+  "4.0.127": [
+    "Remove ObjectListView2 dependency and improve update script with better TrayApp handling."
+  ],
   "4.0.126": [
     "Update shortcut names in installer for consistency and clarity in Updater branding"
   ],
