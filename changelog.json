@@ -1,4 +1,5 @@
 {
+  "4.0.128": [],
   "4.0.127": [
     "Remove ObjectListView2 dependency and improve update script with better TrayApp handling."
   ],
