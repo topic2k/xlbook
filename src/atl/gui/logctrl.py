@@ -177,7 +177,7 @@ class LogCtrl(wx.TextCtrl):
                 wx.CallAfter(self.FindWindowById(ids.ID_LOGLIST).save_as)
 
     def save(self, fname):
-        with open(fname, 'w') as fh:
+        with open(fname, 'w', encoding='utf-8') as fh:
             fh.write(self.GetValue())
         self.dirty = False
         self.saved = True

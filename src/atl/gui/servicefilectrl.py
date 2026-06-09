@@ -103,7 +103,7 @@ class ServiceFileCtrl(wx.Window):
         super().__init__(parent=parent, id=ids.ID_XLBOOK, name='xlBook')
         aui_mgr = aui.GetManager(parent)
 
-        self._book = xlbook.Book(self)
+        self._book = xlbook.Book(self, wxid=ids.ID_SERVICE_BOOK)
         self.config = wx.GetApp().get_config()
         self.devices = None  # toplevel.mcp.devices
         self.default_sheet = None

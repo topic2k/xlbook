@@ -162,3 +162,6 @@ dmypy.json
 /.Sammler/Workflow.odg
 /.Sammler/Workflow.png
 /.claude/settings.local.json
+/.misc/
+/.run-bak/
+/.Sammler/

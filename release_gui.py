@@ -32,6 +32,10 @@ class ReleaseGui(wx.Frame):
         self.InitUI()
         self.Centre()
 
+        icon_path = os.path.join(os.path.dirname(__file__), 'src', 'atl', 'images', 'Newsfire.ico')
+        if os.path.exists(icon_path):
+            self.SetIcon(wx.Icon(icon_path, wx.BITMAP_TYPE_ICO))
+
         self.redir = RedirectText(self.log_ctrl)
         sys.stdout = self.redir
         sys.stderr = self.redir

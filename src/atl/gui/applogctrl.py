@@ -6,6 +6,8 @@
 #
 
 import logging
+import os
+import subprocess
 
 import wx
 
@@ -67,10 +69,13 @@ class AppLogCtrl(wx.TextCtrl):
             | wx.TE_READONLY
             | wx.TE_NOHIDESEL
             | wx.TE_DONTWRAP
-            | wx.TE_RICH2,
+            | wx.TE_RICH2
+            | wx.TE_AUTO_URL,
             name='AppLog'
         )
         self.dirty = False
+        self._url_ranges: list[tuple[int, int, str]] = []  # (start, end, url)
+        self._mouse_down_pos: wx.Point | None = None  # für Klick-vs-Drag-Erkennung
 
         # self.toplevel = parent.GetTopLevelParent()
         # tb = self.toplevel.FindWindowById(id=ids.ID_TB_LOGBOOK)
@@ -85,6 +90,10 @@ class AppLogCtrl(wx.TextCtrl):
         # Auch tufup-Logger einbinden (gleicher Stil wie in init_file_logging)
         logging.getLogger('tufup').addHandler(self._log_handler)
         self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
+        self.Bind(wx.EVT_TEXT_URL, self._on_url_click)
+        self.Bind(wx.EVT_LEFT_DOWN, self._on_left_down)
+        self.Bind(wx.EVT_LEFT_UP, self._on_left_up)
+        self.Bind(wx.EVT_MOTION, self._on_mouse_motion)
 
     def _on_destroy(self, event):
         event.Skip()
@@ -113,5 +122,105 @@ class AppLogCtrl(wx.TextCtrl):
         if event:
             event.Skip()
         self.Clear()
+        self._url_ranges.clear()
         self.dirty = False
         self.QueueEvent(NBPageUnchanged(page=self, id=0))
+
+    def show_crash_dir_link(self, crash_dir: str) -> None:
+        """Hängt einen klickbaren Ordner-Link an den AppLog-Text an.
+
+        Der Link wird blau und unterstrichen dargestellt. Ein Klick öffnet
+        den Ordner im Windows-Explorer (via ``EVT_TEXT_URL``).
+        """
+        try:
+            label = f'📁 Crash-Dump-Ordner öffnen: {crash_dir}\n'
+            attr = wx.TextAttr(
+                wx.Colour(0, 0, 200),
+                wx.NullColour,
+                wx.Font(
+                    self.GetFont().GetPointSize(),
+                    wx.FONTFAMILY_DEFAULT,
+                    wx.FONTSTYLE_NORMAL,
+                    wx.FONTWEIGHT_NORMAL,
+                    underline=True,
+                ),
+            )
+            attr.SetURL(crash_dir)
+            start = self.GetLastPosition()
+            self.append_text(label)
+            end = self.GetLastPosition()
+            self.SetStyle(start, end, attr)
+            self._url_ranges.append((start, end, crash_dir))
+        except Exception:
+            pass
+
+    def _on_url_click(self, event: wx.TextUrlEvent) -> None:
+        """Öffnet den verknüpften Ordner im Windows-Explorer (via TE_AUTO_URL, nur für http-URLs)."""
+        if not event.MouseEvent.LeftUp:
+            event.Skip()
+            return
+        url = self.GetRange(event.GetURLStart(), event.GetURLEnd())
+        self._open_url(url)
+
+    def _on_mouse_motion(self, event: wx.MouseEvent) -> None:
+        """Ändert den Mauszeiger auf Hand-Cursor wenn über einem Link."""
+        event.Skip()
+        try:
+            pos = self.HitTestPos(event.GetPosition())
+            if pos is None or len(pos) < 2:
+                self.SetCursor(wx.NullCursor)
+                return
+            char_pos = pos[1]
+            over_link = any(start <= char_pos < end for start, end, _ in self._url_ranges)
+            if not over_link:
+                attr = wx.TextAttr()
+                over_link = self.GetStyle(char_pos, attr) and attr.HasURL()
+            self.SetCursor(wx.Cursor(wx.CURSOR_HAND) if over_link else wx.NullCursor)
+        except Exception:
+            pass
+
+    def _on_left_down(self, event: wx.MouseEvent) -> None:
+        """Merkt sich die Mausposition beim Drücken der linken Taste."""
+        event.Skip()
+        self._mouse_down_pos = event.GetPosition()
+
+    def _on_left_up(self, event: wx.MouseEvent) -> None:
+        """Öffnet einen per SetURL markierten Pfad beim Linksklick (nicht bei Drag)."""
+        event.Skip()
+        try:
+            # Drag erkennen: wenn die Maus seit MouseDown mehr als 4 Pixel bewegt wurde,
+            # handelt es sich um eine Textauswahl – kein Link-Klick.
+            down_pos = self._mouse_down_pos
+            self._mouse_down_pos = None
+            if down_pos is not None:
+                dx = abs(event.GetX() - down_pos.x)
+                dy = abs(event.GetY() - down_pos.y)
+                if dx > 4 or dy > 4:
+                    return
+            pos = self.HitTestPos(event.GetPosition())
+            if pos is None or len(pos) < 2:
+                return
+            char_pos = pos[1]
+            # Zuerst eigene URL-Map prüfen (funktioniert auch bei TE_READONLY)
+            for start, end, url in self._url_ranges:
+                if start <= char_pos < end:
+                    self._open_url(url)
+                    return
+            # Fallback: GetStyle (falls SetURL korrekt gespeichert wurde)
+            attr = wx.TextAttr()
+            if self.GetStyle(char_pos, attr) and attr.HasURL():
+                self._open_url(attr.GetURL())
+        except Exception:
+            pass
+
+    def _open_url(self, url: str) -> None:
+        """Öffnet einen Pfad im Explorer oder eine URL im Browser."""
+        try:
+            if os.path.isdir(url):
+                subprocess.Popen(['explorer', url])
+            elif os.path.isfile(url):
+                subprocess.Popen(['explorer', '/select,', url])
+            else:
+                wx.LaunchDefaultBrowser(url)
+        except Exception:
+            pass

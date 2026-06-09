@@ -281,6 +281,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                 self.Iconize(False)
             self.Raise()
             self.RequestUserAttention()
+        except RuntimeError:
+            pass
         except Exception:
             log.exception('ATLogger-Fenster konnte nicht aktiviert werden')
 

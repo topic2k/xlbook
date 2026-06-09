@@ -83,6 +83,12 @@ def main():
     register_current_url_protocol()
 
     app = ATLogger()
+
+    # Globalen Exception-Handler installieren (nach wx.App-Erstellung,
+    # damit get_crash_dir() auf wx.StandardPaths zugreifen kann).
+    from atl.crash_handler import install as install_crash_handler
+    install_crash_handler()
+
     if cli_args.debug:
         try:
             set_loglevel(logging.DEBUG)

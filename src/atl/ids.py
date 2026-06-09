@@ -93,6 +93,7 @@ _all_ = [
     'ID_SEARCH_NEXT',
     'ID_SEARCH_PREV',
     'ID_SEARCH_STRING',
+    'ID_SERVICE_BOOK',
     'ID_SERVICE_COLUMNS',
     'ID_REVIEW_DATE',
     'ID_STATUSBAR',
