@@ -1,4 +1,7 @@
 {
+  "4.0.125": [
+    "Add user prompt to close ATLogger during updates and enable selective app restarts"
+  ],
   "4.0.124": [
     "Add global exception handler with crash dumping and automated cleanup."
   ],
