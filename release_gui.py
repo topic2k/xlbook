@@ -109,6 +109,7 @@ class ReleaseGui(wx.Frame):
         self.ftp_path_ctrl.SetValue(cfg.Read('ftp_path', DEF_PATH))
         self.ftp_setup_ctrl.SetValue(cfg.Read('ftp_setup_path', DEF_SETUP_PATH))
         self.repo_keystore_ctrl.SetValue(cfg.Read('repo_keystore', '../ATLogger4-upd-repo/keystore'))
+        self.repo_channel_choice.SetStringSelection(cfg.Read('repo_channel', 'Stable'))
 
     def _save_settings(self):
         cfg = wx.Config('ReleaseGui')
@@ -128,6 +129,7 @@ class ReleaseGui(wx.Frame):
         cfg.Write('ftp_path', self.ftp_path_ctrl.GetValue())
         cfg.Write('ftp_setup_path', self.ftp_setup_ctrl.GetValue())
         cfg.Write('repo_keystore', self.repo_keystore_ctrl.GetValue())
+        cfg.Write('repo_channel', self.repo_channel_choice.GetStringSelection())
 
     def _on_close(self, event):
         self._save_settings()

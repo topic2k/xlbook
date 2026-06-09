@@ -1,34 +1,8 @@
 {
-  "4.0.128": [],
-  "4.0.127": [
-    "Remove ObjectListView2 dependency and improve update script with better TrayApp handling."
-  ],
-  "4.0.126": [
-    "Update shortcut names in installer for consistency and clarity in Updater branding"
-  ],
-  "4.0.125": [
-    "Add user prompt to close ATLogger during updates and enable selective app restarts"
-  ],
-  "4.0.124": [
-    "Add global exception handler with crash dumping and automated cleanup."
-  ],
-  "4.0.123": [
-    "Add tray application with update checks, Sentry reporting, and Windows 11 toast notifications."
-  ],
-  "4.0.122": [],
-  "4.0.121": [],
-  "4.0.120": [],
-  "4.0.119": [],
-  "4.0.118": [],
-  "4.0.117": [
-    "Add tray application support with update checks and Sentry reporting"
-  ],
-  "4.0.116": [],
-  "4.0.115": [
-    "Add background service support, improve UI with help features and popup handling, and implement update-check logic.",
-    "Add support for skipping release tests and bypassing git hooks, enhance UI with new FTP password field, and update dependencies for FastAPI integration."
-  ],
-  "4.0.114": [
+  "4.0.128": [
+    "Add user prompt to close ATLogger during updates.",
+   "Add global exception handler with crash dumping and automated cleanup.",
+    "Add tray application with update checks.",
     "Switch to `serialx` library with enhanced serial interface and URL-based endpoint configuration.",
     "Introduce custom `SearchDialog` and enhanced toolbar features.",
     "Enhance Loglist search.",
