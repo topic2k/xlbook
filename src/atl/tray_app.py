@@ -439,13 +439,76 @@ if _WX_AVAILABLE:
             except Exception:
                 logger.exception('Version konnte nicht ignoriert werden.')
 
+        def _is_atlogger_running(self) -> bool:
+            """Prüft, ob ATLogger.exe aktuell als Prozess läuft."""
+            try:
+                result = subprocess.run(
+                    ['tasklist', '/FI', f'IMAGENAME eq {__app__}.exe', '/NH', '/FO', 'CSV'],
+                    capture_output=True, text=True, timeout=5,
+                )
+                return f'{__app__}.exe' in result.stdout
+            except Exception:
+                logger.exception('Konnte ATLogger-Prozess nicht prüfen.')
+                return False
+
+        def _request_atlogger_close(self) -> bool:
+            """Zeigt einen Dialog, der den Benutzer bittet, ATLogger zu beenden.
+
+            Gibt ``True`` zurück, wenn ATLogger nicht (mehr) läuft.
+            Gibt ``False`` zurück, wenn der Benutzer abbricht.
+            """
+            while self._is_atlogger_running():
+                style = wx.YES_NO | wx.ICON_INFORMATION | wx.STAY_ON_TOP
+                dlg = wx.MessageDialog(
+                    None,
+                    f'{__app__} ist noch geöffnet.\n\n'
+                    f'Bitte speichern Sie Ihre Daten und beenden Sie {__app__}, '
+                    'bevor das Update installiert wird.\n\n'
+                    'Klicken Sie auf „Erneut prüfen", sobald Sie bereit sind, '
+                    'oder auf „Abbrechen", um das Update abzubrechen.',
+                    f'{__app__}: Update – Bitte App beenden',
+                    style,
+                )
+                try:
+                    dlg.SetYesNoLabels('Erneut prüfen', 'Abbrechen')
+                except Exception:
+                    pass
+                try:
+                    result = dlg.ShowModal()
+                finally:
+                    dlg.Destroy()
+                if result != wx.ID_YES:
+                    return False
+            return True
+
         def _install(self, version: Optional[str]) -> None:
             from . import update_check
             from .utils import get_data_dir
 
+            atlogger_was_running = self._is_atlogger_running()
+            if atlogger_was_running:
+                # _install läuft im Worker-Thread – Dialog muss im Main-Thread erscheinen.
+                result_holder: list = []
+                event = threading.Event()
+
+                def _ask():
+                    result_holder.append(self._request_atlogger_close())
+                    event.set()
+
+                wx.CallAfter(_ask)
+                event.wait()
+                proceed = result_holder[0] if result_holder else False
+                if not proceed:
+                    logger.info('Update-Installation abgebrochen – Benutzer hat ATLogger nicht beendet.')
+                    return
+
             try:
                 config = _load_config()
-                update_check.apply_update(config, get_data_dir())
+                update_check.apply_update(
+                    config, get_data_dir(),
+                    restart_tray=True,
+                    restart_app=atlogger_was_running,
+                )
             except SystemExit:
                 raise
             except Exception:

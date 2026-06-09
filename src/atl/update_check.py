@@ -283,29 +283,41 @@ def ignore_version(config: Any, version: Any) -> bool:
     return True
 
 
-def _restart_batch_template() -> tuple[str, dict]:
-    """Liefert ein Windows-Batch-Template, das nach dem Kopieren ATLogger startet."""
+def _restart_batch_template(restart_tray: bool = False, restart_app: bool = True) -> tuple[str, dict]:
+    """Liefert ein Windows-Batch-Template, das nach dem Kopieren ATLogger (optional) startet.
+
+    Wenn ``restart_tray`` gesetzt ist, wird zusätzlich die TrayApp neu gestartet.
+    Wenn ``restart_app`` False ist, wird ATLogger nach dem Update *nicht* gestartet.
+    """
     from tufup.utils.platform_specific import (
         WIN_BATCH_DELETE_SELF,
         WIN_BATCH_TEMPLATE,
     )
 
     app_exe = os.path.join(_prog_dir(), f'{__app__}.exe')
-    # Das Standard-Template um einen Neustart von ATLogger.exe ergänzen.
+    tray_exe = os.path.join(_prog_dir(), f'{__app__}Tray.exe')
+    # Das Standard-Template um einen optionalen Neustart von ATLogger.exe (und ggf. TrayApp) ergänzen.
+    app_line = 'start "" "{app_exe}"\n' if restart_app else ''
+    tray_line = 'start "" "{tray_exe}"\n' if restart_tray else ''
+    restart_block = ('echo Starte {app_name}...\n' + app_line + tray_line) if (restart_app or restart_tray) else ''
     template = WIN_BATCH_TEMPLATE.replace(
         WIN_BATCH_DELETE_SELF,
-        'echo Starte {app_name}...\nstart "" "{app_exe}"\n' + WIN_BATCH_DELETE_SELF,
+        restart_block + WIN_BATCH_DELETE_SELF,
     )
-    return template, {'app_name': __app__, 'app_exe': app_exe}
+    extra = {'app_name': __app__, 'app_exe': app_exe}
+    if restart_tray:
+        extra['tray_exe'] = tray_exe
+    return template, extra
 
 
-def apply_update(config: Any, data_dir: str, as_admin: bool = True) -> bool:
+def apply_update(config: Any, data_dir: str, as_admin: bool = True, restart_tray: bool = False, restart_app: bool = True) -> bool:
     """Lädt das verfügbare Update herunter und installiert es.
 
     Bei Erfolg verlässt der aktuelle Prozess die Anwendung (tufup ruft intern
-    ``sys.exit(0)`` auf, nachdem das Installations-Batch gestartet wurde) und
-    ATLogger wird im Anschluss neu gestartet. Gibt ``False`` zurück, wenn kein
-    Update verfügbar ist oder der Vorgang nicht eingeleitet werden konnte.
+    ``sys.exit(0)`` auf, nachdem das Installations-Batch gestartet wurde).
+    ATLogger wird nur neu gestartet, wenn ``restart_app=True`` (Standard).
+    Gibt ``False`` zurück, wenn kein Update verfügbar ist oder der Vorgang
+    nicht eingeleitet werden konnte.
     """
     client = build_client(config, data_dir)
     if client is None:
@@ -325,7 +337,7 @@ def apply_update(config: Any, data_dir: str, as_admin: bool = True) -> bool:
         return False
 
     try:
-        batch_template, extra_kwargs = _restart_batch_template()
+        batch_template, extra_kwargs = _restart_batch_template(restart_tray=restart_tray, restart_app=restart_app)
         client.download_and_apply_update(
             skip_confirmation=True,
             as_admin=as_admin,
