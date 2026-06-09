@@ -23,6 +23,7 @@ dependencies = [
     "pyrefly>=0.60.0",
     "pymupdf>=1.27.2.3",
     "rich>=15.0.0",
+    "win11toast>=0.36.3",
 ]
 
 [tool.uv.sources]

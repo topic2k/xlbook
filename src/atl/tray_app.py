@@ -1,0 +1,488 @@
+# -*- coding: utf-8 -*-
+#
+# Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
+# All Rights Reserved.
+#
+
+"""Tray-Anwendung für ATLogger (Update-Dienst).
+
+Diese eigenständige Anwendung wird beim Anmelden des Benutzers gestartet
+(Autostart, optional durch das Setup eingerichtet) und zeigt ein Symbol im
+Windows-Infobereich (System-Tray). Sie übernimmt – jeweils abhängig von den
+Benutzereinstellungen – folgende Aufgaben:
+
+* automatischer Update-Check in regelmäßigen Abständen (inkl. "Nachholen"),
+* Versand zwischengespeicherter Sentry-Fehlerberichte (Outbox-Flush),
+* bei verfügbarem Update: Anzeige eines nativen Windows-11-Toasts (``win11toast``)
+  mit den Schaltflächen *Installieren*, *Ignorieren* und *Später*.
+
+Das Kontextmenü des Tray-Symbols bietet:
+
+* Umschalten der automatischen Update-Prüfung (Ein/Aus),
+* manueller Update-Check,
+* Start von ATLogger,
+* Beenden des Tray-Dienstes.
+
+Die reine Entscheidungslogik (``find_new_version``) ist frei von
+wx-Abhängigkeiten, damit sie aus Unit-Tests heraus prüfbar ist.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+import sys
+import threading
+from typing import Any, Optional
+
+from . import __app__, __vendor__, __version__
+
+logger = logging.getLogger(__name__)
+
+# Intervall des Hintergrund-Timers in Millisekunden (stündlich). Der eigentliche
+# Update-Check wird zusätzlich durch ``is_update_check_due`` reguliert.
+_TIMER_INTERVAL_MS = 60 * 60 * 1000
+# Verzögerung für den ersten Lauf nach dem Start (Millisekunden).
+_INITIAL_DELAY_MS = 20 * 1000
+
+
+def find_new_version(config: Any, data_dir: str) -> Optional[str]:
+    """Führt einen Update-Check durch und filtert ignorierte Versionen heraus.
+
+    Gibt die Versionsnummer einer verfügbaren, nicht ignorierten neuen Version
+    zurück, andernfalls ``None``. wx-frei und damit testbar.
+    """
+    from . import update_check
+
+    version = update_check.check_for_update(config, data_dir)
+    if not version:
+        return None
+    if update_check.is_version_ignored(config, version):
+        logger.info('Update %s ist als ignoriert markiert – kein Hinweis.', version)
+        return None
+    return version
+
+
+def _atlogger_executable() -> list[str]:
+    """Ermittelt den Startbefehl für ATLogger (gefroren bzw. aus dem Quellcode)."""
+    prog_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+    if getattr(sys, 'frozen', False):
+        return [os.path.join(prog_dir, f'{__app__}.exe')]
+    # Quellcode-Modus: ATLogger.py im selben Verzeichnis starten.
+    main_script = os.path.join(prog_dir, f'{__app__}.py')
+    return [sys.executable, main_script]
+
+
+def launch_atlogger() -> bool:
+    """Startet ATLogger (sofern nicht bereits läuft – Single-Instance regelt das)."""
+    try:
+        subprocess.Popen(_atlogger_executable(), close_fds=True)
+        return True
+    except Exception:
+        logger.exception('ATLogger konnte nicht gestartet werden.')
+        return False
+
+
+def _load_config() -> Any:
+    from .config import Config
+
+    config = Config()
+    config.load()
+    return config
+
+
+def _flush_sentry(config: Any) -> int:
+    try:
+        from . import diagnostics
+
+        diagnostics.init_sentry(config)
+        return int(diagnostics.flush_outbox())
+    except Exception:
+        logger.exception('Tray-Dienst: Sentry-Flush fehlgeschlagen.')
+        return 0
+
+
+# Eindeutige AppUserModelID. Ohne sie ordnet Windows die Toast-
+# Benachrichtigungen dem Host-Prozess zu (z. B. "python.exe" bzw. ein
+# Standard-Icon). Mit gesetzter ID und einer dazu passenden
+# Autostart-Verknüpfung (siehe installer.iss, Parameter AppUserModelID)
+# zeigt der Toast korrekt Name ("ATLogger") und Icon (Newsfire) an.
+APP_USER_MODEL_ID = 'ATLogger Updater'
+
+
+def _set_app_user_model_id() -> None:
+    """Setzt die AppUserModelID des aktuellen Prozesses (nur Windows)."""
+    if sys.platform != 'win32':
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            APP_USER_MODEL_ID
+        )
+    except Exception:
+        logger.exception('AppUserModelID konnte nicht gesetzt werden.')
+
+
+try:
+    import wx
+    import wx.adv
+
+    _WX_AVAILABLE = True
+except Exception:  # pragma: no cover - nur ohne wx
+    _WX_AVAILABLE = False
+
+
+if _WX_AVAILABLE:
+
+    # Menü-IDs
+    ID_TOGGLE_AUTOCHECK = wx.NewIdRef()
+    ID_CHECK_NOW = wx.NewIdRef()
+    ID_START_ATLOGGER = wx.NewIdRef()
+    ID_EXIT = wx.NewIdRef()
+
+    def _load_icon() -> 'wx.Icon':
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        icon_path = os.path.join(base_dir, 'images', 'Newsfire.ico')
+        if os.path.exists(icon_path):
+            return wx.Icon(icon_path, wx.BITMAP_TYPE_ICO)
+        return wx.ArtProvider.GetIcon(wx.ART_INFORMATION, wx.ART_OTHER, (16, 16))
+
+    class UpdateTaskBarIcon(wx.adv.TaskBarIcon):
+        """Tray-Symbol mit Kontextmenü und Update-Logik."""
+
+        def __init__(self) -> None:
+            super().__init__(iconType=wx.adv.TBI_DEFAULT_TYPE)
+            self._busy = False
+            self._toast_active = False
+            self._pending_version: Optional[str] = None
+            self._icon = _load_icon()
+            self.SetIcon(self._icon, f'{__app__} Updater {__version__}')
+
+            self.Bind(wx.adv.EVT_TASKBAR_LEFT_DCLICK, self._on_start_atlogger)
+            self.Bind(wx.EVT_MENU, self._on_toggle_autocheck, id=ID_TOGGLE_AUTOCHECK)
+            self.Bind(wx.EVT_MENU, self._on_check_now, id=ID_CHECK_NOW)
+            self.Bind(wx.EVT_MENU, self._on_start_atlogger, id=ID_START_ATLOGGER)
+            self.Bind(wx.EVT_MENU, self._on_exit, id=ID_EXIT)
+
+            self._timer = wx.Timer(self)
+            self.Bind(wx.EVT_TIMER, self._on_timer, self._timer)
+            self._timer.Start(_TIMER_INTERVAL_MS)
+            # Ersten Lauf kurz nach dem Start anstoßen.
+            wx.CallLater(_INITIAL_DELAY_MS, self._start_cycle, False)
+
+        # -- Menü ------------------------------------------------------
+        def CreatePopupMenu(self) -> 'wx.Menu':
+            from . import update_check
+
+            menu = wx.Menu()
+            item = menu.AppendCheckItem(
+                ID_TOGGLE_AUTOCHECK, 'Automatische Update-Prüfung'
+            )
+            try:
+                config = _load_config()
+                item.Check(update_check.is_auto_check_enabled(config))
+            except Exception:
+                logger.exception('Konnte Auto-Check-Status nicht ermitteln.')
+            menu.Append(ID_CHECK_NOW, 'Jetzt auf Updates prüfen')
+            menu.AppendSeparator()
+            menu.Append(ID_START_ATLOGGER, f'{__app__} starten')
+            menu.AppendSeparator()
+            menu.Append(ID_EXIT, 'Updater beenden')
+            return menu
+
+        # -- Aktionen --------------------------------------------------
+        def _on_toggle_autocheck(self, _event) -> None:
+            from . import update_check
+
+            try:
+                config = _load_config()
+                new_state = not update_check.is_auto_check_enabled(config)
+                update_check.set_auto_check(config, new_state)
+                self._notify(
+                    f'{__app__} Updater',
+                    'Automatische Update-Prüfung '
+                    + ('aktiviert.' if new_state else 'deaktiviert.'),
+                )
+            except Exception:
+                logger.exception('Auto-Check konnte nicht umgeschaltet werden.')
+
+        def _on_check_now(self, _event) -> None:
+            self._start_cycle(force=True)
+
+        def _on_start_atlogger(self, _event) -> None:
+            launch_atlogger()
+
+        def _on_exit(self, _event) -> None:
+            if self._timer.IsRunning():
+                self._timer.Stop()
+            self.RemoveIcon()
+            wx.CallAfter(self.Destroy)
+            app = wx.App.Get()
+            if app is not None:
+                wx.CallAfter(app.ExitMainLoop)
+
+        def _on_timer(self, _event) -> None:
+            self._start_cycle(force=False)
+
+        # -- Hintergrund-Zyklus ---------------------------------------
+        def _start_cycle(self, force: bool = False) -> None:
+            """Startet einen Hintergrund-Durchlauf in einem Worker-Thread."""
+            if self._busy:
+                logger.debug('_start_cycle: Zyklus läuft bereits – übersprungen.')
+                return
+            if self._toast_active:
+                logger.debug('_start_cycle: Toast aktiv – Update-Check wird nicht gestartet.')
+                return
+            self._busy = True
+            logger.debug('_start_cycle: Starte Hintergrund-Zyklus (force=%s).', force)
+            worker = threading.Thread(
+                target=self._run_cycle, args=(force,), daemon=True
+            )
+            worker.start()
+
+        def _run_cycle(self, force: bool) -> None:
+            version: Optional[str] = None
+            try:
+                version = self._cycle(force)
+            except Exception:
+                logger.exception('Tray-Dienst: Hintergrund-Durchlauf fehlgeschlagen.')
+            finally:
+                self._busy = False
+                logger.debug('_run_cycle: Zyklus beendet, version=%s.', version)
+            if version:
+                logger.debug('_run_cycle: Neue Version gefunden: %s – zeige Toast.', version)
+                wx.CallAfter(self._show_update_toast, version)
+            elif force:
+                logger.debug('_run_cycle: Kein Update gefunden (force=True) – Info-Toast.')
+                wx.CallAfter(
+                    self._notify,
+                    f'{__app__} Updater',
+                    'Es ist kein neues Update verfügbar.',
+                )
+
+        def _cycle(self, force: bool) -> Optional[str]:
+            """Eigentliche Arbeit (läuft im Worker-Thread, kein wx)."""
+            from . import update_check
+            from .utils import get_data_dir
+
+            config = _load_config()
+
+            sentry_enabled = bool(
+                getattr(config, 'sentry_error_reports_enabled', False)
+            )
+            auto_due = update_check.is_update_check_due(config)
+            update_now = force or auto_due
+
+            if not sentry_enabled and not update_now:
+                return None
+            if not update_check.has_internet(config):
+                logger.info('Tray-Dienst: keine Internetverbindung.')
+                return None
+
+            if sentry_enabled:
+                _flush_sentry(config)
+
+            if update_now:
+                return find_new_version(config, get_data_dir())
+            return None
+
+        # -- Benachrichtigungen ---------------------------------------
+        def _notify(self, title: str, message: str) -> None:
+            """Zeigt eine einfache Info-Benachrichtigung via win11toast."""
+            def _do():
+                try:
+                    from win11toast import toast as w11toast
+                    base_dir = os.path.dirname(os.path.abspath(__file__))
+                    icon_path = os.path.join(base_dir, 'images', 'Newsfire.ico')
+                    icon = (
+                        {'placement': 'appLogoOverride', 'src': icon_path}
+                        if os.path.exists(icon_path) else None
+                    )
+                    w11toast(title, message, icon=icon, app_id=APP_USER_MODEL_ID)
+                except Exception:
+                    logger.exception('Benachrichtigung konnte nicht angezeigt werden.')
+            threading.Thread(target=_do, daemon=True).start()
+
+        def _show_update_toast(self, version: str) -> None:
+            if self._toast_active:
+                logger.debug('_show_update_toast: Toast bereits aktiv – kein weiterer Toast für %s.', version)
+                return
+            self._pending_version = version
+            self._toast_active = True
+            logger.debug('_show_update_toast: Starte Toast-Thread für Version %s.', version)
+            # win11toast in eigenem Thread, damit der wx-MainLoop nicht blockiert.
+            worker = threading.Thread(
+                target=self._show_win11toast, args=(version,), daemon=True
+            )
+            worker.start()
+
+        def _show_win11toast(self, version: str) -> None:
+            """Zeigt einen nativen Windows-11-Toast mit drei Schaltflächen.
+
+            Läuft im Hintergrund-Thread (blockierend bis zur Nutzeraktion).
+            """
+            logger.debug('_show_win11toast: Starte Toast für Version %s.', version)
+            try:
+                from win11toast import toast as w11toast
+                
+            except ImportError:
+                logger.warning('win11toast nicht verfügbar – Fallback auf Dialog.')
+                self._toast_active = False
+                wx.CallAfter(self._prompt_install, version)
+                return
+
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            icon_path = os.path.join(base_dir, 'images', 'Newsfire.ico')
+            icon = (
+                {'placement': 'appLogoOverride', 'src': icon_path}
+                if os.path.exists(icon_path) else None
+            )
+
+            clicked: list = []
+
+            def on_click(args):
+                logger.debug('_show_win11toast: on_click aufgerufen mit args=%r.', args)
+                clicked.append(args)
+
+            try:
+                w11toast(
+                    f'{__app__}: Update verfügbar',
+                    f'Version {version} steht zur Verfügung.',
+                    icon=icon,
+                    buttons=[
+                        {'activationType': 'protocol', 'arguments': 'http:später',
+                         'content': 'Später'},
+                        {'activationType': 'protocol', 'arguments': 'http:ignore',
+                         'content': 'Ignorieren'},
+                        {'activationType': 'protocol', 'arguments': 'http:install',
+                         'content': 'Installieren'},
+                    ],
+                    on_click=on_click,
+                    app_id=APP_USER_MODEL_ID,
+                    scenario='reminder',  # länger sichtbar, bis Nutzer reagiert (nur Windows 11)
+                )
+            except Exception:
+                logger.exception('win11toast konnte nicht angezeigt werden.')
+                self._toast_active = False
+                wx.CallAfter(self._prompt_install, version)
+                return
+            
+            action = clicked[0] if clicked else None
+            logger.debug('_show_win11toast: Toast geschlossen, raw action=%r.', action)
+            if isinstance(action, dict):
+                action = action.get('arguments')
+            logger.debug('_show_win11toast: Ausgewertete Aktion=%r.', action)
+            self._toast_active = False
+            if action == 'http:install':
+                logger.debug('_show_win11toast: Nutzer wählt Installieren.')
+                wx.CallAfter(self._install_pending)
+            elif action == 'http:ignore':
+                logger.debug('_show_win11toast: Nutzer wählt Ignorieren.')
+                wx.CallAfter(self._ignore_pending)
+            else:
+                logger.debug('_show_win11toast: Nutzer wählt Später (oder kein Klick).')
+            # 'später' oder kein Klick: pending_version bleibt erhalten
+            
+        def _prompt_install(self, version: Optional[str]) -> None:
+            """Fallback-Dialog falls win11toast nicht verfügbar ist.
+
+            Zeigt drei Schaltflächen: *Installieren* (Ja), *Ignorieren*
+            (Nein) und *Später* (Abbrechen).
+            """
+            if not version:
+                return
+            self._pending_version = version
+            style = wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION | wx.STAY_ON_TOP
+            dlg = wx.MessageDialog(
+                None,
+                f'Version {version} steht zur Verfügung.\n\n'
+                'Möchten Sie das Update jetzt installieren?',
+                f'{__app__}: Update verfügbar',
+                style=style,
+            )
+            try:
+                dlg.SetYesNoCancelLabels('Installieren', 'Ignorieren', 'Später')
+            except Exception:
+                logger.debug('Dialog-Beschriftungen werden nicht unterstützt.')
+            try:
+                result = dlg.ShowModal()
+            finally:
+                dlg.Destroy()
+            if result == wx.ID_YES:
+                self._install_pending()
+            elif result == wx.ID_NO:
+                self._ignore_pending()
+            else:
+                self._pending_version = version
+
+        def _install_pending(self) -> None:
+            version = self._pending_version
+            self._pending_version = None
+            worker = threading.Thread(
+                target=self._install, args=(version,), daemon=True
+            )
+            worker.start()
+
+        def _ignore_pending(self) -> None:
+            from . import update_check
+
+            version = self._pending_version
+            self._pending_version = None
+            if not version:
+                return
+            try:
+                config = _load_config()
+                update_check.ignore_version(config, version)
+            except Exception:
+                logger.exception('Version konnte nicht ignoriert werden.')
+
+        def _install(self, version: Optional[str]) -> None:
+            from . import update_check
+            from .utils import get_data_dir
+
+            try:
+                config = _load_config()
+                update_check.apply_update(config, get_data_dir())
+            except SystemExit:
+                raise
+            except Exception:
+                logger.exception('Update-Installation fehlgeschlagen.')
+
+    def _ensure_app() -> 'wx.App':
+        app = wx.App.Get()
+        if app is None:
+            app = wx.App(redirect=False)
+        app.SetAppName(__app__)
+        app.SetVendorName(__vendor__)
+        return app
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    """Einstiegspunkt für die Tray-Anwendung."""
+    import argparse
+    parser = argparse.ArgumentParser(description='ATLogger Tray-Dienst')
+    parser.add_argument('--debug', action='store_true', help='Debug-Logging aktivieren')
+    args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.debug else logging.INFO,
+        format='%(asctime)s - %(levelname)s - %(name)s - %(message)s',
+    )
+    if not _WX_AVAILABLE:
+        logger.error('wxPython ist nicht verfügbar – Tray-Dienst kann nicht starten.')
+        return 1
+
+    # AppUserModelID vor dem Erstellen der App/Icons setzen, damit Windows
+    # Toast-Benachrichtigungen korrekt der Anwendung zuordnet.
+    _set_app_user_model_id()
+    app = _ensure_app()
+    # TaskBarIcon am Leben halten, solange die App läuft.
+    app._tray_icon = UpdateTaskBarIcon()  # type: ignore[attr-defined]
+    app.MainLoop()
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
