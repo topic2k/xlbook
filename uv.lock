@@ -56,7 +56,6 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "lxml" },
-    { name = "objectlistview2" },
     { name = "odfdo" },
     { name = "openpyxl" },
     { name = "pymupdf" },
@@ -111,7 +110,6 @@ requires-dist = [
     { name = "itsdangerous", marker = "extra == 'dev'" },
     { name = "lxml", specifier = ">=4.9.2" },
     { name = "nuitka", marker = "extra == 'dev'" },
-    { name = "objectlistview2", specifier = "==1.0.1" },
     { name = "odfdo" },
     { name = "openpyxl", specifier = ">=3.1" },
     { name = "pyinstaller", marker = "extra == 'dev'" },
@@ -681,14 +679,6 @@ name = "nuitka"
 version = "4.0.8"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/1c/48/e54130d57b89fc015d702e98a1a217b5757625d01a01cc07d29fd046d336/nuitka-4.0.8.tar.gz", hash = "sha256:3f87e87e4d3773997944ce401145ef21461337121d39ea0fbe678274005e60ba", size = 4422692, upload-time = "2026-04-10T07:18:15.109Z" }
-
-[[package]]
-name = "objectlistview2"
-version = "1.0.1"
-source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/97/ed60dbff21c151648676f955dc1aee1a63ef12e7ec8a257c42dfda32ff8d/ObjectListView2-1.0.1-py2.py3-none-any.whl", hash = "sha256:30db5c97b2e5c46c5fd9da0b236f3cdc463ae7577f42244608a89a917a766296", size = 83659, upload-time = "2019-08-23T19:36:54.034Z" },
-]
 
 [[package]]
 name = "odfdo"

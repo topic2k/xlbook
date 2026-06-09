@@ -4,7 +4,6 @@ version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
     "requests",
-    "ObjectListView2==1.0.1",
     "serialx>=0.3.0",
     "wxPython>=4.1.0",
     "xlrd>=1.2.0",

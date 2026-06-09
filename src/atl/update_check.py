@@ -288,6 +288,10 @@ def _restart_batch_template(restart_tray: bool = False, restart_app: bool = True
 
     Wenn ``restart_tray`` gesetzt ist, wird zusätzlich die TrayApp neu gestartet.
     Wenn ``restart_app`` False ist, wird ATLogger nach dem Update *nicht* gestartet.
+
+    Vor dem Kopieren wird ATLoggerTray.exe per taskkill beendet, damit robocopy
+    die Datei nicht gesperrt vorfindet (die TrayApp ruft sys.exit auf, ist aber
+    ggf. noch nicht vollständig beendet, wenn das Batch-Skript startet).
     """
     from tufup.utils.platform_specific import (
         WIN_BATCH_DELETE_SELF,
@@ -296,15 +300,31 @@ def _restart_batch_template(restart_tray: bool = False, restart_app: bool = True
 
     app_exe = os.path.join(_prog_dir(), f'{__app__}.exe')
     tray_exe = os.path.join(_prog_dir(), f'{__app__}Tray.exe')
-    # Das Standard-Template um einen optionalen Neustart von ATLogger.exe (und ggf. TrayApp) ergänzen.
+
+    # Vor dem Kopieren sicherstellen, dass ATLoggerTray.exe nicht mehr läuft.
+    kill_tray_block = (
+        'echo Beende {tray_exe_name}...\n'
+        'taskkill /F /IM "{tray_exe_name}" > nul 2>&1\n'
+        'timeout /t 2 /nobreak > nul\n'
+    )
+
+    # Nach dem Kopieren ATLogger.exe und/oder TrayApp optional neu starten.
     app_line = 'start "" "{app_exe}"\n' if restart_app else ''
     tray_line = 'start "" "{tray_exe}"\n' if restart_tray else ''
     restart_block = ('echo Starte {app_name}...\n' + app_line + tray_line) if (restart_app or restart_tray) else ''
+
     template = WIN_BATCH_TEMPLATE.replace(
-        WIN_BATCH_DELETE_SELF,
-        restart_block + WIN_BATCH_DELETE_SELF,
+        'echo Moving app files...',
+        kill_tray_block + 'echo Moving app files...',
+    ).replace(
+        '{delete_self}',
+        restart_block + '{delete_self}',
     )
-    extra = {'app_name': __app__, 'app_exe': app_exe}
+    extra = {
+        'app_name': __app__,
+        'app_exe': app_exe,
+        'tray_exe_name': f'{__app__}Tray.exe',
+    }
     if restart_tray:
         extra['tray_exe'] = tray_exe
     return template, extra
