@@ -95,9 +95,9 @@ Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: 
 ; Start-Menü-Eintrag für den Update-Dienst (immer sichtbar, unabhängig vom Autostart-Task).
 ; AppUserModelID muss mit APP_USER_MODEL_ID in src\atl\tray_app.py übereinstimmen,
 ; damit Windows-Toasts Name ("ATLogger") und Icon (Newsfire) korrekt anzeigen.
-Name: "{group}\Update-Dienst (Tray-Symbol)"; Filename: "{app}\{#MyTrayExeName}"; IconFilename: "{app}\{#MyTrayExeName}"; AppUserModelID: "ATLogger Updater"; Comment: "ATLogger Update-Dienst (Tray-Symbol) manuell starten"
+Name: "{group}\ATLogger Updater"; Filename: "{app}\{#MyTrayExeName}"; IconFilename: "{app}\{#MyTrayExeName}"; AppUserModelID: "ATLogger Updater"; Comment: "ATLogger Update-Dienst (Tray-Symbol) manuell starten"
 ; Autostart-Verknüpfung für den Update-Dienst (startet für alle Benutzer bei der Anmeldung).
-Name: "{commonstartup}\{#MyAppName} Update-Dienst"; Filename: "{app}\{#MyTrayExeName}"; IconFilename: "{app}\{#MyTrayExeName}"; AppUserModelID: "ATLogger Updater"; Tasks: autostarttray
+Name: "{commonstartup}\{#MyAppName} Updater"; Filename: "{app}\{#MyTrayExeName}"; IconFilename: "{app}\{#MyTrayExeName}"; AppUserModelID: "ATLogger Updater"; Tasks: autostarttray
 
 [Registry]
 Root: HKCR; Subkey: "atlogger"; ValueType: string; ValueName: ""; ValueData: "URL:ATLogger Protocol"; Flags: uninsdeletekey
