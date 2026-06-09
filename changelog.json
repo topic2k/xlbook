@@ -1,4 +1,7 @@
 {
+  "4.0.126": [
+    "Update shortcut names in installer for consistency and clarity in Updater branding"
+  ],
   "4.0.125": [
     "Add user prompt to close ATLogger during updates and enable selective app restarts"
   ],
