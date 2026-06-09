@@ -1,4 +1,7 @@
 {
+  "4.0.124": [
+    "Add global exception handler with crash dumping and automated cleanup."
+  ],
   "4.0.123": [
     "Add tray application with update checks, Sentry reporting, and Windows 11 toast notifications."
   ],
