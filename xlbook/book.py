@@ -577,6 +577,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         step = time.perf_counter()
         row_height_count = 0
         for row in wb_sheet.row_dimensions:
+            if wb_sheet.row_dimensions[row].height is None:
+                continue
             row_height = int(wb_sheet.row_dimensions[row].height * self.height_factor)
             new_sheet.SetRowSize(row - 1, row_height)
             row_height_count += 1

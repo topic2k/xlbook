@@ -1165,7 +1165,7 @@ class _AutofilterDialog(wx.Dialog):
         super().__init__(
             parent,
             title="Autofilter",
-            size=(320, 380),
+            size=(400, 440),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
         # In der Liste erscheint nur der Sentinel <leere Zelle> als zusätzlicher
@@ -1199,13 +1199,16 @@ class _AutofilterDialog(wx.Dialog):
         self._btn_all = wx.Button(values_panel, label="Alle")
         self._btn_none = wx.Button(values_panel, label="Keine")
         self._btn_non_empty = wx.Button(values_panel, label="nicht leere Zellen")
+        self._btn_empty = wx.Button(values_panel, label="leere Zellen")
         btn_row.Add(self._btn_all, 0, wx.RIGHT, 4)
         btn_row.Add(self._btn_none, 0, wx.RIGHT, 4)
-        btn_row.Add(self._btn_non_empty, 0)
+        btn_row.Add(self._btn_non_empty, 0, wx.RIGHT, 4)
+        btn_row.Add(self._btn_empty, 0)
         v_sizer.Add(btn_row, 0, wx.ALL, 4)
         self._btn_all.Bind(wx.EVT_BUTTON, lambda e: self._check_all(True))
         self._btn_none.Bind(wx.EVT_BUTTON, lambda e: self._check_all(False))
         self._btn_non_empty.Bind(wx.EVT_BUTTON, self._on_btn_non_empty)
+        self._btn_empty.Bind(wx.EVT_BUTTON, self._on_btn_empty)
 
         values_panel.SetSizer(v_sizer)
         self._notebook.AddPage(values_panel, "Werte")
@@ -1320,6 +1323,12 @@ class _AutofilterDialog(wx.Dialog):
         entmarkiert den Sentinel <leere Zelle>."""
         for i, v in enumerate(self._values):
             self._lb.Check(i, v != AUTOFILTER_EMPTY)
+
+    def _on_btn_empty(self, _event):
+        """Aktion "leere Zellen": markiert nur den Sentinel <leere Zelle> und
+        entmarkiert alle realen Werte."""
+        for i, v in enumerate(self._values):
+            self._lb.Check(i, v == AUTOFILTER_EMPTY)
 
     @staticmethod
     def _wxdt_to_pydate(wxdt):
