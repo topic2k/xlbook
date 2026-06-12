@@ -18,7 +18,10 @@ from urllib.parse import parse_qsl, urlsplit
 log = logging.getLogger(__name__)
 
 IPC_HOST = '127.0.0.1'
-IPC_PORT = 49704
+# Außerhalb des Windows-Ephemeralport-Bereichs (49152–65535), damit der Port
+# nicht zufällig von Windows für ausgehende Verbindungen anderer Prozesse
+# belegt wird.
+IPC_PORT = 47104
 IPC_MAGIC = 'ATLOGGER4-IPC-1'
 IPC_TIMEOUT = 1.5
 FROZEN_URL_SCHEME = 'atlogger'
@@ -180,6 +183,20 @@ def acquire_single_instance(argv: Iterable[str] | None = None, bypass: bool = Fa
     server = SingleInstanceServer()
     try:
         server.start()
-    except OSError:
-        return SingleInstanceResult(is_primary=False, forwarded=forward_to_primary_instance(argv))
+    except OSError as exc:
+        # Bind fehlgeschlagen — meistens läuft tatsächlich eine andere
+        # Instanz, manchmal hält aber auch ein fremder Prozess (oder ein
+        # TIME_WAIT-Socket) den Port. Erst Forwarding versuchen.
+        if forward_to_primary_instance(argv):
+            return SingleInstanceResult(is_primary=False, forwarded=True)
+        # Keine antwortende Primärinstanz erreichbar — der Port ist
+        # offenbar von etwas anderem belegt. Wir starten ohne IPC-Server
+        # als Primärinstanz, damit der Benutzer die Anwendung trotzdem
+        # öffnen kann.
+        log.warning(
+            'Single-Instance-Bind fehlgeschlagen (%s) und keine antwortende '
+            'Instanz erreichbar — starte ohne IPC-Server als Primärinstanz.',
+            exc,
+        )
+        return SingleInstanceResult(is_primary=True)
     return SingleInstanceResult(is_primary=True, server=server)

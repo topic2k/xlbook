@@ -127,18 +127,51 @@ class ServiceFileCtrl(wx.Window):
         )
         self.btn_show_all = wx.Button(self.filter_panel, label="Alle anzeigen")
         self.btn_show_unchecked = wx.Button(self.filter_panel, label="ungeprüfte")
+
+        self.num_freeze_rows = wx.SpinCtrl(
+            self.filter_panel,
+            value='0',
+            min=0,
+            max=0,
+            initial=0,
+        )
+        self.btn_freeze_rows = wx.ToggleButton(
+            self.filter_panel, label="Zeilen fixieren"
+        )
+        self.btn_freeze_rows.SetToolTip("Zeilen im aktuellen Blatt fixieren")
+
+        self.num_freeze_cols = wx.SpinCtrl(
+            self.filter_panel,
+            value='0',
+            min=0,
+            max=0,
+            initial=0,
+        )
+        self.btn_freeze_cols = wx.ToggleButton(
+            self.filter_panel, label="Spalten fixieren"
+        )
+        self.btn_freeze_cols.SetToolTip("Spalten im aktuellen Blatt fixieren")
+
         fp_szr = wx.BoxSizer(wx.HORIZONTAL)
         fp_szr.Add(self.btn_toggle_editxl, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 5)
         fp_szr.AddStretchSpacer(1)
         fp_szr.Add(self.btn_toggle_autofilter, 0, wx.ALL, 5)
         fp_szr.Add(self.btn_show_all, 0, wx.ALL, 5)
         fp_szr.Add(self.btn_show_unchecked, 0, wx.ALL, 5)
-        fp_szr.AddStretchSpacer(2)
+        fp_szr.AddSpacer(40)
+        fp_szr.Add(self.num_freeze_rows, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, 5)
+        fp_szr.Add(self.btn_freeze_rows, 0, wx.ALIGN_CENTER_VERTICAL)
+        fp_szr.AddSpacer(15)
+        fp_szr.Add(self.num_freeze_cols, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, 5)
+        fp_szr.Add(self.btn_freeze_cols, 0, wx.ALIGN_CENTER_VERTICAL)
+        fp_szr.AddStretchSpacer(1)
         self.filter_panel.SetSizer(fp_szr)
         self.btn_toggle_editxl.Bind(wx.EVT_BUTTON, self.on_toggle_editxl_toolbar)
         self.btn_toggle_autofilter.Bind(wx.EVT_TOGGLEBUTTON, self.on_toggle_autofilter)
         self.btn_show_all.Bind(wx.EVT_BUTTON, self.on_show_all)
         self.btn_show_unchecked.Bind(wx.EVT_BUTTON, self.on_show_unchecked)
+        self.btn_freeze_rows.Bind(wx.EVT_TOGGLEBUTTON, self.on_toggle_freeze_rows)
+        self.btn_freeze_cols.Bind(wx.EVT_TOGGLEBUTTON, self.on_toggle_freeze_cols)
 
         szr = wx.BoxSizer(wx.VERTICAL)
         szr.Add(self.tb_editxl, 0, wx.EXPAND)
@@ -181,6 +214,9 @@ class ServiceFileCtrl(wx.Window):
         self._book.Bind(xlbook.EVT_XLBOOK_TAB_RIGHT_UP, self.on_tab_popup_menu)
         self.Bind(xlbook.EVT_XLBOOK_LOADED, self.on_servicefile_loaded)
         self.Bind(xlbook.EVT_XLBOOK_CLOSED, self.on_servicefile_closed)
+        self.Bind(xlbook.EVT_XLBOOK_SHEET_CHANGED, self.on_sheet_changed_freeze)
+        self.num_freeze_rows.Bind(wx.EVT_SPINCTRL, self.on_spinctrl_freeze_rows)
+        self.num_freeze_cols.Bind(wx.EVT_SPINCTRL, self.on_spinctrl_freeze_cols)
         self.Bind(xlbook.EVT_XLBOOK_CELL_SELECTED, self.on_select_cell)
         self.Bind(xlbook.EVT_XLBOOK_COL_DELETED, self.on_column_deleted)
         self.Bind(xlbook.EVT_XLBOOK_COL_INSERTED, self.on_column_inserted)
@@ -191,6 +227,8 @@ class ServiceFileCtrl(wx.Window):
         self.Bind(xlbook.EVT_XLBOOK_ROW_APPENDED, self.on_change)
         self.Bind(xlbook.EVT_XLBOOK_ROW_INSERTED, self.on_change)
         self.Bind(xlbook.EVT_XLBOOK_ROW_DELETED, self.on_change)
+
+        self._update_freeze_widgets(None)
 
     def _build_editxl_toolbar(self) -> aui.AuiToolBar:
         """Kombinierte Edit-Toolbar (Font & Align) oberhalb des servicefilectrl.
@@ -753,10 +791,113 @@ class ServiceFileCtrl(wx.Window):
     def on_servicefile_closed(self, event):
         event.Skip()
         self.menubar.Enable(ids.ID_SERVICE_COLUMNS, False)
+        self._update_freeze_widgets(None)
+
+    def _get_current_sheet(self):
+        """Gibt das aktuell sichtbare Sheet zurück oder None."""
+        if not self._book.is_loaded():
+            return None
+        page = self._book.GetCurrentPage()
+        return page if page else None
+
+    def _update_freeze_widgets(self, sheet):
+        """Synchronisiert NumCtrls und ToggleButtons mit dem aktuellen Sheet."""
+        if sheet is None:
+            self.num_freeze_rows.SetRange(0, 0)
+            self.num_freeze_rows.SetValue(0)
+            self.num_freeze_rows.Enable(False)
+            self.btn_freeze_rows.SetValue(False)
+            self.btn_freeze_rows.Enable(False)
+            self.num_freeze_cols.SetRange(0, 0)
+            self.num_freeze_cols.SetValue(0)
+            self.num_freeze_cols.Enable(False)
+            self.btn_freeze_cols.SetValue(False)
+            self.btn_freeze_cols.Enable(False)
+            return
+
+        max_rows = max(0, sheet.GetNumberRows() - 1)
+        max_cols = max(10, sheet.GetNumberCols())
+        frozen_rows = sheet.GetFrozenRows() if sheet.IsFrozen() else 0
+        frozen_cols = sheet.GetFrozenCols() if sheet.IsFrozen() else 0
+
+        self.num_freeze_rows.SetRange(0, max_rows)
+        self.num_freeze_rows.SetValue(frozen_rows)
+        self.num_freeze_rows.Enable(True)
+        self.btn_freeze_rows.SetValue(frozen_rows > 0)
+        self.btn_freeze_rows.Enable(True)
+
+        self.num_freeze_cols.SetRange(0, max_cols)
+        self.num_freeze_cols.SetValue(frozen_cols)
+        self.num_freeze_cols.Enable(True)
+        self.btn_freeze_cols.SetValue(frozen_cols > 0)
+        self.btn_freeze_cols.Enable(True)
+
+    def on_spinctrl_freeze_rows(self, event):
+        if not self.btn_freeze_rows.GetValue():
+            return
+        sheet = self._get_current_sheet()
+        if sheet is None:
+            return
+        rows = self.num_freeze_rows.GetValue() or 1
+        rows = max(1, min(rows, sheet.GetNumberRows() - 1))
+        cols = self.num_freeze_cols.GetValue() if self.btn_freeze_cols.GetValue() else 0
+        sheet.FreezeTo(rows, cols)
+        self.num_freeze_rows.SetValue(rows)
+
+    def on_spinctrl_freeze_cols(self, event):
+        if not self.btn_freeze_cols.GetValue():
+            return
+        sheet = self._get_current_sheet()
+        if sheet is None:
+            return
+        cols = self.num_freeze_cols.GetValue() or 1
+        cols = max(1, min(cols, sheet.GetNumberCols()))
+        rows = self.num_freeze_rows.GetValue() if self.btn_freeze_rows.GetValue() else 0
+        sheet.FreezeTo(rows, cols)
+        self.num_freeze_cols.SetValue(cols)
+
+    def on_sheet_changed_freeze(self, event):
+        event.Skip()
+        wx.CallAfter(self._update_freeze_widgets, self._get_current_sheet())
+
+    def on_toggle_freeze_rows(self, event):
+        sheet = self._get_current_sheet()
+        if sheet is None:
+            return
+        if self.btn_freeze_rows.GetValue():
+            rows = self.num_freeze_rows.GetValue() or 1
+            rows = max(1, min(rows, sheet.GetNumberRows() - 1))
+            cols = self.num_freeze_cols.GetValue() if self.btn_freeze_cols.GetValue() else 0
+            sheet.SetGridFrozenBorderColour(wx.Colour(110, 85, 0))
+            sheet.SetGridFrozenBorderPenWidth(4)
+            sheet.FreezeTo(rows, cols)
+            self.num_freeze_rows.SetValue(rows)
+        else:
+            cols = self.num_freeze_cols.GetValue() if self.btn_freeze_cols.GetValue() else 0
+            sheet.FreezeTo(0, cols)
+            self.num_freeze_rows.SetValue(0)
+
+    def on_toggle_freeze_cols(self, event):
+        sheet = self._get_current_sheet()
+        if sheet is None:
+            return
+        if self.btn_freeze_cols.GetValue():
+            cols = self.num_freeze_cols.GetValue() or 1
+            cols = max(1, min(cols, sheet.GetNumberCols()))
+            rows = self.num_freeze_rows.GetValue() if self.btn_freeze_rows.GetValue() else 0
+            sheet.SetGridFrozenBorderColour(wx.Colour(110, 85, 0))
+            sheet.SetGridFrozenBorderPenWidth(4)
+            sheet.FreezeTo(rows, cols)
+            self.num_freeze_cols.SetValue(cols)
+        else:
+            rows = self.num_freeze_rows.GetValue() if self.btn_freeze_rows.GetValue() else 0
+            sheet.FreezeTo(rows, 0)
+            self.num_freeze_cols.SetValue(0)
 
     def on_servicefile_loaded(self, event: wx.Event = None) -> None:
         if event:
             event.Skip()
+        wx.CallAfter(self._update_freeze_widgets, self._get_current_sheet())
 
         self.menubar.Enable(int(ids.ID_SERVICE_COLUMNS), True)
         self.statusbar.SetStatusText(os.path.basename(self.config.last_servicefile), 2)
