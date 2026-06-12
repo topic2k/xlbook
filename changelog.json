@@ -1,20 +1,18 @@
 {
   "4.0.129": [
-    "Add freeze row/column functionality and improve IPC handling",
-    "feat: Enable Dependabot for dependency management and vulnerability detection",
-    "Add persistence for `repo_channel` selection in ReleaseGui settings"
+    "Zeilen/Spalten einfrieren hinzugefügt."
   ],
   "4.0.128": [
-    "Add user prompt to close ATLogger during updates.",
-    "Add global exception handler with crash dumping and automated cleanup.",
-    "Add tray application with update checks.",
-    "Switch to `serialx` library with enhanced serial interface and URL-based endpoint configuration.",
-    "Introduce custom `SearchDialog` and enhanced toolbar features.",
-    "Enhance Loglist search.",
-    "Remove quickfilter and integrate advanced Loglist filtering and sorting.",
-    "Remove redundant newline handling in `logctrl.append_text` and `base.py` file processing logic.",
-    "Integrate Sentry diagnostics, add opt-in dialog for error reporting.",
-    "Add column `id` attribute for all `ATLColumn` definitions and implement `default_service_filter` for device-specific service filters.",
+    "Hinweis zum Schließen von ATLogger vor Updates ergänzt.",
+    "Globaler Ausnahmehandler mit Absturzspeicherung und automatischer Bereinigung hinzugefügt.",
+    "Tray-Anwendung mit Update-Prüfung hinzugefügt.",
+    "Auf `serialx`-Bibliothek umgestellt: erweitertes serielles Interface und URL-basierte Endpunktkonfiguration.",
+    "Eigenen `SearchDialog` und erweiterte Toolbar-Funktionen eingeführt.",
+    "Loglisten-Suche verbessert.",
+    "Schnellfilter entfernt und erweiterte Loglisten-Filterung und -Sortierung integriert.",
+    "Redundante Zeilenumbruchbehandlung in `logctrl.append_text` und `base.py` entfernt.",
+    "Sentry-Diagnose integriert, Opt-in-Dialog für Fehlerberichte hinzugefügt.",
+    "Spalten-`id`-Attribut für alle `ATLColumn`-Definitionen ergänzt und `default_service_filter` für gerätespezifische Servicefilter implementiert.",
     "Automatische Updates erweitert: Versionen können übersprungen und mit Changelog angezeigt werden.",
     "Update-Installation verbessert, inklusive automatischem Neustart und Unterstützung für geschützte Installationsverzeichnisse mit UAC.",
     "Beta-Update-Kanal ergänzt.",
