@@ -19,10 +19,13 @@ Benutzereinstellungen – folgende Aufgaben:
 
 Das Kontextmenü des Tray-Symbols bietet:
 
+* Read-only-Statuszeilen: Auto-Check aktiv/inaktiv, letzter und nächster Check,
 * Umschalten der automatischen Update-Prüfung (Ein/Aus),
 * manueller Update-Check,
 * Start von ATLogger,
 * Beenden des Tray-Dienstes.
+
+Der Tooltip des Tray-Symbols zeigt dieselben Statusinformationen kompakt an.
 
 Die reine Entscheidungslogik (``find_new_version``) ist frei von
 wx-Abhängigkeiten, damit sie aus Unit-Tests heraus prüfbar ist.
@@ -35,6 +38,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from typing import Any, Optional
 
 from . import __app__, __vendor__, __version__
@@ -159,7 +163,7 @@ if _WX_AVAILABLE:
             self._toast_active = False
             self._pending_version: Optional[str] = None
             self._icon = _load_icon()
-            self.SetIcon(self._icon, f'{__app__} Updater {__version__}')
+            self._update_tooltip()
 
             self.Bind(wx.adv.EVT_TASKBAR_LEFT_DCLICK, self._on_start_atlogger)
             self.Bind(wx.EVT_MENU, self._on_toggle_autocheck, id=ID_TOGGLE_AUTOCHECK)
@@ -176,16 +180,56 @@ if _WX_AVAILABLE:
         # -- Menü ------------------------------------------------------
         def CreatePopupMenu(self) -> 'wx.Menu':
             from . import update_check
+            from datetime import timezone
 
             menu = wx.Menu()
+
+            try:
+                config = _load_config()
+                auto_enabled = update_check.is_auto_check_enabled(config)
+
+                # Read-only Statuszeilen
+                status_text = 'Auto-Check: ' + ('aktiv' if auto_enabled else 'inaktiv')
+                si = menu.Append(wx.ID_ANY, status_text)
+                si.Enable(False)
+
+                last_ts = update_check._parse_timestamp(
+                    getattr(config, 'last_update_check', '')
+                )
+                from datetime import datetime as _dt, timezone as _tz
+                # Letzter Check kann nicht in der Zukunft liegen
+                if last_ts is not None and last_ts > _dt.now(_tz.utc):
+                    last_ts = None
+                from datetime import timedelta
+                if last_ts is not None:
+                    local_last = last_ts.astimezone().replace(tzinfo=None)
+                    last_str = local_last.strftime('%d.%m.%Y %H:%M')
+                else:
+                    last_str = 'noch nicht'
+                li = menu.Append(wx.ID_ANY, f'Letzter Check: {last_str}')
+                li.Enable(False)
+
+                if auto_enabled:
+                    base = last_ts if last_ts is not None else _dt.now(_tz.utc)
+                    next_dt = (base + timedelta(seconds=3600)).astimezone().replace(tzinfo=None)
+                    next_str = next_dt.strftime('%d.%m.%Y %H:%M')
+                else:
+                    next_str = '—'
+                ni = menu.Append(wx.ID_ANY, f'Nächster Check: {next_str}')
+                ni.Enable(False)
+
+            except Exception:
+                logger.exception('Konnte Update-Check-Status nicht ermitteln.')
+                auto_enabled = False
+
+            menu.AppendSeparator()
             item = menu.AppendCheckItem(
                 ID_TOGGLE_AUTOCHECK, 'Automatische Update-Prüfung'
             )
             try:
-                config = _load_config()
-                item.Check(update_check.is_auto_check_enabled(config))
+                item.Check(auto_enabled)
             except Exception:
-                logger.exception('Konnte Auto-Check-Status nicht ermitteln.')
+                pass
             menu.Append(ID_CHECK_NOW, 'Jetzt auf Updates prüfen')
             menu.AppendSeparator()
             menu.Append(ID_START_ATLOGGER, f'{__app__} starten')
@@ -227,6 +271,46 @@ if _WX_AVAILABLE:
         def _on_timer(self, _event) -> None:
             self._start_cycle(force=False)
 
+        def _update_tooltip(self) -> None:
+            """Aktualisiert den Tooltip des Tray-Symbols mit Status-Infos."""
+            try:
+                from . import update_check
+                config = _load_config()
+                auto_enabled = update_check.is_auto_check_enabled(config)
+
+                last_ts = update_check._parse_timestamp(
+                    getattr(config, 'last_update_check', '')
+                )
+                from datetime import datetime as _dt, timezone as _tz
+                # Letzter Check kann nicht in der Zukunft liegen
+                if last_ts is not None and last_ts > _dt.now(_tz.utc):
+                    last_ts = None
+                from datetime import timedelta
+                if last_ts is not None:
+                    local_last = last_ts.astimezone().replace(tzinfo=None)
+                    last_str = local_last.strftime('%d.%m.%Y %H:%M')
+                else:
+                    last_str = 'noch nicht'
+
+                if auto_enabled:
+                    base = last_ts if last_ts is not None else _dt.now(_tz.utc)
+                    next_dt = (base + timedelta(seconds=3600)).astimezone().replace(tzinfo=None)
+                    next_str = next_dt.strftime('%d.%m.%Y %H:%M')
+                else:
+                    next_str = '—'
+
+                auto_str = 'aktiv' if auto_enabled else 'inaktiv'
+                tooltip = (
+                    f'{__app__} Updater {__version__}\n'
+                    f'Auto-Check: {auto_str}\n'
+                    f'Letzter Check: {last_str}\n'
+                    f'Nächster Check: {next_str}'
+                )
+            except Exception:
+                logger.exception('Konnte Tooltip nicht aktualisieren.')
+                tooltip = f'{__app__} Updater {__version__}'
+            self.SetIcon(self._icon, tooltip)
+
         # -- Hintergrund-Zyklus ---------------------------------------
         def _start_cycle(self, force: bool = False) -> None:
             """Startet einen Hintergrund-Durchlauf in einem Worker-Thread."""
@@ -252,6 +336,7 @@ if _WX_AVAILABLE:
             finally:
                 self._busy = False
                 logger.debug('_run_cycle: Zyklus beendet, version=%s.', version)
+            wx.CallAfter(self._update_tooltip)
             if version:
                 logger.debug('_run_cycle: Neue Version gefunden: %s – zeige Toast.', version)
                 wx.CallAfter(self._show_update_toast, version)
@@ -273,7 +358,7 @@ if _WX_AVAILABLE:
             sentry_enabled = bool(
                 getattr(config, 'sentry_error_reports_enabled', False)
             )
-            auto_due = update_check.is_update_check_due(config)
+            auto_due = update_check.is_update_check_due(config, interval_override=3600)
             update_now = force or auto_due
 
             if not sentry_enabled and not update_now:
@@ -523,6 +608,118 @@ if _WX_AVAILABLE:
         return app
 
 
+_TRAY_MUTEX_NAME = 'ATLoggerTrayApp-SingleInstance-Mutex'
+
+
+def _own_pid_chain() -> set[int]:
+    """Liefert die eigene PID und alle Vorfahren-PIDs (Parent-Chain).
+
+    Schützt davor, dass ein Wrapper-Prozess (z. B. ``uv``) fälschlicherweise
+    als fremde Tray-Instanz erkannt und beendet wird.
+    """
+    import psutil
+    own_pid = os.getpid()
+    chain: set[int] = {own_pid}
+    try:
+        proc = psutil.Process(own_pid)
+        for parent in proc.parents():
+            chain.add(parent.pid)
+    except Exception:
+        pass  # Fallback: nur eigene PID
+    return chain
+
+
+def _find_tray_pids() -> list[int]:
+    """Liefert PIDs aller laufenden ATLoggerTray-Prozesse (außer dem eigenen)."""
+    import psutil
+    exclude_pids = _own_pid_chain()
+    pids: list[int] = []
+    try:
+        for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
+            try:
+                pid = proc.info['pid']
+                if pid in exclude_pids:
+                    continue
+                name = (proc.info['name'] or '').lower()
+                cmdline = proc.info['cmdline'] or []
+                cmdline_str = ' '.join(cmdline)
+                # Gefrorene Variante: ATLoggerTray.exe
+                if name == 'atloggertray.exe':
+                    pids.append(pid)
+                # Quellcode-Variante: python.exe mit ATLoggerTray im Kommando
+                elif name in ('python.exe', 'pythonw.exe') and 'ATLoggerTray' in cmdline_str:
+                    pids.append(pid)
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+    except Exception:
+        logger.exception('Konnte Tray-Prozesse nicht ermitteln.')
+    return pids
+
+
+def _terminate_existing_tray() -> None:
+    """Beendet alle laufenden Tray-Instanzen (außer der eigenen)."""
+    import psutil
+    pids = _find_tray_pids()
+    if not pids:
+        return
+    own_pid = os.getpid()
+    # Sicherheitscheck: eigene PID niemals beenden
+    pids = [p for p in pids if p != own_pid]
+    if not pids:
+        return
+    logger.info('Beende %d vorhandene Tray-Instanz(en): %s', len(pids), pids)
+    for pid in pids:
+        try:
+            proc = psutil.Process(pid)
+            proc.terminate()
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            pass
+        except Exception:
+            logger.exception('Konnte Prozess %d nicht beenden.', pid)
+    # Kurz warten, damit die Prozesse sich beenden können.
+    gone, alive = psutil.wait_procs([psutil.Process(p) for p in pids
+                                     if psutil.pid_exists(p)], timeout=3)
+    for proc in alive:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+
+def _acquire_tray_mutex():
+    """Erstellt einen benannten Windows-Mutex für Single-Instance-Erkennung.
+
+    Gibt das Mutex-Handle zurück (muss am Leben gehalten werden) oder ``None``
+    wenn kein Mutex erstellt werden konnte (Nicht-Windows-Plattform).
+    """
+    if sys.platform != 'win32':
+        return None
+    try:
+        import ctypes
+        handle = ctypes.windll.kernel32.CreateMutexW(None, True, _TRAY_MUTEX_NAME)
+        last_err = ctypes.windll.kernel32.GetLastError()
+        if last_err == 183:  # ERROR_ALREADY_EXISTS
+            # Mutex existiert bereits → andere Instanz läuft
+            ctypes.windll.kernel32.CloseHandle(handle)
+            return None
+        return handle
+    except Exception:
+        logger.exception('Konnte Tray-Mutex nicht erstellen.')
+        return None
+
+
+def _release_tray_mutex(handle) -> None:
+    """Gibt den Mutex wieder frei."""
+    if handle is None or sys.platform != 'win32':
+        return
+    try:
+        import ctypes
+        ctypes.windll.kernel32.ReleaseMutex(handle)
+        ctypes.windll.kernel32.CloseHandle(handle)
+    except Exception:
+        logger.exception('Konnte Tray-Mutex nicht freigeben.')
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     """Einstiegspunkt für die Tray-Anwendung."""
     import argparse
@@ -537,13 +734,25 @@ def main(argv: Optional[list[str]] = None) -> int:
         logger.error('wxPython ist nicht verfügbar – Tray-Dienst kann nicht starten.')
         return 1
 
+    # Single-Instance: vorhandene Instanz(en) beenden, dann Mutex sichern.
+    _terminate_existing_tray()
+    mutex = _acquire_tray_mutex()
+    # Mutex konnte nicht erstellt werden (z. B. Nicht-Windows) – trotzdem starten.
+    logger.debug('Tray-Mutex erworben: %s', mutex is not None)
+
     # AppUserModelID vor dem Erstellen der App/Icons setzen, damit Windows
     # Toast-Benachrichtigungen korrekt der Anwendung zuordnet.
     _set_app_user_model_id()
-    app = _ensure_app()
-    # TaskBarIcon am Leben halten, solange die App läuft.
-    app._tray_icon = UpdateTaskBarIcon()  # type: ignore[attr-defined]
-    app.MainLoop()
+    try:
+        app = _ensure_app()
+        # TaskBarIcon am Leben halten, solange die App läuft.
+        app._tray_icon = UpdateTaskBarIcon()  # type: ignore[attr-defined]
+        app.MainLoop()
+    except Exception:
+        logger.exception('Tray-Dienst: Unbehandelte Ausnahme beim Start.')
+        return 1
+    finally:
+        _release_tray_mutex(mutex)
     return 0
 
 

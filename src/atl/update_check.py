@@ -74,7 +74,7 @@ def _now(now: Optional[datetime] = None) -> datetime:
     return now
 
 
-def is_update_check_due(config: Any, now: Optional[datetime] = None) -> bool:
+def is_update_check_due(config: Any, now: Optional[datetime] = None, interval_override: Optional[int] = None) -> bool:
     """Prüft, ob ein Update-Check gemäß Einstellungen jetzt fällig ist.
 
     Berücksichtigt das „Nachholen": Wenn noch nie geprüft wurde (oder der
@@ -89,7 +89,8 @@ def is_update_check_due(config: Any, now: Optional[datetime] = None) -> bool:
         # Noch nie (erfolgreich) geprüft -> nachholen.
         return True
     elapsed = (_now(now) - last).total_seconds()
-    return elapsed >= interval_seconds(getattr(config, 'update_interval', None))
+    secs = interval_override if interval_override is not None else interval_seconds(getattr(config, 'update_interval', None))
+    return elapsed >= secs
 
 
 def mark_update_checked(config: Any, now: Optional[datetime] = None) -> None:
