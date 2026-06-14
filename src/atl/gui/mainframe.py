@@ -2375,8 +2375,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                 except Exception as e:
                     log.warning(f"Beta-Kanal-Prüfung fehlgeschlagen (nicht kritisch): {e}")
 
-            # Zeitstempel der Prüfung speichern
-            self.config.last_update_check = datetime.datetime.now().isoformat()
+            # Zeitstempel der Prüfung speichern (UTC, damit DST-unabhängig)
+            self.config.last_update_check = datetime.datetime.now(datetime.timezone.utc).isoformat()
             self.config.save()
 
             if new_update:
