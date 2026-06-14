@@ -210,6 +210,14 @@ class ConfigDialog(wx.Dialog):
             imageId=-1
         )
 
+        self.page_synochat = SynoChatPage(book, config)
+        self.book.AddPage(
+            page=self.page_synochat,
+            text='Synology Chat',
+            select=False,
+            imageId=-1
+        )
+
         self.page_ntfy = NtfyPage(book, config)
         self.book.AddPage(
             page=self.page_ntfy,
@@ -361,6 +369,7 @@ class ConfigDialog(wx.Dialog):
         self.config.event_filter = self.page_loglist_items.get_config()
         self.config.service_filter = self.page_servicefile_items.get_config()
         self.config.device_cfg = self.device_options.get_config()
+        self.page_synochat.get_config(self.config)
         self.page_ntfy.get_config(self.config)
         self.config.ntfy_filter = self.page_ntfy_filter.get_config()
         self.config.ntfy_msg_format, self.config.ntfy_free_texts, self.config.ntfy_humanize_dates = self.page_ntfy_msg_format.get_config()
@@ -1011,6 +1020,85 @@ class DeviceSpecialSettingsPage(BasePage):
         # letzte Änderungen übernehmen
         self.config[self.selected_str] = self.dev_prefs.get_config()
         return self.config
+
+
+class SynoChatPage(BasePage):
+    """Einstellungsseite für Synology Chat Incoming Webhook Benachrichtigungen."""
+
+    def __init__(self, parent, config):
+        super().__init__(parent)
+        from ..synochat import send_notification
+        self._send_notification = send_notification
+
+        self.help_text = (
+            "Ereignisbenachrichtigungen an einen Synology Chat Kanal senden.\n"
+            "Webhook-URL im Synology Chat unter Integrationen → Eingehender Webhook anlegen\n"
+            "und die vollständige URL hier eintragen."
+        )
+
+        box = wx.StaticBox(self.scroll_panel, label="Synology Chat Benachrichtigungen")
+
+        self.chk_enabled = wx.CheckBox(box, label="Synology Chat Benachrichtigungen aktivieren")
+        self.chk_enabled.SetValue(getattr(config, 'synochat_enabled', False))
+
+        lbl_url = wx.StaticText(box, label="Webhook-URL:")
+        self.txt_url = wx.TextCtrl(
+            box,
+            value=getattr(config, 'synochat_webhook_url', ''),
+            style=wx.TE_PROCESS_ENTER,
+            size=(400, -1),
+        )
+        self.txt_url.SetToolTip(
+            "Vollständige Webhook-URL aus Synology Chat,\n"
+            "z. B. https://meinserver/webapi/entry.cgi?api=SYNO.Chat.External&method=incoming&version=2&token=..."
+        )
+
+        self.btn_test = wx.Button(box, label="Test-Nachricht senden")
+        self.btn_test.Bind(wx.EVT_BUTTON, self._on_test)
+
+        fgs = wx.FlexGridSizer(cols=2, vgap=8, hgap=10)
+        fgs.AddGrowableCol(1)
+        fgs.Add(lbl_url, 0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(self.txt_url, 1, wx.EXPAND)
+
+        box_szr = wx.StaticBoxSizer(box, wx.VERTICAL)
+        box_szr.Add(self.chk_enabled, 0, wx.ALL, 5)
+        box_szr.Add(wx.StaticLine(box), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+        box_szr.Add(fgs, 0, wx.EXPAND | wx.ALL, 8)
+        box_szr.Add(self.btn_test, 0, wx.LEFT | wx.BOTTOM, 8)
+
+        self.prefsarea.Add(box_szr, 0, wx.EXPAND | wx.ALL, 8)
+        self.do_layout()
+
+    def _on_test(self, event):
+        url = self.txt_url.GetValue().strip()
+        if not url:
+            wx.MessageBox(
+                "Bitte zuerst eine Webhook-URL eintragen.",
+                "Synology Chat – Konfiguration unvollständig",
+                wx.OK | wx.ICON_WARNING,
+                self,
+            )
+            return
+        ok, err = self._send_notification(url, "ATLogger Test-Nachricht 🔔")
+        if ok:
+            wx.MessageBox(
+                "Test-Nachricht erfolgreich gesendet!",
+                "Synology Chat",
+                wx.OK | wx.ICON_INFORMATION,
+                self,
+            )
+        else:
+            wx.MessageBox(
+                f"Fehler beim Senden:\n{err}",
+                "Synology Chat – Fehler",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+
+    def get_config(self, config):
+        config.synochat_enabled = self.chk_enabled.IsChecked()
+        config.synochat_webhook_url = self.txt_url.GetValue().strip()
 
 
 class NtfyPage(BasePage):

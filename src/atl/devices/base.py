@@ -301,10 +301,15 @@ class ParserBase(CommonBase):
         self.parse = None
         self._cache = []
         self._ntfy_config = None
+        self._synochat_config = None
 
     def set_ntfy_config(self, config) -> None:
         """Übergibt die ATLogger-Config für ntfy-Benachrichtigungen."""
         self._ntfy_config = config
+
+    def set_synochat_config(self, config) -> None:
+        """Übergibt die ATLogger-Config für Synology Chat-Benachrichtigungen."""
+        self._synochat_config = config
 
     def post_init(self, cmd_pipe, event_queue):
         pass
@@ -461,6 +466,15 @@ class ParserBase(CommonBase):
                         notify_event(self._ntfy_config, entry)
             except Exception as e:
                 logger.warning(f'ntfy: Fehler in post_new_entry: {e}')
+        if self._synochat_config is not None:
+            entries = new_entry if isinstance(new_entry, list) else [new_entry]
+            try:
+                from ..synochat import notify_event as synochat_notify_event
+                for entry in entries:
+                    if isinstance(entry, dict):
+                        synochat_notify_event(self._synochat_config, entry)
+            except Exception as e:
+                logger.warning(f'synochat: Fehler in post_new_entry: {e}')
 
     # @logger.log_it
     def prepare_evententry(self):

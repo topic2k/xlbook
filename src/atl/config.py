@@ -179,6 +179,8 @@ class Config(Section):
     })
     ntfy_free_texts = list()
     ntfy_humanize_dates = True
+    synochat_enabled = False
+    synochat_webhook_url = ''
     sentry_error_reports_enabled = False
     sentry_unknown_component_reports_enabled = False
     sentry_dsn = "https://41b3813f4c8942b19009da1f41bc699f@o194806.ingest.us.sentry.io/4511365718278144"

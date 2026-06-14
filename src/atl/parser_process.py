@@ -131,6 +131,11 @@ class ParserProcess(multiprocessing.Process):
         if self.device_parser:
             self.device_parser.set_ntfy_config(config)
 
+    def set_synochat_config(self, config) -> None:
+        """Übergibt die Synology Chat-Config an den aktiven Parser."""
+        if self.device_parser:
+            self.device_parser.set_synochat_config(config)
+
     def clear_log(self) -> None:
         """Delegate log-clear to the active device parser."""
         self.device_parser.clear_log()

@@ -190,7 +190,7 @@ class UIToolbars:
             short_help_string='Mitteilungen senden an/aus',
             long_help_string='Ereignisbenachrichtigung (MG/EM) über ntfy.sh'
         )
-
+        
         # QR-Tool nur hinzufügen wenn Config-Daten vorhanden
         ntfy_server = (getattr(self.config, 'ntfy_server', '') or '').strip()
         ntfy_topic = (getattr(self.config, 'ntfy_topic', '') or '').strip()
@@ -201,8 +201,21 @@ class UIToolbars:
                 bitmap=make_qr_bitmap(ntfy_topic),
                 short_help_string='Verbindungs-QR-Codes anzeigen',
             )
+        
+        tb.AddCheckTool(
+            tool_id=ids.ID_SYNOCHAT_ON_OFF,
+            label='Synology Chat',
+            bitmap=get_bitmap('icons8-synochat-64-gn.png'),
+            disabled_bitmap=get_bitmap('icons8-synochat-64-og.png'),
+            short_help_string='Synology Chat Benachrichtigungen an/aus',
+            long_help_string='Ereignisbenachrichtigung (MG/EM) über Synology Chat Webhook'
+        )
 
         tb.Realize()
+
+        # Initialen Toggle-Status setzen
+        tb.ToggleTool(ids.ID_NTFY_ON_OFF, getattr(self.config, 'ntfy_enabled', False))
+        tb.ToggleTool(ids.ID_SYNOCHAT_ON_OFF, getattr(self.config, 'synochat_enabled', False))
 
         def on_ntfyt_status(event):
             tb.ToggleTool(ids.ID_NTFY_ON_OFF, event.status)

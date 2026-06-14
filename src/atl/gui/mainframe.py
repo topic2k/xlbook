@@ -250,6 +250,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         wx.CallAfter(self.check_for_temp_log)
         wx.CallAfter(self.update_view_menu)
         wx.CallAfter(self._update_ntfy_button, self.config.ntfy_enabled)
+        wx.CallAfter(self._update_synochat_button, self.config.synochat_enabled)
         wx.CallAfter(self.update_serial_port)
         wx.CallAfter(self.check_for_update)
         self.bindings()
@@ -351,6 +352,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.Bind(wx.EVT_TOOL, self.on_logging_switch, id=ids.ID_LOGGING_ON_OFF)
         self.Bind(wx.EVT_TOOL, self.on_ntfy_switch, id=ids.ID_NTFY_ON_OFF)
         self.Bind(wx.EVT_TOOL, self.on_ntfy_qr, id=ids.ID_NTFY_QR)
+        self.Bind(wx.EVT_TOOL, self.on_synochat_switch, id=ids.ID_SYNOCHAT_ON_OFF)
         self.Bind(wx.EVT_TOOL, self.on_search_dlg, id=ids.ID_SEARCH_DLG)
         self.Bind(wx.EVT_TOOL, self.on_search_next, id=ids.ID_SEARCH_NEXT)
         self.Bind(wx.EVT_TOOL, self.on_search_prev, id=ids.ID_SEARCH_PREV)
@@ -572,7 +574,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             self.update_serial_port()
             # self.start_stop_pdf()
             self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
+            self.parser_proc_cmd.send(('set_synochat_config', self._synochat_config_dict()))
             self._update_ntfy_button(self.config.ntfy_enabled)
+            self._update_synochat_button(self.config.synochat_enabled)
             pane = self.aui_mgr.GetPane('Pane_Debug')
             if pane.IsOk():
                 pane.Show(self.debug_active or self.verbose_active)
@@ -690,6 +694,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                 return
         self.config.ntfy_enabled = event.IsChecked()
         self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
+        self.parser_proc_cmd.send(('set_synochat_config', self._synochat_config_dict()))
         self._update_ntfy_button(self.config.ntfy_enabled)
 
     def on_ntfy_qr(self, event):
@@ -744,6 +749,17 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         pos = self.gui_tb_ntfy.ClientToScreen(btn_rect.GetBottomLeft())
         popup.Position(pos, (0, 0))
         popup.Popup()
+
+    def on_synochat_switch(self, event):
+        self.config.synochat_enabled = event.IsChecked()
+        self.parser_proc_cmd.send(('set_synochat_config', self._synochat_config_dict()))
+        self._update_synochat_button(self.config.synochat_enabled)
+
+    def _update_synochat_button(self, enabled: bool):
+        icon = 'icons8-synochat-64-gn.png' if enabled else 'icons8-synochat-64-og.png'
+        self.gui_tb_ntfy.ToggleTool(ids.ID_SYNOCHAT_ON_OFF, enabled)
+        self.gui_tb_ntfy.SetToolBitmap(ids.ID_SYNOCHAT_ON_OFF, get_bitmap(icon))
+        self.gui_tb_ntfy.Refresh()
 
     def _update_ntfy_button(self, enabled: bool):
         icon = 'icons8-push-benachrichtigungen-64-gn.png' if enabled else 'icons8-push-benachrichtigungen-64-og.png'
@@ -1774,6 +1790,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         log.debug("DEVICE COMMAND:", cmd, args)
         wx.CallAfter(self.devices.do_cmd, cmd, *args)
 
+    def _synochat_config_dict(self) -> dict:
+        """Gibt ein picklefähiges Dict mit den Synology Chat-Einstellungen zurück."""
+        return {
+            'synochat_enabled':     getattr(self.config, 'synochat_enabled', False),
+            'synochat_webhook_url': getattr(self.config, 'synochat_webhook_url', ''),
+        }
+
     def _ntfy_config_dict(self) -> dict:
         """Gibt ein picklefähiges Dict mit den ntfy-Einstellungen zurück."""
         raw_filter = getattr(self.config, 'ntfy_filter', {})
@@ -1819,6 +1842,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
         self.parser_proc_cmd.send(('set_device', self.devices.get_module_name()))
         self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
+        self.parser_proc_cmd.send(('set_synochat_config', self._synochat_config_dict()))
         self.serial_proc_cmd.send(('set_device', self.devices.get_module_name(), self.devices.current.codepage))
         
         self.serial_proc_cmd.send('get_status')

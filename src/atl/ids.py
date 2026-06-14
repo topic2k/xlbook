@@ -77,6 +77,7 @@ _all_ = [
     'ID_NEW_SHEET_TEMPLATE',
     'ID_NTFY_ON_OFF',
     'ID_NTFY_QR',
+    'ID_SYNOCHAT_ON_OFF',
     'ID_OPEN_LOG',
     'ID_OPEN_SERVICE',
     'ID_PDF',
