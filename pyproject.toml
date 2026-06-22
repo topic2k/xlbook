@@ -35,6 +35,9 @@ dev = [
     "pytest",
 ]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.hatch.version]
 path = "xlbook/__init__.py"
 

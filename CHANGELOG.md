@@ -1,0 +1,78 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [0.6.7] - 2026-06-12
+
+### New Features
+
+- **Autofilter — filter for empty cells** — added a new "leere Zellen" button to the autofilter dialog that selects only the `<leere Zelle>` sentinel, making it easy to show just the rows with empty cells in the filtered column.
+- **Autofilter dialog resized** — default size increased from 320×380 to 400×440 so the value list and action buttons are visible without manual resizing.
+
+### Bug Fixes
+
+- Fixed a crash when importing `.xlsx` files that contain rows without an explicit row height — such rows are now skipped during height application instead of raising on a `None` value.
+
+## [0.6.6] - 2026-05-16
+
+### New Features
+
+#### Cell rendering
+
+- **Extended border line styles** — the cell renderer now supports the full Excel line-style set: `THICK`, `MEDIUM`, `DASHED`, `DOTTED`, `DOUBLE`, `HAIR`, `MEDIUM_DASHED`, the dash-dotted variants (`THIN_DASH_DOTTED`, `MEDIUM_DASH_DOTTED`, `THIN_DASH_DOT_DOTTED`, `MEDIUM_DASH_DOT_DOTTED`) and `SLANTED_MEDIUM_DASH_DOTTED`. Imported `.xlsx`/`.ods` borders now render with the correct stroke style instead of always being drawn as a thin solid line.
+- **Excel-like selection frame** — selected cells are now drawn with a 2 px outline rather than a filled rectangle, matching Excel's visual feedback and no longer hiding the cell's own borders.
+- **Gridlines respect explicit borders** — gridlines on the right and bottom of a cell are suppressed if the cell already has an explicit border on that side, so imported borders no longer get a thin gridline drawn on top of them.
+
+### Performance
+
+- **Attribute ownership tracking** — `gridtable` now distinguishes shared from per-cell attributes, reducing duplicated `wx.grid.GridCellAttr` instances when many cells share identical formatting.
+
+## [0.6.5] - 2026-05-14
+
+### Performance
+
+- **Faster `.xlsx` loading** — cell attributes are now pooled and deduplicated during import, reducing both load time and memory footprint for large workbooks.
+
+### New Features
+
+- **Explicit resource cleanup** — `Sheet.release_data()` releases pooled cell attributes and clears orphaned references when a sheet is destroyed, avoiding lingering `GridCellAttr` references after a page is closed.
+- **Accurate Excel column widths** — new internal `get_excel_max_digit_width()` helper computes Excel's `MaxDigitWidth` from screen DPI for `Calibri 11`, so character-to-pixel conversions used during `.xlsx` save/load match what Excel persists.
+
+## [0.6.3] - 2026-05-09
+
+### Bug Fixes
+
+- Fixed assertion errors / crashes during page or grid teardown — pushed event handlers on the cached editors (`XLCheckBoxEditor`, `XLDateTimePickerEditor`, `XLTimeEditor`, `XLNumberEditor`) are now popped before the underlying controls are destroyed, so closing a sheet no longer triggers wxWidgets' "any pushed event handlers must have been removed" assertion.
+
+## [0.6.2] - 2026-05-09
+
+### New Features
+
+- **Cell Format dialog preserves untouched properties** — each tab (font, alignment, border, format) now tracks whether the user actually edited it. Applying the dialog only writes back fields you interacted with, so existing font, color, border or format settings on the selected cells are no longer reset by simply opening and closing the dialog.
+- **Smarter border application** — border style and color are only overwritten when explicitly changed; sides you didn't touch keep their existing appearance.
+- **Axis-aware alignment** — horizontal and vertical alignment are tracked independently, so changing only one axis no longer clobbers the other.
+
+## [0.6.1] - 2026-05-09
+
+### New Features
+
+#### Autofilter
+
+- **Sentinel filter entries** — the value list in the autofilter dialog now exposes special entries `<leere Zelle>`, `<nicht leere Zelle>`, `<Alle>` and `<Keine>` so you can filter for blank vs. non-blank cells (and quickly select/deselect everything) without enumerating real values.
+- **Sentinel-aware row matching** — `_row_matches_filter` understands the sentinels, so toggling them in the dialog hides/shows the matching rows directly.
+- **Programmatic filter API** — new methods `set_column_empty_filter`, `set_column_non_empty_filter` and matching column-level helpers let callers apply the same filters from code without going through the dialog.
+
+## [0.6.0] - 2026-05-09
+
+### New Features
+
+- **`XLTimeEditor`** — new grid cell editor for time-only input, complementing the existing date and datetime editors.
+- **Autofilter indicators on grid cells** — when autofilter is enabled, the renderer now draws the dropdown arrow directly inside the header cell instead of relying on a separate widget.
+
+### Improvements
+
+- **Cross-platform DPI detection** — `utils.py` now uses `wx.ScreenDC` instead of `win32gui` to read screen DPI, removing the implicit Windows-only dependency from this code path.
+
+### Licensing
+
+- Added `LICENSE` for the project and a `licenses/` directory with the license texts of bundled / required dependencies (`defaultlist`, `lxml`, `odfdo`, `openpyxl`, `pytest`, `wxPython`), plus a `DEPENDENCIES.md` overview.

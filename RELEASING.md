@@ -72,7 +72,21 @@ Also create a `README.md` in the project root if it does not exist yet.
 
 ---
 
-## Release workflow
+## Schnellweg: Release-Skript
+
+Das Skript `release.ps1` automatisiert den gesamten Release-Prozess (Tests, Build, Veröffentlichung, Git-Tag):
+
+```powershell
+.\release.ps1                  # Baut und veröffentlicht auf PyPI
+.\release.ps1 -TestPyPI        # Baut und veröffentlicht auf TestPyPI
+.\release.ps1 -BuildOnly       # Baut nur, ohne zu veröffentlichen
+```
+
+Voraussetzung: `$env:UV_PUBLISH_TOKEN` muss gesetzt sein (siehe oben).
+
+---
+
+## Release workflow (manuell)
 
 ### Step 1 – Bump the version
 
