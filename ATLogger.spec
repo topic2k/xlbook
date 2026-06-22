@@ -5,6 +5,46 @@ from PyInstaller.utils.hooks import copy_metadata, collect_submodules
 
 sys.path.insert(0, str(Path('src').resolve()))
 
+from atl import __app__, __version__, __vendor_full__, __copyright__
+
+
+def _make_version_info(product_name, file_description, original_filename):
+    """Erzeugt ein VSVersionInfo-Objekt für die Windows-EXE-Eigenschaften."""
+    from PyInstaller.utils.win32.versioninfo import (
+        VSVersionInfo, FixedFileInfo, StringFileInfo, StringTable, StringStruct,
+        VarFileInfo, VarStruct,
+    )
+    parts = [int(x) for x in __version__.split('.')]
+    while len(parts) < 4:
+        parts.append(0)
+    v = tuple(parts[:4])
+    return VSVersionInfo(
+        ffi=FixedFileInfo(
+            filevers=v,
+            prodvers=v,
+            mask=0x3F,
+            flags=0x0,
+            OS=0x40004,
+            fileType=0x1,
+            subtype=0x0,
+        ),
+        kids=[
+            StringFileInfo([
+                StringTable('040704b0', [
+                    StringStruct('CompanyName', __vendor_full__),
+                    StringStruct('FileDescription', file_description),
+                    StringStruct('FileVersion', __version__),
+                    StringStruct('InternalName', product_name),
+                    StringStruct('LegalCopyright', __copyright__),
+                    StringStruct('OriginalFilename', original_filename),
+                    StringStruct('ProductName', product_name),
+                    StringStruct('ProductVersion', __version__),
+                ]),
+            ]),
+            VarFileInfo([VarStruct('Translation', [0x0407, 1200])]),
+        ],
+    )
+
 
 def collect_event_coverage_reports():
     reports = []
@@ -76,6 +116,7 @@ exe = EXE(
     exclude_binaries=True,
     name='ATLogger',
     icon='src\\atl\\images\\Newsfire.ico',
+    version=_make_version_info('ATLogger', 'ATLogger – Alarmprotokoll-Viewer', 'ATLogger.exe'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -94,6 +135,7 @@ exe_tray = EXE(
     exclude_binaries=True,
     name='ATLoggerTray',
     icon='src\\atl\\images\\Newsfire.ico',
+    version=_make_version_info('ATLoggerTray', 'ATLogger Tray – Update-Dienst', 'ATLoggerTray.exe'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

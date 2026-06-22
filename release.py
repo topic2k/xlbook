@@ -645,6 +645,12 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
     # Build the bundle with PyInstaller
     run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', 'ATLogger.spec'])
 
+    # version.txt ins Distributionsverzeichnis schreiben, damit die TrayApp
+    # die installierte ATLogger-Version ermitteln kann (statt ihrer eigenen).
+    version_txt = Path('dist') / name / 'version.txt'
+    version_txt.write_text(new, encoding='utf-8')
+    print(f'Wrote {version_txt}')
+
     # Create the zip archive requested by user
     zip_bundle(new, name)
 

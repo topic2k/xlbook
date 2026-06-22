@@ -40,11 +40,26 @@ UPDATE_CACHE_DIRNAME = 'update-cache'
 # ``Bei jedem Start`` entspricht 0 Sekunden -> der Check ist immer fällig.
 _INTERVAL_SECONDS = {
     'Bei jedem Start': 0,
+    '5 Minuten': 5 * 60,
+    '15 Minuten': 15 * 60,
+    '30 Minuten': 30 * 60,
+    'Stündlich': 60 * 60,
     'Täglich': 24 * 60 * 60,
     'Wöchentlich': 7 * 24 * 60 * 60,
     'Monatlich': 30 * 24 * 60 * 60,
 }
-_DEFAULT_INTERVAL_SECONDS = _INTERVAL_SECONDS['Täglich']
+_DEFAULT_INTERVAL_SECONDS = _INTERVAL_SECONDS['Stündlich']
+
+# Geordnete Liste der Intervall-Bezeichnungen für Menüs/Dialoge.
+INTERVAL_CHOICES = [
+    '5 Minuten',
+    '15 Minuten',
+    '30 Minuten',
+    'Stündlich',
+    'Täglich',
+    'Wöchentlich',
+    'Monatlich',
+]
 
 
 def interval_seconds(interval: Any) -> int:
@@ -154,6 +169,59 @@ def _prog_dir() -> str:
     return os.path.dirname(os.path.abspath(sys.argv[0]))
 
 
+def _exe_product_version(exe_path: str) -> Optional[str]:
+    """Liest die ProductVersion aus den Windows-EXE-Eigenschaften.
+
+    Verwendet die Win32-API ``GetFileVersionInfo``.  Gibt ``None`` zurück,
+    wenn die Datei nicht existiert oder keine Versionsinformation enthält.
+    """
+    try:
+        from win32api import GetFileVersionInfo, LOWORD, HIWORD
+    except ImportError:
+        return None
+    try:
+        info = GetFileVersionInfo(exe_path, '\\')
+    except Exception:
+        return None
+    ms = info.get('ProductVersionMS')
+    ls = info.get('ProductVersionLS')
+    if ms is None or ls is None:
+        return None
+    version = f'{HIWORD(ms)}.{LOWORD(ms)}.{HIWORD(ls)}'
+    patch2 = LOWORD(ls)
+    if patch2:
+        version += f'.{patch2}'
+    return version
+
+
+def _installed_version() -> str:
+    """Ermittelt die Version der installierten ATLogger-Anwendung.
+
+    Prüft zuerst die *ProductVersion* aus den EXE-Eigenschaften von
+    ``ATLogger.exe``, dann ``version.txt`` im Programmverzeichnis.
+    Ist beides nicht verfügbar (z.B. im Entwicklungsmodus), wird
+    ``__version__`` als Fallback verwendet.
+    """
+    # 1. ProductVersion aus ATLogger.exe
+    exe_path = os.path.join(_prog_dir(), f'{__app__}.exe')
+    ver = _exe_product_version(exe_path)
+    if ver:
+        return ver
+
+    # 2. version.txt (Fallback für ältere Installationen)
+    version_file = os.path.join(_prog_dir(), 'version.txt')
+    try:
+        with open(version_file, encoding='utf-8') as fh:
+            version = fh.read().strip()
+            if version:
+                return version
+    except OSError:
+        pass
+
+    # 3. Im-Speicher-Version (Entwicklungsmodus)
+    return __version__
+
+
 def build_client(config: Any, data_dir: str):
     """Baut einen tufup-Client auf. Gibt ``None`` zurück, wenn nicht möglich."""
     try:
@@ -188,7 +256,7 @@ def build_client(config: Any, data_dir: str):
         return Client(
             app_name=__app__,
             app_install_dir=pathlib.Path(_prog_dir()),
-            current_version=__version__,
+            current_version=_installed_version(),
             metadata_dir=pathlib.Path(metadata_dir),
             metadata_base_url=f'{base_url}/metadata/',
             target_dir=pathlib.Path(target_dir),
@@ -259,6 +327,22 @@ def set_auto_check(config: Any, enabled: bool) -> bool:
     config.update_check = bool(enabled)
     _save_config(config)
     return config.update_check
+
+
+def get_check_interval(config: Any) -> str:
+    """Liefert die aktuelle Intervall-Bezeichnung aus der Config."""
+    val = str(getattr(config, 'update_interval', '') or '').strip()
+    if val in _INTERVAL_SECONDS:
+        return val
+    return 'Täglich'
+
+
+def set_check_interval(config: Any, interval: str) -> None:
+    """Setzt das Check-Intervall und speichert die Config."""
+    if interval not in _INTERVAL_SECONDS:
+        interval = 'Täglich'
+    config.update_interval = interval
+    _save_config(config)
 
 
 def is_version_ignored(config: Any, version: Any) -> bool:

@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 
 # Intervall des Hintergrund-Timers in Millisekunden (stündlich). Der eigentliche
 # Update-Check wird zusätzlich durch ``is_update_check_due`` reguliert.
-_TIMER_INTERVAL_MS = 60 * 60 * 1000
+_TIMER_INTERVAL_MS = 5 * 60 * 1000  # Timer feuert alle 5 Minuten
 # Verzögerung für den ersten Lauf nach dem Start (Millisekunden).
 _INITIAL_DELAY_MS = 20 * 1000
 
@@ -209,18 +209,24 @@ if _WX_AVAILABLE:
                 li = menu.Append(wx.ID_ANY, f'Letzter Check: {last_str}')
                 li.Enable(False)
 
+                interval_secs = update_check.interval_seconds(
+                    getattr(config, 'update_interval', None)
+                )
                 if auto_enabled:
                     base = last_ts if last_ts is not None else _dt.now(_tz.utc)
-                    next_dt = (base + timedelta(seconds=3600)).astimezone().replace(tzinfo=None)
+                    next_dt = (base + timedelta(seconds=interval_secs)).astimezone().replace(tzinfo=None)
                     next_str = next_dt.strftime('%d.%m.%Y %H:%M')
                 else:
                     next_str = '—'
                 ni = menu.Append(wx.ID_ANY, f'Nächster Check: {next_str}')
                 ni.Enable(False)
 
+                current_interval = update_check.get_check_interval(config)
+
             except Exception:
                 logger.exception('Konnte Update-Check-Status nicht ermitteln.')
                 auto_enabled = False
+                current_interval = 'Täglich'
 
             menu.AppendSeparator()
             item = menu.AppendCheckItem(
@@ -230,6 +236,20 @@ if _WX_AVAILABLE:
                 item.Check(auto_enabled)
             except Exception:
                 pass
+
+            # Untermenü für Check-Intervall
+            interval_menu = wx.Menu()
+            for choice in update_check.INTERVAL_CHOICES:
+                mi = interval_menu.AppendRadioItem(wx.ID_ANY, choice)
+                if choice == current_interval:
+                    mi.Check(True)
+                self.Bind(
+                    wx.EVT_MENU,
+                    lambda evt, c=choice: self._on_set_interval(c),
+                    id=mi.GetId(),
+                )
+            menu.AppendSubMenu(interval_menu, 'Prüfintervall')
+
             menu.Append(ID_CHECK_NOW, 'Jetzt auf Updates prüfen')
             menu.AppendSeparator()
             menu.Append(ID_START_ATLOGGER, f'{__app__} starten')
@@ -255,6 +275,17 @@ if _WX_AVAILABLE:
 
         def _on_check_now(self, _event) -> None:
             self._start_cycle(force=True)
+
+        def _on_set_interval(self, interval: str) -> None:
+            """Setzt das Check-Intervall über das Kontextmenü."""
+            from . import update_check
+
+            try:
+                config = _load_config()
+                update_check.set_check_interval(config, interval)
+                self._update_tooltip()
+            except Exception:
+                logger.exception('Check-Intervall konnte nicht gesetzt werden.')
 
         def _on_start_atlogger(self, _event) -> None:
             launch_atlogger()
@@ -292,9 +323,12 @@ if _WX_AVAILABLE:
                 else:
                     last_str = 'noch nicht'
 
+                interval_secs = update_check.interval_seconds(
+                    getattr(config, 'update_interval', None)
+                )
                 if auto_enabled:
                     base = last_ts if last_ts is not None else _dt.now(_tz.utc)
-                    next_dt = (base + timedelta(seconds=3600)).astimezone().replace(tzinfo=None)
+                    next_dt = (base + timedelta(seconds=interval_secs)).astimezone().replace(tzinfo=None)
                     next_str = next_dt.strftime('%d.%m.%Y %H:%M')
                 else:
                     next_str = '—'
@@ -358,7 +392,7 @@ if _WX_AVAILABLE:
             sentry_enabled = bool(
                 getattr(config, 'sentry_error_reports_enabled', False)
             )
-            auto_due = update_check.is_update_check_due(config, interval_override=3600)
+            auto_due = update_check.is_update_check_due(config)
             update_now = force or auto_due
 
             if not sentry_enabled and not update_now:
