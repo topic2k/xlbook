@@ -1409,6 +1409,12 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             gridsheet = self.GetPage(idx)
             grid_data = gridsheet.GetTable()
             pagetext = self.GetPageText(idx)
+            # Excel-Blattnamen dürfen max. 31 Zeichen lang sein und keines der
+            # Zeichen  / \ ? * [ ] :  enthalten.
+            _invalid = r'/\?*[]:'
+            for _ch in _invalid:
+                pagetext = pagetext.replace(_ch, '-')
+            pagetext = pagetext[:31]
             ws = wb.create_sheet(title=pagetext)
 
             # Active cell & Selection
