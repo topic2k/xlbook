@@ -198,10 +198,11 @@ class BaseDevice:
         return mg, em
 
     def is_same_group(self, prev_row_mg, prev_row_em, this_row_mg, this_row_em) -> bool:
-        prev_mg, _ = self.get_mg_em_from_entry(dict(MG=prev_row_mg, EM=prev_row_em))
-        this_mg, _ = self.get_mg_em_from_entry(dict(MG=this_row_mg, EM=this_row_em))
-        result = prev_mg == this_mg
-        return result
+        def _normalize(val):
+            if isinstance(val, str) and isnumeric(val):
+                return int(float(val))
+            return val
+        return _normalize(prev_row_mg) == _normalize(this_row_mg)
 
     @staticmethod
     def timestring_to_wx_date(timestr):

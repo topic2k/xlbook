@@ -902,22 +902,13 @@ class ServiceFileCtrl(wx.Window):
         self.menubar.Enable(int(ids.ID_SERVICE_COLUMNS), True)
         self.statusbar.SetStatusText(os.path.basename(self.config.last_servicefile), 2)
         self.find_and_set_default_sheet()
-        colours = tuple(repr(i) for i in self._book.get_colours())  # or DEFAULT_COLOUR_CHOICES
+        colours = tuple(repr(i) for i in self._book.get_colours()) or DEFAULT_COLOUR_CHOICES
 
-        # old_val = self.gui_mg_colour.GetStringSelection()
-        # self.gui_mg_colour.SetItems(colours)
-        # if old_val in colours:
-        #     self.gui_mg_colour.SetStringSelection(old_val)
-
-        # old_val = self.gui_txt_colour.GetStringSelection()
-        # self.gui_txt_colour.SetItems(colours)
-        # if old_val in colours:
-        #     self.gui_txt_colour.SetStringSelection(old_val)
-
-        # old_val = self.gui_bg_colour.GetStringSelection()
-        # self.gui_bg_colour.SetItems(colours)
-        # if old_val in colours:
-        #     self.gui_bg_colour.SetStringSelection(old_val)
+        for ctrl in (self.gui_mg_colour, self.gui_txt_colour, self.gui_bg_colour):
+            old_val = ctrl.GetStringSelection()
+            ctrl.SetItems(colours)
+            if old_val in colours:
+                ctrl.SetStringSelection(old_val)
 
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, True)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
@@ -1120,8 +1111,9 @@ class ServiceFileCtrl(wx.Window):
     def unmark_default_page(self) -> None:
         if self.default_sheet is not None:
             self._book.SetPageTextColour(self.default_sheet, wx.BLACK)
-            self.gui_tb_service.EnableTool(ids.ID_COLOURIZE_MG, False)
-            wx.CallAfter(self.gui_tb_service.Refresh)
+        self.gui_tb_service.EnableTool(ids.ID_COLOURIZE_MG, False)
+        self.gui_mg_colour.Enable(False)
+        wx.CallAfter(self.gui_tb_service.Refresh)
 
     def mark_default_page(self) -> None:
         if self.default_sheet is not None:
@@ -1130,42 +1122,51 @@ class ServiceFileCtrl(wx.Window):
                 wx.ColourDatabase().Find('forest green')
             )
             self.gui_tb_service.EnableTool(ids.ID_COLOURIZE_MG, True)
+            self.gui_mg_colour.Enable(True)
             wx.CallAfter(self.gui_tb_service.Refresh)
 
     def on_colourize_rows(self, event) -> None:
         event.Skip()
         wx.CallAfter(self.colourize_rows)
 
+    @logger.log_it
     def colourize_rows(self):
         """ Meldergruppen abwechselnd farblich unterlegen. """
         device = self.devices
         book = self._book
         if not book.is_loaded() or self.default_sheet is None:
+            logger.debug("colourize_rows: abgebrochen – kein Buch geladen oder kein Default-Sheet")
             return
         sheet = self.get_default_page()
         colidx = self.col_idx
         colour = self.gui_mg_colour.get_colour()
         rows = sheet.GetNumberRows()
+        logger.debug("colourize_rows: %d Zeilen, Farbe=%s, colidx=%s", rows, colour, colidx)
         colorize = False
         try:
             prev_row_mg = sheet.GetCellValue(1, colidx['mg'][0])
             prev_row_em = sheet.GetCellValue(1, colidx['em'][0])
-        except (ValueError, IndexError):
+        except (ValueError, IndexError) as exc:
+            logger.debug("colourize_rows: Startwert nicht lesbar – %s", exc)
             return
         sheet.Freeze()
+        coloured_count = 0
         for row in range(2, rows):
             try:
                 this_row_mg = sheet.GetCellValue(row, colidx['mg'][0])
                 this_row_em = sheet.GetCellValue(row, colidx['em'][0])
             except ValueError:
+                logger.debug("colourize_rows: Zeile %d übersprungen (ValueError)", row)
                 continue
             if not device.is_same_group(prev_row_mg, prev_row_em, this_row_mg, this_row_em, ):
                 colorize = not colorize
             if colorize:
                 sheet.SetRowBackgroundColour(row, colour)
+                coloured_count += 1
             prev_row_mg = this_row_mg
             prev_row_em = this_row_em
         sheet.Thaw()
+        logger.debug("colourize_rows: fertig – %d von %d Zeilen eingefärbt", coloured_count, rows - 2)
 
     def on_column_mapping(self, _):
         wx.CallAfter(
