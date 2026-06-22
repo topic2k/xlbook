@@ -143,6 +143,21 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 colours.append(value)
         return colours
 
+    def add_colour(self, rgb_tuple):
+        """Fügt eine benutzerdefinierte Farbe zur colour_map hinzu.
+
+        @param rgb_tuple: (R, G, B) Tupel
+        @return: Index der Farbe in der colour_map (neu oder bereits vorhanden).
+        """
+        if self.colour_map is None:
+            self.colour_map = dict()
+        for idx, existing in self.colour_map.items():
+            if existing == rgb_tuple:
+                return idx
+        next_idx = max(self.colour_map.keys(), default=-1) + 1
+        self.colour_map[next_idx] = rgb_tuple
+        return next_idx
+
     def add_sheet(self, label, nrows, ncols):
         grid_sheet = Sheet(self, self.xlstyle, nrows=nrows - 1, ncols=ncols - 1)
         self.append_sheet(page=grid_sheet, caption=label, select=True)
