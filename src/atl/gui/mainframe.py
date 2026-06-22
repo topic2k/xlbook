@@ -2220,7 +2220,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         except (ValueError, TypeError):
             return True
 
-        now = datetime.datetime.now()
+        if last_check.tzinfo is not None:
+            now = datetime.datetime.now(datetime.timezone.utc).astimezone(last_check.tzinfo)
+        else:
+            now = datetime.datetime.now()
         diff = now - last_check
 
         if self.config.update_interval == 'Täglich':
