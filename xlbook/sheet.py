@@ -668,13 +668,19 @@ class Sheet(wx.grid.Grid):
     def SetCellDtFormatStr(self, row, col, format_str):
         self.GetTable().SetDtFormatStr(row, col, format_str)
 
+    def SetCellBackgroundColour(self, row, col, colour):
+        attr = self.GetTable().EnsureOwnAttr(row, col)
+        attr.SetBackgroundColour(colour)
+
     def SetRowBackgroundColour(self, row, colour):
         nrows = self.GetNumberRows()
         if row > nrows:
             raise ValueError
 
+        table = self.GetTable()
         for col in range(self.GetNumberCols()):
-            self.SetCellBackgroundColour(row, col, colour)
+            attr = table.EnsureOwnAttr(row, col)
+            attr.SetBackgroundColour(colour)
 
     def GetCellValueAsString(self, row, col):
         return self.GetTable().GetValueAsString(row, col)
