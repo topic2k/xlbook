@@ -214,8 +214,8 @@ class Sheet(wx.grid.Grid):
             row_html = ''
             for col in range(col_start, col_end + 1):
                 h, v = self.GetCellAlignment(row, col)
-                alignh = h_align_to_str[h]
-                alignv = v_align_to_str[v]
+                alignh = h_align_to_str.get(h, 'inherit')
+                alignv = v_align_to_str.get(v, 'inherit')
                 text = self.GetCellValueAsString(row, col)
                 row_text += '%s' % text
                 row_html += '\t<td style="text-align: %s; vertical-align: %s">%s</td>' % (alignh, alignv, text)
