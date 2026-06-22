@@ -1,6 +1,9 @@
 {
+  "4.0.135": [
+    "Füge erweitertes Update-Intervall-Management hinzu und verbessere Tray-Anwendung:"
+  ],
   "4.0.134": [
-    "Auf Wunsch eines Users \uD83D\uDE09: Ermögliche dynamische Farbauswahl für MG-Markierungen."
+    "Auf Wunsch eines Users 😉: Ermögliche dynamische Farbauswahl für MG-Markierungen."
   ],
   "4.0.133": [
     "Berücksichtige Zeitzonensensitive Timestamps beim Update-Check, um Konsistenz zu gewährleisten."
