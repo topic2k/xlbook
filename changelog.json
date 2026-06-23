@@ -1,4 +1,9 @@
 {
+  "4.0.137": [
+    "Füge umfassende Tests für Esser IQ8 serielle Ereignisse basierend auf ODS- und Real-Daten hinzu:",
+    "Behebe Absturzproblem bei minimiertem Fenster durch Monkey-Patch in `AuiManager.Repaint`.",
+    "Füge Parser- und Testunterstützung für Esser IQ8 serielle Ereignisverarbeitung hinzu:"
+  ],
   "4.0.136": [],
   "4.0.135": [
     "Füge erweitertes Update-Intervall-Management hinzu und verbessere Tray-Anwendung:"
