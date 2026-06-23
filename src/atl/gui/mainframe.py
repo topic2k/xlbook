@@ -33,6 +33,27 @@ import wx.py
 from tufup.client import Client
 from wx.lib.agw import aui
 
+
+def _aui_repaint_safe(self, dc=None):
+    """Monkey-patch for AuiManager.Repaint: guard against zero-size client area
+    (e.g. during window minimize) to prevent wxBufferedDC assertion failure."""
+    w, h = self._frame.GetClientSize()
+    if w <= 0 or h <= 0:
+        return
+    if dc is None:
+        if not self._frame.IsDoubleBuffered():
+            client_dc = wx.BufferedDC(wx.ClientDC(self._frame), wx.Size(w, h))
+        else:
+            client_dc = wx.ClientDC(self._frame)
+        dc = client_dc
+    pt = self._frame.GetClientAreaOrigin()
+    if pt.x != 0 or pt.y != 0:
+        dc.SetDeviceOrigin(pt.x, pt.y)
+    self.Render(dc)
+
+
+aui.AuiManager.Repaint = _aui_repaint_safe
+
 from .applogctrl import AppLogCtrl
 from .dialogs import AboutDialog, ChangelogDialog, MessageDialog, UpdateInfoDialog, UpdateDebugDialog
 from .dlg_config import ConfigDialog, OptInDialog, apply_opt_in_selection
