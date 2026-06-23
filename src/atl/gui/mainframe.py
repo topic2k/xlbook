@@ -1843,7 +1843,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.parser_proc_cmd.send(('set_device', self.devices.get_module_name()))
         self.parser_proc_cmd.send(('set_ntfy_config', self._ntfy_config_dict()))
         self.parser_proc_cmd.send(('set_synochat_config', self._synochat_config_dict()))
-        self.serial_proc_cmd.send(('set_device', self.devices.get_module_name(), self.devices.current.codepage))
+        serial_codepage = self.devices.current.serial_codepage or self.devices.current.codepage
+        self.serial_proc_cmd.send(('set_device', self.devices.get_module_name(), serial_codepage))
         
         self.serial_proc_cmd.send('get_status')
         if self.devices.can_read_serial():

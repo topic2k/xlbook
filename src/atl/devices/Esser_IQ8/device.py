@@ -143,6 +143,9 @@ class Device(BaseDevice):
     long_name = 'Esser IQ8control (CSV)'
     short_name = 'IQ8_CSV'
     codepage = 'cp1252'
+    # Die IQ8 liefert über die serielle Schnittstelle CP850 (DOS), beim
+    # Datei-Export hingegen CP1252.
+    serial_codepage = 'cp850'
     openlog_codepage = ('utf16', 'utf-8', 'cp1252', 'latin_1', 'cp850')
     columns = COLUMNS
     events = DEVICE_EVENTS

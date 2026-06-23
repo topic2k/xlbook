@@ -97,6 +97,7 @@ class ParserProcess(multiprocessing.Process):
         except queue.Empty:
             return
         if text:
+            self.log.info(f"ParserProcess: Received from serial_queue: {repr(text)}")
             if isinstance(text, list):
                 self.parse_list(text)
             else:

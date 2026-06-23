@@ -48,6 +48,10 @@ class BaseDevice:
         # key in event dict = label in UI
     )
     codepage = 'cp850'
+    # Codepage für die serielle Verbindung. Fällt auf `codepage` zurück, wenn None.
+    # Manche Zentralen (z.B. Esser IQ8) liefern seriell eine andere Kodierung
+    # (CP850/DOS) als beim Datei-Export (CP1252).
+    serial_codepage = None
     openlog_codepage = ('utf-8', 'latin_1', 'cp850', 'cp1252', 'utf16')
     relativ_to_date = wx.DateTime().Now()
     column_for_event_filter = 0
@@ -456,6 +460,8 @@ class ParserBase(CommonBase):
 
     # @logger.log_it
     def post_new_entry(self, new_entry):
+        from .. import logger
+        logger.get_logger().info(f"ParserBase: post_new_entry({repr(new_entry)})")
         self.check_and_notify_missing_event_coverage(new_entry)
         self.event_queue.put(new_entry)
         if self._ntfy_config is not None:

@@ -8,15 +8,30 @@
 import csv
 import multiprocessing
 import os
+import re
 from concurrent.futures import ProcessPoolExecutor
 
 from . import DEVICE_EVENTS
 from ..base import ParserBase
 
+PARALLEL_PARSE_THRESHOLD = 50
+PARALLEL_CHUNK_SIZE = 25
+PARALLEL_MAX_WORKERS_CAP = 10
 
-PARALLEL_PARSE_THRESHOLD = 2000
-PARALLEL_CHUNK_SIZE = 250
-PARALLEL_MAX_WORKERS_CAP = 16
+# Regex for serial output lines
+# Example: 21.04.26 12:00:00 FEUER
+RE_SERIAL_HEADER = re.compile(r'.*?(\d{2}\.\d{2}\.\d{2,4})\s+(\d{2}:\d{2}:\d{2})\s+(.*)$')
+# Example:    G:   34  M:    4
+RE_SERIAL_DETAILS = re.compile(r'.*?G:\s*(\d+)\s*M:\s*(\d+).*$')
+# Example:    Z:    1
+RE_SERIAL_ZENTRALE = re.compile(r'.*?Z:\s*(\d+).*$', re.IGNORECASE)
+
+# Weitere serielle Formate
+# Example: Melder: 10/1
+RE_SERIAL_MELDER_ALT = re.compile(r'.*?Melder:\s*(\d+)/(\d+).*$', re.IGNORECASE)
+# Beispiel (druckbreites IQ8-Format): EVENT  HH:MM:SS  DD.MM.
+RE_SERIAL_HEADER_EVT_FIRST = re.compile(r'^\s*([A-ZÄÖÜẞ](?:\s+[A-ZÄÖÜẞ])+?)\s+(\d{2}:\d{2}:\d{2})\s+(\d{2}\.\d{2})\.?\s*$')
+RE_SERIAL_GRUPPE = re.compile(r'.*?Gruppe\s*:\s*(\d+)\b', re.IGNORECASE)
 
 
 def _normalize_event_name(s):
@@ -55,6 +70,9 @@ def _esser_iq8_event_message(entry, missing_events):
 
 
 def _esser_iq8_parse_entry(entry):
+    # Bei serieller Übertragung kann 'ereignis' bereits bereinigt sein
+    # oder noch das Original enthalten.
+    
     # MG-EM extrahieren
     obj1 = entry.get('objekt 1')
     if obj1:
@@ -80,7 +98,16 @@ def _esser_iq8_parse_entry(entry):
                     entry['event'] = c
 
     try:
-        entry['ereignis'] = DEVICE_EVENTS[entry['ereignis']][0]
+        raw_evt = entry['ereignis']
+        if raw_evt in DEVICE_EVENTS:
+            entry['ereignis'] = DEVICE_EVENTS[raw_evt][0]
+        else:
+            # Versuche normalisierten Vergleich
+            norm_raw = _normalize_event_name(raw_evt)
+            for k, v in DEVICE_EVENTS.items():
+                if _normalize_event_name(k) == norm_raw:
+                    entry['ereignis'] = v[0]
+                    break
     except KeyError:
         # Ist Event nicht in der Liste der bekannten, dann mitteilen
         pass
@@ -146,6 +173,137 @@ class Parser(ParserBase):
         super().__init__(mcp_cmd_pipe, event_queue)
         self._load_missing_events()
         self.fieldnames = None
+        self._current_event = None
+
+    def parse_line(self, line: str):
+        line = line.strip('\r\n')
+        if not line.strip():
+            return
+
+        from ... import logger
+        log = logger.get_logger()
+        log.info(f"IQ8 Parser: parse_line({repr(line)})")
+
+        # Variante 1: Klassisches Format (Datum zuerst)
+        header_match = RE_SERIAL_HEADER.match(line)
+        if header_match:
+            log.info("IQ8 Parser: Header match (date-first)!")
+            # New event starts, flush previous one
+            self.finalize_pending()
+
+            datum, uhrzeit, ereignis_raw = header_match.groups()
+            ereignis_raw = ereignis_raw.strip()
+            self._current_event = {
+                'datum': datum,
+                'uhrzeit': uhrzeit,
+                'ereignis': ereignis_raw,
+                '_line_count': 1
+            }
+            return
+
+        # Variante 2: Druckbreites Format (Event zuerst: "A B S C H A L T U N G    15:06:55 23.06.")
+        evt_first = RE_SERIAL_HEADER_EVT_FIRST.match(line)
+        if evt_first:
+            log.info("IQ8 Parser: Header match (event-first)!")
+            self.finalize_pending()
+            ev_spaced, uhrzeit, ddmm = evt_first.groups()
+            # Event-Text ohne Leerzeichen zwischen Großbuchstaben wiederherstellen
+            ereignis_raw = ev_spaced.replace(' ', '')
+            # Jahr ergänzen (zweistellig), z. B. 23.06 -> 23.06.26
+            try:
+                from datetime import datetime
+                yy = datetime.now().strftime('%y')
+            except Exception:
+                yy = '00'
+            datum = f"{ddmm}.{yy}"
+            self._current_event = {
+                'datum': datum,
+                'uhrzeit': uhrzeit,
+                'ereignis': ereignis_raw,
+                '_line_count': 1,
+                '_evt_first': True,
+                '_saw_gruppe': False,
+            }
+            return
+
+        if self._current_event:
+            self._current_event['_line_count'] += 1
+            details_match = RE_SERIAL_DETAILS.match(line)
+            if details_match:
+                log.info("IQ8 Parser: Details match (G/M)!")
+                self._current_event['gruppe'] = details_match.group(1)
+                self._current_event['melder'] = details_match.group(2)
+                self._current_event['event'] = details_match.group(2)
+            else:
+                # IQ8 druckbreites Format: "Gruppe : 0012"
+                gruppe_alt = RE_SERIAL_GRUPPE.match(line)
+                if gruppe_alt:
+                    g = gruppe_alt.group(1).lstrip('0') or '0'
+                    self._current_event['gruppe'] = g
+                    self._current_event['_saw_gruppe'] = True
+                    log.info(f"IQ8 Parser: Gruppe erkannt -> {g}")
+                else:
+                    zentrale_match = RE_SERIAL_ZENTRALE.match(line)
+                    if zentrale_match:
+                        log.info("IQ8 Parser: Zentrale match!")
+                        self._current_event['zentrale'] = zentrale_match.group(1)
+                    else:
+                        melder_alt_match = RE_SERIAL_MELDER_ALT.match(line)
+                        if melder_alt_match:
+                            log.info("IQ8 Parser: Melder alt match!")
+                            self._current_event['gruppe'] = melder_alt_match.group(1)
+                            self._current_event['melder'] = melder_alt_match.group(2)
+                            self._current_event['event'] = melder_alt_match.group(2)
+                        elif line.strip():
+                            log.info("IQ8 Parser: Zusatztext match!")
+                            if 'parameter' in self._current_event:
+                                self._current_event['parameter'] += " " + line.strip()
+                            else:
+                                self._current_event['parameter'] = line.strip()
+
+            # Auto-flush logic
+            ev_info = DEVICE_EVENTS.get(self._current_event['ereignis'])
+            if ev_info:
+                # False -> 2 lines, True -> 3 lines
+                expected = 3 if ev_info[1] else 2
+                if self._current_event['_line_count'] >= expected:
+                    log.info(f"IQ8 Parser: Auto-flush (expected {expected} lines reached)")
+                    self.finalize_pending()
+            else:
+                # Unbekannte/abweichende Formate
+                if self._current_event.get('_evt_first'):
+                    # Nach "Gruppe"-Zeile die nächste Textzeile als Parameter aufnehmen und dann flushen
+                    if self._current_event.get('_saw_gruppe') and 'parameter' in self._current_event:
+                        log.info("IQ8 Parser: Auto-flush (event-first with Gruppe + Text)")
+                        self.finalize_pending()
+                    elif self._current_event['_line_count'] >= 3 and self._current_event.get('_saw_gruppe'):
+                        log.info("IQ8 Parser: Auto-flush (event-first, Gruppe erkannt, max 3 Zeilen)")
+                        self.finalize_pending()
+                    elif self._current_event['_line_count'] >= 2 and not self._current_event.get('_saw_gruppe'):
+                        # Sicherheit: nach 2 Zeilen ohne Gruppe flushen
+                        log.info("IQ8 Parser: Auto-flush (event-first, keine Gruppe, >=2 Zeilen)")
+                        self.finalize_pending()
+                elif self._current_event['_line_count'] >= 2:
+                    if 'gruppe' in self._current_event or 'zentrale' in self._current_event:
+                        log.info("IQ8 Parser: Auto-flush unknown event (G/M/Z found)")
+                        self.finalize_pending()
+                    elif self._current_event['_line_count'] >= 3:
+                        log.info("IQ8 Parser: Auto-flush unknown event (max 3 lines reached)")
+                        self.finalize_pending()
+        else:
+            log.info("IQ8 Parser: Line ignored (no current event and no header match)")
+
+    def finalize_pending(self):
+        if self._current_event:
+            from ... import logger
+            log = logger.get_logger()
+            log.info(f"IQ8 Parser: finalize_pending() for event {repr(self._current_event.get('ereignis'))}")
+            # Clean up internal helper fields before posting
+            self._current_event.pop('_line_count', None)
+            entry = self.parse_entry(self._current_event)
+            self.check_and_notify_event(entry)
+            self.post_new_entry(entry)
+            self._current_event = None
 
     def parse_list(self, eventlist, total=None, start_index=0):
         if start_index == 0 or not self.fieldnames:
