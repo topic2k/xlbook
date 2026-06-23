@@ -1,4 +1,7 @@
 {
+  "4.0.138": [
+    "Implementiere Crash-Recovery-Handling und Tests:"
+  ],
   "4.0.137": [
     "Füge umfassende Tests für Esser IQ8 serielle Ereignisse basierend auf ODS- und Real-Daten hinzu:",
     "Behebe Absturzproblem bei minimiertem Fenster durch Monkey-Patch in `AuiManager.Repaint`.",
