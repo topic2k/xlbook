@@ -156,7 +156,12 @@ class Device(BaseDevice):
     _can_create_reviewer_report: bool = False
     _can_create_statistic: bool = True
     _can_read_serial: bool = True
-    wildcard = "IQ8control Ereignisspeicher (*.csv)|*.csv;*.CSV|Alle Dateien (*.*)|*.*"
+    wildcard = (
+        "Alle unterstützen Dateien (csv, log, txt)|*.csv;*.CSV;*.log;*.LOG;*.txt;*.TXT|"
+        "IQ8control Ereignisspeicher (*.csv)|*.csv;*.CSV|"
+        "Serielle Logdateien (*.log, *.txt)|*.log;*.LOG;*.txt;*.TXT|"
+        "Alle Dateien (*.*)|*.*"
+    )
 
     @staticmethod
     def get_module_name():

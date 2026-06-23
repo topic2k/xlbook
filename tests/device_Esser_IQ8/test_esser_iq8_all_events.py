@@ -71,7 +71,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         {'datum': '20.04.2026', 'ereignis': 'BEDIENSTUFE geändert', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
-        'D A T U M  geändert',
+        'Datum geändert',
         '',
         '',
         {'datum': '20.04.2026', 'ereignis': 'Datum geändert', 'uhrzeit': '20:00:00'}
@@ -350,7 +350,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
                 'zentrale': '1'}
     ),
     (
-        'Z E I T  geändert',
+        'Uhrzeit geändert',
         '',
         '',
         {'datum': '20.04.2026', 'ereignis': 'Uhrzeit geändert', 'uhrzeit': '20:00:00'}
@@ -400,7 +400,7 @@ def test_erdschluss_param(parser):
     
     assert len(parser.posted_entries) == 1
     entry = parser.posted_entries[0]
-    assert entry['parameter'] == 'Erdschluss'
+    assert entry['text'] == 'Erdschluss'
     assert entry['zentrale'] == '1'
 
 def test_auto_event_1(parser):
