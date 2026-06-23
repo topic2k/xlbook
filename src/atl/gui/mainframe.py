@@ -268,6 +268,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         # wx.CallAfter(self.init_timer)
 
         wx.CallAfter(self.port_watcher.register_device_notifications)
+        wx.CallAfter(self._check_crash_recovery)
         wx.CallAfter(self.check_for_temp_log)
         wx.CallAfter(self.update_view_menu)
         wx.CallAfter(self._update_ntfy_button, self.config.ntfy_enabled)
@@ -1657,6 +1658,150 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
     # ---------------------------------------------------------------------------------------------------------------
     # <editor-fold desc="device and parsing related methods" >
+
+    def _check_crash_recovery(self):
+        """Prüft beim Start, ob seit dem letzten Lauf neue Crash-Dumps entstanden sind."""
+        try:
+            from atl.crash_handler import get_new_crash_groups, record_startup, get_crash_dir
+
+            groups = get_new_crash_groups()
+            # Zeitstempel für diesen Start schreiben (vor dem Dialog, damit
+            # bei erneutem Crash die alten Dumps nicht erneut angeboten werden)
+            record_startup()
+
+            if not groups:
+                return
+
+            # Dialog aufbauen
+            n = len(groups)
+            latest = groups[0]
+            device_info = latest.get('device_info') or {}
+            device_name = device_info.get('device', '(unbekannt)')
+            logfile = device_info.get('logfile')
+            servicefile = device_info.get('servicefile')
+
+            ts_raw = latest.get('timestamp', '')
+            try:
+                ts_dt = datetime.datetime.strptime(ts_raw, '%Y%m%d_%H%M%S')
+                ts_display = ts_dt.strftime('%d.%m.%Y %H:%M:%S')
+            except Exception:
+                ts_display = ts_raw
+
+            msg_lines = [
+                f'Seit dem letzten Start {"wurde" if n == 1 else "wurden"} '
+                f'{n} Crash-Dump{"" if n == 1 else "s"} gespeichert.',
+                '',
+                f'Letzter Crash: {ts_display}',
+                f'Device: {device_name}',
+            ]
+            if logfile:
+                msg_lines.append(f'Ereignisspeicher-Datei: {os.path.basename(logfile)}')
+            if servicefile:
+                msg_lines.append(f'Service-Datei: {os.path.basename(servicefile)}')
+            msg_lines.append('')
+            msg_lines.append(f'Crash-Dump-Ordner: {get_crash_dir()}')
+
+            # Optionen ermitteln
+            has_device = bool(device_name and device_name != '(unbekannt)')
+            has_logfile = bool(logfile and os.path.isfile(logfile))
+            has_servicefile = bool(servicefile and os.path.isfile(servicefile))
+            has_ereignisspeicher = bool(latest.get('ereignisspeicher'))
+
+            if not (has_device or has_logfile or has_servicefile or has_ereignisspeicher):
+                # Nur informieren, nichts zum Wiederherstellen
+                wx.MessageBox(
+                    '\n'.join(msg_lines),
+                    'Crash-Dump gefunden',
+                    wx.OK | wx.ICON_WARNING,
+                    parent=self,
+                )
+                return
+
+            # CheckListBox-Dialog für Wiederherstellungsoptionen
+            choices = []
+            choice_actions = []  # Parallele Liste mit Aktions-Tupeln
+
+            if has_device:
+                choices.append(f'Device wiederherstellen: {device_name}')
+                choice_actions.append(('device', device_name))
+            if has_servicefile:
+                choices.append(f'Service-Datei laden: {os.path.basename(servicefile)}')
+                choice_actions.append(('service', servicefile))
+            if has_logfile:
+                choices.append(f'Ereignisspeicher-Datei laden: {os.path.basename(logfile)}')
+                choice_actions.append(('logfile', logfile))
+            if has_ereignisspeicher:
+                choices.append('Crash-Ereignisspeicher parsen (Snapshot vom Absturz)')
+                choice_actions.append(('ereignisspeicher', latest['ereignisspeicher']))
+
+            dlg = wx.MultiChoiceDialog(
+                self,
+                '\n'.join(msg_lines) + '\n\nWelche Daten sollen wiederhergestellt werden?',
+                'Crash-Recovery',
+                choices,
+            )
+            # Alle Optionen außer Ereignisspeicher-Parsen vorauswählen
+            preselect = [i for i, (action, _) in enumerate(choice_actions)
+                         if action != 'ereignisspeicher']
+            dlg.SetSelections(preselect)
+
+            if dlg.ShowModal() != wx.ID_OK:
+                dlg.Destroy()
+                return
+
+            selections = dlg.GetSelections()
+            dlg.Destroy()
+
+            if not selections:
+                return
+
+            # Aktionen in der richtigen Reihenfolge ausführen:
+            # 1. Device setzen, 2. Service laden, 3. Logfile laden, 4. Ereignisspeicher parsen
+            selected_actions = [choice_actions[i] for i in selections]
+
+            for action, value in selected_actions:
+                if action == 'device':
+                    try:
+                        self.set_device(value)
+                        self.gui_device_choice_ctrl.SetStringSelection(value)
+                    except Exception:
+                        log.exception('Crash-Recovery: Device konnte nicht gesetzt werden: %s', value)
+
+            for action, value in selected_actions:
+                if action == 'service':
+                    try:
+                        wx.CallAfter(self.gui_xlbook.load_servicefile, value)
+                    except Exception:
+                        log.exception('Crash-Recovery: Service-Datei konnte nicht geladen werden: %s', value)
+
+            for action, value in selected_actions:
+                if action == 'logfile':
+                    try:
+                        self._current_logfile = value
+                        wx.CallAfter(self.devices.open_logfile, value)
+                    except Exception:
+                        log.exception('Crash-Recovery: Logfile konnte nicht geladen werden: %s', value)
+
+            for action, value in selected_actions:
+                if action == 'ereignisspeicher':
+                    try:
+                        self._recover_ereignisspeicher_snapshot(value)
+                    except Exception:
+                        log.exception('Crash-Recovery: Ereignisspeicher-Snapshot konnte nicht geparst werden')
+
+        except Exception:
+            log.exception('Crash-Recovery-Prüfung fehlgeschlagen')
+
+    def _recover_ereignisspeicher_snapshot(self, snapshot_path: str):
+        """Parst einen Crash-Ereignisspeicher-Snapshot über die serielle Queue."""
+        try:
+            with open(snapshot_path, 'r', encoding='utf-8') as f:
+                lines = f.readlines()
+            if lines:
+                self.serial_queue.put(lines)
+                self.raw_queue.put(lines)
+        except Exception:
+            log.exception('Fehler beim Parsen des Ereignisspeicher-Snapshots: %s', snapshot_path)
 
     def check_for_temp_log(self):
         pass

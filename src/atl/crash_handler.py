@@ -17,6 +17,7 @@ Dateien Ã¤lter als 6 Monate werden beim nÃ¤chsten Start automatisch bereinig
 """
 
 import datetime
+import json
 import os
 import sys
 import traceback
@@ -25,6 +26,8 @@ import traceback
 _FILE_PREFIX = 'atl_crash_'
 # Maximales Alter einer Dump-Datei in Tagen
 _MAX_AGE_DAYS = 183  # ~6 Monate
+# Dateiname für den Zeitstempel des letzten Programmstarts
+_LAST_RUN_FILE = 'atl_last_run.txt'
 
 # Wird beim ersten Aufruf von get_crash_dir() gecacht
 _crash_dir: str | None = None
@@ -156,6 +159,43 @@ def _dump_service(crash_dir: str, ts: str) -> str | None:
         return None
 
 
+def _dump_device_info(crash_dir: str, ts: str) -> str | None:
+    """Speichert Informationen zum aktuell eingestellten Device."""
+    try:
+        import wx
+        app = wx.GetApp()
+        if app is None:
+            return None
+        top = app.GetTopWindow()
+        if top is None:
+            return None
+        devices = getattr(top, 'devices', None)
+        if devices is None or not getattr(devices, 'current', None):
+            return None
+        info = {
+            'device': devices.current.long_name,
+            'timestamp': datetime.datetime.now().isoformat(),
+        }
+        # Aktuell geladene Logdatei, falls vorhanden
+        logfile = getattr(top, '_current_logfile', None)
+        if logfile:
+            info['logfile'] = logfile
+        # Service-Datei, falls geladen
+        xlbook = getattr(top, 'gui_xlbook', None)
+        if xlbook:
+            book = getattr(xlbook, '_book', None)
+            if book:
+                fname_attr = getattr(book, 'filename', None) or getattr(book, '_filename', None)
+                if fname_attr:
+                    info['servicefile'] = str(fname_attr)
+        fname = os.path.join(crash_dir, f'{_FILE_PREFIX}{ts}_device.json')
+        with open(fname, 'w', encoding='utf-8') as f:
+            json.dump(info, f, ensure_ascii=False, indent=2)
+        return fname
+    except Exception:
+        return None
+
+
 def _show_in_applog(crash_dir: str, tb_text: str, dump_files: list[str]) -> None:
     """Zeigt die Exception-Meldung auf der Seite 'Programm-Meldungen' an."""
     try:
@@ -239,6 +279,11 @@ def _excepthook(exc_type, exc_value, exc_tb):
         tb_file = _write_crash_file(crash_dir, ts, tb_text)
         dump_files = [tb_file]
 
+        # Device-Info
+        p = _dump_device_info(crash_dir, ts)
+        if p:
+            dump_files.append(p)
+
         # Snapshots der Seiten
         for dump_fn in (_dump_logctrl, _dump_service):
             p = dump_fn(crash_dir, ts)
@@ -270,3 +315,100 @@ def _cleanup_old_dumps_on_startup() -> None:
         _cleanup_old_dumps(crash_dir)
     except Exception:
         pass
+
+
+def _last_run_path() -> str:
+    """Gibt den Pfad zur Last-Run-Datei zurück."""
+    return os.path.join(get_crash_dir(), _LAST_RUN_FILE)
+
+
+def record_startup() -> None:
+    """Schreibt den aktuellen Zeitstempel als letzten Programmstart.
+
+    Muss *nach* ``get_new_crash_groups()`` aufgerufen werden, damit der
+    vorherige Zeitstempel noch ausgelesen werden kann.
+    """
+    try:
+        with open(_last_run_path(), 'w', encoding='utf-8') as f:
+            f.write(datetime.datetime.now().isoformat())
+    except Exception:
+        pass
+
+
+def _read_last_run() -> datetime.datetime | None:
+    """Liest den Zeitstempel des letzten Programmstarts."""
+    try:
+        path = _last_run_path()
+        if not os.path.isfile(path):
+            return None
+        with open(path, 'r', encoding='utf-8') as f:
+            return datetime.datetime.fromisoformat(f.read().strip())
+    except Exception:
+        return None
+
+
+def get_new_crash_groups() -> list[dict]:
+    """Gibt Crash-Gruppen zurück, die seit dem letzten Programmstart entstanden sind.
+
+    Jede Gruppe ist ein Dict mit den Schlüsseln:
+      - ``timestamp``: str – Zeitstempel-Kennung (z.B. '20260623_215500')
+      - ``traceback``: str | None – Pfad zur Traceback-Datei
+      - ``device_info``: dict | None – Inhalt der Device-JSON (device, logfile, servicefile)
+      - ``ereignisspeicher``: str | None – Pfad zur Ereignisspeicher-Datei
+      - ``service``: str | None – Pfad zur Service-CSV-Datei
+    """
+    try:
+        crash_dir = get_crash_dir()
+        last_run = _read_last_run()
+
+        # Alle Crash-Dateien sammeln, die neuer als last_run sind
+        new_files: dict[str, dict] = {}  # ts -> {typ: pfad}
+        for fname in os.listdir(crash_dir):
+            if not fname.startswith(_FILE_PREFIX):
+                continue
+            fpath = os.path.join(crash_dir, fname)
+            if not os.path.isfile(fpath):
+                continue
+            if last_run is not None:
+                try:
+                    mtime = datetime.datetime.fromtimestamp(os.path.getmtime(fpath))
+                    if mtime <= last_run:
+                        continue
+                except Exception:
+                    continue
+
+            # Dateinamen-Schema: atl_crash_<TS>_<typ>.<ext>
+            rest = fname[len(_FILE_PREFIX):]  # z.B. '20260623_215500_traceback.txt'
+            parts = rest.split('_', 2)  # ['20260623', '215500', 'traceback.txt']
+            if len(parts) < 3:
+                continue
+            ts = f'{parts[0]}_{parts[1]}'
+            typ_ext = parts[2]  # z.B. 'traceback.txt', 'device.json'
+            typ = typ_ext.rsplit('.', 1)[0] if '.' in typ_ext else typ_ext
+
+            if ts not in new_files:
+                new_files[ts] = {}
+            new_files[ts][typ] = fpath
+
+        # Gruppen aufbauen
+        groups = []
+        for ts in sorted(new_files.keys(), reverse=True):
+            files = new_files[ts]
+            device_info = None
+            device_json_path = files.get('device')
+            if device_json_path:
+                try:
+                    with open(device_json_path, 'r', encoding='utf-8') as f:
+                        device_info = json.load(f)
+                except Exception:
+                    pass
+            groups.append({
+                'timestamp': ts,
+                'traceback': files.get('traceback'),
+                'device_info': device_info,
+                'ereignisspeicher': files.get('ereignisspeicher'),
+                'service': files.get('service'),
+            })
+        return groups
+    except Exception:
+        return []
