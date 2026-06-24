@@ -1,4 +1,8 @@
 {
+  "4.0.141": [
+    "Hilfe-Button für Update-Dienst (Tray-Symbol) zur Aufgaben-Seite hinzugefügt, inklusive lokalisierter Hilfetexte für Englisch und Deutsch.",
+    "Dateizugriff oder Verarbeitung in `xlbook` aktualisiert."
+  ],
   "4.0.140": [
     "Verbessere `_to_dict`-Logik zur Priorisierung von Instanz- vor Klassenvariablen und füge Versionsdetails zu Debug-Log für Ignorier-Aktion hinzu.",
     "Ersetze `ereignis` durch `event` in allen relevanten Tests und Parser-Logiken, passe Variablennamen, Zuordnungen und Mapping entsprechend an.",
