@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-xlbook = { path = "../xlbook", editable = true }
+xlbook = { path = "libs/xlbook", editable = true }
 
 [project.optional-dependencies]
 dev = [

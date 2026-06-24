@@ -5,14 +5,14 @@
 # All Rights Reserved.
 #
 
-"""Globaler Exception-Handler fÃ¼r ATLogger.
+"""Globaler Exception-Handler für ATLogger.
 
-FÃ¤ngt unbehandelte Exceptions ab, speichert einen Crash-Dump (inkl. Snapshots
+Fängt unbehandelte Exceptions ab, speichert einen Crash-Dump (inkl. Snapshots
 der Seiten Ereignisspeicher, Ereignisliste und Service) in einem dedizierten
-Unterordner und zeigt die Meldung auf der Seite â€žProgramm-Meldungen" an.
+Unterordner und zeigt die Meldung auf der Seite "Programm-Meldungen" an.
 
-Dateien Ã¤lter als 6 Monate werden beim nÃ¤chsten Start automatisch bereinigt
-(nur Dateien, die von ATLogger selbst angelegt wurden, erkennbar am PrÃ¤fix
+Dateien älter als 6 Monate werden beim nächsten Start automatisch bereinigt
+(nur Dateien, die von ATLogger selbst angelegt wurden, erkennbar am Präfix
 ``atl_crash_``).
 """
 
@@ -22,7 +22,7 @@ import os
 import sys
 import traceback
 
-# PrÃ¤fix fÃ¼r alle von ATLogger erzeugten Crash-Dump-Dateien
+# Präfix für alle von ATLogger erzeugten Crash-Dump-Dateien
 _FILE_PREFIX = 'atl_crash_'
 # Maximales Alter einer Dump-Datei in Tagen
 _MAX_AGE_DAYS = 183  # ~6 Monate
@@ -34,12 +34,12 @@ _crash_dir: str | None = None
 
 
 def get_crash_dir() -> str:
-    """Gibt den Pfad zum Crash-Dump-Verzeichnis zurÃ¼ck und legt es ggf. an."""
+    """Gibt den Pfad zum Crash-Dump-Verzeichnis zurück und legt es ggf. an."""
     global _crash_dir
     if _crash_dir is not None:
         return _crash_dir
     try:
-        # utils benÃ¶tigt wx â€“ erst hier importieren, damit das Modul auch ohne
+        # utils benötigt wx - erst hier importieren, damit das Modul auch ohne
         # laufende wx-App importierbar bleibt.
         from atl.utils import get_data_dir
         base = get_data_dir()
@@ -52,7 +52,7 @@ def get_crash_dir() -> str:
 
 
 def _cleanup_old_dumps(crash_dir: str) -> None:
-    """LÃ¶scht ATLogger-Crash-Dumps, die Ã¤lter als _MAX_AGE_DAYS Tage sind."""
+    """Löscht ATLogger-Crash-Dumps, die älter als _MAX_AGE_DAYS Tage sind."""
     try:
         cutoff = datetime.datetime.now() - datetime.timedelta(days=_MAX_AGE_DAYS)
         for fname in os.listdir(crash_dir):
@@ -145,7 +145,7 @@ def _dump_service(crash_dir: str, ts: str) -> str | None:
                         continue
                     nrows = sheet.GetNumberRows()
                     ncols = sheet.GetNumberCols()
-                    # SpaltenÃ¼berschriften (Label-Zeile)
+                    # Spaltenüberschriften (Label-Zeile)
                     col_labels = [sheet.GetColLabelValue(c) for c in range(ncols)]
                     writer.writerow(col_labels)
                     for r in range(nrows):
@@ -219,7 +219,7 @@ def _show_in_applog(crash_dir: str, tb_text: str, dump_files: list[str]) -> None
         # Ãœber den ATLogger-Logger ausgeben (CRITICAL â†’ wird in AppLogCtrl angezeigt)
         atl_logger.log.critical(full_msg)
 
-        # AppLogCtrl direkt ansprechen, um den klickbaren Ordner-Link anzuhÃ¤ngen
+        # AppLogCtrl direkt ansprechen, um den klickbaren Ordner-Link anzuhängen
         def _post_link():
             try:
                 app = wx.GetApp()
@@ -241,7 +241,7 @@ def _show_in_applog(crash_dir: str, tb_text: str, dump_files: list[str]) -> None
 
 
 def _write_crash_file(crash_dir: str, ts: str, tb_text: str) -> str:
-    """Schreibt die Traceback-Datei und gibt den Pfad zurÃ¼ck."""
+    """Schreibt die Traceback-Datei und gibt den Pfad zurück."""
     fname = os.path.join(crash_dir, f'{_FILE_PREFIX}{ts}_traceback.txt')
     try:
         with open(fname, 'w', encoding='utf-8') as f:
@@ -254,7 +254,7 @@ def _write_crash_file(crash_dir: str, ts: str, tb_text: str) -> str:
 
 
 def _excepthook(exc_type, exc_value, exc_tb):
-    """Ersatz fÃ¼r sys.excepthook â€“ fÃ¤ngt unbehandelte Exceptions ab."""
+    """Ersatz für sys.excepthook - fängt unbehandelte Exceptions ab."""
     # KeyboardInterrupt nicht abfangen
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, exc_value, exc_tb)
@@ -294,7 +294,7 @@ def _excepthook(exc_type, exc_value, exc_tb):
         _show_in_applog(crash_dir, tb_text, dump_files)
 
     except Exception:
-        # Fehler im Handler selbst dÃ¼rfen die App nicht zum Absturz bringen
+        # Fehler im Handler selbst dürfen die App nicht zum Absturz bringen
         pass
 
 

@@ -1,0 +1,3 @@
+[submodule "libs/xlbook"]
+	path = libs/xlbook
+	url = https://github.com/topic2k/xlbook.git

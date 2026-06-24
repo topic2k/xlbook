@@ -132,7 +132,7 @@ requires-dist = [
     { name = "tufup" },
     { name = "win11toast", specifier = ">=0.36.3" },
     { name = "wxpython", specifier = ">=4.1.0" },
-    { name = "xlbook", editable = "../xlbook" },
+    { name = "xlbook", editable = "libs/xlbook" },
     { name = "xlrd", specifier = ">=1.2.0" },
 ]
 provides-extras = ["dev"]
@@ -1566,7 +1566,7 @@ wheels = [
 
 [[package]]
 name = "xlbook"
-source = { editable = "../xlbook" }
+source = { editable = "libs/xlbook" }
 dependencies = [
     { name = "defaultlist" },
     { name = "lxml" },
