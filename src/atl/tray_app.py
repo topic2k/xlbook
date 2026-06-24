@@ -499,7 +499,7 @@ if _WX_AVAILABLE:
                 logger.debug('_show_win11toast: Nutzer wählt Installieren.')
                 wx.CallAfter(self._install_pending)
             elif action == 'http:ignore':
-                logger.debug('_show_win11toast: Nutzer wählt Ignorieren.')
+                logger.debug('_show_win11toast: Nutzer wählt Ignorieren für Version %s.', version)
                 wx.CallAfter(self._ignore_pending)
             else:
                 logger.debug('_show_win11toast: Nutzer wählt Später (oder kein Klick).')

@@ -268,10 +268,14 @@ class Config(Section):
 
     def _to_dict(self) -> dict:
         combined = {}
-        combined.update({k: v for k, v in self.__class__.__dict__.items()
-                         if not k.startswith('_') and not callable(v)})
+        # Zuerst Instanzvariablen (höhere Priorität)
         combined.update({k: v for k, v in self.__dict__.items()
                          if not k.startswith('_') and not callable(v)})
+        # Dann Klassenvariablen für fehlende Schlüssel
+        for k, v in self.__class__.__dict__.items():
+            if k.startswith('_') or callable(v) or k in combined:
+                continue
+            combined[k] = v
 
         result = {}
         skip = {'config_file_path', 'pdf_dir', 'temp_dir'}
