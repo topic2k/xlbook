@@ -72,6 +72,15 @@ WizardSmallImageFile=src\atl\images\Newsfire_97px.png
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
+[CustomMessages]
+english.TrayAppHelpTitle=What is the Update Service?
+english.TrayAppHelpText=The Update Service (Tray Icon) runs in the background and offers the following features:%n%n- Automatic check for software updates.%n- Notification of new versions via Windows Toasts.%n- Automatic transmission of error reports (Sentry) to improve stability.%n%nYou can exit the service at any time via the icon in the taskbar.
+english.TrayAppHelpButton=Help...
+
+german.TrayAppHelpTitle=Was ist der Update-Dienst?
+german.TrayAppHelpText=Der Update-Dienst (Tray-Symbol) läuft im Hintergrund und bietet folgende Funktionen:%n%n- Automatische Prüfung auf Software-Updates.%n- Benachrichtigung über neue Versionen per Windows-Toast.%n- Automatischer Versand von Fehlerberichten (Sentry) zur Stabilitätsverbesserung.%n%nSie können den Dienst jederzeit über das Symbol in der Taskleiste beenden.
+german.TrayAppHelpButton=Hilfe...
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 ; Optionaler Autostart des Update-Dienstes (Tray-Symbol) bei der Anmeldung.
@@ -121,6 +130,39 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#MyTrayExeName}"; Flags: runhidden; RunOnceId: "StopTrayService"
 
 [Code]
+var
+  TrayHelpButton: TButton;
+
+procedure TrayHelpButtonClick(Sender: TObject);
+begin
+  MsgBox(CustomMessage('TrayAppHelpText'), mbInformation, MB_OK);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  // Den Button nur auf der Seite der Task-Auswahl anzeigen
+  if CurPageID = wpSelectTasks then
+  begin
+    if TrayHelpButton = nil then
+    begin
+      TrayHelpButton := TButton.Create(WizardForm);
+      TrayHelpButton.Parent := WizardForm;
+      // Positionierung unten links auf der Wizard-Form
+      TrayHelpButton.Left := WizardForm.ClientWidth - ScaleX(420); 
+      TrayHelpButton.Top := WizardForm.BackButton.Top;
+      TrayHelpButton.Width := ScaleX(75);
+      TrayHelpButton.Height := WizardForm.BackButton.Height;
+      TrayHelpButton.Caption := CustomMessage('TrayAppHelpButton');
+      TrayHelpButton.OnClick := @TrayHelpButtonClick;
+    end;
+    TrayHelpButton.Visible := True;
+  end
+  else if TrayHelpButton <> nil then
+  begin
+    TrayHelpButton.Visible := False;
+  end;
+end;
+
 { Fragt beim Deinstallieren, ob Benutzerdaten ebenfalls gelöscht werden sollen. }
 { get_data_dir() -> wx.StandardPaths.GetUserLocalDataDir() -> %LOCALAPPDATA%\ATLogger }
 
