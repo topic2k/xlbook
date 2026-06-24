@@ -391,7 +391,10 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         def pyxl_color2wx_colour(color):
             if color.type == 'indexed':
-                return wx.Colour(*self.colour_map[color.index - 1])
+                try:
+                    return wx.Colour(*self.colour_map[color.index - 1])
+                except (KeyError, TypeError):
+                    return wx.BLACK
             elif color.type == 'theme':
                 from .utils import theme_and_tint_to_rgb
                 x = theme_and_tint_to_rgb(wb_sheet.parent, color.theme, color.tint)
