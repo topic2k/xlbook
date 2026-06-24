@@ -1,4 +1,12 @@
 {
+  "4.0.140": [
+    "Verbessere `_to_dict`-Logik zur Priorisierung von Instanz- vor Klassenvariablen und füge Versionsdetails zu Debug-Log für Ignorier-Aktion hinzu.",
+    "Ersetze `ereignis` durch `event` in allen relevanten Tests und Parser-Logiken, passe Variablennamen, Zuordnungen und Mapping entsprechend an.",
+    "Füge serielle Ereignis-Parsing-Datei für Esser IQ8 als ODS hinzu.",
+    "Füge Fallback zu `pyxl_color2wx_colour` hinzu, um ungültige oder fehlende Farbwerte auf `wx.BLACK` zu setzen.",
+    "\"Parser-Logik erweitert, GUI-Farbauswahl aktualisiert und Autofilter-Synchronisierung in Servicefilesteuerung implementiert, Ereignisfilter in Benachrichtigungen angepasst.\"",
+    "\"Unicode-Korrekturen in crash_handler.py durchgeführt und Submodul 'xlbook' unter 'libs/xlbook' hinzugefügt.\""
+  ],
   "4.0.139": [],
   "4.0.138": [
     "Implementiere Crash-Recovery-Handling und Tests:"
