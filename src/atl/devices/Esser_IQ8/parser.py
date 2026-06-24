@@ -30,6 +30,7 @@ SERIAL_EVENT_MAP = {
     "TEST-ALARM zurückgesetzt": "TEST-ALARM-ENDE",
     "TESTBETRIEB beendet": "TESTBETRIEB-ENDE",
     "Z E I T  geändert": "Uhrzeit geändert",
+    "DECKELKONTAKT geschlossen": "DECKELKONTAKT geschl.",
 }
 
 PARALLEL_PARSE_THRESHOLD = 50

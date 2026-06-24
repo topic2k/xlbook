@@ -644,6 +644,12 @@ class ServiceFileCtrl(wx.Window):
         self._book.create()
         self._book.add_sheet('Tabelle 1', 50, 20)
         self._book.Thaw()
+        colours = tuple(repr(i) for i in self._book.get_colours()) or DEFAULT_COLOUR_CHOICES
+        for ctrl in (self.gui_mg_colour, self.gui_txt_colour, self.gui_bg_colour):
+            old_val = ctrl.GetStringSelection()
+            ctrl.SetItems(colours)
+            if old_val in colours:
+                ctrl.SetStringSelection(old_val)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
         wx.CallAfter(self.gui_tb_service.Refresh)
@@ -670,6 +676,12 @@ class ServiceFileCtrl(wx.Window):
         self._book.load(self.find_path('Template.xlsx'))
         self.find_and_set_default_sheet()
         self._book.Thaw()
+        colours = tuple(repr(i) for i in self._book.get_colours()) or DEFAULT_COLOUR_CHOICES
+        for ctrl in (self.gui_mg_colour, self.gui_txt_colour, self.gui_bg_colour):
+            old_val = ctrl.GetStringSelection()
+            ctrl.SetItems(colours)
+            if old_val in colours:
+                ctrl.SetStringSelection(old_val)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
         wx.CallAfter(self.gui_tb_service.Refresh)
@@ -779,6 +791,7 @@ class ServiceFileCtrl(wx.Window):
         self.unmark_default_page()
         self.col_idx = EMPTY_COLUMN_IDX.copy()
         self.statusbar.SetStatusText('', 2)
+        self.btn_toggle_autofilter.SetValue(False)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, False)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, False)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, False)
@@ -791,6 +804,7 @@ class ServiceFileCtrl(wx.Window):
     def on_servicefile_closed(self, event):
         event.Skip()
         self.menubar.Enable(ids.ID_SERVICE_COLUMNS, False)
+        self.btn_toggle_autofilter.SetValue(False)
         self._update_freeze_widgets(None)
 
     def _get_current_sheet(self):
@@ -802,7 +816,7 @@ class ServiceFileCtrl(wx.Window):
 
     def _update_freeze_widgets(self, sheet):
         """Synchronisiert NumCtrls und ToggleButtons mit dem aktuellen Sheet."""
-        if sheet is None:
+        if not sheet:
             self.num_freeze_rows.SetRange(0, 0)
             self.num_freeze_rows.SetValue(0)
             self.num_freeze_rows.Enable(False)
@@ -858,7 +872,12 @@ class ServiceFileCtrl(wx.Window):
 
     def on_sheet_changed_freeze(self, event):
         event.Skip()
-        wx.CallAfter(self._update_freeze_widgets, self._get_current_sheet())
+        sheet = self._get_current_sheet()
+        wx.CallAfter(self._update_freeze_widgets, sheet)
+        if sheet:
+            self.btn_toggle_autofilter.SetValue(sheet.is_autofilter_enabled())
+        else:
+            self.btn_toggle_autofilter.SetValue(False)
 
     def on_toggle_freeze_rows(self, event):
         sheet = self._get_current_sheet()
@@ -897,7 +916,12 @@ class ServiceFileCtrl(wx.Window):
     def on_servicefile_loaded(self, event: wx.Event = None) -> None:
         if event:
             event.Skip()
-        wx.CallAfter(self._update_freeze_widgets, self._get_current_sheet())
+        sheet = self._get_current_sheet()
+        wx.CallAfter(self._update_freeze_widgets, sheet)
+        if sheet:
+            self.btn_toggle_autofilter.SetValue(sheet.is_autofilter_enabled())
+        else:
+            self.btn_toggle_autofilter.SetValue(False)
 
         self.menubar.Enable(int(ids.ID_SERVICE_COLUMNS), True)
         self.statusbar.SetStatusText(os.path.basename(self.config.last_servicefile), 2)
@@ -1007,6 +1031,12 @@ class ServiceFileCtrl(wx.Window):
         self.find_and_set_default_sheet()
         self._book.Thaw()
         # self._book.Refresh()
+        colours = tuple(repr(i) for i in self._book.get_colours()) or DEFAULT_COLOUR_CHOICES
+        for ctrl in (self.gui_mg_colour, self.gui_txt_colour, self.gui_bg_colour):
+            old_val = ctrl.GetStringSelection()
+            ctrl.SetItems(colours)
+            if old_val in colours:
+                ctrl.SetStringSelection(old_val)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
         wx.CallAfter(self.gui_tb_service.Refresh)

@@ -251,7 +251,7 @@ def notify_event(config, entry: dict) -> None:
 
     # Ereignis-Filter: wenn Liste nicht leer, nur ausgewählte Ereignistypen senden
     if ntfy_filter:
-        title_keys = ['Meldungsart', 'Ereignisart', 'Type', 'EventType', 'Art', 'event']
+        title_keys = ['Meldungsart', 'Ereignisart', 'Type', 'EventType', 'Art', 'ereignis', 'event']
         event_type = None
         for k in title_keys:
             if k in entry and entry[k]:

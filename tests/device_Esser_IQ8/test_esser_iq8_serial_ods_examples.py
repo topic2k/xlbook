@@ -482,3 +482,16 @@ def test_ltg_stoerung_aufgehoben_leitung_seriennr(parser):
     assert e.get('leitung') == '132'
     assert e.get('text') == 'Ring-2 OG bis Staffelg.'
     assert e.get('info') == 'SerienNr'
+
+
+# ---- Row 33 (ODS): DECKELKONTAKT geschlossen ----
+def test_deckelkontakt_geschlossen(parser):
+    entries = _parse_block(parser,
+        "DECKELKONTAKT geschlossen 8:14:25 24.06.\n"
+        "    Zentr. : 01                         \n"
+    )
+    assert len(entries) == 1
+    e = entries[0]
+    assert e['uhrzeit'] == '8:14:25'
+    assert e.get('zentrale') == '01'
+    assert e['ereignis'] == 'DECKELKONTAKT geschl.'
