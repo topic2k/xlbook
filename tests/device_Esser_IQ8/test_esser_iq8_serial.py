@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import pytest
 from atl.devices.Esser_IQ8.parser import Parser
 
@@ -33,7 +34,7 @@ def test_serial_two_line_event(parser):
     entry = parser.posted_entries[0]
     assert entry['datum'] == '21.04.26'
     assert entry['uhrzeit'] == '12:00:00'
-    assert entry['ereignis'] == 'FEUER'
+    assert entry['event'] == 'FEUER'
     assert entry['gruppe'] == '34'
     assert entry['melder'] == '4'
 
@@ -65,7 +66,7 @@ def test_serial_three_line_event(parser):
     
     parser.parse_line("   G:  100  M:    2")
     assert len(parser.posted_entries) == 2
-    assert parser.posted_entries[1]['ereignis'] == 'STÖRUNG'
+    assert parser.posted_entries[1]['event'] == 'STÖRUNG'
 
 def test_serial_single_line_event(parser):
     line1 = "21.04.26 12:00:00 Zentrale zurückges."
@@ -76,4 +77,4 @@ def test_serial_single_line_event(parser):
     parser.parse_line("21.04.26 12:01:00 FEUER")
     
     assert len(parser.posted_entries) >= 1
-    assert parser.posted_entries[0]['ereignis'] == 'Zentrale zurückges.'
+    assert parser.posted_entries[0]['event'] == 'Zentrale zurückges.'

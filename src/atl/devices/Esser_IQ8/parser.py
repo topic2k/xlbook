@@ -11,27 +11,9 @@ import os
 import re
 from concurrent.futures import ProcessPoolExecutor
 
-from . import DEVICE_EVENTS
+from . import DEVICE_EVENTS, SERIAL_EVENT_MAP
 from ..base import ParserBase
 
-# Zuordnung serieller Raw-Event-Namen → kanonische Event-Namen.
-# Diese Umbenennung geschieht ausschließlich beim seriellen Parsen,
-# nicht über DEVICE_EVENTS (das nur für CSV-Events zuständig ist).
-SERIAL_EVENT_MAP = {
-    "ABSCHALTUNG aufgehoben": "ABSCHALTUNG-ENDE",
-    "D A T U M  geändert": "Datum geändert",
-    "EINSCHALTEN beendet": "EINSCHALTEN-ENDE",
-    "LTG-STÖRUNG aufgehoben": "LTG-STÖRUNG-ENDE",
-    "REVISION zurückgesetzt": "REVISION zurückges.",
-    "STÖRUNG aufgehoben": "STÖRUNG-ENDE",
-    "SYST. STÖRUNG erkannt": "SYST. STÖRUNG",
-    "SYST. STÖRUNG beendet": "SYST. STÖRUNG-ENDE",
-    "SYST. STÖRUNG  beendet": "SYST. STÖRUNG-ENDE",
-    "TEST-ALARM zurückgesetzt": "TEST-ALARM-ENDE",
-    "TESTBETRIEB beendet": "TESTBETRIEB-ENDE",
-    "Z E I T  geändert": "Uhrzeit geändert",
-    "DECKELKONTAKT geschlossen": "DECKELKONTAKT geschl.",
-}
 
 PARALLEL_PARSE_THRESHOLD = 50
 PARALLEL_CHUNK_SIZE = 25
@@ -75,7 +57,7 @@ def _normalize_event_name(s):
 
 
 def _esser_iq8_event_message(entry, missing_events):
-    event_name = entry.get('ereignis', '')
+    event_name = entry.get('event', '')
     if not event_name:
         return None
 
@@ -102,17 +84,16 @@ def _esser_iq8_event_message(entry, missing_events):
 
 
 def _esser_iq8_parse_entry(entry):
-    # Bei serieller Übertragung kann 'ereignis' bereits bereinigt sein
-    # oder noch das Original enthalten.
-    
+    # CSV liefert 'ereignis' (aus Header 'Ereignis'), intern nutzen wir 'event'
+    if 'ereignis' in entry and 'event' not in entry:
+        entry['event'] = entry.pop('ereignis')
+
     # MG-EM extrahieren (CSV-Format: 'objekt 1' / 'objekt 2')
     obj1 = entry.get('objekt 1')
     if obj1:
         a, b, c = obj1.partition(': ')
         if a:
             entry[a.lower()] = c
-            if a.lower() == 'gruppe':
-                entry['event'] = c
 
     obj2 = entry.get('objekt 2')
     if obj2:
@@ -126,8 +107,6 @@ def _esser_iq8_parse_entry(entry):
                     entry[a.lower()] = a
             else:
                 entry[a.lower()] = c
-                if a.lower() == 'melder':
-                    entry['event'] = c
 
     # CSV-Feld 'parameter' → 'text' (Spaltenumbenennung)
     if 'parameter' in entry and 'text' not in entry:
@@ -136,15 +115,15 @@ def _esser_iq8_parse_entry(entry):
             entry['text'] = val
 
     try:
-        raw_evt = entry['ereignis']
+        raw_evt = entry['event']
         if raw_evt in DEVICE_EVENTS:
-            entry['ereignis'] = DEVICE_EVENTS[raw_evt][0]
+            entry['event'] = DEVICE_EVENTS[raw_evt][0]
         else:
             # Versuche normalisierten Vergleich
             norm_raw = _normalize_event_name(raw_evt)
             for k, v in DEVICE_EVENTS.items():
                 if _normalize_event_name(k) == norm_raw:
-                    entry['ereignis'] = v[0]
+                    entry['event'] = v[0]
                     break
     except KeyError:
         # Ist Event nicht in der Liste der bekannten, dann mitteilen
@@ -153,8 +132,8 @@ def _esser_iq8_parse_entry(entry):
     # Bei MG von Kopplern gibt es keine EM, deshalb
     # Automatisch auf '1' setzen (für Wartungstabelle ausfüllen).
     # TODO: Automatisch '1' per Voreinstellung de-/aktivieren
-    if 'event' in entry and not entry.get('event'):
-        entry['event'] = '1'
+    if 'melder' in entry and not entry.get('melder'):
+        entry['melder'] = '1'
 
     return entry
 
@@ -325,7 +304,7 @@ class Parser(ParserBase):
             self._current_event = {
                 'datum': datum,
                 'uhrzeit': uhrzeit,
-                'ereignis': ereignis_raw,
+                'event': ereignis_raw,
                 '_line_count': 1
             }
             return
@@ -346,7 +325,7 @@ class Parser(ParserBase):
             self._current_event = {
                 'datum': datum,
                 'uhrzeit': uhrzeit,
-                'ereignis': ereignis_raw,
+                'event': ereignis_raw,
                 '_line_count': 1,
                 '_evt_first': True,
                 '_saw_detail': False,
@@ -374,7 +353,7 @@ class Parser(ParserBase):
                 self._current_event = {
                     'datum': datum,
                     'uhrzeit': uhrzeit,
-                    'ereignis': ereignis_raw,
+                    'event': ereignis_raw,
                     '_line_count': 1,
                     '_evt_first': True,
                     '_saw_detail': False,
@@ -408,7 +387,6 @@ class Parser(ParserBase):
             log.info("IQ8 Parser: Details match (G/M)!")
             self._current_event['gruppe'] = details_match.group(1)
             self._current_event['melder'] = details_match.group(2)
-            self._current_event['event'] = details_match.group(2)
             self._current_event['_saw_detail'] = True
             return True
 
@@ -419,7 +397,6 @@ class Parser(ParserBase):
             m = gruppe_melder.group(2).lstrip('0') or '0'
             self._current_event['gruppe'] = g
             self._current_event['melder'] = m
-            self._current_event['event'] = m
             self._current_event['_saw_detail'] = True
             rest = gruppe_melder.group(3).strip()
             if rest:
@@ -502,7 +479,6 @@ class Parser(ParserBase):
             log.info("IQ8 Parser: Melder alt match!")
             self._current_event['gruppe'] = melder_alt_match.group(1)
             self._current_event['melder'] = melder_alt_match.group(2)
-            self._current_event['event'] = melder_alt_match.group(2)
             self._current_event['_saw_detail'] = True
             return True
 
@@ -520,7 +496,7 @@ class Parser(ParserBase):
         from ... import logger
         log = logger.get_logger()
 
-        ev_info = DEVICE_EVENTS.get(self._current_event['ereignis'])
+        ev_info = DEVICE_EVENTS.get(self._current_event['event'])
         if ev_info:
             # Serielle Events haben typischerweise 3 Zeilen (Header + Detail + Text),
             # auch wenn DEVICE_EVENTS sie als 2-Zeiler markiert (CSV-Format).
@@ -561,7 +537,7 @@ class Parser(ParserBase):
         if self._current_event:
             from ... import logger
             log = logger.get_logger()
-            log.info(f"IQ8 Parser: finalize_pending() for event {repr(self._current_event.get('ereignis'))}")
+            log.info(f"IQ8 Parser: finalize_pending() for event {repr(self._current_event.get('event'))}")
             # Resolve _detail_rest: if 'text' already set (from 3rd line), rest → info; else rest → text
             detail_rest = self._current_event.pop('_detail_rest', None)
             if detail_rest:
@@ -574,14 +550,14 @@ class Parser(ParserBase):
                 if key.startswith('_'):
                     del self._current_event[key]
             # Serielle Raw-Events umbenennen (eigene Zuordnungsliste)
-            raw_evt = self._current_event.get('ereignis', '')
+            raw_evt = self._current_event.get('event', '')
             if raw_evt in SERIAL_EVENT_MAP:
-                self._current_event['ereignis'] = SERIAL_EVENT_MAP[raw_evt]
+                self._current_event['event'] = SERIAL_EVENT_MAP[raw_evt]
             else:
                 # Normalisierte Suche (mehrfache Leerzeichen → einfach)
                 norm = ' '.join(raw_evt.split())
                 if norm in SERIAL_EVENT_MAP:
-                    self._current_event['ereignis'] = SERIAL_EVENT_MAP[norm]
+                    self._current_event['event'] = SERIAL_EVENT_MAP[norm]
             entry = self.parse_entry(self._current_event)
             self.check_and_notify_event(entry)
             self.post_new_entry(entry)
@@ -628,6 +604,9 @@ class Parser(ParserBase):
     def _parse_reader_serial(self, reader, total, start_index):
         def callback(item):
             entry = {k.lower(): v for k, v in item.items()}
+            # CSV liefert 'ereignis' (aus Header 'Ereignis'), intern nutzen wir 'event'
+            if 'ereignis' in entry and 'event' not in entry:
+                entry['event'] = entry.pop('ereignis')
             self.check_and_notify_event(entry)
             entry = self.parse_entry(entry)
             self.post_new_entry(entry)

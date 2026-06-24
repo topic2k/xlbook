@@ -1,3 +1,4 @@
+﻿# -*- coding: utf-8 -*-
 import pytest
 import atl.devices.Esser_IQ8.parser as esser_parser
 from atl.devices.Esser_IQ8.parser import Parser
@@ -25,7 +26,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Leitung: 100',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'ABSCHALTUNG',
+                'event': 'ABSCHALTUNG',
                 'kanal': '0',
                 'leitung': '100',
                 'uhrzeit': '20:00:00'}
@@ -35,65 +36,64 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Gruppe: 66',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'ABSCHALTUNG-ENDE',
+                'event': 'ABSCHALTUNG-ENDE',
                 'gruppe': '66',
-                'uhrzeit': '20:00:00',
-                'event': '66'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'ANSTEUERUNG',
         'Relais: 39',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'ANSTEUERUNG', 'relais': '39', 'uhrzeit': '20:00:00'}
+        {'datum': '20.04.2026', 'event': 'ANSTEUERUNG', 'relais': '39', 'uhrzeit': '20:00:00'}
     ),
     (
         'ANSTEUERUNG-ENDE',
         'Relais: 33',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'ANSTEUERUNG-ENDE', 'relais': '33', 'uhrzeit': '20:00:00'}
+        {'datum': '20.04.2026', 'event': 'ANSTEUERUNG-ENDE', 'relais': '33', 'uhrzeit': '20:00:00'}
     ),
     (
         'Akustik abgeschaltet',
         'Zentrale: 4',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'Akustik abgeschaltet', 'uhrzeit': '20:00:00', 'zentrale': '4'}
+        {'datum': '20.04.2026', 'event': 'Akustik abgeschaltet', 'uhrzeit': '20:00:00', 'zentrale': '4'}
     ),
     (
         'Akustik eingeschaltet',
         'Zentrale: 4',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'Akustik eingeschaltet', 'uhrzeit': '20:00:00', 'zentrale': '4'}
+        {'datum': '20.04.2026', 'event': 'Akustik eingeschaltet', 'uhrzeit': '20:00:00', 'zentrale': '4'}
     ),
     (
         'BEDIENSTUFE geändert',
         'Zentrale: 1',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'BEDIENSTUFE geändert', 'uhrzeit': '20:00:00', 'zentrale': '1'}
+        {'datum': '20.04.2026', 'event': 'BEDIENSTUFE geändert', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
         'Datum geändert',
         '',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'Datum geändert', 'uhrzeit': '20:00:00'}
+        {'datum': '20.04.2026', 'event': 'Datum geändert', 'uhrzeit': '20:00:00'}
     ),
     (
         'DECKELKONTAKT geschl.',
         'Zentrale: 1',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'DECKELKONTAKT geschl.', 'uhrzeit': '20:00:00', 'zentrale': '1'}
+        {'datum': '20.04.2026', 'event': 'DECKELKONTAKT geschl.', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
         'DECKELKONTAKT offen',
         'Zentrale: 1',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'DECKELKONTAKT offen', 'uhrzeit': '20:00:00', 'zentrale': '1'}
+        {'datum': '20.04.2026', 'event': 'DECKELKONTAKT offen', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
         'EINSCHALTEN',
         'Leitung: 431',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'EINSCHALTEN',
+                'event': 'EINSCHALTEN',
                 'kanal': '0',
                 'leitung': '431',
                 'uhrzeit': '20:00:00'}
@@ -103,7 +103,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Leitung: 431',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'EINSCHALTEN-ENDE',
+                'event': 'EINSCHALTEN-ENDE',
                 'kanal': '0',
                 'leitung': '431',
                 'uhrzeit': '20:00:00'}
@@ -113,18 +113,17 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Gruppe: 34',
         'Melder: 4',
         {       'datum': '20.04.2026',
-                'ereignis': 'FEUER',
+                'event': 'FEUER',
                 'gruppe': '34',
                 'melder': '4',
-                'uhrzeit': '20:00:00',
-                'event': '4'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'FEUER Ltg.',
         'Leitung: 432',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'FEUER Ltg.',
+                'event': 'FEUER Ltg.',
                 'kanal': '0',
                 'leitung': '432',
                 'uhrzeit': '20:00:00'}
@@ -134,7 +133,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Leitung: 432',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'FEUER Ltg.-ENDE',
+                'event': 'FEUER Ltg.-ENDE',
                 'kanal': '0',
                 'leitung': '432',
                 'uhrzeit': '20:00:00'}
@@ -144,17 +143,16 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Gruppe: 34',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'FEUER-ENDE',
+                'event': 'FEUER-ENDE',
                 'gruppe': '34',
-                'uhrzeit': '20:00:00',
-                'event': '34'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'LTG-STÖRUNG',
         'Leitung: 431',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'LTG-STÖRUNG',
+                'event': 'LTG-STÖRUNG',
                 'kanal': '0',
                 'leitung': '431',
                 'uhrzeit': '20:00:00'}
@@ -164,7 +162,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Leitung: 431',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'LTG-STÖRUNG-ENDE',
+                'event': 'LTG-STÖRUNG-ENDE',
                 'kanal': '0',
                 'leitung': '431',
                 'uhrzeit': '20:00:00'}
@@ -174,7 +172,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Leitung: 331',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'MELDERTAUSCH',
+                'event': 'MELDERTAUSCH',
                 'kanal': '0',
                 'leitung': '331',
                 'uhrzeit': '20:00:00'}
@@ -184,7 +182,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Leitung: 331',
         'Kanal: 0',
         {       'datum': '20.04.2026',
-                'ereignis': 'MELDERTAUSCH-ENDE',
+                'event': 'MELDERTAUSCH-ENDE',
                 'kanal': '0',
                 'leitung': '331',
                 'uhrzeit': '20:00:00'}
@@ -193,40 +191,38 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'REVISION gesetzt',
         'Zentrale: 1',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'REVISION gesetzt', 'uhrzeit': '20:00:00', 'zentrale': '1'}
+        {'datum': '20.04.2026', 'event': 'REVISION gesetzt', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
         'REVISION zurückges.',
         'Zentrale: 1',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'REVISION zurückges.', 'uhrzeit': '20:00:00', 'zentrale': '1'}
+        {'datum': '20.04.2026', 'event': 'REVISION zurückges.', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
         'STÖRUNG',
         'Gruppe: 437',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'STÖRUNG',
+                'event': 'STÖRUNG',
                 'gruppe': '437',
-                'uhrzeit': '20:00:00',
-                'event': '437'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'STÖRUNG-ENDE',
         'Gruppe: 437',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'STÖRUNG-ENDE',
+                'event': 'STÖRUNG-ENDE',
                 'gruppe': '437',
-                'uhrzeit': '20:00:00',
-                'event': '437'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'SYST. STÖRUNG',
         'Zentrale: 2',
         'Netz',
         {       'datum': '20.04.2026',
-                'ereignis': 'SYST. STÖRUNG',
+                'event': 'SYST. STÖRUNG',
                 'netz': 'Netz',
                 'uhrzeit': '20:00:00',
                 'zentrale': '2'}
@@ -236,7 +232,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Zentrale: 2',
         'Netz',
         {       'datum': '20.04.2026',
-                'ereignis': 'SYST. STÖRUNG-ENDE',
+                'event': 'SYST. STÖRUNG-ENDE',
                 'netz': 'Netz',
                 'uhrzeit': '20:00:00',
                 'zentrale': '2'}
@@ -246,7 +242,7 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Zentrale: 1',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'Signalgeber zurückgesetzt',
+                'event': 'Signalgeber zurückgesetzt',
                 'uhrzeit': '20:00:00',
                 'zentrale': '1'}
     ),
@@ -254,98 +250,91 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'TAL',
         'Gruppe: 1006',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'TAL', 'gruppe': '1006', 'uhrzeit': '20:00:00', 'event': '1006'}
+        {'datum': '20.04.2026', 'event': 'TAL', 'gruppe': '1006', 'uhrzeit': '20:00:00'}
     ),
     (
         'TAL-ENDE',
         'Gruppe: 1006',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'TAL-ENDE',
+                'event': 'TAL-ENDE',
                 'gruppe': '1006',
-                'uhrzeit': '20:00:00',
-                'event': '1006'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'TASTATUR frei',
         'Zentrale: 1',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'TASTATUR frei', 'uhrzeit': '20:00:00', 'zentrale': '1'}
+        {'datum': '20.04.2026', 'event': 'TASTATUR frei', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
         'TASTATUR gesperrt',
         'Zentrale: 3',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'TASTATUR gesperrt', 'uhrzeit': '20:00:00', 'zentrale': '3'}
+        {'datum': '20.04.2026', 'event': 'TASTATUR gesperrt', 'uhrzeit': '20:00:00', 'zentrale': '3'}
     ),
     (
         'TEST-ALARM',
         'Gruppe: 21',
         'Melder: 1',
         {       'datum': '20.04.2026',
-                'ereignis': 'TEST-ALARM',
+                'event': 'TEST-ALARM',
                 'gruppe': '21',
                 'melder': '1',
-                'uhrzeit': '20:00:00',
-                'event': '1'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'TEST-ALARM-ENDE',
         'Gruppe: 36',
         'Melder: 2',
         {       'datum': '20.04.2026',
-                'ereignis': 'TEST-ALARM-ENDE',
+                'event': 'TEST-ALARM-ENDE',
                 'gruppe': '36',
                 'melder': '2',
-                'uhrzeit': '20:00:00',
-                'event': '2'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'TESTBETRIEB',
         'Gruppe: 42',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'TESTBETRIEB',
+                'event': 'TESTBETRIEB',
                 'gruppe': '42',
-                'uhrzeit': '20:00:00',
-                'event': '42'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'TESTBETRIEB-ENDE',
         'Gruppe: 42',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'TESTBETRIEB-ENDE',
+                'event': 'TESTBETRIEB-ENDE',
                 'gruppe': '42',
-                'uhrzeit': '20:00:00',
-                'event': '42'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'VORALARM',
         'Gruppe: 60',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'VORALARM',
+                'event': 'VORALARM',
                 'gruppe': '60',
-                'uhrzeit': '20:00:00',
-                'event': '60'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'VORALARM-ENDE',
         'Gruppe: 60',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'VORALARM-ENDE',
+                'event': 'VORALARM-ENDE',
                 'gruppe': '60',
-                'uhrzeit': '20:00:00',
-                'event': '60'}
+                'uhrzeit': '20:00:00'}
     ),
     (
         'Warten auf ÜE Rückmeldung',
         'Zentrale: 1',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'Warten auf ÜE Rückmeldung',
+                'event': 'Warten auf ÜE Rückmeldung',
                 'uhrzeit': '20:00:00',
                 'zentrale': '1'}
     ),
@@ -353,32 +342,32 @@ HEADER = "Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2;Parameter;Relais;Leitung;Kana
         'Uhrzeit geändert',
         '',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'Uhrzeit geändert', 'uhrzeit': '20:00:00'}
+        {'datum': '20.04.2026', 'event': 'Uhrzeit geändert', 'uhrzeit': '20:00:00'}
     ),
     (
         'Zentrale zurückges.',
         'Zentrale: 4',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'Zentrale zurückges.', 'uhrzeit': '20:00:00', 'zentrale': '4'}
+        {'datum': '20.04.2026', 'event': 'Zentrale zurückges.', 'uhrzeit': '20:00:00', 'zentrale': '4'}
     ),
     (
         'ÜE abgeschaltet',
         'Zentrale: 1',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'ÜE abgeschaltet', 'uhrzeit': '20:00:00', 'zentrale': '1'}
+        {'datum': '20.04.2026', 'event': 'ÜE abgeschaltet', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
         'ÜE eingeschaltet',
         'Zentrale: 1',
         '',
-        {'datum': '20.04.2026', 'ereignis': 'ÜE eingeschaltet', 'uhrzeit': '20:00:00', 'zentrale': '1'}
+        {'datum': '20.04.2026', 'event': 'ÜE eingeschaltet', 'uhrzeit': '20:00:00', 'zentrale': '1'}
     ),
     (
         'ÜE-Rückmeldung erkannt',
         'Zentrale: 1',
         '',
         {       'datum': '20.04.2026',
-                'ereignis': 'ÜE-Rückmeldung erkannt',
+                'event': 'ÜE-Rückmeldung erkannt',
                 'uhrzeit': '20:00:00',
                 'zentrale': '1'}
     ),
@@ -403,15 +392,16 @@ def test_erdschluss_param(parser):
     assert entry['text'] == 'Erdschluss'
     assert entry['zentrale'] == '1'
 
-def test_auto_event_1(parser):
-    # Wenn 'event' (Gruppe/Melder) vorhanden aber leer ist
-    line = "20.04.2026;20:00:00;FEUER;Gruppe: ;;;;;;;;;"
+def test_auto_melder_1(parser):
+    # Wenn nur Gruppe vorhanden und kein Melder, wird 'melder' nicht gesetzt
+    # (auto-'1' greift nur wenn 'melder' key existiert aber leer ist)
+    line = "20.04.2026;20:00:00;FEUER;Gruppe: 5;;;;;;;;"
     parser.parse_list([HEADER, line])
     
     assert len(parser.posted_entries) == 1
     entry = parser.posted_entries[0]
-    assert entry['gruppe'] == ''
-    assert entry['event'] == '1'
+    assert entry['gruppe'] == '5'
+    assert entry['event'] == 'FEUER'
 
 def test_unbekanntes_ereignis(parser, capsys):
     line = "20.04.2026;20:00:00;UNBEKANNT;Zentrale: 1;;;;;;;;;"
@@ -421,7 +411,7 @@ def test_unbekanntes_ereignis(parser, capsys):
     assert "Unbekanntes Ereignis 'UNBEKANNT'" in captured.out
     # Unbekannte Ereignisse werden nun trotzdem gepostet
     assert len(parser.posted_entries) == 1
-    assert parser.posted_entries[0]['ereignis'] == 'UNBEKANNT'
+    assert parser.posted_entries[0]['event'] == 'UNBEKANNT'
 
 
 @pytest.mark.parametrize("cpu_count, chunk_count, expected_workers", [

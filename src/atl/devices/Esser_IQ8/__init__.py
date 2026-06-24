@@ -76,10 +76,31 @@ DEVICE_EVENTS = {
     "Zentrale zurückges.": ("Zentrale zurückges.", False),
 }
 
+# Zuordnung serieller Raw-Event-Namen → kanonische Event-Namen.
+# Diese Umbenennung geschieht ausschließlich beim seriellen Parsen,
+# nicht über DEVICE_EVENTS (das nur für CSV-Events zuständig ist).
+SERIAL_EVENT_MAP = {
+    "ABSCHALTUNG aufgehoben": "ABSCHALTUNG-ENDE",
+    "ANGESTEUERT": "ANSTEUERUNG",
+    "ANSTEUERUNG beendet": "ANSTEUERUNG-ENDE",
+    "D A T U M  geändert": "Datum geändert",
+    "EINSCHALTEN beendet": "EINSCHALTEN-ENDE",
+    "LTG-STÖRUNG aufgehoben": "LTG-STÖRUNG-ENDE",
+    "REVISION zurückgesetzt": "REVISION zurückges.",
+    "STÖRUNG aufgehoben": "STÖRUNG-ENDE",
+    "SYST. STÖRUNG erkannt": "SYST. STÖRUNG",
+    "SYST. STÖRUNG beendet": "SYST. STÖRUNG-ENDE",
+    "SYST. STÖRUNG  beendet": "SYST. STÖRUNG-ENDE",
+    "TEST-ALARM zurückgesetzt": "TEST-ALARM-ENDE",
+    "TESTBETRIEB beendet": "TESTBETRIEB-ENDE",
+    "Z E I T  geändert": "Uhrzeit geändert",
+    "DECKELKONTAKT geschlossen": "DECKELKONTAKT geschl.",
+}
+
 COLUMNS = (
     ATLColumn(id='datum', title='Datum', value_getter='datum', align='left', width=80, min_width=40, string_converter="%d.%m.%Y"),
     ATLColumn(id='uhrzeit', title='Uhrzeit', value_getter='uhrzeit', align='left', width=80, min_width=40, string_converter="%X"),
-    ATLColumn(id='ereignis', title='Ereignis', value_getter='ereignis', align='left', width=80, min_width=40),
+    ATLColumn(id='event', title='Ereignis', value_getter='event', align='left', width=80, min_width=40),
     ATLColumn(id='text', title='Text', value_getter='text', align='left', width=120, min_width=40),
     ATLColumn(id='gruppe', title='Gruppe', value_getter='gruppe', align='left', width=80, min_width=40),
     ATLColumn(id='melder', title='Melder', value_getter='melder', align='left', width=80, min_width=40),

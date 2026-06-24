@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 import pytest
 from atl.devices.Esser_IQ8.parser import Parser
 
@@ -45,7 +45,7 @@ class TestWedelFormat:
         assert len(parser.posted_entries) == 1
         e = parser.posted_entries[0]
         assert e['uhrzeit'] == '15:26:08'
-        assert 'EINSCHALTEN' in e.get('ereignis', '')
+        assert 'EINSCHALTEN' in e.get('event', '')
         assert e.get('leitung') == '132'
 
     def test_spaced_event_abschaltung(self, parser):
@@ -142,7 +142,7 @@ class TestWedelFormat:
 
         assert len(parser.posted_entries) == 1
         e = parser.posted_entries[0]
-        assert 'TASTATUR' in e.get('ereignis', '')
+        assert 'TASTATUR' in e.get('event', '')
 
     def test_leitung_with_parameter(self, parser):
         """'Leitung: 0100              Deckelk.'"""

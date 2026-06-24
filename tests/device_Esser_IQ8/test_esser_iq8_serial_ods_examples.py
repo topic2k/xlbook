@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """Tests basierend auf den manuell ausgewerteten Beispielen aus
 '! serielle Ereignisse geparsed.ods'.
 
@@ -51,7 +51,7 @@ def test_abschaltung_relais(parser):
     assert e['uhrzeit'] == '15:26:23'
     assert e.get('relais') == '11'
     assert e.get('text') == 'Sammelstörung'
-    assert e['ereignis'] == 'ABSCHALTUNG'
+    assert e['event'] == 'ABSCHALTUNG'
 
 
 # ---- Row 2: ABSCHALTUNG mit Gruppe ----
@@ -123,7 +123,7 @@ def test_abschaltung_aufgehoben_gruppe(parser):
     assert e['uhrzeit'] == '15:26:40'
     assert e.get('gruppe') == '1'
     assert e.get('text') == 'Baustoffe/Profimarkt'
-    assert e['ereignis'] == 'ABSCHALTUNG-ENDE'
+    assert e['event'] == 'ABSCHALTUNG-ENDE'
 
 
 # ---- Row 7: ABSCHALTUNG aufgehoben mit Leitung ----
@@ -136,7 +136,7 @@ def test_abschaltung_aufgehoben_leitung(parser):
     e = entries[0]
     assert e.get('leitung') == '100'
     assert e.get('text') == 'Tastatur'
-    assert e['ereignis'] == 'ABSCHALTUNG-ENDE'
+    assert e['event'] == 'ABSCHALTUNG-ENDE'
 
 
 # ---- Row 8: Akustik abgeschaltet ----
@@ -209,7 +209,7 @@ def test_einschalten_beendet_leitung(parser):
     e = entries[0]
     assert e.get('leitung') == '132'
     assert e.get('text') == 'Primär-Ltg 132'
-    assert e['ereignis'] == 'EINSCHALTEN-ENDE'
+    assert e['event'] == 'EINSCHALTEN-ENDE'
 
 
 # ---- Row 14: REVISION gesetzt ----
@@ -276,7 +276,7 @@ def test_stoerung_aufgehoben(parser):
     assert e.get('gruppe') == '2096'
     assert e.get('info') == 'Kurz/Unt'
     assert e.get('text') == 'Störung ext.NT RAS MG 9'
-    assert e['ereignis'] == 'STÖRUNG-ENDE'
+    assert e['event'] == 'STÖRUNG-ENDE'
 
 
 # ---- Row 19: SYST. STÖRUNG erkannt mit Netzstörung ----
@@ -292,7 +292,7 @@ def test_syst_stoerung_netzstoerung(parser):
     assert e.get('text') == 'Netzstörung'
     assert e.get('zentrale') == '01'
     assert e.get('info') == 'kurz'
-    assert e['ereignis'] == 'SYST. STÖRUNG'
+    assert e['event'] == 'SYST. STÖRUNG'
 
 
 # ---- Row 20: SYST. STÖRUNG erkannt mit Erdschluss ----
@@ -318,7 +318,7 @@ def test_syst_stoerung_beendet_netz(parser):
     assert e.get('text') == 'Netzstörung'
     assert e.get('zentrale') == '01'
     assert e.get('info') == 'kurz'
-    assert e['ereignis'] == 'SYST. STÖRUNG-ENDE'
+    assert e['event'] == 'SYST. STÖRUNG-ENDE'
 
 
 # ---- Row 22: SYST. STÖRUNG beendet Erdschluss ----
@@ -331,7 +331,7 @@ def test_syst_stoerung_beendet_erdschluss(parser):
     e = entries[0]
     assert e.get('text') == 'Erdschluss'
     assert e.get('zentrale') == '01'
-    assert e['ereignis'] == 'SYST. STÖRUNG-ENDE'
+    assert e['event'] == 'SYST. STÖRUNG-ENDE'
 
 
 # ---- Row 23: TESTBETRIEB mit Gruppe ----
@@ -400,7 +400,7 @@ def test_test_alarm_zurueckgesetzt(parser):
     assert e.get('gruppe') == '83'
     assert e.get('info') == '00000000'
     assert e.get('text') == 'DKM Baustoffhalle Krnskmp'
-    assert e['ereignis'] == 'TEST-ALARM-ENDE'
+    assert e['event'] == 'TEST-ALARM-ENDE'
 
 
 # ---- Row 28: TESTBETRIEB beendet ----
@@ -414,7 +414,7 @@ def test_testbetrieb_beendet(parser):
     e = entries[0]
     assert e.get('gruppe') == '35'
     assert e.get('text') == 'DKM Eingang Profimarkt'
-    assert e['ereignis'] == 'TESTBETRIEB-ENDE'
+    assert e['event'] == 'TESTBETRIEB-ENDE'
 
 
 # ---- Row 29: ÜE abgeschaltet ----
@@ -438,7 +438,7 @@ def test_zeit_geaendert(parser):
     e = entries[0]
     assert e['uhrzeit'] == '19:30:00'
     assert 'akt. Zeit' in e.get('text', '')
-    assert e['ereignis'] == 'Uhrzeit geändert'
+    assert e['event'] == 'Uhrzeit geändert'
 
 
 # ---- Row 11 (ODS): D A T U M geändert ----
@@ -450,7 +450,7 @@ def test_datum_geaendert(parser):
     assert len(entries) == 1
     e = entries[0]
     assert e['uhrzeit'] == '19:30:00'
-    assert e['ereignis'] == 'Datum geändert'
+    assert e['event'] == 'Datum geändert'
     assert 'akt. Datum' in e.get('text', '') or 'akt. Datum' in e.get('info', '')
 
 
@@ -463,7 +463,7 @@ def test_ltg_stoerung_leitung_seriennr(parser):
     )
     assert len(entries) == 1
     e = entries[0]
-    assert e['ereignis'] == 'LTG-STÖRUNG'
+    assert e['event'] == 'LTG-STÖRUNG'
     assert e.get('leitung') == '132'
     assert e.get('text') == 'Ring-2 OG bis Staffelg.'
     assert e.get('info') == 'SerienNr'
@@ -478,7 +478,7 @@ def test_ltg_stoerung_aufgehoben_leitung_seriennr(parser):
     )
     assert len(entries) == 1
     e = entries[0]
-    assert e['ereignis'] == 'LTG-STÖRUNG-ENDE'
+    assert e['event'] == 'LTG-STÖRUNG-ENDE'
     assert e.get('leitung') == '132'
     assert e.get('text') == 'Ring-2 OG bis Staffelg.'
     assert e.get('info') == 'SerienNr'
@@ -494,4 +494,4 @@ def test_deckelkontakt_geschlossen(parser):
     e = entries[0]
     assert e['uhrzeit'] == '8:14:25'
     assert e.get('zentrale') == '01'
-    assert e['ereignis'] == 'DECKELKONTAKT geschl.'
+    assert e['event'] == 'DECKELKONTAKT geschl.'

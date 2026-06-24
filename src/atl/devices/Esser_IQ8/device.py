@@ -224,9 +224,7 @@ class Device(BaseDevice):
             if v is None:
                 item[k] = ''
 
-        # Ensure 'ereignis' and 'event' exist to avoid KeyErrors in LoglistDV
-        if 'ereignis' not in item:
-            item['ereignis'] = ''
+        # Ensure 'event' exists to avoid KeyErrors in LoglistDV
         if 'event' not in item:
             item['event'] = ''
 
