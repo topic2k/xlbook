@@ -8,6 +8,42 @@ from email.message import EmailMessage
 from email.utils import formataddr
 
 
+def is_mail_client_available() -> bool:
+    """
+    Prüft, ob ein E-Mail-Client auf dem System verfügbar ist.
+    Gibt True zurück, wenn MAPI (Windows) oder Thunderbird gefunden wurde.
+    """
+    if sys.platform.startswith('win'):
+        # Prüfen ob ein Standard-Mail-Client per Windows-Registry registriert ist
+        try:
+            import winreg
+            key = winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r'SOFTWARE\Clients\Mail'
+            )
+            default_client, _ = winreg.QueryValueEx(key, '')
+            winreg.CloseKey(key)
+            if default_client:
+                return True
+        except (OSError, FileNotFoundError):
+            pass
+
+        # Prüfen ob MAPI-DLL vorhanden ist
+        try:
+            import ctypes
+            mapi = ctypes.windll.LoadLibrary('MAPI32.DLL')
+            if mapi:
+                return True
+        except OSError:
+            pass
+
+    # Thunderbird als plattformübergreifende Alternative
+    if shutil.which('thunderbird'):
+        return True
+
+    return False
+
+
 class MAPIError(Exception):
     def __init__(self, code=0):
         super().__init__()
