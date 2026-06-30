@@ -1,4 +1,9 @@
 {
+  "4.0.142": [
+    "Füge Unit-Tests für Synology-Chat-Funktionen hinzu und implementiere E-Mail-Client-Verfügbarkeitsprüfung.",
+    "Verbessere Quartalszuordnung in `write_date_to_qcell` durch Nutzung von Monatswerten anstelle von Datumsbereichen",
+    "Fehlerbehandlung beim Schließen des COM-Ports hinzugefügt, um Ausnahmen zu ignorieren und Warnungen zu loggen."
+  ],
   "4.0.141": [
     "Hilfe-Button für Update-Dienst (Tray-Symbol) zur Aufgaben-Seite hinzugefügt, inklusive lokalisierter Hilfetexte für Englisch und Deutsch.",
     "Dateizugriff oder Verarbeitung in `xlbook` aktualisiert."
