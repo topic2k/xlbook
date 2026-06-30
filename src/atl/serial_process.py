@@ -144,7 +144,10 @@ class SerialProcess(multiprocessing.Process):
     @logger.log_it
     def close(self):
         if self.com and self.com.is_open:
-            self.com.close()
+            try:
+                self.com.close()
+            except Exception:
+                self.log.warning('Fehler beim Schließen des COM-Ports (ignoriert)', exc_info=True)
         self.cmd_queue.send(('on_comport_status', False))
 
     @logger.log_it
