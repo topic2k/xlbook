@@ -1,4 +1,7 @@
 {
+  "4.0.143": [
+    "Crash-Recovery erweitert: Vorschau-Funktion für Dateien hinzugefügt und Ereignisspeicher-Parsing entfernt. Synology Chat als Fallback für Log- und Support-Dateien integriert, inklusive Webhook-Reichweitenprüfung."
+  ],
   "4.0.142": [
     "Füge Unit-Tests für Synology-Chat-Funktionen hinzu und implementiere E-Mail-Client-Verfügbarkeitsprüfung.",
     "Verbessere Quartalszuordnung in `write_date_to_qcell` durch Nutzung von Monatswerten anstelle von Datumsbereichen",
