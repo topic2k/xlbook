@@ -1431,27 +1431,15 @@ class ServiceFileCtrl(wx.Window):
                 self.col_idx.update({key: (newcolnr, key)})
 
     def write_date_to_qcell(self, sheet: Sheet, row: int, date: wx.DateTime) -> None:
-        year = date.GetYear()
+        month = date.GetMonth()  # 0-based: 0=Jan, 11=Dez
         colidx = self.col_idx
-        if date.IsBetween(
-            wx.DateTime().FromDMY(1, 0, year),
-            wx.DateTime().FromDMY(31, 2, year)
-        ):
+        if month <= 2:       # Jan–Mär
             column = colidx["Q1"][0]
-        elif date.IsBetween(
-            wx.DateTime().FromDMY(1, 3, year),
-            wx.DateTime().FromDMY(30, 5, year)
-        ):
+        elif month <= 5:     # Apr–Jun
             column = colidx["Q2"][0]
-        elif date.IsBetween(
-            wx.DateTime().FromDMY(1, 6, year),
-            wx.DateTime().FromDMY(30, 8, year)
-        ):
+        elif month <= 8:     # Jul–Sep
             column = colidx["Q3"][0]
-        elif date.IsBetween(
-            wx.DateTime().FromDMY(1, 9, year),
-            wx.DateTime().FromDMY(31, 11, year)
-        ):
+        elif month <= 11:    # Okt–Dez
             column = colidx["Q4"][0]
         else:
             raise ValueError
