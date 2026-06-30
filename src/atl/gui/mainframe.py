@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 #
 # Copyright (C) 2009-2026 Torsten Pieper <t.pieper@alarm-tec.de>
 # Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
@@ -1678,7 +1678,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             device_info = latest.get('device_info') or {}
             device_name = device_info.get('device', '(unbekannt)')
             logfile = device_info.get('logfile')
-            servicefile = device_info.get('servicefile')
+            servicefile = latest.get('service') or device_info.get('servicefile')
 
             ts_raw = latest.get('timestamp', '')
             try:
@@ -1705,9 +1705,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             has_device = bool(device_name and device_name != '(unbekannt)')
             has_logfile = bool(logfile and os.path.isfile(logfile))
             has_servicefile = bool(servicefile and os.path.isfile(servicefile))
-            has_ereignisspeicher = bool(latest.get('ereignisspeicher'))
-
-            if not (has_device or has_logfile or has_servicefile or has_ereignisspeicher):
+            if not (has_device or has_logfile or has_servicefile):
                 # Nur informieren, nichts zum Wiederherstellen
                 wx.MessageBox(
                     '\n'.join(msg_lines),
@@ -1730,33 +1728,143 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             if has_logfile:
                 choices.append(f'Ereignisspeicher-Datei laden: {os.path.basename(logfile)}')
                 choice_actions.append(('logfile', logfile))
-            if has_ereignisspeicher:
-                choices.append('Crash-Ereignisspeicher parsen (Snapshot vom Absturz)')
-                choice_actions.append(('ereignisspeicher', latest['ereignisspeicher']))
-
-            dlg = wx.MultiChoiceDialog(
+            # Eigener Dialog mit Vorschau-Schaltfläche
+            dlg = wx.Dialog(
                 self,
-                '\n'.join(msg_lines) + '\n\nWelche Daten sollen wiederhergestellt werden?',
-                'Crash-Recovery',
-                choices,
+                title='Crash-Recovery',
+                style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
             )
-            # Alle Optionen außer Ereignisspeicher-Parsen vorauswählen
-            preselect = [i for i, (action, _) in enumerate(choice_actions)
-                         if action != 'ereignisspeicher']
-            dlg.SetSelections(preselect)
+            dlg_szr = wx.BoxSizer(wx.VERTICAL)
+            dlg_szr.Add(
+                wx.StaticText(dlg, label='\n'.join(msg_lines) + '\n\nWelche Daten sollen wiederhergestellt werden?'),
+                0, wx.ALL, 12,
+            )
+            clb = wx.CheckListBox(dlg, choices=choices)
+            # Alle Optionen vorauswählen
+            for i in range(len(choices)):
+                clb.Check(i, True)
+            dlg_szr.Add(clb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+
+            btn_szr = wx.BoxSizer(wx.HORIZONTAL)
+            btn_preview = wx.Button(dlg, label='Vorschau…')
+            btn_ok = wx.Button(dlg, wx.ID_OK, label='Wiederherstellen')
+            btn_cancel = wx.Button(dlg, wx.ID_CANCEL, label='Abbrechen')
+            btn_szr.Add(btn_preview, 0, wx.RIGHT, 8)
+            btn_szr.AddStretchSpacer()
+            btn_szr.Add(btn_ok, 0, wx.RIGHT, 4)
+            btn_szr.Add(btn_cancel, 0)
+            dlg_szr.Add(btn_szr, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+            dlg.SetSizerAndFit(dlg_szr)
+            dlg.SetMinSize(wx.Size(480, 300))
+
+            def on_preview(_evt):
+                import csv
+                import io
+                import wx.grid
+                sel = clb.GetCheckedItems()
+                if not sel:
+                    sel = list(range(len(choices)))
+                file_entries = []
+                for idx in sel:
+                    action, value = choice_actions[idx]
+                    if action in ('logfile', 'service'):
+                        path = value
+                        try:
+                            with open(path, 'r', encoding='utf-8', errors='replace') as _f:
+                                raw = _f.read()
+                        except Exception as _e:
+                            raw = f'(Datei konnte nicht gelesen werden: {_e})'
+                        file_entries.append((action, path, raw))
+                if not file_entries:
+                    wx.MessageBox(
+                        'Für die gewählten Optionen gibt es keine Dateivorschau.',
+                        'Vorschau',
+                        wx.OK | wx.ICON_INFORMATION,
+                        parent=dlg,
+                    )
+                    return
+                pdlg = wx.Dialog(
+                    dlg,
+                    title='Datei-Vorschau',
+                    style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+                    size=wx.Size(800, 600),
+                )
+                pszr = wx.BoxSizer(wx.VERTICAL)
+                mono_font = wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
+                _tab_labels = {'logfile': 'Ereignisspeicher', 'service': 'Service'}
+                pnb = wx.Notebook(pdlg)
+                for action_type, path, raw in file_entries:
+                    tab_label = _tab_labels.get(action_type, action_type)
+                    page = wx.Panel(pnb)
+                    page_szr = wx.BoxSizer(wx.VERTICAL)
+                    page_szr.Add(
+                        wx.StaticText(page, label=path),
+                        0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
+                    )
+                    if action_type == 'service':
+                        # CSV als Grid anzeigen
+                        try:
+                            reader = csv.reader(io.StringIO(raw), delimiter=';')
+                            rows = list(reader)
+                        except Exception:
+                            rows = []
+                        if rows:
+                            n_cols = max(len(r) for r in rows)
+                            n_rows = len(rows)
+                            grid = wx.grid.Grid(page)
+                            grid.CreateGrid(n_rows - 1 if n_rows > 1 else 0, n_cols)
+                            # Kopfzeile
+                            for c, hdr in enumerate(rows[0]):
+                                grid.SetColLabelValue(c, hdr)
+                            # Datenzeilen
+                            for r, row in enumerate(rows[1:]):
+                                for c, val in enumerate(row):
+                                    grid.SetCellValue(r, c, val)
+                                    grid.SetReadOnly(r, c, True)
+                            grid.SetDefaultCellFont(mono_font)
+                            grid.AutoSizeColumns()
+                            grid.EnableEditing(False)
+                            page_szr.Add(grid, 1, wx.EXPAND | wx.ALL, 8)
+                        else:
+                            tc = wx.TextCtrl(
+                                page, value=raw,
+                                style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP | wx.HSCROLL,
+                            )
+                            tc.SetFont(mono_font)
+                            page_szr.Add(tc, 1, wx.EXPAND | wx.ALL, 8)
+                    else:
+                        content = raw
+                        tc = wx.TextCtrl(
+                            page,
+                            value=content,
+                            style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP | wx.HSCROLL,
+                        )
+                        tc.SetFont(mono_font)
+                        page_szr.Add(tc, 1, wx.EXPAND | wx.ALL, 8)
+                    page.SetSizer(page_szr)
+                    pnb.AddPage(page, tab_label)
+                pszr.Add(pnb, 1, wx.EXPAND | wx.ALL, 8)
+                pbtn = wx.Button(pdlg, wx.ID_CLOSE, label='Schließen')
+                pbtn.Bind(wx.EVT_BUTTON, lambda e: pdlg.EndModal(wx.ID_CLOSE))
+                pszr.Add(pbtn, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+                pdlg.SetSizer(pszr)
+                pdlg.ShowModal()
+                pdlg.Destroy()
+
+            btn_preview.Bind(wx.EVT_BUTTON, on_preview)
 
             if dlg.ShowModal() != wx.ID_OK:
                 dlg.Destroy()
                 return
 
-            selections = dlg.GetSelections()
+            selections = [i for i in range(len(choices)) if clb.IsChecked(i)]
             dlg.Destroy()
 
             if not selections:
                 return
 
             # Aktionen in der richtigen Reihenfolge ausführen:
-            # 1. Device setzen, 2. Service laden, 3. Logfile laden, 4. Ereignisspeicher parsen
+            # 1. Device setzen, 2. Service laden, 3. Logfile laden
             selected_actions = [choice_actions[i] for i in selections]
 
             for action, value in selected_actions:
@@ -1782,26 +1890,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                     except Exception:
                         log.exception('Crash-Recovery: Logfile konnte nicht geladen werden: %s', value)
 
-            for action, value in selected_actions:
-                if action == 'ereignisspeicher':
-                    try:
-                        self._recover_ereignisspeicher_snapshot(value)
-                    except Exception:
-                        log.exception('Crash-Recovery: Ereignisspeicher-Snapshot konnte nicht geparst werden')
-
         except Exception:
             log.exception('Crash-Recovery-Prüfung fehlgeschlagen')
-
-    def _recover_ereignisspeicher_snapshot(self, snapshot_path: str):
-        """Parst einen Crash-Ereignisspeicher-Snapshot über die serielle Queue."""
-        try:
-            with open(snapshot_path, 'r', encoding='utf-8') as f:
-                lines = f.readlines()
-            if lines:
-                self.serial_queue.put(lines)
-                self.raw_queue.put(lines)
-        except Exception:
-            log.exception('Fehler beim Parsen des Ereignisspeicher-Snapshots: %s', snapshot_path)
 
     def check_for_temp_log(self):
         pass
@@ -2247,7 +2337,62 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         return True
 
     def send_support_email(self):
-        from ..send_mail import send_mail, MAPIError
+        from ..send_mail import send_mail, MAPIError, is_mail_client_available
+        from ..synochat import is_webhook_reachable, send_file
+
+        tmp = wx.StandardPaths.Get().GetTempDir()
+        finfo = os.path.join(tmp, 'Programm-Meldungen.txt')
+        flog = os.path.join(tmp, 'Ereignisspeicher.txt')
+        applog = self.gui_applog.GetValue()
+        logbook = self.gui_logbook.GetValue()
+        with open(finfo, 'wb') as fh:
+            fh.write(bytes(applog, 'utf8'))
+        with open(flog, 'wb') as fh:
+            fh.write(bytes(logbook, 'utf8'))
+
+        # Zuerst SynoChat versuchen (fester Support-Webhook, unabhängig von Einstellungen)
+        synochat_url = 'https://atechat.spdns.de/webapi/entry.cgi?api=SYNO.Chat.External&method=incoming&version=2&token=%22CsNXBH9bRvq8KsGIZtWUK3dzEM2jnI5CeRMj0xWtym87y8Zy5GAocw42cRHbi8Y1%22'
+        log.debug(f'send_support_email: support-webhook url={bool(synochat_url)}')
+        if synochat_url:
+            reachable = is_webhook_reachable(synochat_url)
+            log.debug(f'send_support_email: synochat webhook reachable={reachable}')
+            if reachable:
+                header_msg = f'[ATLogger {__version__}] Hinweismeldungen'
+                files_to_send = [
+                    ('Programm-Meldungen.txt', bytes(applog, 'utf8')),
+                    ('Ereignisspeicher.txt', bytes(logbook, 'utf8')),
+                ]
+                errors = []
+                for fname, fcontent in files_to_send:
+                    ok, err = send_file(synochat_url, fname, fcontent, header_msg)
+                    log.debug(f'send_support_email: synochat send_file {fname!r} ok={ok}, err={err!r}')
+                    header_msg = ''  # Begleittext nur bei erster Datei
+                    if not ok:
+                        errors.append(f'{fname}: {err}')
+                if not errors:
+                    wx.MessageBox(
+                        'Die Programm-Meldungen wurden erfolgreich über Synology Chat gesendet.',
+                        'Gesendet',
+                        wx.OK | wx.ICON_INFORMATION,
+                        self
+                    )
+                    return
+                else:
+                    log.warning(f'synochat: send_support_email fehlgeschlagen: {errors}')
+            else:
+                log.debug('synochat: Webhook nicht erreichbar — Fallback auf E-Mail')
+        mail_available = is_mail_client_available()
+        log.debug(f'send_support_email: is_mail_client_available={mail_available}')
+        if not mail_available:
+            wx.MessageBox(
+                'Es wurde kein E-Mail-Programm gefunden und Synology Chat ist nicht verfügbar.\n\n'
+                'Bitte installieren Sie einen E-Mail-Client (z. B. Outlook oder Thunderbird) '
+                'oder konfigurieren Sie Synology Chat in den Einstellungen.',
+                'Kein Versandweg verfügbar',
+                wx.OK | wx.ICON_WARNING,
+                self
+            )
+            return
 
         msg = (
             "<html><body>"
@@ -2287,15 +2432,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         recp = "ErrorReporter@ATLogger.de"
         subj = "[ATLogger] Hinweismeldungen"
 
-        tmp = wx.StandardPaths.Get().GetTempDir()
-        finfo = os.path.join(tmp, 'Programm-Meldungen.txt')
-        flog = os.path.join(tmp, 'Ereignisspeicher.txt')
-        applog = self.gui_applog.GetValue()
-        log = self.gui_logbook.GetValue()
-        with open(finfo, 'wb') as fh:
-            fh.write(bytes(applog, 'utf8'))
-        with open(flog, 'wb') as fh:
-            fh.write(bytes(log, 'utf8'))
+        log.info('send_support_email: Öffne E-Mail-Programm')
         try:
             send_mail(
                 to=recp,
@@ -2307,7 +2444,8 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             pass  # TODO: show dialog with error
 
     def send_log_file_email(self):
-        from ..send_mail import send_mail, MAPIError
+        from ..send_mail import send_mail, MAPIError, is_mail_client_available
+        from ..synochat import is_webhook_reachable, send_file
         from ..utils import get_data_dir
         import logging.handlers
 
@@ -2341,6 +2479,54 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             )
             return
 
+        # Zuerst SynoChat versuchen (fester Support-Webhook, unabhängig von Einstellungen)
+        synochat_url = 'https://atechat.spdns.de/webapi/entry.cgi?api=SYNO.Chat.External&method=incoming&version=2&token=%22CsNXBH9bRvq8KsGIZtWUK3dzEM2jnI5CeRMj0xWtym87y8Zy5GAocw42cRHbi8Y1%22'
+        log.debug(f'send_log_file_email: support-webhook url={bool(synochat_url)}')
+        if synochat_url:
+            reachable = is_webhook_reachable(synochat_url)
+            log.debug(f'send_log_file_email: synochat webhook reachable={reachable}')
+            if reachable:
+                header_msg = f'[ATLogger {__version__}] Debug-Log-Dateien'
+                errors = []
+                for log_path in attach:
+                    try:
+                        with open(log_path, 'rb') as fh:
+                            fcontent = fh.read()
+                    except Exception as e:
+                        log.warning(f'send_log_file_email: Lesefehler {log_path}: {e}')
+                        errors.append(f'{os.path.basename(log_path)}: {e}')
+                        continue
+                    ok, err = send_file(synochat_url, os.path.basename(log_path), fcontent, header_msg)
+                    log.debug(f'send_log_file_email: synochat send_file {os.path.basename(log_path)!r} ok={ok}, err={err!r}')
+                    header_msg = ''  # Begleittext nur bei erster Datei
+                    if not ok:
+                        errors.append(f'{os.path.basename(log_path)}: {err}')
+                if not errors:
+                    wx.MessageBox(
+                        'Die Log-Dateien wurden erfolgreich über Synology Chat gesendet.',
+                        'Gesendet',
+                        wx.OK | wx.ICON_INFORMATION,
+                        self
+                    )
+                    return
+                else:
+                    log.warning(f'synochat: send_log_file_email fehlgeschlagen: {errors}')
+            else:
+                log.debug('synochat: Webhook nicht erreichbar — Fallback auf E-Mail')
+        mail_available = is_mail_client_available()
+        log.debug(f'send_log_file_email: is_mail_client_available={mail_available}')
+        if not mail_available:
+            wx.MessageBox(
+                'Es wurde kein E-Mail-Programm gefunden und Synology Chat ist nicht verfügbar.\n\n'
+                'Bitte installieren Sie einen E-Mail-Client (z. B. Outlook oder Thunderbird) '
+                'oder konfigurieren Sie Synology Chat in den Einstellungen.',
+                'Kein Versandweg verfügbar',
+                wx.OK | wx.ICON_WARNING,
+                self
+            )
+            return
+
+        log.info('send_log_file_email: Öffne E-Mail-Programm')
         msg = (
             "<html><body>"
             "Im Anhang befinden sich die Debug-Log-Datei(en) von ATLogger.<br/>"
