@@ -157,6 +157,9 @@ class Config(Section):
     update_beta = True
     last_update_check = ''
     ignored_versions = list()
+    tray_update_check = True
+    tray_update_interval = 'Täglich'
+    tray_last_update_check = ''
     update_url = 'https://atlogger.de/upd-repo'
     update_url_beta = 'https://atlogger.de/upd-repo-beta'
     user_filter_active = list()

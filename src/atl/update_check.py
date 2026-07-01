@@ -345,6 +345,95 @@ def set_check_interval(config: Any, interval: str) -> None:
     _save_config(config)
 
 
+# ----------------------------------------------------------------------
+# Tray-spezifische Varianten (unabhängig von ATLogger.exe-Einstellungen)
+# ----------------------------------------------------------------------
+
+def tray_is_auto_check_enabled(config: Any) -> bool:
+    """True, wenn der automatische Update-Check der Tray-App aktiviert ist."""
+    return bool(getattr(config, 'tray_update_check', True))
+
+
+def tray_set_auto_check(config: Any, enabled: bool) -> bool:
+    """Aktiviert/Deaktiviert den automatischen Update-Check der Tray-App."""
+    config.tray_update_check = bool(enabled)
+    _save_config(config)
+    return config.tray_update_check
+
+
+def tray_get_check_interval(config: Any) -> str:
+    """Liefert die Intervall-Bezeichnung der Tray-App aus der Config."""
+    val = str(getattr(config, 'tray_update_interval', '') or '').strip()
+    if val in _INTERVAL_SECONDS:
+        return val
+    return 'Täglich'
+
+
+def tray_set_check_interval(config: Any, interval: str) -> None:
+    """Setzt das Check-Intervall der Tray-App und speichert die Config."""
+    if interval not in _INTERVAL_SECONDS:
+        interval = 'Täglich'
+    config.tray_update_interval = interval
+    _save_config(config)
+
+
+def tray_is_update_check_due(config: Any, now: Optional[datetime] = None) -> bool:
+    """Prüft, ob ein Update-Check der Tray-App jetzt fällig ist."""
+    if not tray_is_auto_check_enabled(config):
+        return False
+    last = _parse_timestamp(getattr(config, 'tray_last_update_check', ''))
+    if last is None:
+        return True
+    elapsed = (_now(now) - last).total_seconds()
+    secs = interval_seconds(getattr(config, 'tray_update_interval', None))
+    return elapsed >= secs
+
+
+def tray_mark_update_checked(config: Any, now: Optional[datetime] = None) -> None:
+    """Speichert den Zeitpunkt des letzten Tray-Update-Checks in der Config."""
+    config.tray_last_update_check = _now(now).isoformat()
+    save = getattr(config, 'save', None)
+    if callable(save):
+        try:
+            save()
+        except Exception:
+            logger.exception('Konnte Config nach Tray-Update-Check nicht speichern.')
+
+
+def tray_check_for_update(config: Any, data_dir: str) -> Optional[str]:
+    """Führt den Update-Check für die Tray-App durch.
+
+    Wie ``check_for_update``, schreibt den Zeitstempel aber in
+    ``tray_last_update_check`` statt ``last_update_check``, damit die
+    Tray-App unabhängig von ATLogger.exe arbeitet.
+    """
+    client = build_client(config, data_dir)
+    if client is None:
+        return None
+
+    use_beta = bool(getattr(config, 'update_beta', True)) or __channel__ == 'beta'
+    pre = 'b' if use_beta else None
+    try:
+        new_archive = client.check_for_updates(pre=pre)
+    except SystemExit:
+        logger.warning('Tray-Update-Check abgebrochen (refresh erforderlich).')
+        return None
+    except Exception:
+        logger.exception('Tray-Update-Check fehlgeschlagen.')
+        return None
+
+    # Erfolgreich kontaktiert -> Tray-Zeitstempel merken (auch wenn kein Update).
+    tray_mark_update_checked(config)
+
+    if new_archive is None:
+        logger.info('Tray: Kein neues Update verfügbar.')
+        return None
+
+    version = str(getattr(new_archive, 'version', '') or '')
+    logger.info('Tray: Neue Version verfügbar: %s', version)
+    return version
+
+
 def is_version_ignored(config: Any, version: Any) -> bool:
     """True, wenn die angegebene Version vom Benutzer ignoriert wurde."""
     version = str(version or '').strip()

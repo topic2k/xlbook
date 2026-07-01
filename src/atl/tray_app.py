@@ -57,10 +57,12 @@ def find_new_version(config: Any, data_dir: str) -> Optional[str]:
 
     Gibt die Versionsnummer einer verfügbaren, nicht ignorierten neuen Version
     zurück, andernfalls ``None``. wx-frei und damit testbar.
+    Verwendet tray-spezifische Config-Schlüssel, damit das Intervall der
+    Tray-App unabhängig von ATLogger.exe gespeichert wird.
     """
     from . import update_check
 
-    version = update_check.check_for_update(config, data_dir)
+    version = update_check.tray_check_for_update(config, data_dir)
     if not version:
         return None
     if update_check.is_version_ignored(config, version):
@@ -186,7 +188,7 @@ if _WX_AVAILABLE:
 
             try:
                 config = _load_config()
-                auto_enabled = update_check.is_auto_check_enabled(config)
+                auto_enabled = update_check.tray_is_auto_check_enabled(config)
 
                 # Read-only Statuszeilen
                 status_text = 'Auto-Check: ' + ('aktiv' if auto_enabled else 'inaktiv')
@@ -194,7 +196,7 @@ if _WX_AVAILABLE:
                 si.Enable(False)
 
                 last_ts = update_check._parse_timestamp(
-                    getattr(config, 'last_update_check', '')
+                    getattr(config, 'tray_last_update_check', '')
                 )
                 from datetime import datetime as _dt, timezone as _tz
                 # Letzter Check kann nicht in der Zukunft liegen
@@ -210,7 +212,7 @@ if _WX_AVAILABLE:
                 li.Enable(False)
 
                 interval_secs = update_check.interval_seconds(
-                    getattr(config, 'update_interval', None)
+                    getattr(config, 'tray_update_interval', None)
                 )
                 if auto_enabled:
                     base = last_ts if last_ts is not None else _dt.now(_tz.utc)
@@ -221,10 +223,10 @@ if _WX_AVAILABLE:
                 ni = menu.Append(wx.ID_ANY, f'Nächster Check: {next_str}')
                 ni.Enable(False)
 
-                current_interval = update_check.get_check_interval(config)
+                current_interval = update_check.tray_get_check_interval(config)
 
             except Exception:
-                logger.exception('Konnte Update-Check-Status nicht ermitteln.')
+                logger.exception('Konnte Tray-Update-Check-Status nicht ermitteln.')
                 auto_enabled = False
                 current_interval = 'Täglich'
 
@@ -237,7 +239,7 @@ if _WX_AVAILABLE:
             except Exception:
                 pass
 
-            # Untermenü für Check-Intervall
+            # Untermenü für Check-Intervall (tray-spezifisch)
             interval_menu = wx.Menu()
             for choice in update_check.INTERVAL_CHOICES:
                 mi = interval_menu.AppendRadioItem(wx.ID_ANY, choice)
@@ -263,8 +265,8 @@ if _WX_AVAILABLE:
 
             try:
                 config = _load_config()
-                new_state = not update_check.is_auto_check_enabled(config)
-                update_check.set_auto_check(config, new_state)
+                new_state = not update_check.tray_is_auto_check_enabled(config)
+                update_check.tray_set_auto_check(config, new_state)
                 self._notify(
                     f'{__app__} Updater',
                     'Automatische Update-Prüfung '
@@ -277,12 +279,12 @@ if _WX_AVAILABLE:
             self._start_cycle(force=True)
 
         def _on_set_interval(self, interval: str) -> None:
-            """Setzt das Check-Intervall über das Kontextmenü."""
+            """Setzt das tray-spezifische Check-Intervall über das Kontextmenü."""
             from . import update_check
 
             try:
                 config = _load_config()
-                update_check.set_check_interval(config, interval)
+                update_check.tray_set_check_interval(config, interval)
                 self._update_tooltip()
             except Exception:
                 logger.exception('Check-Intervall konnte nicht gesetzt werden.')
@@ -307,10 +309,10 @@ if _WX_AVAILABLE:
             try:
                 from . import update_check
                 config = _load_config()
-                auto_enabled = update_check.is_auto_check_enabled(config)
+                auto_enabled = update_check.tray_is_auto_check_enabled(config)
 
                 last_ts = update_check._parse_timestamp(
-                    getattr(config, 'last_update_check', '')
+                    getattr(config, 'tray_last_update_check', '')
                 )
                 from datetime import datetime as _dt, timezone as _tz
                 # Letzter Check kann nicht in der Zukunft liegen
@@ -324,7 +326,7 @@ if _WX_AVAILABLE:
                     last_str = 'noch nicht'
 
                 interval_secs = update_check.interval_seconds(
-                    getattr(config, 'update_interval', None)
+                    getattr(config, 'tray_update_interval', None)
                 )
                 if auto_enabled:
                     base = last_ts if last_ts is not None else _dt.now(_tz.utc)
@@ -392,7 +394,7 @@ if _WX_AVAILABLE:
             sentry_enabled = bool(
                 getattr(config, 'sentry_error_reports_enabled', False)
             )
-            auto_due = update_check.is_update_check_due(config)
+            auto_due = update_check.tray_is_update_check_due(config)
             update_now = force or auto_due
 
             if not sentry_enabled and not update_now:
