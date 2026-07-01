@@ -1,10 +1,13 @@
 {
+  "4.0.144": [
+    "Tray-Update unabhängig von Hauptanwendung konfigurierbar gemacht. Nutzer können nun separate Update-Einstellungen (Intervall und Aktivierung) für die Tray-App definieren, ohne dass diese die Hauptanwendung beeinflussen."
+  ],
   "4.0.143": [
-    "Crash-Recovery erweitert: Vorschau-Funktion für Dateien hinzugefügt und Ereignisspeicher-Parsing entfernt. Synology Chat als Fallback für Log- und Support-Dateien integriert, inklusive Webhook-Reichweitenprüfung."
+    "Crash-Recovery erweitert: Vorschau-Funktion für Dateien hinzugefügt."
   ],
   "4.0.142": [
-    "Füge Unit-Tests für Synology-Chat-Funktionen hinzu und implementiere E-Mail-Client-Verfügbarkeitsprüfung.",
-    "Verbessere Quartalszuordnung in `write_date_to_qcell` durch Nutzung von Monatswerten anstelle von Datumsbereichen",
+    "Implementiere E-Mail-Client-Verfügbarkeitsprüfung.",
+    "Verbessere Quartalszuordnung durch Nutzung von Monatswerten anstelle von Datumsbereichen",
     "Fehlerbehandlung beim Schließen des COM-Ports hinzugefügt, um Ausnahmen zu ignorieren und Warnungen zu loggen."
   ],
   "4.0.141": [
