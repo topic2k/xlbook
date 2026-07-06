@@ -248,8 +248,30 @@ class XLTable(wx.grid.GridTableBase):
         return float(self.cells[row][col].value)
 
     def GetValueAsDateTime(self, row, col):
-        # TODO; prüfen ob 'value' wirklich 'DateTime' ist.
-        return self.cells[row][col].value
+        val = self.cells[row][col].value
+        if isinstance(val, wx.DateTime):
+            return val
+        # Versuche Python-datetime oder String in wx.DateTime zu konvertieren
+        import datetime as _dt
+        if isinstance(val, (_dt.datetime, _dt.date)):
+            wxdt = wx.DateTime()
+            if isinstance(val, _dt.datetime):
+                wxdt.Set(val.day, val.month - 1, val.year, val.hour, val.minute, val.second)
+            else:
+                wxdt.Set(val.day, val.month - 1, val.year)
+            return wxdt
+        if isinstance(val, str) and val.strip():
+            for fmt in ('%d.%m.%Y %H:%M:%S', '%d.%m.%Y %H:%M', '%d.%m.%Y',
+                        '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%Y-%m-%d'):
+                try:
+                    d = _dt.datetime.strptime(val.strip(), fmt)
+                    wxdt = wx.DateTime()
+                    wxdt.Set(d.day, d.month - 1, d.year, d.hour, d.minute, d.second)
+                    return wxdt
+                except ValueError:
+                    continue
+        # Fallback: Rohwert zurückgeben (Aufrufer muss prüfen)
+        return val
 
     def ResetCell(self, row, col):
         """Setzt Wert UND alle Attribute (Typ, Format, Border, Alignment,
