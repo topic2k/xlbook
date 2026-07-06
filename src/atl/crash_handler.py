@@ -101,10 +101,12 @@ def _dump_logctrl(crash_dir: str, ts: str) -> str | None:
         return None
 
 def _dump_service(crash_dir: str, ts: str) -> str | None:
-    """Speichert den Inhalt der Seite 'Service' (ServiceFileCtrl/xlbook.Book) als CSV."""
+    """Speichert den Inhalt der Seite 'Service' (ServiceFileCtrl/xlbook.Book).
+
+    Versucht zuerst xlsx, dann ods, dann tsv (tab-getrennt) als Fallback.
+    """
     try:
         import wx
-        import csv as _csv
         app = wx.GetApp()
         if app is None:
             return None
@@ -119,22 +121,39 @@ def _dump_service(crash_dir: str, ts: str) -> str | None:
         if book is None:
             return None
 
-        info_lines = []
-        fname_attr = getattr(book, 'filename', None) or getattr(book, '_filename', None)
-        if fname_attr:
-            info_lines.append(f'Datei: {fname_attr}')
-
-        # Alle Sheets (Tabs) des AuiNotebook durchlaufen und als CSV sichern
         sheet_count = book.GetPageCount() if hasattr(book, 'GetPageCount') else 0
         if sheet_count == 0:
             return None
-        out_fname = os.path.join(crash_dir, f'{_FILE_PREFIX}{ts}_service.csv')
+
+        # 1. Versuch: xlsx
+        if hasattr(book, 'save'):
+            out_fname = os.path.join(crash_dir, f'{_FILE_PREFIX}{ts}_service.xlsx')
+            try:
+                book.save(out_fname)
+                return out_fname
+            except Exception:
+                try:
+                    os.remove(out_fname)
+                except Exception:
+                    pass
+
+        # 2. Versuch: ods
+        if hasattr(book, 'save'):
+            out_fname = os.path.join(crash_dir, f'{_FILE_PREFIX}{ts}_service.ods')
+            try:
+                book.save(out_fname)
+                return out_fname
+            except Exception:
+                try:
+                    os.remove(out_fname)
+                except Exception:
+                    pass
+
+        # 3. Fallback: tsv (tab-getrennt) mit Sektionsmarkierungen
+        import csv as _csv
+        out_fname = os.path.join(crash_dir, f'{_FILE_PREFIX}{ts}_service.tsv')
         with open(out_fname, 'w', encoding='utf-8-sig', newline='') as f:
-            writer = _csv.writer(f, delimiter=';')
-            if info_lines:
-                for line in info_lines:
-                    writer.writerow([line])
-                writer.writerow([])
+            writer = _csv.writer(f, delimiter='\t')
             for sheet_idx in range(sheet_count):
                 try:
                     sheet = book.GetPage(sheet_idx)
@@ -146,9 +165,6 @@ def _dump_service(crash_dir: str, ts: str) -> str | None:
                         continue
                     nrows = sheet.GetNumberRows()
                     ncols = sheet.GetNumberCols()
-                    # Spaltenüberschriften (Label-Zeile)
-                    col_labels = [sheet.GetColLabelValue(c) for c in range(ncols)]
-                    writer.writerow(col_labels)
                     for r in range(nrows):
                         row_data = [sheet.GetCellValue(r, c) for c in range(ncols)]
                         writer.writerow(row_data)

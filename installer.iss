@@ -171,6 +171,50 @@ begin
   Result := ExpandConstant('{localappdata}\ATLogger');
 end;
 
+{ Löscht alle Dateien im Crash-Dump-Ordner (nicht den Ordner selbst). }
+procedure ClearCrashDumps(CrashDir: String);
+var
+  FindRec: TFindRec;
+  FilePath: String;
+begin
+  if not DirExists(CrashDir) then
+    Exit;
+  if FindFirst(CrashDir + '\*', FindRec) then
+  begin
+    repeat
+      if FindRec.Attributes and $10 = 0 then
+      begin
+        FilePath := CrashDir + '\' + FindRec.Name;
+        DeleteFile(FilePath);
+      end;
+    until not FindNext(FindRec);
+    FindClose(FindRec);
+  end;
+end;
+
+{ Wird bei jedem Installationsschritt aufgerufen. }
+{ Beim Start der eigentlichen Installation Crash-Dumps anbieten zu löschen. }
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  CrashDir: String;
+  Msg: String;
+begin
+  if CurStep = ssInstall then
+  begin
+    CrashDir := GetUserDataDir() + '\crash_dumps';
+    if DirExists(CrashDir) then
+    begin
+      Msg := 'Der Crash-Dump-Ordner enthält möglicherweise alte Absturz-Protokolle.' + #13#10 + #13#10 +
+             CrashDir + #13#10 + #13#10 +
+             'Sollen die Crash-Dumps jetzt gelöscht werden?';
+      if MsgBox(Msg, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      begin
+        ClearCrashDumps(CrashDir);
+      end;
+    end;
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;

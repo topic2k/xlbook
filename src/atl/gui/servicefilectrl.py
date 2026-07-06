@@ -826,6 +826,59 @@ class ServiceFileCtrl(wx.Window):
         finally:
             self._book.Thaw()
 
+    def restore_from_csv_dump(self, csv_text: str) -> None:
+        """Stellt die Wartungstabelle aus einem CSV-Crash-Dump wieder her.
+
+        Der CSV-Dump enthält Sektionen der Form:
+            === Tabellenblatt: <Name> ===
+            <Datenzeilen>
+
+        Es wird kein Dateiname gesetzt (last_servicefile bleibt leer),
+        um ein unbeabsichtigtes Überschreiben bestehender Dateien zu vermeiden.
+        """
+        import csv as _csv
+        import io as _io
+        if self.if_unsaved_on_close() == wx.ID_CANCEL:
+            return
+        self._book.Freeze()
+        try:
+            self.config.last_servicefile = ''
+            self._book.create()
+            reader = _csv.reader(_io.StringIO(csv_text), delimiter=';')
+            rows = list(reader)
+            # Sektionen aufteilen: Trennzeile '=== Tabellenblatt: <Name> ==='
+            sections = []  # [(name, [rows])]
+            cur_name = None
+            cur_rows = []
+            for row in rows:
+                if row and row[0].startswith('=== Tabellenblatt:') and row[0].endswith('==='):
+                    if cur_name is not None:
+                        sections.append((cur_name, cur_rows))
+                    cur_name = row[0][len('=== Tabellenblatt:'):].rstrip('=').strip()
+                    cur_rows = []
+                elif cur_name is not None:
+                    cur_rows.append(row)
+            if cur_name is not None:
+                sections.append((cur_name, cur_rows))
+            if not sections:
+                # Kein Tabellenblatt-Marker: alles als ein Sheet behandeln
+                sections = [('Tabelle 1', rows)]
+            for sheet_name, sheet_rows in sections:
+                # Leere Zeilen am Ende entfernen
+                while sheet_rows and all(c == '' for c in sheet_rows[-1]):
+                    sheet_rows.pop()
+                if not sheet_rows:
+                    continue
+                n_cols = max((len(r) for r in sheet_rows), default=1)
+                n_data = len(sheet_rows)
+                sheet = self._book.add_sheet(sheet_name, n_data, n_cols)
+                for r, row in enumerate(sheet_rows):
+                    self.write_row(sheet, r, row)
+        finally:
+            self._book.Thaw()
+        wx.CallAfter(self.on_servicefile_loaded)
+        self.QueueEvent(NBPageChanged(page=self, id=0))
+
     def new_sheet(self):
         self._book.Freeze()
         self._book.add_sheet('Tabelle 1', 50, 20)
@@ -1037,8 +1090,8 @@ class ServiceFileCtrl(wx.Window):
 
         max_rows = max(0, sheet.GetNumberRows() - 1)
         max_cols = max(10, sheet.GetNumberCols())
-        frozen_rows = sheet.GetFrozenRows() if sheet.IsFrozen() else 0
-        frozen_cols = sheet.GetFrozenCols() if sheet.IsFrozen() else 0
+        frozen_rows = getattr(sheet, 'GetFrozenRows', lambda: 0)()
+        frozen_cols = getattr(sheet, 'GetFrozenCols', lambda: 0)()
 
         self.num_freeze_rows.SetRange(0, max_rows)
         self.num_freeze_rows.SetValue(frozen_rows)

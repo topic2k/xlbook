@@ -1744,20 +1744,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             from atl.crash_handler import get_new_crash_groups, record_startup, get_crash_dir
 
             groups = get_new_crash_groups()
-            # Zeitstempel für diesen Start schreiben (vor dem Dialog, damit
-            # bei erneutem Crash die alten Dumps nicht erneut angeboten werden)
-            record_startup()
 
             if not groups:
                 return
 
-            # Dialog aufbauen
             n = len(groups)
             latest = groups[0]
-            device_info = latest.get('device_info') or {}
-            device_name = device_info.get('device', '(unbekannt)')
-            logfile = device_info.get('logfile')
-            servicefile = latest.get('service') or device_info.get('servicefile')
 
             ts_raw = latest.get('timestamp', '')
             try:
@@ -1766,48 +1758,92 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             except Exception:
                 ts_display = ts_raw
 
-            msg_lines = [
-                f'Seit dem letzten Start {"wurde" if n == 1 else "wurden"} '
-                f'{n} Crash-Dump{"" if n == 1 else "s"} gespeichert.',
-                '',
-                f'Letzter Crash: {ts_display}',
-                f'Device: {device_name}',
-            ]
-            if logfile:
-                msg_lines.append(f'Ereignisspeicher-Datei: {os.path.basename(logfile)}')
-            if servicefile:
-                msg_lines.append(f'Service-Datei: {os.path.basename(servicefile)}')
-            msg_lines.append('')
-            msg_lines.append(f'Crash-Dump-Ordner: {get_crash_dir()}')
+            # Prüfen ob überhaupt etwas wiederherstellbar ist
+            any_recoverable = False
+            for g in groups:
+                di = g.get('device_info') or {}
+                if di.get('device') and di['device'] != '(unbekannt)':
+                    any_recoverable = True
+                    break
+                lf = di.get('logfile')
+                if lf and os.path.isfile(lf):
+                    any_recoverable = True
+                    break
+                lf_dump = g.get('ereignisspeicher')
+                if lf_dump and os.path.isfile(lf_dump):
+                    any_recoverable = True
+                    break
+                sf = g.get('service') or di.get('servicefile')
+                if sf and os.path.isfile(sf):
+                    any_recoverable = True
+                    break
 
-            # Optionen ermitteln
-            has_device = bool(device_name and device_name != '(unbekannt)')
-            has_logfile = bool(logfile and os.path.isfile(logfile))
-            has_servicefile = bool(servicefile and os.path.isfile(servicefile))
-            if not (has_device or has_logfile or has_servicefile):
-                # Nur informieren, nichts zum Wiederherstellen
+            msg_header = (
+                f'Seit dem letzten Start {"wurde" if n == 1 else "wurden"} '
+                f'{n} Crash-Dump{"" if n == 1 else "s"} gespeichert.\n'
+                f'\nLetzter Crash: {ts_display}'
+                f'\nCrash-Dump-Ordner: {get_crash_dir()}'
+            )
+
+            if not any_recoverable:
+                record_startup()
                 wx.MessageBox(
-                    '\n'.join(msg_lines),
+                    msg_header,
                     'Crash-Dump gefunden',
                     wx.OK | wx.ICON_WARNING,
                     parent=self,
                 )
                 return
 
-            # CheckListBox-Dialog für Wiederherstellungsoptionen
-            choices = []
-            choice_actions = []  # Parallele Liste mit Aktions-Tupeln
+            # Pro Gruppe Aktionen und Checkboxen aufbauen
+            # group_entries: Liste von (group_idx, action, value, checkbox_label)
+            # group_checkboxes: Liste von wx.CheckBox (parallel zu group_entries)
+            group_entries = []   # (g_idx, action, value, label)
+            for g_idx, g in enumerate(groups):
+                di = g.get('device_info') or {}
+                ts_g = g.get('timestamp', '')
+                try:
+                    ts_g_dt = datetime.datetime.strptime(ts_g, '%Y%m%d_%H%M%S')
+                    ts_g_str = ts_g_dt.strftime('%d.%m.%Y %H:%M:%S')
+                except Exception:
+                    ts_g_str = ts_g
+                device_name = di.get('device', '(unbekannt)')
+                logfile = di.get('logfile')
+                # Originale Service-Datei (.xlsx) aus device_info für die Wiederherstellung
+                servicefile_orig = di.get('servicefile')
+                # CSV-Dump für die Vorschau
+                servicefile_csv = g.get('service')
+                # Logfile aus Gruppe selbst prüfen (originale Logdatei)
+                lf_from_group = (g.get('device_info') or {}).get('logfile')
+                if lf_from_group and os.path.isfile(lf_from_group):
+                    logfile = lf_from_group
+                # Fallback: gespeicherter Ereignisspeicher-Dump (z.B. bei Subprocess-Crash)
+                if not (logfile and os.path.isfile(logfile)):
+                    lf_dump = g.get('ereignisspeicher')
+                    if lf_dump and os.path.isfile(lf_dump):
+                        logfile = lf_dump
+                if device_name and device_name != '(unbekannt)':
+                    group_entries.append((g_idx, 'device', device_name,
+                                          f'[{ts_g_str}] Device wiederherstellen: {device_name}'))
+                # Service-Wiederherstellung: CSV-Dump verwenden (kein Dateiname, kein Überschreiben)
+                if servicefile_csv and os.path.isfile(servicefile_csv):
+                    group_entries.append((g_idx, 'service', servicefile_csv,
+                                          f'[{ts_g_str}] Wartungstabelle wiederherstellen (aus Dump)'))
+                if logfile and os.path.isfile(logfile):
+                    group_entries.append((g_idx, 'logfile', logfile,
+                                          f'[{ts_g_str}] Ereignisspeicher wiederherstellen (aus Dump)'))
 
-            if has_device:
-                choices.append(f'Device wiederherstellen: {device_name}')
-                choice_actions.append(('device', device_name))
-            if has_servicefile:
-                choices.append(f'Service-Datei laden: {os.path.basename(servicefile)}')
-                choice_actions.append(('service', servicefile))
-            if has_logfile:
-                choices.append(f'Ereignisspeicher-Datei laden: {os.path.basename(logfile)}')
-                choice_actions.append(('logfile', logfile))
-            # Eigener Dialog mit Vorschau-Schaltfläche
+            if not group_entries:
+                record_startup()
+                wx.MessageBox(
+                    msg_header,
+                    'Crash-Dump gefunden',
+                    wx.OK | wx.ICON_WARNING,
+                    parent=self,
+                )
+                return
+
+            # Dialog aufbauen
             dlg = wx.Dialog(
                 self,
                 title='Crash-Recovery',
@@ -1815,17 +1851,22 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             )
             dlg_szr = wx.BoxSizer(wx.VERTICAL)
             dlg_szr.Add(
-                wx.StaticText(dlg, label='\n'.join(msg_lines) + '\n\nWelche Daten sollen wiederhergestellt werden?'),
+                wx.StaticText(dlg, label=msg_header + '\n\nWelche Daten sollen wiederhergestellt werden?'),
                 0, wx.ALL, 12,
             )
-            clb = wx.CheckListBox(dlg, choices=choices)
-            # Alle Optionen vorauswählen
-            for i in range(len(choices)):
-                clb.Check(i, True)
-            dlg_szr.Add(clb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+
+            # CheckListBox für die Einträge
+            clb_labels = [label for _g_idx, _action, _value, label in group_entries]
+            clb = wx.CheckListBox(dlg, choices=clb_labels)
+            # Nur die neuesten Daten (erste/neueste Crash-Gruppe) vorauswählen
+            newest_g_idx = group_entries[0][0] if group_entries else None
+            for i, (g_idx, _action, _value, _label) in enumerate(group_entries):
+                clb.Check(i, g_idx == newest_g_idx)
+            dlg_szr.Add(clb, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 4)
 
             btn_szr = wx.BoxSizer(wx.HORIZONTAL)
             btn_preview = wx.Button(dlg, label='Vorschau…')
+            btn_preview.Enable(False)  # initial deaktiviert, bis eine Zeile selektiert ist
             btn_ok = wx.Button(dlg, wx.ID_OK, label='Wiederherstellen')
             btn_cancel = wx.Button(dlg, wx.ID_CANCEL, label='Abbrechen')
             btn_szr.Add(btn_preview, 0, wx.RIGHT, 8)
@@ -1834,26 +1875,46 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             btn_szr.Add(btn_cancel, 0)
             dlg_szr.Add(btn_szr, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
             dlg.SetSizerAndFit(dlg_szr)
-            dlg.SetMinSize(wx.Size(480, 300))
+            dlg.SetMinSize(wx.Size(520, 320))
+
+            def _update_preview_btn(_evt=None):
+                btn_preview.Enable(clb.GetSelection() != wx.NOT_FOUND)
+
+            clb.Bind(wx.EVT_LISTBOX, _update_preview_btn)
 
             def on_preview(_evt):
                 import csv
                 import io
                 import wx.grid
-                sel = clb.GetCheckedItems()
-                if not sel:
-                    sel = list(range(len(choices)))
+                sel = clb.GetSelection()
+                if sel == wx.NOT_FOUND:
+                    return
+                _g_idx, action, value, _label = group_entries[sel]
                 file_entries = []
-                for idx in sel:
-                    action, value = choice_actions[idx]
-                    if action in ('logfile', 'service'):
-                        path = value
+                if action == 'logfile':
+                    path = value
+                    try:
+                        with open(path, 'r', encoding='utf-8-sig', errors='replace') as _f:
+                            raw = _f.read()
+                    except Exception as _e:
+                        raw = f'(Datei konnte nicht gelesen werden: {_e})'
+                    file_entries.append(('logfile', path, raw))
+                elif action == 'service':
+                    path = value
+                    ext = os.path.splitext(path)[1].lower()
+                    if ext in ('.xlsx', '.ods'):
+                        # Binärformat – über xlbook einlesen und als Grid anzeigen
+                        # sheets_data wird erst beim Dialog-Aufbau befüllt (wx-Parent nötig)
+                        file_entries.append(('service_xlbook', path, ext))
+                    else:
+                        # tsv oder csv
+                        delim = '\t' if ext == '.tsv' else ';'
                         try:
-                            with open(path, 'r', encoding='utf-8', errors='replace') as _f:
+                            with open(path, 'r', encoding='utf-8-sig', errors='replace') as _f:
                                 raw = _f.read()
                         except Exception as _e:
                             raw = f'(Datei konnte nicht gelesen werden: {_e})'
-                        file_entries.append((action, path, raw))
+                        file_entries.append(('service_text', path, raw, delim))
                 if not file_entries:
                     wx.MessageBox(
                         'Für die gewählten Optionen gibt es keine Dateivorschau.',
@@ -1870,20 +1931,107 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                 )
                 pszr = wx.BoxSizer(wx.VERTICAL)
                 mono_font = wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
-                _tab_labels = {'logfile': 'Ereignisspeicher', 'service': 'Service'}
+                _tab_labels = {'logfile': 'Ereignisspeicher', 'service_text': 'Service', 'service_binary': 'Service', 'service_xlbook': 'Service'}
                 pnb = wx.Notebook(pdlg)
-                for action_type, path, raw in file_entries:
-                    tab_label = _tab_labels.get(action_type, action_type)
+                for entry in file_entries:
+                    entry_type = entry[0]
+                    path = entry[1]
+                    tab_label = _tab_labels.get(entry_type, entry_type)
+                    if entry_type == 'service_xlbook':
+                        # Pro Sheet ein eigener Tab im Notebook
+                        _xlbook_path = entry[1]
+                        _xlbook_ext = entry[2]
+                        sheets_data = []
+                        _load_err = None
+                        try:
+                            # xlsx und ods über xlbook laden; temporärer unsichtbarer
+                            # Frame als Parent, damit kein Widget im Dialog erscheint
+                            import xlbook as _xlbook_mod
+                            _tmp_frame = wx.Frame(None)
+                            try:
+                                _wb = _xlbook_mod.Book(_tmp_frame)
+                                _wb.load(_xlbook_path)
+                                for _si in range(_wb.GetPageCount()):
+                                    _sh = _wb.GetPage(_si)
+                                    _tab = _wb.GetPageText(_si)
+                                    _nrows = _sh.GetNumberRows() if hasattr(_sh, 'GetNumberRows') else 0
+                                    _ncols = _sh.GetNumberCols() if hasattr(_sh, 'GetNumberCols') else 0
+                                    _rows = [
+                                        [_sh.GetCellValue(_r, _c) for _c in range(_ncols)]
+                                        for _r in range(_nrows)
+                                    ]
+                                    # Trailing-Leerzeilen entfernen
+                                    while _rows and all(c == '' for c in _rows[-1]):
+                                        _rows.pop()
+                                    sheets_data.append((_tab, _rows))
+                            finally:
+                                _tmp_frame.Destroy()
+                        except Exception as _e:
+                            _load_err = str(_e)
+                        if _load_err or not sheets_data:
+                            # Fallback: Fehlermeldung als einzelner Tab
+                            page = wx.Panel(pnb)
+                            page_szr = wx.BoxSizer(wx.VERTICAL)
+                            page_szr.Add(wx.StaticText(page, label=_xlbook_path), 0, wx.ALL, 8)
+                            _msg = _load_err or '(keine Daten)'
+                            tc = wx.TextCtrl(
+                                page,
+                                value=f'Vorschau konnte nicht geladen werden:\n{_msg}',
+                                style=wx.TE_MULTILINE | wx.TE_READONLY,
+                            )
+                            page_szr.Add(tc, 1, wx.EXPAND | wx.ALL, 8)
+                            page.SetSizer(page_szr)
+                            pnb.AddPage(page, 'Service')
+                            continue
+                        for sheet_tab, sheet_rows in sheets_data:
+                            page = wx.Panel(pnb)
+                            page_szr = wx.BoxSizer(wx.VERTICAL)
+                            page_szr.Add(
+                                wx.StaticText(page, label=path),
+                                0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
+                            )
+                            if sheet_rows:
+                                n_cols = max((len(r) for r in sheet_rows), default=1)
+                                n_rows = len(sheet_rows)
+                                grid = wx.grid.Grid(page)
+                                grid.CreateGrid(n_rows, n_cols)
+                                grid.SetColLabelSize(0)
+                                for r, row in enumerate(sheet_rows):
+                                    for c, val in enumerate(row):
+                                        grid.SetCellValue(r, c, str(val) if val is not None else '')
+                                        grid.SetReadOnly(r, c, True)
+                                grid.SetDefaultCellFont(mono_font)
+                                grid.AutoSizeColumns()
+                                grid.EnableEditing(False)
+                                page_szr.Add(grid, 1, wx.EXPAND | wx.ALL, 8)
+                            else:
+                                page_szr.Add(wx.StaticText(page, label='(leer)'), 0, wx.ALL, 8)
+                            page.SetSizer(page_szr)
+                            pnb.AddPage(page, sheet_tab)
+                        continue
                     page = wx.Panel(pnb)
                     page_szr = wx.BoxSizer(wx.VERTICAL)
                     page_szr.Add(
                         wx.StaticText(page, label=path),
                         0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
                     )
-                    if action_type == 'service':
-                        # CSV als Grid anzeigen
+                    if entry_type == 'service_binary':
+                        ext = entry[2]
+                        err = entry[3] if len(entry) > 3 else ''
+                        msg = f'Vorschau für {ext.upper()}-Dateien nicht verfügbar.'
+                        if err:
+                            msg += f'\n\nFehler: {err}'
+                        tc = wx.TextCtrl(
+                            page,
+                            value=msg,
+                            style=wx.TE_MULTILINE | wx.TE_READONLY,
+                        )
+                        page_szr.Add(tc, 1, wx.EXPAND | wx.ALL, 8)
+                    elif entry_type == 'service_text':
+                        raw = entry[2]
+                        delim = entry[3]
                         try:
-                            reader = csv.reader(io.StringIO(raw), delimiter=';')
+                            reader = csv.reader(io.StringIO(raw), delimiter=delim)
                             rows = list(reader)
                         except Exception:
                             rows = []
@@ -1891,12 +2039,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                             n_cols = max(len(r) for r in rows)
                             n_rows = len(rows)
                             grid = wx.grid.Grid(page)
-                            grid.CreateGrid(n_rows - 1 if n_rows > 1 else 0, n_cols)
-                            # Kopfzeile
-                            for c, hdr in enumerate(rows[0]):
-                                grid.SetColLabelValue(c, hdr)
-                            # Datenzeilen
-                            for r, row in enumerate(rows[1:]):
+                            grid.CreateGrid(n_rows, n_cols)
+                            grid.SetColLabelSize(0)
+                            for r, row in enumerate(rows):
                                 for c, val in enumerate(row):
                                     grid.SetCellValue(r, c, val)
                                     grid.SetReadOnly(r, c, True)
@@ -1912,10 +2057,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                             tc.SetFont(mono_font)
                             page_szr.Add(tc, 1, wx.EXPAND | wx.ALL, 8)
                     else:
-                        content = raw
+                        raw = entry[2]
                         tc = wx.TextCtrl(
                             page,
-                            value=content,
+                            value=raw,
                             style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP | wx.HSCROLL,
                         )
                         tc.SetFont(mono_font)
@@ -1932,20 +2077,26 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
             btn_preview.Bind(wx.EVT_BUTTON, on_preview)
 
+            # Zeitstempel jetzt schreiben, damit die Dumps beim nächsten Start
+            # nicht erneut angeboten werden
+            record_startup()
+
             if dlg.ShowModal() != wx.ID_OK:
                 dlg.Destroy()
                 return
 
-            selections = [i for i in range(len(choices)) if clb.IsChecked(i)]
+            selected_actions = [
+                (action, value)
+                for i, (_g_idx, action, value, _label) in enumerate(group_entries)
+                if clb.IsChecked(i)
+            ]
             dlg.Destroy()
 
-            if not selections:
+            if not selected_actions:
                 return
 
             # Aktionen in der richtigen Reihenfolge ausführen:
             # 1. Device setzen, 2. Service laden, 3. Logfile laden
-            selected_actions = [choice_actions[i] for i in selections]
-
             for action, value in selected_actions:
                 if action == 'device':
                     try:
@@ -1957,17 +2108,58 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             for action, value in selected_actions:
                 if action == 'service':
                     try:
-                        wx.CallAfter(self.gui_xlbook.load_servicefile, value)
+                        ext = os.path.splitext(value)[1].lower()
+                        if ext in ('.xlsx', '.ods'):
+                            # Originaldatei direkt laden
+                            wx.CallAfter(self.gui_xlbook.load_servicefile, value)
+                        else:
+                            # tsv/csv: über restore_from_csv_dump
+                            delim = '\t' if ext == '.tsv' else ';'
+                            with open(value, 'r', encoding='utf-8-sig', errors='replace') as _f:
+                                dump_text = _f.read()
+                            if delim == '\t':
+                                # tsv in csv (;) umwandeln für restore_from_csv_dump
+                                import csv as _csv_mod
+                                import io as _io_mod
+                                lines_out = []
+                                reader = _csv_mod.reader(_io_mod.StringIO(dump_text), delimiter='\t')
+                                buf = _io_mod.StringIO()
+                                writer = _csv_mod.writer(buf, delimiter=';')
+                                for row in reader:
+                                    writer.writerow(row)
+                                dump_text = buf.getvalue()
+                            wx.CallAfter(self.gui_xlbook.restore_from_csv_dump, dump_text)
                     except Exception:
-                        log.exception('Crash-Recovery: Service-Datei konnte nicht geladen werden: %s', value)
+                        log.exception('Crash-Recovery: Wartungstabelle konnte nicht wiederhergestellt werden: %s', value)
 
             for action, value in selected_actions:
                 if action == 'logfile':
                     try:
-                        self._current_logfile = value
+                        # Dump-Datei laden ohne _current_logfile zu setzen,
+                        # um ein unbeabsichtigtes Überschreiben zu vermeiden
                         wx.CallAfter(self.devices.open_logfile, value)
                     except Exception:
-                        log.exception('Crash-Recovery: Logfile konnte nicht geladen werden: %s', value)
+                        log.exception('Crash-Recovery: Ereignisspeicher konnte nicht wiederhergestellt werden: %s', value)
+
+            # Anbieten, den Crash-Dump-Ordner zu leeren
+            try:
+                from atl.crash_handler import get_crash_dir
+                crash_dir = get_crash_dir()
+                files = [f for f in os.listdir(crash_dir) if os.path.isfile(os.path.join(crash_dir, f))]
+                if files:
+                    dlg_clear = wx.MessageDialog(
+                        self,
+                        f'Der Crash-Dump-Ordner enthält {len(files)} Datei(en).\n'
+                        f'Ordner: {crash_dir}\n\n'
+                        'Sollen die Crash-Dumps jetzt gelöscht werden?',
+                        'Crash-Dumps bereinigen',
+                        wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION,
+                    )
+                    if dlg_clear.ShowModal() == wx.ID_YES:
+                        self._clear_crash_dumps()
+                    dlg_clear.Destroy()
+            except Exception:
+                log.exception('Crash-Recovery: Fehler beim Anbieten der Dump-Bereinigung')
 
         except Exception:
             log.exception('Crash-Recovery-Prüfung fehlgeschlagen')
@@ -2049,19 +2241,35 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
     def _on_subprocess_crash(self, event: SubprocessCrashEvent) -> None:
         """Zeigt einen Subprocess-Crash in Programm-Meldungen an und schreibt einen Crash-Dump."""
         try:
-            from atl.crash_handler import _write_crash_file, _timestamp_str, get_crash_dir
+            from atl.crash_handler import (
+                _write_crash_file, _timestamp_str, get_crash_dir,
+                _dump_logctrl, _dump_service, _dump_device_info,
+            )
             ts = _timestamp_str()
             crash_dir = get_crash_dir()
             tb_file = _write_crash_file(crash_dir, ts, event.traceback_text)
+            dump_files = [tb_file]
+            p = _dump_device_info(crash_dir, ts)
+            if p:
+                dump_files.append(p)
+            p = _dump_logctrl(crash_dir, ts)
+            if p:
+                dump_files.append(p)
+            p = _dump_service(crash_dir, ts)
+            if p:
+                dump_files.append(p)
 
             msg_lines = [
                 '=' * 72,
                 f'UNBEHANDELTE AUSNAHME IN SUBPROZESS ({event.process_name}):',
                 event.traceback_text.rstrip(),
                 f'Zeitstempel: {event.timestamp}',
-                f'Crash-Dump: {tb_file}',
-                '=' * 72,
             ]
+            msg_lines.append('Gespeicherte Dateien:')
+            for p in dump_files:
+                msg_lines.append(f'  {p}')
+            msg_lines.append(f'Speicherort: {crash_dir}')
+            msg_lines.append('=' * 72)
             full_msg = '\n'.join(msg_lines)
             from atl import logger as atl_logger
             atl_logger.log.critical(full_msg)
@@ -2702,6 +2910,41 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
         return False
 
+    def _clear_crash_dumps(self, parent=None) -> bool:
+        """Löscht alle Dateien im Crash-Dump-Ordner. Gibt True zurück wenn gelöscht wurde."""
+        try:
+            from atl.crash_handler import get_crash_dir
+            crash_dir = get_crash_dir()
+            if not os.path.isdir(crash_dir):
+                return False
+            files = [f for f in os.listdir(crash_dir) if os.path.isfile(os.path.join(crash_dir, f))]
+            if not files:
+                return False
+            removed = 0
+            errors = []
+            for fname in files:
+                fpath = os.path.join(crash_dir, fname)
+                try:
+                    os.remove(fpath)
+                    removed += 1
+                except Exception as e:
+                    errors.append(fname)
+                    log.warning(f'Crash-Dump konnte nicht gelöscht werden: {fpath}: {e}')
+            if errors:
+                wx.MessageBox(
+                    f'{removed} Datei(en) gelöscht.\n'
+                    f'Folgende Dateien konnten nicht gelöscht werden:\n' + '\n'.join(errors),
+                    'Crash-Dumps bereinigen',
+                    wx.OK | wx.ICON_WARNING,
+                    parent=parent or self,
+                )
+            else:
+                log.info(f'Crash-Dump-Ordner bereinigt: {removed} Datei(en) gelöscht.')
+            return removed > 0
+        except Exception:
+            log.exception('Fehler beim Bereinigen des Crash-Dump-Ordners')
+            return False
+
     def _clear_metadata_cache(self, metadata_dir):
         """Löscht alle Dateien im Metadaten-Verzeichnis außer root.json."""
         log.info(f"Bereinige Metadaten-Cache in {metadata_dir}...")
@@ -2901,6 +3144,25 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
                 if res == wx.ID_YES:
                     log.info("User accepted update download.")
+                    # Anbieten, den Crash-Dump-Ordner vor dem Update zu leeren
+                    try:
+                        from atl.crash_handler import get_crash_dir
+                        crash_dir = get_crash_dir()
+                        files = [f for f in os.listdir(crash_dir) if os.path.isfile(os.path.join(crash_dir, f))]
+                        if files:
+                            dlg_clear = wx.MessageDialog(
+                                self,
+                                f'Der Crash-Dump-Ordner enthält {len(files)} Datei(en).\n'
+                                f'Ordner: {crash_dir}\n\n'
+                                'Sollen die Crash-Dumps vor dem Update gelöscht werden?',
+                                'Crash-Dumps bereinigen',
+                                wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION,
+                            )
+                            if dlg_clear.ShowModal() == wx.ID_YES:
+                                self._clear_crash_dumps()
+                            dlg_clear.Destroy()
+                    except Exception:
+                        log.exception('Update: Fehler beim Anbieten der Dump-Bereinigung')
                     progress_dlg = wx.ProgressDialog(
                         "Update wird heruntergeladen",
                         "Bitte warten...",
