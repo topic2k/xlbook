@@ -1,4 +1,7 @@
 {
+  "4.0.146": [
+    "Wiederherstellungsdialog verbessert: Buttons \"Vorschau\" und \"Wiederherstellen\" reagieren nun dynamisch auf Änderungen. Nutzer können Wiederherstellungen basierend auf ausgewählten Checkboxen direkt ausführen."
+  ],
   "4.0.145": [
     "Crash-Recovery verbessert: Unterstützung für die Wiederherstellung von Wartungstabellen erweitert. Daten können nun auch aus `.tsv`, `.ods` und `.xlsx` geladen werden; in `.tsv` gespeicherte Dumps werden als Fallback genutzt.",
     "Version auf `0.6.15` aktualisiert.",
