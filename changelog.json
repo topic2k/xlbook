@@ -1,4 +1,7 @@
 {
+  "4.0.148": [
+    "Crash-Dump-Bereinigung vor Updates hinzugefügt: Nutzer werden vor einem Update gefragt, ob alte Crash-Dumps im jeweiligen Ordner gelöscht werden sollen."
+  ],
   "4.0.147": [],
   "4.0.146": [
     "Wiederherstellungsdialog verbessert: Buttons \"Vorschau\" und \"Wiederherstellen\" reagieren nun dynamisch auf Änderungen. Nutzer können Wiederherstellungen basierend auf ausgewählten Checkboxen direkt ausführen."
