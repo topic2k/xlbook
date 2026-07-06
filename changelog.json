@@ -1,4 +1,9 @@
 {
+  "4.0.145": [
+    "Crash-Recovery verbessert: Unterstützung für die Wiederherstellung von Wartungstabellen erweitert. Daten können nun auch aus `.tsv`, `.ods` und `.xlsx` geladen werden; in `.tsv` gespeicherte Dumps werden als Fallback genutzt.",
+    "Version auf `0.6.15` aktualisiert.",
+    "Neue Funktion: Ntfy-Chat-Fenster integriert, um manuelle Benachrichtigungen über ntfy.sh zu versenden. Nutzer können Nachrichten mit optionalem Titel und vordefinierten Konfigurationsparametern senden. Fehlende Konfigurationen werden durch Hinweise im UI hervorgehoben."
+  ],
   "4.0.144": [
     "Tray-Update unabhängig von Hauptanwendung konfigurierbar gemacht. Nutzer können nun separate Update-Einstellungen (Intervall und Aktivierung) für die Tray-App definieren, ohne dass diese die Hauptanwendung beeinflussen."
   ],
