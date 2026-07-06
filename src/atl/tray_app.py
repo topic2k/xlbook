@@ -565,7 +565,7 @@ if _WX_AVAILABLE:
             try:
                 result = subprocess.run(
                     ['tasklist', '/FI', f'IMAGENAME eq {__app__}.exe', '/NH', '/FO', 'CSV'],
-                    capture_output=True, text=True, timeout=5,
+                    capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=5,
                 )
                 return f'{__app__}.exe' in result.stdout
             except Exception:
@@ -602,6 +602,64 @@ if _WX_AVAILABLE:
                     return False
             return True
 
+        def _offer_clear_crash_dumps(self) -> None:
+            """Fragt (im Main-Thread), ob der Crash-Dump-Ordner geleert werden soll.
+
+            Läuft im Worker-Thread; der Dialog wird per wx.CallAfter in den
+            Main-Thread delegiert und blockiert den Worker-Thread bis zur Antwort.
+            """
+            try:
+                from .utils import get_data_dir
+                crash_dir = os.path.join(get_data_dir(), 'crash_dumps')
+                if not os.path.isdir(crash_dir):
+                    return
+                files = [f for f in os.listdir(crash_dir) if os.path.isfile(os.path.join(crash_dir, f))]
+                if not files:
+                    return
+            except Exception:
+                logger.exception('_offer_clear_crash_dumps: Crash-Dump-Ordner konnte nicht geprüft werden.')
+                return
+
+            result_holder: list = []
+            event = threading.Event()
+
+            def _ask():
+                try:
+                    style = wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION | wx.STAY_ON_TOP
+                    dlg = wx.MessageDialog(
+                        None,
+                        f'Der Crash-Dump-Ordner enthält {len(files)} Datei(en).\n'
+                        f'Ordner: {crash_dir}\n\n'
+                        'Sollen die Crash-Dumps vor dem Update gelöscht werden?',
+                        'Crash-Dumps bereinigen',
+                        style,
+                    )
+                    try:
+                        result_holder.append(dlg.ShowModal() == wx.ID_YES)
+                    finally:
+                        dlg.Destroy()
+                except Exception:
+                    logger.exception('_offer_clear_crash_dumps: Dialog-Fehler.')
+                    result_holder.append(False)
+                finally:
+                    event.set()
+
+            wx.CallAfter(_ask)
+            event.wait()
+            if result_holder and result_holder[0]:
+                try:
+                    removed = 0
+                    for fname in files:
+                        fpath = os.path.join(crash_dir, fname)
+                        try:
+                            os.remove(fpath)
+                            removed += 1
+                        except Exception:
+                            logger.warning('Crash-Dump konnte nicht gelöscht werden: %s', fpath)
+                    logger.info('Crash-Dump-Ordner bereinigt: %d Datei(en) gelöscht.', removed)
+                except Exception:
+                    logger.exception('_offer_clear_crash_dumps: Fehler beim Löschen.')
+
         def _install(self, version: Optional[str]) -> None:
             from . import update_check
             from .utils import get_data_dir
@@ -622,6 +680,9 @@ if _WX_AVAILABLE:
                 if not proceed:
                     logger.info('Update-Installation abgebrochen – Benutzer hat ATLogger nicht beendet.')
                     return
+
+            # Anbieten, den Crash-Dump-Ordner vor dem Update zu leeren.
+            self._offer_clear_crash_dumps()
 
             try:
                 config = _load_config()
