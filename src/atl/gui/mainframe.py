@@ -1868,6 +1868,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             btn_preview = wx.Button(dlg, label='Vorschau…')
             btn_preview.Enable(False)  # initial deaktiviert, bis eine Zeile selektiert ist
             btn_ok = wx.Button(dlg, wx.ID_OK, label='Wiederherstellen')
+            btn_ok.Enable(any(clb.IsChecked(i) for i in range(clb.GetCount())))
             btn_cancel = wx.Button(dlg, wx.ID_CANCEL, label='Abbrechen')
             btn_szr.Add(btn_preview, 0, wx.RIGHT, 8)
             btn_szr.AddStretchSpacer()
@@ -1879,8 +1880,10 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
             def _update_preview_btn(_evt=None):
                 btn_preview.Enable(clb.GetSelection() != wx.NOT_FOUND)
+                btn_ok.Enable(any(clb.IsChecked(i) for i in range(clb.GetCount())))
 
             clb.Bind(wx.EVT_LISTBOX, _update_preview_btn)
+            clb.Bind(wx.EVT_CHECKLISTBOX, _update_preview_btn)
 
             def on_preview(_evt):
                 import csv
