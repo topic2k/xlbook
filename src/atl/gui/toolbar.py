@@ -339,6 +339,12 @@ class UIToolbars:
             bitmap=get_bitmap('Spreadsheet.png'),
             short_help_string='Wartungstabelle ausfüllen...'
         )
+        tb.AddSimpleTool(
+            tool_id=ids.ID_COMPARE_SERVICE_TABLES,
+            label='Wartungstabelle vergleichen...',
+            bitmap=get_bitmap('icons8-compare-24.png'),
+            short_help_string='Aktuelle Wartungstabelle mit einer anderen Datei vergleichen (MG/EM)'
+        )
 
         row_colour = ColourChoice(
             parent=tb,
@@ -363,6 +369,7 @@ class UIToolbars:
         tb.EnableTool(ids.ID_SAVE_SERVICE, False)
         tb.EnableTool(ids.ID_CLOSE_SERVICE, False)
         tb.EnableTool(ids.ID_COLOURIZE_MG, False)
+        tb.EnableTool(ids.ID_COMPARE_SERVICE_TABLES, False)
         self.aui_mgr.AddPane(
             tb,
             aui.AuiPaneInfo().

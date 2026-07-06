@@ -98,6 +98,204 @@ class XlEmNotFound(Exception):
         return self.__str__()
 
 
+class _ServiceTableDiffDialog(wx.Dialog):
+    """Meld-artiger Diff-Dialog für den Wartungstabellenvergleich.
+
+    Zeigt Zeilen, deren MG/EM-Schlüssel nur in einer der beiden Tabellen
+    vorhanden sind, zweispaltig mit Farb-Highlighting:
+    - Grün  (#c5efca): Zeile nur in der externen Datei vorhanden.
+    - Rot   (#f8cdcd): Zeile nur in der aktuellen Tabelle vorhanden.
+    """
+
+    _COL_ONLY_FILE  = wx.Colour(197, 239, 202)   # grün  – nur in Datei
+    _COL_ONLY_TABLE = wx.Colour(248, 205, 205)   # rot   – nur in Tabelle
+    _COL_NEUTRAL    = wx.Colour(232, 232, 232)   # grau  – Kopfzeile
+
+    def __init__(
+        self,
+        parent: wx.Window,
+        cur_name: str,
+        ext_name: str,
+        diff_rows: list,
+        all_headers: list,
+    ) -> None:
+        """
+        Parameters
+        ----------
+        diff_rows : list of (mg, em, kind, cur_row_dict, ext_row_dict)
+            kind  – 'only_cur' | 'only_ext'
+            *_row_dict – {col_header: value_str}; empty dict if side absent.
+        all_headers : list of str
+            Content-Spalten (ohne MG/EM) in Anzeigereihenfolge.
+        """
+        super().__init__(
+            parent,
+            title=f'Wartungstabellen-Vergleich: {cur_name} ↔ {ext_name}',
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self._diff_rows = diff_rows
+        self._all_headers = all_headers
+        self._cur_name = cur_name
+        self._ext_name = ext_name
+        # checkbox-Liste: ein wx.CheckBox pro diff_rows-Eintrag (gleicher Index)
+        self._checkboxes: list[wx.CheckBox] = []
+
+        main = wx.BoxSizer(wx.VERTICAL)
+
+        # ── Infozeile ─────────────────────────────────────────────────────
+        count_only_cur = sum(1 for _, _, k, _, _ in diff_rows if k == 'only_cur')
+        count_only_ext = sum(1 for _, _, k, _, _ in diff_rows if k == 'only_ext')
+        info_txt = (
+            f'Vergleich abgeschlossen. Unterschiede (nur MG/EM-Schlüssel):\n'
+            f'  Nur in Tabelle [{cur_name}]: {count_only_cur} Zeile(n)\n'
+            f'  Nur in Datei   [{ext_name}]: {count_only_ext} Zeile(n)'
+        )
+        main.Add(wx.StaticText(self, label=info_txt), 0, wx.EXPAND | wx.ALL, 10)
+
+        # ── Legende ───────────────────────────────────────────────────────
+        legend = wx.BoxSizer(wx.HORIZONTAL)
+        for colour, text in (
+            (self._COL_ONLY_TABLE, f'nur in Tabelle [{cur_name}] → Zeile löschen'),
+            (self._COL_ONLY_FILE,  f'nur in Datei [{ext_name}] → Zeile hinzufügen'),
+        ):
+            swatch = wx.Panel(self, size=wx.Size(14, 14))
+            swatch.SetBackgroundColour(colour)
+            lbl = wx.StaticText(self, label=text)
+            legend.Add(swatch, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+            legend.Add(lbl,    0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 20)
+        main.Add(legend, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        if not diff_rows:
+            main.Add(
+                wx.StaticText(self, label='Keine Unterschiede gefunden – die Tabellen sind identisch.'),
+                0, wx.ALL, 16,
+            )
+        else:
+            # ── Schnellauswahl ─────────────────────────────────────────────
+            quick = wx.BoxSizer(wx.HORIZONTAL)
+            btn_all        = wx.Button(self, label='Alle auswählen')
+            btn_none       = wx.Button(self, label='Keine auswählen')
+            btn_deletions  = wx.Button(self, label='Löschungen auswählen')
+            btn_additions  = wx.Button(self, label='Hinzufügungen auswählen')
+            btn_all.Bind(wx.EVT_BUTTON,       self._on_select_all)
+            btn_none.Bind(wx.EVT_BUTTON,      self._on_select_none)
+            btn_deletions.Bind(wx.EVT_BUTTON, self._on_select_deletions)
+            btn_additions.Bind(wx.EVT_BUTTON, self._on_select_additions)
+            quick.Add(btn_all,       0, wx.RIGHT, 8)
+            quick.Add(btn_none,      0, wx.RIGHT, 8)
+            quick.Add(btn_deletions, 0, wx.RIGHT, 8)
+            quick.Add(btn_additions, 0)
+            main.Add(quick, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+            # ── Scroll-Bereich ────────────────────────────────────────────
+            scroll = wx.ScrolledWindow(self, style=wx.VSCROLL | wx.HSCROLL)
+            scroll.SetScrollRate(10, 10)
+
+            # 4 Spalten: [Checkbox+Aktion | Akt. Tabelle | Trennlinie | Datei]
+            grid = wx.FlexGridSizer(cols=4, vgap=2, hgap=4)
+            grid.AddGrowableCol(1, 1)
+            grid.AddGrowableCol(3, 1)
+
+            # Kopfzeile
+            for label in (
+                'Übernehmen?',
+                f'Tabelle [{cur_name}]',
+                '',
+                f'Datei [{ext_name}]',
+            ):
+                hdr = wx.StaticText(scroll, label=label)
+                font = hdr.GetFont()
+                font.SetWeight(wx.FONTWEIGHT_BOLD)
+                hdr.SetFont(font)
+                hdr.SetBackgroundColour(self._COL_NEUTRAL)
+                grid.Add(hdr, 0, wx.EXPAND | wx.BOTTOM, 4)
+
+            for mg, em, kind, cur_row, ext_row in diff_rows:
+                if kind == 'only_cur':
+                    bg        = self._COL_ONLY_TABLE
+                    cb_label  = 'löschen'
+                    cb_tip    = f'MG {mg} / EM {em} aus der Tabelle löschen'
+                else:
+                    bg        = self._COL_ONLY_FILE
+                    cb_label  = 'hinzufügen'
+                    cb_tip    = f'MG {mg} / EM {em} in die Tabelle einfügen'
+
+                cur_text = self._format_row(mg, em, cur_row, all_headers)
+                ext_text = self._format_row(mg, em, ext_row, all_headers)
+
+                # Checkbox-Zelle
+                cb = wx.CheckBox(scroll, label=cb_label)
+                cb.SetToolTip(cb_tip)
+                cb.SetBackgroundColour(bg)
+                self._checkboxes.append(cb)
+                grid.Add(cb, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 4)
+
+                cell_cur = self._diff_cell(scroll, cur_text, bg if kind == 'only_cur' else wx.Colour(245, 245, 245))
+                cell_ext = self._diff_cell(scroll, ext_text, bg if kind == 'only_ext' else wx.Colour(245, 245, 245))
+
+                grid.Add(cell_cur, 1, wx.EXPAND)
+                sep = wx.StaticLine(scroll, style=wx.LI_VERTICAL)
+                grid.Add(sep, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 4)
+                grid.Add(cell_ext, 1, wx.EXPAND)
+
+            scroll.SetSizer(grid)
+            main.Add(scroll, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+
+        btns = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
+        main.Add(btns, 0, wx.EXPAND | wx.ALL, 10)
+        self.SetSizer(main)
+        self.SetMinSize(wx.Size(900, 500))
+        self.SetSize(wx.Size(1150, 700))
+        self.Layout()
+
+    # ------------------------------------------------------------------
+
+    def _on_select_all(self, _: wx.Event) -> None:
+        for cb in self._checkboxes:
+            cb.SetValue(True)
+
+    def _on_select_none(self, _: wx.Event) -> None:
+        for cb in self._checkboxes:
+            cb.SetValue(False)
+
+    def _on_select_deletions(self, _: wx.Event) -> None:
+        for cb, (_, _, kind, _, _) in zip(self._checkboxes, self._diff_rows):
+            cb.SetValue(kind == 'only_cur')
+
+    def _on_select_additions(self, _: wx.Event) -> None:
+        for cb, (_, _, kind, _, _) in zip(self._checkboxes, self._diff_rows):
+            cb.SetValue(kind == 'only_ext')
+
+    def get_selected_rows(self) -> list:
+        """Gibt die diff_rows zurück, deren Checkbox aktiviert ist."""
+        return [
+            row for cb, row in zip(self._checkboxes, self._diff_rows)
+            if cb.GetValue()
+        ]
+
+    @staticmethod
+    def _format_row(mg, em, row_dict: dict, all_headers: list) -> str:
+        """Formatiert eine Tabellenzeile als mehrzeiligen Text."""
+        parts = [f'MG: {mg}', f'EM: {em}']
+        for hdr in all_headers:
+            val = row_dict.get(hdr, '')
+            if val:
+                parts.append(f'{hdr}: {val}')
+        return '\n'.join(parts)
+
+    @staticmethod
+    def _diff_cell(parent: wx.Window, value: str, bg: wx.Colour) -> wx.TextCtrl:
+        """Schreibgeschützte, farbig hinterlegte Diff-Zelle."""
+        ctrl = wx.TextCtrl(
+            parent,
+            value=value,
+            style=wx.TE_READONLY | wx.TE_MULTILINE | wx.BORDER_SIMPLE,
+        )
+        ctrl.SetBackgroundColour(bg)
+        ctrl.SetMinSize(wx.Size(300, 72))
+        return ctrl
+
+
 class ServiceFileCtrl(wx.Window):
     def __init__(self, parent: wx.Window) -> None:
         super().__init__(parent=parent, id=ids.ID_XLBOOK, name='xlBook')
@@ -190,12 +388,14 @@ class ServiceFileCtrl(wx.Window):
         mb.Bind(wx.EVT_MENU, self.on_column_mapping, id=ids.ID_SERVICE_COLUMNS)
         mb.Bind(wx.EVT_MENU, self.on_new_servicefile, id=ids.ID_NEW_BOOK_EMPTY)
         mb.Bind(wx.EVT_MENU, self.on_new_servicefile_from_template, id=ids.ID_NEW_BOOK_TEMPLATE)
+        mb.Bind(wx.EVT_MENU, self.on_compare_service_tables, id=ids.ID_COMPARE_SERVICE_TABLES)
         aui_mgr.Bind(aui.EVT_AUITOOLBAR_TOOL_DROPDOWN, self.on_new_sheet_dropdown, ids.ID_NEW_SHEET)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_open_servicefile, id=ids.ID_OPEN_SERVICE)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_close_servicefile, id=ids.ID_CLOSE_SERVICE)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_save, id=ids.ID_SAVE_SERVICE)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_save_as, id=ids.ID_SAVE_SERVICE_AS)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_fill_servicefile, id=ids.ID_FILL_SERVICE)
+        aui_mgr.Bind(wx.EVT_TOOL, self.on_compare_service_tables, id=ids.ID_COMPARE_SERVICE_TABLES)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_colourize_rows, id=ids.ID_COLOURIZE_MG)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_reviewer_report, id=ids.ID_REVIEW)
         aui_mgr.Bind(wx.EVT_TOOL, self.on_align_top, id=ids.ID_ALIGN_TOP)
@@ -630,6 +830,7 @@ class ServiceFileCtrl(wx.Window):
         self._book.Freeze()
         self._book.add_sheet('Tabelle 1', 50, 20)
         self._book.Thaw()
+        wx.CallAfter(self.on_servicefile_loaded)
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def on_new_servicefile(self, event):
@@ -652,7 +853,9 @@ class ServiceFileCtrl(wx.Window):
                 ctrl.SetStringSelection(old_val)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
+        self.gui_tb_service.EnableTool(ids.ID_COMPARE_SERVICE_TABLES, True)
         wx.CallAfter(self.gui_tb_service.Refresh)
+        wx.CallAfter(self.on_servicefile_loaded)
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
     def new_sheet_from_template(self):
@@ -684,6 +887,7 @@ class ServiceFileCtrl(wx.Window):
                 ctrl.SetStringSelection(old_val)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
+        self.gui_tb_service.EnableTool(ids.ID_COMPARE_SERVICE_TABLES, True)
         wx.CallAfter(self.gui_tb_service.Refresh)
         self.QueueEvent(NBPageChanged(page=self, id=0))
         self.set_default_service_page(0)
@@ -795,6 +999,7 @@ class ServiceFileCtrl(wx.Window):
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, False)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, False)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, False)
+        self.gui_tb_service.EnableTool(ids.ID_COMPARE_SERVICE_TABLES, False)
         self.QueueEvent(NBPageUnchanged(page=self, id=0))
         wx.CallAfter(self.gui_tb_service.Refresh)
 
@@ -804,6 +1009,7 @@ class ServiceFileCtrl(wx.Window):
     def on_servicefile_closed(self, event):
         event.Skip()
         self.menubar.Enable(ids.ID_SERVICE_COLUMNS, False)
+        self.menubar.Enable(ids.ID_COMPARE_SERVICE_TABLES, False)
         self.btn_toggle_autofilter.SetValue(False)
         self._update_freeze_widgets(None)
 
@@ -924,6 +1130,7 @@ class ServiceFileCtrl(wx.Window):
             self.btn_toggle_autofilter.SetValue(False)
 
         self.menubar.Enable(int(ids.ID_SERVICE_COLUMNS), True)
+        self.menubar.Enable(int(ids.ID_COMPARE_SERVICE_TABLES), True)
         self.statusbar.SetStatusText(os.path.basename(self.config.last_servicefile), 2)
         self.find_and_set_default_sheet()
         colours = tuple(repr(i) for i in self._book.get_colours()) or DEFAULT_COLOUR_CHOICES
@@ -937,6 +1144,7 @@ class ServiceFileCtrl(wx.Window):
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE, True)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
+        self.gui_tb_service.EnableTool(ids.ID_COMPARE_SERVICE_TABLES, True)
         self.QueueEvent(NBPageChanged(page=self, id=0))
         wx.CallAfter(self.gui_tb_service.Refresh)
 
@@ -1011,7 +1219,6 @@ class ServiceFileCtrl(wx.Window):
                 self.new_sheet_from_template()
             case ids.ID_NEW_SHEET_DEVICE:
                 self.sheet_from_device(self.devices.create_servicefile)
-                # wx.CallAfter(self.on_servicefile_loaded)
             case ids.ID_MG_LIST_FROM_CONFIG:
                 self.sheet_from_device(self.devices.create_mg_list)
             case ids.ID_STATISTIC:
@@ -1039,7 +1246,9 @@ class ServiceFileCtrl(wx.Window):
                 ctrl.SetStringSelection(old_val)
         self.gui_tb_service.EnableTool(ids.ID_SAVE_SERVICE_AS, True)
         self.gui_tb_service.EnableTool(ids.ID_CLOSE_SERVICE, True)
+        self.gui_tb_service.EnableTool(ids.ID_COMPARE_SERVICE_TABLES, True)
         wx.CallAfter(self.gui_tb_service.Refresh)
+        wx.CallAfter(self.on_servicefile_loaded)
         self.QueueEvent(NBPageChanged(page=self, id=0))
 
     @staticmethod
@@ -1477,6 +1686,304 @@ class ServiceFileCtrl(wx.Window):
         new_label = dlg.GetValue()
         if new_label:
             self._book.SetPageText(sheet_idx, new_label)
+
+    def on_compare_service_tables(self, event):
+        event.Skip()
+        wx.CallAfter(self.compare_service_tables)
+
+    def compare_service_tables(self):
+        """Aktuelle Wartungstabelle mit einer externen xlsx-Datei (Tabelle) vergleichen.
+
+        Vergleicht die Zeilen anhand ihrer MG/EM-Schlüssel (Präsenz, nicht Inhalte).
+        Zeilen, die nur in einer der beiden Tabellen vorhanden sind, werden in einem
+        Meld-artigen Diff-Dialog farbig hervorgehoben. Alle weiteren Spalten werden
+        zur Information mit angezeigt.
+        Bei mehreren Tabellenblättern in der Zieldatei kann der Benutzer das zu
+        vergleichende Blatt auswählen.
+        """
+        import openpyxl
+
+        if not self._book.is_loaded() or self.default_sheet is None:
+            dlg = wx.MessageDialog(
+                parent=self,
+                message='Es ist keine Wartungstabelle geladen\n'
+                        'oder kein Standard-Blatt festgelegt.',
+                caption='Kein Standard-Blatt',
+                style=wx.OK | wx.ICON_EXCLAMATION
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+            return
+
+        if not self.is_column_index_ok(self.col_idx):
+            dlg = wx.MessageDialog(
+                parent=self,
+                message='Die aktuelle Tabelle hat keine erkennbaren MG/EM-Spalten.\n'
+                        'Bitte zuerst das Spalten-Mapping prüfen.',
+                caption='Fehler',
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+            return
+
+        # Externe xlsx-Datei auswählen
+        dlg = wx.FileDialog(
+            parent=self,
+            message='Vergleichsdatei auswählen...',
+            wildcard=WILDCARD_OPEN,
+            defaultDir=self.config.last_path if hasattr(self.config, 'last_path') else '',
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
+        )
+        rc = dlg.ShowModal()
+        ext_path = dlg.GetPath()
+        if hasattr(self.config, 'last_path'):
+            self.config.last_path = dlg.GetDirectory()
+        dlg.Destroy()
+        if rc != wx.ID_OK:
+            return
+
+        # Externe Datei mit openpyxl öffnen
+        try:
+            wb = openpyxl.load_workbook(ext_path, read_only=True, data_only=True)
+        except Exception as exc:
+            dlg = wx.MessageDialog(
+                parent=self,
+                message=f'Die Datei konnte nicht geöffnet werden:\n{exc}',
+                caption='Fehler',
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+            return
+
+        sheet_names = wb.sheetnames
+        if not sheet_names:
+            dlg = wx.MessageDialog(
+                parent=self,
+                message='Die Datei enthält keine Tabellenblätter.',
+                caption='Fehler',
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+            wb.close()
+            return
+
+        # Bei mehreren Sheets: Auswahl
+        if len(sheet_names) == 1:
+            chosen_sheet_name = sheet_names[0]
+        else:
+            dlg = SingleChoiceDialog(
+                self, ids.DLG_SINGLECHOICE,
+                'Mehrere Tabellenblätter in der Vergleichsdatei.\n'
+                'Bitte ein Tabellenblatt auswählen:',
+                'Tabellenblatt wählen',
+                choices=sheet_names
+            )
+            if dlg.ShowModal() != wx.ID_OK:
+                dlg.Destroy()
+                wb.close()
+                return
+            chosen_sheet_name = dlg.get_string_selection()
+            dlg.Destroy()
+
+        ext_ws = wb[chosen_sheet_name]
+
+        # Externe Tabelle in dict einlesen: {(mg, em): {col_header: value}}
+        ext_rows_raw = list(ext_ws.iter_rows(values_only=True))
+        wb.close()
+
+        if not ext_rows_raw:
+            dlg = wx.MessageDialog(
+                parent=self,
+                message='Das gewählte Tabellenblatt ist leer.',
+                caption='Fehler',
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+            return
+
+        # Kopfzeile der externen Tabelle ermitteln (erste nicht-leere Zeile)
+        ext_header_row = ext_rows_raw[0]
+        ext_headers = {col: str(val).strip() if val is not None else ''
+                       for col, val in enumerate(ext_header_row)}
+
+        # MG/EM-Spalten in externer Tabelle per HEADER_REGEX finden
+        ext_mg_col = ext_em_col = None
+        header_regex = HEADER_REGEX.copy()
+        for col, txt in ext_headers.items():
+            if not txt:
+                continue
+            for key in list(header_regex.keys()):
+                if header_regex[key].match(txt):
+                    if key == 'mg':
+                        ext_mg_col = col
+                    elif key == 'em':
+                        ext_em_col = col
+                    del header_regex[key]
+                    break
+
+        if ext_mg_col is None or ext_em_col is None:
+            dlg = wx.MessageDialog(
+                parent=self,
+                message='Das externe Tabellenblatt hat keine erkennbaren MG/EM-Spalten.',
+                caption='Fehler',
+                style=wx.OK | wx.ICON_ERROR
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
+            return
+
+        def _to_num(val):
+            """Wert in Zahl konvertieren, falls möglich."""
+            if val is None:
+                return None
+            try:
+                return int(float(str(val).strip()))
+            except (ValueError, TypeError):
+                return str(val).strip() if val != '' else None
+
+        # Externe Tabelle als dict aufbauen: {(mg, em): {header: value}}
+        ext_data = {}
+        for raw_row in ext_rows_raw[1:]:
+            mg_val = _to_num(raw_row[ext_mg_col] if ext_mg_col < len(raw_row) else None)
+            em_val = _to_num(raw_row[ext_em_col] if ext_em_col < len(raw_row) else None)
+            if mg_val is None and em_val is None:
+                continue
+            row_dict = {ext_headers[c]: (str(raw_row[c]).strip() if raw_row[c] is not None else '')
+                        for c in range(len(raw_row)) if c in ext_headers and ext_headers[c]}
+            ext_data[(mg_val, em_val)] = row_dict
+
+        # Aktuelle Tabelle auslesen
+        cur_sheet: Sheet = self.get_default_page()
+        cur_col_idx = self.col_idx
+        mg_col = cur_col_idx['mg'][0]
+        em_col = cur_col_idx['em'][0]
+        cur_headers = self.get_headers(cur_sheet)
+        nrows = cur_sheet.GetNumberRows()
+
+        cur_data = {}
+        for row in range(1, nrows):  # Zeile 0 = Kopfzeile
+            mg_val = _to_num(cur_sheet.GetCellValue(row, mg_col))
+            em_val = _to_num(cur_sheet.GetCellValue(row, em_col))
+            if mg_val is None and em_val is None:
+                continue
+            row_dict = {cur_headers[c]: cur_sheet.GetCellValue(row, c)
+                        for c in cur_headers}
+            cur_data[(mg_val, em_val)] = row_dict
+
+        # Alle Spalten-Überschriften (Vereinigung, ohne MG/EM) – nur für die Anzeige
+        mg_header = cur_col_idx['mg'][1]
+        em_header = cur_col_idx['em'][1]
+        skip_headers = {mg_header, em_header}
+
+        cur_content_headers = [h for c, h in sorted(cur_headers.items())
+                                if h not in skip_headers]
+        ext_content_headers = [h for c, h in sorted(ext_headers.items())
+                                if h not in {ext_headers[ext_mg_col], ext_headers[ext_em_col]}]
+        all_content_headers = list(dict.fromkeys(cur_content_headers + ext_content_headers))
+
+        # Vergleich – nur MG/EM-Schlüssel auf Präsenz prüfen
+        import os as _os
+        ext_name = _os.path.basename(ext_path)
+        cur_name = self._book.GetPageText(self.default_sheet)
+
+        diff_rows = self._compare_table_keys(cur_data, ext_data, all_content_headers)
+
+        # Ergebnis im Meld-artigen Dialog anzeigen
+        dlg = _ServiceTableDiffDialog(
+            self, cur_name, ext_name, diff_rows, all_content_headers
+        )
+        if dlg.ShowModal() == wx.ID_OK:
+            selected = dlg.get_selected_rows()
+            if selected:
+                self._apply_diff_selections(selected, all_content_headers)
+        dlg.Destroy()
+
+    def _apply_diff_selections(
+        self, selected_rows: list, all_content_headers: list
+    ) -> None:
+        """Übernimmt ausgewählte Diff-Zeilen in die aktuelle Wartungstabelle.
+
+        only_ext  → Zeile in die Tabelle einfügen.
+        only_cur  → Zeile aus der Tabelle löschen.
+        """
+        cur_sheet = self.get_default_page()
+        if cur_sheet is None:
+            return
+
+        colidx   = self.col_idx
+        mg_col   = colidx['mg'][0]
+        em_col   = colidx['em'][0]
+        mg_hdr   = colidx['mg'][1]
+        em_hdr   = colidx['em'][1]
+        cur_hdrs = self.get_headers(cur_sheet)           # {col_nr: header_text}
+        hdr_to_col = {h: c for c, h in cur_hdrs.items()}  # {header_text: col_nr}
+
+        additions = [(mg, em, ext_row)
+                     for mg, em, kind, _, ext_row in selected_rows if kind == 'only_ext']
+        deletions = [(mg, em)
+                     for mg, em, kind, _, _ in selected_rows if kind == 'only_cur']
+
+        self._book.Freeze()
+        try:
+            # ── Zeilen einfügen (only_ext) ─────────────────────────────
+            for mg, em, ext_row in additions:
+                row = self.find_best_row(cur_sheet, mg, em)
+                cur_sheet.InsertRows(row, 1)
+                cur_sheet.SetValueAutoType(row, mg_col, mg)
+                cur_sheet.SetValueAutoType(row, em_col, em)
+                for hdr, col in hdr_to_col.items():
+                    if hdr in (mg_hdr, em_hdr):
+                        continue
+                    val = ext_row.get(hdr, '')
+                    if val:
+                        cur_sheet.SetValueAutoType(row, col, val)
+
+            # ── Zeilen löschen (only_cur) – von unten nach oben ────────
+            rows_to_delete = []
+            for mg, em in deletions:
+                try:
+                    row = self.find_cell(cur_sheet, mg, em)
+                    rows_to_delete.append(row)
+                except (XlMgNotFound, XlEmNotFound):
+                    pass
+            for row in sorted(rows_to_delete, reverse=True):
+                cur_sheet.DeleteRows(row, 1)
+        finally:
+            self._book.Thaw()
+
+        from ..atlevents import NBPageChanged
+        self.QueueEvent(NBPageChanged(page=self, id=0))
+
+    @staticmethod
+    def _compare_table_keys(cur_data: dict, ext_data: dict, all_content_headers: list) -> list:
+        """Vergleicht zwei Tabellen-Dicts {(mg, em): {header: value}} anhand der
+        MG/EM-Schlüssel (nur Präsenz) und gibt eine Liste von Diff-Einträgen zurück.
+
+        Rückgabe: Liste von (mg, em, kind, cur_row_dict, ext_row_dict)
+            kind – 'only_cur' | 'only_ext'
+            *_row_dict – vollständige Zeile der jeweiligen Seite oder {}
+        """
+        all_keys = sorted(
+            set(cur_data.keys()) | set(ext_data.keys()),
+            key=lambda k: (k[0] if isinstance(k[0], (int, float)) else 0,
+                           k[1] if isinstance(k[1], (int, float)) else 0)
+        )
+        diff_rows = []
+        for key in all_keys:
+            mg_val, em_val = key
+            in_cur = key in cur_data
+            in_ext = key in ext_data
+
+            if in_cur and not in_ext:
+                diff_rows.append((mg_val, em_val, 'only_cur', cur_data[key], {}))
+            elif in_ext and not in_cur:
+                diff_rows.append((mg_val, em_val, 'only_ext', {}, ext_data[key]))
+            # Beide vorhanden → kein Unterschied im Schlüssel, wird nicht angezeigt
+        return diff_rows
 
     def on_fill_servicefile(self, event):
         event.Skip()

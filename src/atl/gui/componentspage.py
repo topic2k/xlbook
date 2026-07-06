@@ -4868,7 +4868,20 @@ class _AddComponentDialog(wx.Dialog):
 
 
 class _BMZImportDiffDialog(wx.Dialog):
-    """Diff-Auswahl bei gleichnamiger BMZ im Komponentenimport."""
+    """Meld-artiger Diff-Dialog bei gleichnamiger BMZ im Komponentenimport.
+
+    Zeigt Unterschiede zweispaltig (Import | Bestand) mit Farb-Highlighting:
+    - Grün  (#c5efca): Wert nur im Import vorhanden (neu).
+    - Rot   (#f8cdcd): Wert nur im Bestand vorhanden (entfernt).
+    - Gelb  (#fff3b0): Wert in beiden vorhanden, aber unterschiedlich.
+    Pro Zeile kann via RadioButton gewählt werden, welche Seite übernommen wird.
+    """
+
+    # Farben analog zu Meld (gedämpfte Pastelltöne)
+    _COL_IMPORT_ONLY  = wx.Colour(197, 239, 202)   # grün  – nur Import
+    _COL_EXISTING_ONLY = wx.Colour(248, 205, 205)  # rot   – nur Bestand
+    _COL_CHANGED      = wx.Colour(255, 243, 176)   # gelb  – geändert
+    _COL_NEUTRAL      = wx.Colour(232, 232, 232)   # grau  – Kopfzeile
 
     def __init__(self, parent: wx.Window, bmz_name: str, rows: list):
         super().__init__(
@@ -4884,50 +4897,99 @@ class _BMZImportDiffDialog(wx.Dialog):
         self._buttons: dict[tuple, tuple[wx.RadioButton, wx.RadioButton]] = {}
 
         main = wx.BoxSizer(wx.VERTICAL)
-        main.Add(
-            wx.StaticText(
-                self,
-                label=(
-                    f'Eine BMZ mit dem Namen „{bmz_name}“ existiert bereits.\n'
-                    'Es werden nur Unterschiede angezeigt. Wählen Sie je Änderung, '
-                    'ob die importierten oder die bestehenden Daten übernommen werden sollen.'
-                ),
-            ),
-            0, wx.EXPAND | wx.ALL, 10,
-        )
 
+        # ── Beschreibungstext ──────────────────────────────────────────────
+        info = wx.StaticText(
+            self,
+            label=(
+                f'Eine BMZ mit dem Namen „{bmz_name}" existiert bereits.\n'
+                'Es werden nur Unterschiede angezeigt. Wählen Sie je Zeile, '
+                'ob die importierten oder die bestehenden Daten übernommen werden sollen.'
+            ),
+        )
+        main.Add(info, 0, wx.EXPAND | wx.ALL, 10)
+
+        # ── Legende ───────────────────────────────────────────────────────
+        legend_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        for colour, text in (
+            (self._COL_IMPORT_ONLY,   'nur im Import'),
+            (self._COL_EXISTING_ONLY, 'nur im Bestand'),
+            (self._COL_CHANGED,       'Wert geändert'),
+        ):
+            swatch = wx.Panel(self, size=wx.Size(14, 14))
+            swatch.SetBackgroundColour(colour)
+            lbl = wx.StaticText(self, label=text)
+            legend_sizer.Add(swatch, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+            legend_sizer.Add(lbl,   0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 16)
+        main.Add(legend_sizer, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        # ── Schnellauswahl ─────────────────────────────────────────────────
         quick = wx.BoxSizer(wx.HORIZONTAL)
-        btn_import = wx.Button(self, label='importierte übernehmen')
-        btn_existing = wx.Button(self, label='bestehende behalten')
-        btn_import.Bind(wx.EVT_BUTTON, self._on_select_import)
+        btn_import   = wx.Button(self, label='Alle: importierte übernehmen')
+        btn_existing = wx.Button(self, label='Alle: bestehende behalten')
+        btn_import.Bind(wx.EVT_BUTTON,   self._on_select_import)
         btn_existing.Bind(wx.EVT_BUTTON, self._on_select_existing)
-        quick.Add(btn_import, 0, wx.RIGHT, 8)
+        quick.Add(btn_import,   0, wx.RIGHT, 8)
         quick.Add(btn_existing, 0)
         main.Add(quick, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
 
+        # ── Scroll-Bereich mit Diff-Tabelle ───────────────────────────────
         scroll = wx.ScrolledWindow(self, style=wx.VSCROLL | wx.HSCROLL)
         scroll.SetScrollRate(10, 10)
-        grid = wx.FlexGridSizer(cols=4, vgap=4, hgap=8)
-        grid.AddGrowableCol(0, 1)
-        grid.AddGrowableCol(3, 1)
-        self._add_header(scroll, grid, 'zu importierende Daten')
-        self._add_header(scroll, grid, 'Import')
-        self._add_header(scroll, grid, 'Bestand')
-        self._add_header(scroll, grid, 'bestehende Daten')
+
+        # 5 Spalten: [Import-Wert] [◉ Import] [Trennlinie] [◉ Bestand] [Bestand-Wert]
+        grid = wx.FlexGridSizer(cols=5, vgap=2, hgap=6)
+        grid.AddGrowableCol(0, 3)
+        grid.AddGrowableCol(4, 3)
+
+        # Kopfzeile
+        for label in ('zu importierende Daten', '↑ Import', '', 'Bestand ↑', 'bestehende Daten'):
+            hdr = wx.StaticText(scroll, label=label)
+            font = hdr.GetFont()
+            font.SetWeight(wx.FONTWEIGHT_BOLD)
+            hdr.SetFont(font)
+            hdr.SetBackgroundColour(self._COL_NEUTRAL)
+            grid.Add(hdr, 0, wx.EXPAND | wx.BOTTOM, 6)
 
         for row in rows:
-            import_text = f'{row.label}: {row.import_value}'
-            existing_text = f'{row.label}: {row.existing_value}'
-            grid.Add(self._readonly_cell(scroll, import_text), 1, wx.EXPAND)
+            # Diff-Typ bestimmen → Hintergrundfarbe
+            has_import   = row.import_value   not in (None, '—', '')
+            has_existing = row.existing_value not in (None, '—', '')
+            if has_import and not has_existing:
+                bg = self._COL_IMPORT_ONLY
+            elif has_existing and not has_import:
+                bg = self._COL_EXISTING_ONLY
+            else:
+                bg = self._COL_CHANGED
 
+            import_lbl   = f'{row.label}\n{row.import_value}'
+            existing_lbl = f'{row.label}\n{row.existing_value}'
+
+            # Import-Zelle
+            cell_imp = self._diff_cell(scroll, import_lbl, bg)
+            grid.Add(cell_imp, 1, wx.EXPAND)
+
+            # RadioButton: Import wählen
             rb_import = wx.RadioButton(scroll, label='', style=wx.RB_GROUP)
             rb_import.SetValue(True)
-            grid.Add(rb_import, 0, wx.ALIGN_CENTER | wx.LEFT | wx.RIGHT, 4)
+            rb_import.SetBackgroundColour(bg)
+            rb_import.SetToolTip('Importierten Wert übernehmen')
+            grid.Add(rb_import, 0, wx.ALIGN_CENTER)
 
+            # Trennstrich (Linie)
+            sep = wx.StaticLine(scroll, style=wx.LI_VERTICAL)
+            grid.Add(sep, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 2)
+
+            # RadioButton: Bestand behalten
             rb_existing = wx.RadioButton(scroll, label='')
-            grid.Add(rb_existing, 0, wx.ALIGN_CENTER | wx.LEFT | wx.RIGHT, 4)
+            rb_existing.SetBackgroundColour(bg)
+            rb_existing.SetToolTip('Bestehenden Wert behalten')
+            grid.Add(rb_existing, 0, wx.ALIGN_CENTER)
 
-            grid.Add(self._readonly_cell(scroll, existing_text), 1, wx.EXPAND)
+            # Bestand-Zelle
+            cell_ex = self._diff_cell(scroll, existing_lbl, bg)
+            grid.Add(cell_ex, 1, wx.EXPAND)
+
             self._buttons[row.key] = (rb_import, rb_existing)
 
         scroll.SetSizer(grid)
@@ -4936,25 +4998,19 @@ class _BMZImportDiffDialog(wx.Dialog):
         btns = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
         main.Add(btns, 0, wx.EXPAND | wx.ALL, 10)
         self.SetSizer(main)
-        self.SetMinSize(wx.Size(900, 500))
-        self.SetSize(wx.Size(1000, 650))
+        self.SetMinSize(wx.Size(900, 520))
+        self.SetSize(wx.Size(1100, 700))
         self.Layout()
 
     @staticmethod
-    def _add_header(parent: wx.Window, grid: wx.FlexGridSizer, label: str) -> None:
-        txt = wx.StaticText(parent, label=label)
-        font = txt.GetFont()
-        font.SetWeight(wx.FONTWEIGHT_BOLD)
-        txt.SetFont(font)
-        grid.Add(txt, 0, wx.EXPAND | wx.BOTTOM, 4)
-
-    @staticmethod
-    def _readonly_cell(parent: wx.Window, value: str) -> wx.TextCtrl:
+    def _diff_cell(parent: wx.Window, value: str, bg: wx.Colour) -> wx.TextCtrl:
+        """Erstellt eine schreibgeschützte, farbig hinterlegte Diff-Zelle."""
         ctrl = wx.TextCtrl(
             parent,
             value=value,
             style=wx.TE_READONLY | wx.TE_MULTILINE | wx.BORDER_SIMPLE,
         )
+        ctrl.SetBackgroundColour(bg)
         ctrl.SetMinSize(wx.Size(280, 48))
         return ctrl
 

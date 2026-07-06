@@ -82,6 +82,7 @@ from ..cli import cli_args
 from ..config import Config
 from ..devices import Devices
 from ..images import get_bitmap, get_logo, make_qr_bitmap
+from ..crash_handler import SubprocessCrashEvent
 from ..parser_process import ParserProcess
 from ..port_watcher import PortWatcher
 from ..serial_process import SerialProcess
@@ -91,6 +92,18 @@ from serialx.tools.list_ports import comports as list_ports
 
 
 DEFAULT_MAINFRAME_SIZE = wx.Size(1124, 768)
+
+
+def _crash_test_worker(event_queue, process_name='TestWorker'):
+    """Hilfsfunktion fuer echten Subprocess-Crash-Test. Muss auf Modul-Ebene liegen (spawn-Pickling)."""
+    import sys
+    from atl.crash_handler import install_subprocess_crash_handler, send_subprocess_crash
+    install_subprocess_crash_handler(event_queue, process_name)
+    try:
+        raise RuntimeError(f'Test-Crash im Subprozess (echt) [{process_name}]')
+    except Exception:
+        send_subprocess_crash(event_queue, process_name, sys.exc_info())
+        raise
 
 
 class SearchData(wx.FindReplaceData):
@@ -124,6 +137,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.port_watcher = PortWatcher(self)
         self.Bind(EVT_PORT_CHANGE, self.on_port_change)
         self.gui_akku_dlg = None
+        self.gui_ntfy_chat_dlg = None
         self._loglist_printer = None
         self.search_data = SearchData()
         self.startup_urls = []
@@ -211,7 +225,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
         # start the serial receiver process
         self.serial_proc_cmd, serial_cmd = multiprocessing.Pipe()
-        self.serial_proc = SerialProcess(raw_queue, self.serial_queue, serial_cmd)
+        self.serial_proc = SerialProcess(raw_queue, self.serial_queue, serial_cmd, self.event_queue)
         self.serial_proc.daemon = True
         self.serial_proc.start()
 
@@ -354,6 +368,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_print_preview, id=wx.ID_PREVIEW_PRINT)
         self.Bind(wx.EVT_MENU, self.on_page_setup, id=wx.ID_PAGE_SETUP)
         self.Bind(wx.EVT_MENU, self.on_config, id=ids.ID_CONFIG)
+        self.Bind(wx.EVT_MENU, self.on_ntfy_chat, id=ids.ID_NTFY_CHAT)
         self.Bind(wx.EVT_MENU, self.on_close, id=wx.ID_EXIT)
         self.Bind(wx.EVT_MENU, self.on_about, id=wx.ID_ABOUT)
         self.Bind(wx.EVT_MENU, self.on_pycrust, id=ids.ID_PYCRUST)
@@ -368,6 +383,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.Bind(wx.EVT_MENU, self.on_create_servicefile, id=ids.ID_NEW_SHEET_DEVICE)
         self.Bind(wx.EVT_MENU, self.on_create_mg_list, id=ids.ID_MG_LIST_FROM_CONFIG)
         self.Bind(wx.EVT_MENU, self.on_create_statistic, id=ids.ID_STATISTIC)
+        self.Bind(wx.EVT_MENU, self.on_compare_servicefiles, id=ids.ID_COMPARE_SERVICEFILES)
         self.Bind(wx.EVT_TEXT_ENTER, self.on_search_from_txtctrl, id=ids.ID_SEARCH_STRING)
         self.Bind(wx.EVT_TOOL, self.on_test, id=ids.ID_TEST)
         self.Bind(wx.EVT_TOOL, self.on_accu_calc, id=ids.ID_ACCUCALC)
@@ -517,6 +533,22 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         dlg.ShowModal()
         dlg.Destroy()
 
+    def on_ntfy_chat(self, _):
+        from .dlg_ntfy_chat import NtfyChatFrame
+        if self.gui_ntfy_chat_dlg:
+            self.gui_ntfy_chat_dlg.Show()
+            wx.CallAfter(self.gui_ntfy_chat_dlg.SetFocus)
+            return
+
+        def on_close(_):
+            self.gui_ntfy_chat_dlg.Unbind(wx.EVT_CLOSE)
+            self.gui_ntfy_chat_dlg.Destroy()
+            self.gui_ntfy_chat_dlg = None
+
+        self.gui_ntfy_chat_dlg = NtfyChatFrame(None, self.config)
+        self.gui_ntfy_chat_dlg.Bind(wx.EVT_CLOSE, on_close)
+        self.gui_ntfy_chat_dlg.Show()
+
     def on_accu_calc(self, _):
         from .dlg_accu_calc import AkkuRechner
         if self.gui_akku_dlg:
@@ -618,6 +650,9 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
     def on_create_statistic(self, event):
         self.gui_xlbook.sheet_from_device(self.devices.create_statistic)
+
+    def on_compare_servicefiles(self, event):
+        self.gui_xlbook.sheet_from_device(self.devices.compare_servicefiles)
 
     def on_device_selected(self, event):
         wx.CallAfter(self.set_device, event.GetString())
@@ -937,6 +972,50 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         wx.CallAfter(self.find_txt)
 
     def on_test(self, _):
+        choices = [
+            'Crash-Test: Hauptprozess (sys.excepthook)',
+            'Crash-Test: ParserProcess simuliert (event_queue)',
+            'Crash-Test: SerialProcess simuliert (event_queue)',
+            'Crash-Test: ParserProcess echt (spawn + RuntimeError)',
+            'Crash-Test: SerialProcess echt (spawn + RuntimeError)',
+            'Update-Server-Test',
+        ]
+        dlg = wx.SingleChoiceDialog(self, 'Test auswaehlen:', 'Debug-Test', choices)
+        if dlg.ShowModal() != wx.ID_OK:
+            dlg.Destroy()
+            return
+        idx = dlg.GetSelection()
+        dlg.Destroy()
+        {0: self._test_main_crash_handler,
+         1: lambda: self._test_subprocess_crash_simulated('ParserProcess'),
+         2: lambda: self._test_subprocess_crash_simulated('SerialProcess'),
+         3: lambda: self._test_subprocess_crash_real('ParserProcess'),
+         4: lambda: self._test_subprocess_crash_real('SerialProcess'),
+         5: self._test_update_server}.get(idx, lambda: None)()
+
+    def _test_main_crash_handler(self):
+        try:
+            raise RuntimeError('Test-Crash im Hauptprozess (sys.excepthook-Test)')
+        except RuntimeError:
+            sys.excepthook(*sys.exc_info())
+
+    def _test_subprocess_crash_simulated(self, process_name='ParserProcess'):
+        import datetime
+        evt = SubprocessCrashEvent(
+            process_name=f'{process_name} (simuliert)',
+            traceback_text=f'Traceback (simulated):\n  File "test", line 1\nRuntimeError: Test-Crash simuliert [{process_name}]\n',
+            timestamp=datetime.datetime.now().isoformat(),
+        )
+        self.event_queue.put_nowait(evt)
+        wx.CallAfter(self.check_event_queue)
+
+    def _test_subprocess_crash_real(self, process_name='ParserProcess'):
+        import multiprocessing as _mp
+        ctx = _mp.get_context('spawn')
+        p = ctx.Process(target=_crash_test_worker, args=(self.event_queue, process_name), daemon=True)
+        p.start()
+
+    def _test_update_server(self):
         # Detaillierter Update-Test für Debug-Modus
         import requests
         results = ["=== Update-Funktionalität Test ==="]
@@ -1959,10 +2038,45 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             return
         if not obj:
             return
+        if isinstance(obj, SubprocessCrashEvent):
+            self._on_subprocess_crash(obj)
+            return
         if isinstance(obj, list):
             self.process_new_items(obj)
         else:
             self.process_single_new_item(obj)
+
+    def _on_subprocess_crash(self, event: SubprocessCrashEvent) -> None:
+        """Zeigt einen Subprocess-Crash in Programm-Meldungen an und schreibt einen Crash-Dump."""
+        try:
+            from atl.crash_handler import _write_crash_file, _timestamp_str, get_crash_dir
+            ts = _timestamp_str()
+            crash_dir = get_crash_dir()
+            tb_file = _write_crash_file(crash_dir, ts, event.traceback_text)
+
+            msg_lines = [
+                '=' * 72,
+                f'UNBEHANDELTE AUSNAHME IN SUBPROZESS ({event.process_name}):',
+                event.traceback_text.rstrip(),
+                f'Zeitstempel: {event.timestamp}',
+                f'Crash-Dump: {tb_file}',
+                '=' * 72,
+            ]
+            full_msg = '\n'.join(msg_lines)
+            from atl import logger as atl_logger
+            atl_logger.log.critical(full_msg)
+
+            def _post_link():
+                try:
+                    applog = self.FindWindowByName('AppLog')
+                    if applog is not None:
+                        applog.show_crash_dir_link(crash_dir)
+                except Exception:
+                    pass
+
+            wx.CallAfter(_post_link)
+        except Exception:
+            pass
 
     def check_raw_queue(self):
         # Alle aktuell verfügbaren Elemente bis zur Erschöpfung ziehen

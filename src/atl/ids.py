@@ -64,9 +64,11 @@ _all_ = [
     'ID_LOGLIST_PANEL',
     'ID_MAINTENANCE_ADMIN_PAGE',
     'ID_MG_COLOUR',
-    'ID_NEW_SHEET_DEVICE',     # +
-    'ID_MG_LIST_FROM_CONFIG',  # }- In Reihenfolge belassen für EVT_MENU
-    'ID_STATISTIC',            # +
+    'ID_NEW_SHEET_DEVICE',        # +
+    'ID_MG_LIST_FROM_CONFIG',     # |
+    'ID_STATISTIC',               # }- In Reihenfolge belassen für EVT_MENU
+    'ID_COMPARE_SERVICEFILES',    # +
+    'ID_COMPARE_SERVICE_TABLES',
     'ID_MN_CONFIG',
     'ID_MN_PDF',
     'ID_NEW_BOOK_DEVICE',
@@ -77,6 +79,7 @@ _all_ = [
     'ID_NEW_SHEET_TEMPLATE',
     'ID_NTFY_ON_OFF',
     'ID_NTFY_QR',
+    'ID_NTFY_CHAT',
     'ID_SYNOCHAT_ON_OFF',
     'ID_OPEN_LOG',
     'ID_OPEN_SERVICE',

@@ -250,7 +250,8 @@ class Parser(ParserBase):
                 self.evententry.pop('valueevent', None)
 
             # If the event is meant for a later stage, delegate now
-            target_stage = event_data[2]
+            # Defensive guard: event_data may have only 2 elements (legacy entries without stage)
+            target_stage = event_data[2] if len(event_data) > 2 else 'parsing_stage2'
             if target_stage != 'parsing_stage2':
                 self.parse = getattr(self, target_stage, self.parsing_stage4)
                 return

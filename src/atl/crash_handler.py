@@ -18,6 +18,7 @@ Dateien älter als 6 Monate werden beim nächsten Start automatisch bereinigt
 
 import datetime
 import json
+import multiprocessing
 import os
 import sys
 import traceback
@@ -306,6 +307,95 @@ def install() -> None:
     """
     sys.excepthook = _excepthook
     _cleanup_old_dumps_on_startup()
+
+
+# ---------------------------------------------------------------------------
+# Subprocess-Crash-Benachrichtigung via event_queue
+# ---------------------------------------------------------------------------
+
+class SubprocessCrashEvent:
+    """Marker-Objekt, das ein Subprocess über die event_queue an den Hauptprozess sendet,
+    wenn ein unbehandelter Fehler aufgetreten ist.
+
+    Attribute:
+        process_name: Name des Subprozesses (z. B. 'ParserProcess').
+        traceback_text: Vollständiger Traceback als String.
+        timestamp: ISO-Zeitstempel des Crash-Zeitpunkts.
+    """
+
+    def __init__(self, process_name: str, traceback_text: str, timestamp: str) -> None:
+        self.process_name = process_name
+        self.traceback_text = traceback_text
+        self.timestamp = timestamp
+
+    def __repr__(self) -> str:
+        return (
+            f'SubprocessCrashEvent(process={self.process_name!r}, '
+            f'timestamp={self.timestamp!r})'
+        )
+
+
+def send_subprocess_crash(
+    event_queue: multiprocessing.Queue,
+    process_name: str,
+    exc_info: tuple,
+) -> None:
+    """Sendet ein ``SubprocessCrashEvent`` für eine aufgetretene Exception an den
+    Hauptprozess.  Gedacht für den Einsatz im ``except``-Block der ``run()``-Methode
+    eines Subprozesses.  Fehler in dieser Funktion werden still ignoriert.
+
+    :param event_queue: Queue zum Hauptprozess.
+    :param process_name: Menschenlesbarer Name des Subprozesses.
+    :param exc_info: Ergebnis von ``sys.exc_info()`` oder
+        ``(exc_type, exc_value, exc_tb)``-Tupel.
+    """
+    try:
+        exc_type, exc_value, exc_tb = exc_info
+        if exc_type is None or issubclass(exc_type, KeyboardInterrupt):
+            return
+        tb_text = ''.join(traceback.format_exception(exc_type, exc_value, exc_tb))
+        ts = datetime.datetime.now().isoformat()
+        event = SubprocessCrashEvent(
+            process_name=process_name,
+            traceback_text=tb_text,
+            timestamp=ts,
+        )
+        event_queue.put_nowait(event)
+    except Exception:
+        pass
+
+
+def install_subprocess_crash_handler(
+    event_queue: multiprocessing.Queue,
+    process_name: str,
+) -> None:
+    """Installiert einen ``sys.excepthook`` im Subprozess, der Crash-Infos via
+    *event_queue* an den Hauptprozess weiterleitet.
+
+    .. note::
+        ``sys.excepthook`` wird von ``multiprocessing._bootstrap`` **nicht**
+        aufgerufen – der Hook dient hier ausschließlich als konvenienter
+        Eintrittspunkt, um die Queue zu schließen.  Der eigentliche
+        Crash-Schutz läuft über try/except in ``run()`` und
+        :func:`send_subprocess_crash`.
+
+    Muss zu Beginn von ``Process.run()`` aufgerufen werden.  Fehler im
+    Handler selbst werden still ignoriert.
+
+    :param event_queue: Queue zum Hauptprozess (identisch mit der des
+        ``ParserProcess``).
+    :param process_name: Menschenlesbarer Name für Fehlermeldungen
+        (z. B. ``'ParserProcess'``).
+    """
+
+    def _subprocess_excepthook(exc_type, exc_value, exc_tb):
+        # KeyboardInterrupt nicht abfangen
+        if issubclass(exc_type, KeyboardInterrupt):
+            sys.__excepthook__(exc_type, exc_value, exc_tb)
+            return
+        send_subprocess_crash(event_queue, process_name, (exc_type, exc_value, exc_tb))
+
+    sys.excepthook = _subprocess_excepthook
 
 
 def _cleanup_old_dumps_on_startup() -> None:

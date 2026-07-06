@@ -245,6 +245,9 @@ class BaseDevice:
     def create_statistic(self, gui_xlbook: Book):
         return False
 
+    def compare_servicefiles(self, gui_xlbook: Book):
+        return False
+
     def can_fill_service(self) -> bool:
         return self._can_fill_service
 

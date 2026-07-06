@@ -82,6 +82,14 @@ def create_menu_file():
     item.SetBitmap(get_bitmap('fileclose.png'))
     mnu.Append(item)
 
+    item = wx.MenuItem(
+        id=ids.ID_COMPARE_SERVICE_TABLES,
+        text='Wartungstabelle &vergleichen...',
+        helpString='Aktuelle Wartungstabelle mit einer anderen Datei vergleichen (MG/EM)',
+    )
+    item.SetBitmap(get_bitmap('icons8-compare-24.png'))
+    mnu.Append(item)
+
     # mnu.AppendSeparator()
     #
     # item = wx.MenuItem(
@@ -224,6 +232,11 @@ def create_menu_tools():
         id=ids.ID_ACCUCALC,
         item='Akkurechner',
         helpString='Akkurechner'
+    )
+    mnu.Append(
+        id=ids.ID_NTFY_CHAT,
+        item='Chat (ntfy.sh)',
+        helpString='Manuelle ntfy.sh-Nachricht senden'
     )
 
     # item = wx.MenuItem(

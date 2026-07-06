@@ -4,6 +4,8 @@
 # Copyright (C) 2009-2026 ALARM-TEC GmbH <info@alarm-tec.de>
 # All Rights Reserved.
 #
+from __future__ import annotations
+
 import importlib
 import multiprocessing
 import sys
@@ -13,6 +15,7 @@ import serialx as serial
 
 from . import logger
 from .config import DEFAULT_TIMEOUT
+from .crash_handler import install_subprocess_crash_handler, send_subprocess_crash
 
 
 class SerialProcess(multiprocessing.Process):
@@ -20,17 +23,20 @@ class SerialProcess(multiprocessing.Process):
     # ----- methods for process -----
 
     @logger.log_it
-    def __init__(self, raw_queue: multiprocessing.Queue, serial_queue: multiprocessing.Queue, cmd_queue) -> None:
+    def __init__(self, raw_queue: multiprocessing.Queue, serial_queue: multiprocessing.Queue, cmd_queue,
+                 event_queue: multiprocessing.Queue | None = None) -> None:
         """
         :param raw_queue: Queue receiving decoded text for the raw-log view.
         :param serial_queue: Queue for forwarding decoded text to ParserProcess.
         :param cmd_queue: Pipe end for receiving commands from the main process.
+        :param event_queue: Optional queue for sending crash events to the main process.
         """
         super().__init__(name='SerialProcess')
         self.reader = None
         self.raw_queue = raw_queue
         self.serial_queue = serial_queue
         self.cmd_queue = cmd_queue
+        self.event_queue = event_queue
         self.codepage = 'cp850'
         # Standard-Lese-Funktionen setzen; können durch set_device() überschrieben werden
         self.readline = self.read_line
@@ -46,18 +52,25 @@ class SerialProcess(multiprocessing.Process):
     @logger.log_it
     def run(self):
         self.log = log = logger.get_logger()
+        if self.event_queue is not None:
+            install_subprocess_crash_handler(self.event_queue, self.name)
         log.info(f'running serial process with PID {self.pid}')
 
-        __stop_process__ = self.__stop_process__ = multiprocessing.Event()
-        check_cmd_pipe = self.check_cmd_pipe
-        self.com = serial.Serial()
+        try:
+            __stop_process__ = self.__stop_process__ = multiprocessing.Event()
+            check_cmd_pipe = self.check_cmd_pipe
+            self.com = serial.Serial()
 
-        log.info("starting comport loop")
-        while not __stop_process__.is_set():
-            check_cmd_pipe()
-            self.serial_read()
-        self.close()
-        log.info('serial process ended')
+            log.info("starting comport loop")
+            while not __stop_process__.is_set():
+                check_cmd_pipe()
+                self.serial_read()
+            self.close()
+            log.info('serial process ended')
+        except Exception:
+            if self.event_queue is not None:
+                send_subprocess_crash(self.event_queue, self.name, sys.exc_info())
+            raise
 
     def check_cmd_pipe(self) -> None:
         """Process one pending command from the main process pipe, if any."""

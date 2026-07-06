@@ -188,6 +188,12 @@ class Device(BaseDevice):
             item='Statistik aus Anlagenprogrammierung erstellen',
             kind=wx.ITEM_NORMAL
         )
+        mnu.Append(
+            id=int(ids.ID_COMPARE_SERVICEFILES),
+            helpString='Zwei Topologiedateien inhaltlich vergleichen (MG/EM)',
+            item='Topologiedateien vergleichen (MG/EM)...',
+            kind=wx.ITEM_NORMAL
+        )
         return mnu
 
     @staticmethod
@@ -214,6 +220,13 @@ class Device(BaseDevice):
                 label='Statistik aus Anlagenprogrammierung erstellen',
                 bitmap=bmp,
                 short_help_string='Statistik aus Anlagenprogrammierung erstellen',
+                kind=aui.ITEM_NORMAL
+            ),
+            tb.AddSimpleTool(
+                tool_id=ids.ID_COMPARE_SERVICEFILES,
+                label='Topologiedateien vergleichen (MG/EM)',
+                bitmap=bmp,
+                short_help_string='Zwei Topologiedateien inhaltlich vergleichen (MG/EM)',
                 kind=aui.ITEM_NORMAL
             ),
         ]
@@ -284,6 +297,206 @@ class Device(BaseDevice):
 
     def create_statistic(self, gui_xlbook: Book):
         return self.do_with_topo_data(gui_xlbook, self._do_create_statistic, no_merge=True)
+
+    def compare_servicefiles(self, gui_xlbook: Book):
+        return self.do_with_two_topo_files(gui_xlbook, self.do_compare_servicefiles)
+
+    def do_with_two_topo_files(self, gui_xlbook: Book, func: Callable):
+        """Öffnet zwei Topologie-XML-Dateien und übergibt sie an func."""
+        wildcard = "Topologiedaten (*.xml)|*.xml"
+        dlg = wx.FileDialog(
+            parent=None,
+            message="Erste Topologiedatei (Referenz) auswählen...",
+            wildcard=wildcard,
+            defaultDir=self.config.last_path,
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
+        )
+        rc = dlg.ShowModal()
+        topo_xml_a = dlg.GetPath()
+        self.config.last_path = dlg.GetDirectory()
+        dlg.Destroy()
+        if rc != wx.ID_OK:
+            return False
+
+        dlg = wx.FileDialog(
+            parent=None,
+            message="Zweite Topologiedatei (Vergleich) auswählen...",
+            wildcard=wildcard,
+            defaultDir=self.config.last_path,
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
+        )
+        rc = dlg.ShowModal()
+        topo_xml_b = dlg.GetPath()
+        self.config.last_path = dlg.GetDirectory()
+        dlg.Destroy()
+        if rc != wx.ID_OK:
+            return False
+
+        for path, label in ((topo_xml_a, 'Datei A'), (topo_xml_b, 'Datei B')):
+            try:
+                topo = etree.parse(path)
+                root = topo.getroot()
+                assert root.tag == 'TopologyImportExport'
+            except (AssertionError, etree.XMLSyntaxError, OSError):
+                dlg = wx.MessageDialog(
+                    parent=None,
+                    message=f'{label}: Die Datei enthält keine Topologiedaten '
+                            f'oder ist defekt.\n{path}',
+                    caption='Fehler',
+                    style=wx.OK | wx.ICON_EXCLAMATION
+                )
+                dlg.ShowModal()
+                dlg.Destroy()
+                return False
+
+        topo_a = etree.parse(topo_xml_a)
+        topo_b = etree.parse(topo_xml_b)
+        sheets_a, labels_a = get_panel_data(topo_a, no_merge=True)
+        sheets_b, labels_b = get_panel_data(topo_b, no_merge=True)
+        func(gui_xlbook, sheets_a, labels_a, sheets_b, labels_b, topo_xml_a, topo_xml_b)
+        return True
+
+    @staticmethod
+    def do_compare_servicefiles(
+        gui_xlbook: Book,
+        sheets_a: dict, labels_a: dict,
+        sheets_b: dict, labels_b: dict,
+        path_a: str, path_b: str,
+    ):
+        """
+        Vergleicht zwei Topologie-Datensätze (sheets A / B) auf Unterschiede
+        bei Meldergruppen (MG) und Einzelmeldern (EM) und schreibt das Ergebnis
+        in ein neues Tabellenblatt.
+
+        Verglichene Felder je EM: Typ, Ring (LoopNumber), Adresse (PositionOnLoop),
+        Meldertext (Label).
+        """
+        import os as _os
+
+        name_a = _os.path.basename(path_a)
+        name_b = _os.path.basename(path_b)
+
+        # Nur Meldergruppen-Sheets vergleichen (Steuergruppen ignorieren)
+        sheet_key_a = next(
+            (k for k in sheets_a if 'Meldergruppen' in k), None
+        )
+        sheet_key_b = next(
+            (k for k in sheets_b if 'Meldergruppen' in k), None
+        )
+
+        grp_a = sheets_a.get(sheet_key_a, {}) if sheet_key_a else {}
+        grp_b = sheets_b.get(sheet_key_b, {}) if sheet_key_b else {}
+
+        mgs_a = set(grp_a.keys())
+        mgs_b = set(grp_b.keys())
+        all_mgs = sorted(mgs_a | mgs_b)
+
+        # Ergebniszeilen sammeln
+        rows = []
+        for mg in all_mgs:
+            em_dict_a = grp_a.get(mg, {})
+            em_dict_b = grp_b.get(mg, {})
+            all_ems = sorted(set(em_dict_a.keys()) | set(em_dict_b.keys()))
+
+            mg_label_a = labels_a.get(mg, '')
+            mg_label_b = labels_b.get(mg, '')
+            grp_text = mg_label_a or mg_label_b
+
+            for em in all_ems:
+                dev_a = em_dict_a.get(em)
+                dev_b = em_dict_b.get(em)
+
+                if dev_a is None:
+                    rows.append((
+                        mg, em, grp_text,
+                        '', '', '', '',
+                        dev_b.get('Type', ''),
+                        dev_b.get('LoopNumber', ''),
+                        dev_b.get('PositionOnLoop', ''),
+                        dev_b.get('Label', ''),
+                        'nur in B',
+                    ))
+                    continue
+
+                if dev_b is None:
+                    rows.append((
+                        mg, em, grp_text,
+                        dev_a.get('Type', ''),
+                        dev_a.get('LoopNumber', ''),
+                        dev_a.get('PositionOnLoop', ''),
+                        dev_a.get('Label', ''),
+                        '', '', '', '',
+                        'nur in A',
+                    ))
+                    continue
+
+                # Beide vorhanden — Felder vergleichen
+                fields = [
+                    ('Type',            'Typ'),
+                    ('LoopNumber',      'Ring'),
+                    ('PositionOnLoop',  'Adresse'),
+                    ('Label',           'Meldertext'),
+                ]
+                diffs = [lbl for key, lbl in fields if dev_a.get(key) != dev_b.get(key)]
+                if not diffs:
+                    continue  # identisch → nicht ausgeben
+
+                rows.append((
+                    mg, em, grp_text,
+                    dev_a.get('Type', ''),
+                    dev_a.get('LoopNumber', ''),
+                    dev_a.get('PositionOnLoop', ''),
+                    dev_a.get('Label', ''),
+                    dev_b.get('Type', ''),
+                    dev_b.get('LoopNumber', ''),
+                    dev_b.get('PositionOnLoop', ''),
+                    dev_b.get('Label', ''),
+                    ', '.join(diffs),
+                ))
+
+            # MG selbst fehlt in einer Datei → alle EMs als Unterschied
+            if mg not in mgs_a and mg in mgs_b:
+                pass  # bereits über EM-Schleife abgedeckt
+            elif mg in mgs_a and mg not in mgs_b:
+                pass  # bereits über EM-Schleife abgedeckt
+
+        # --- Gruppentext-Unterschiede ---
+        for mg in all_mgs:
+            la = labels_a.get(mg, '')
+            lb = labels_b.get(mg, '')
+            if la != lb and mg in mgs_a and mg in mgs_b:
+                rows.append((
+                    mg, '—', '',
+                    la, '', '', '',
+                    lb, '', '', '',
+                    'Gruppentext',
+                ))
+
+        # Tabellenblatt anlegen
+        nrows = max(len(rows) + 2, 3)
+        gui_xlbook.add_sheet('Unterschiede MG/EM', nrows, 12)
+
+        # Kopfzeile
+        headers = [
+            'MG', 'EM', 'Gruppentext',
+            f'Typ [{name_a}]', f'Ring [{name_a}]', f'Adresse [{name_a}]', f'Meldertext [{name_a}]',
+            f'Typ [{name_b}]', f'Ring [{name_b}]', f'Adresse [{name_b}]', f'Meldertext [{name_b}]',
+            'Unterschied',
+        ]
+        for col, hdr in enumerate(headers):
+            gui_xlbook.SetValueAutoType(0, col, hdr)
+
+        for col in (0, 1):
+            gui_xlbook.SetColAlignment(col, wx.ALIGN_CENTER, wx.ALIGN_INVALID)
+
+        if not rows:
+            gui_xlbook.SetValueAutoType(1, 0, 'Keine Unterschiede gefunden.')
+        else:
+            for row_idx, row in enumerate(rows, start=1):
+                for col, val in enumerate(row):
+                    gui_xlbook.SetValueAutoType(row_idx, col, val)
+
+        wx.CallAfter(gui_xlbook.AutoSizeColumns)
 
     def do_with_topo_data(self, gui_xlbook: Book, func: Callable, no_merge=False):
         wildcard = "Topologiedaten (*.xml)|*.xml"

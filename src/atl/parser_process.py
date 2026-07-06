@@ -8,9 +8,11 @@
 import importlib
 import multiprocessing
 import queue
+import sys
 import time
 
 from . import logger
+from .crash_handler import install_subprocess_crash_handler, send_subprocess_crash
 
 
 class ParserProcess(multiprocessing.Process):
@@ -36,21 +38,26 @@ class ParserProcess(multiprocessing.Process):
     def run(self) -> None:
         """Main loop: alternately drains the command pipe and the serial text queue."""
         self.log = logger.get_logger()
+        install_subprocess_crash_handler(self.event_queue, self.name)
 
-        self.__stop_process__ = multiprocessing.Event()
-        __stop_process__ = self.__stop_process__
+        try:
+            self.__stop_process__ = multiprocessing.Event()
+            __stop_process__ = self.__stop_process__
 
-        while not __stop_process__.is_set():
-            try:
-                self.check_cmd_pipe()
-                self.check_serial_queue()
-                # Brief sleep to avoid 100% CPU when idle
-                time.sleep(0.01)
-            except Exception as e:
-                self.log.exception(f"Exception in ParserProcess: {e}")
-                # Optional: Decide if we want to continue or stop
-                # For now, let's continue to be resilient
-                time.sleep(1)
+            while not __stop_process__.is_set():
+                try:
+                    self.check_cmd_pipe()
+                    self.check_serial_queue()
+                    # Brief sleep to avoid 100% CPU when idle
+                    time.sleep(0.01)
+                except Exception as e:
+                    self.log.exception(f"Exception in ParserProcess: {e}")
+                    # Optional: Decide if we want to continue or stop
+                    # For now, let's continue to be resilient
+                    time.sleep(1)
+        except Exception:
+            send_subprocess_crash(self.event_queue, self.name, sys.exc_info())
+            raise
 
     def check_cmd_pipe(self) -> None:
         """Process one pending command from the main process pipe, if any."""
