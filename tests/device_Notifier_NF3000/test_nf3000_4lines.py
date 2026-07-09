@@ -555,6 +555,30 @@ def parser():
          'emtext': 'Modulausgang',
          'mw': '0'
      }, False),
+    ('absch.Element/Test: MELDER/MODUL FEHLT (ZENTRALE)',
+     [
+         '05122: Die 21-Apr-26 14:47:32:   absch.Element/Test: MELDER/MODUL FEHLT',
+         'ZENTRALE 2 Werk 2.2, Serverraum :R2 Mod. 74 - Gruppe2300/26 AKUS',
+         'Grup.:Signalgeber Werk 2.3',
+         'Ort:Signalgeber Werk 2.3'
+     ],
+     {
+         'event': 'Abgeschaltetes Element fehlt',
+         'lognr': '05122',
+         'wochentag': 'Die',
+         'datum': '21-Apr-26',
+         'uhrzeit': '14:47:32',
+         'node': 'ZENTRALE',
+         'nodenr': '2',
+         'nodetext': 'Werk 2.2, Serverraum ',
+         'loop': '2',
+         'hwtyp': 'Mod.',
+         'adr': '74',
+         'mg': '2300',
+         'em': '26',
+         'typ': 'AKUS',
+         'mgtext': 'Signalgeber Werk 2.3'
+     }, False),
     ('absch.Element/Test: MELDER/MODUL FEHLT',
      [
          '65396: Fre 06-Mrz-09 06:53:02:   absch.Element/Test: MELDER/MODUL FEHLT',
