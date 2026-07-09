@@ -31,6 +31,8 @@ updates:
     rebase-strategy: "auto"
     pull-request-branch-name:
       separator: "/"
+    cooldown:
+      default-days: 7
 
   # Enable security vulnerability alerts
   - package-ecosystem: "pip"
@@ -45,3 +47,5 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "security:"
+    cooldown:
+      default-days: 7

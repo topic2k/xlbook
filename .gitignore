@@ -1,8 +1,33 @@
 # private
 playground/
 
-# IDE
-.idea/
+# IDE - PyCharm (JetBrains template + project-specific)
+# Maschinenspezifische / lokale Dateien werden ignoriert,
+# teilbare Einstellungen (Code-Styles, Run-Configs, Inspektionen) werden committet.
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/aws.xml
+.idea/dataSources/
+.idea/dataSources.ids
+.idea/dataSources.xml
+.idea/dataSources.local.xml
+.idea/sqlDataSources.xml
+.idea/dynamic.xml
+.idea/uiDesigner.xml
+.idea/gradle.xml
+.idea/libraries/
+.idea/mongoSettings.xml
+.idea/.gitignore
+# HTTP-Client: Umgebungsdateien mit Secrets nicht committen
+.idea/httpRequests/http-client.env.json
+.idea/httpRequests/http-client.private.env.json
+# Weitere JetBrains-IDEs
+*.iws
+out/
+# Editor-based HTTP Client
+.idea/httpRequests/*.json
 
 # ---> Python
 # Byte-compiled / optimized / DLL files
@@ -165,3 +190,4 @@ dmypy.json
 /.misc/
 /.run-bak/
 /.Sammler/
+/.idea/db-forest-config.xml
