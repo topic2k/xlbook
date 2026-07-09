@@ -171,7 +171,12 @@ class Parser(ParserBase):
         m0 = PATTERN[0].match(eventstring)
         if m0:
             if self.parse != self.parsing_stage1:
-                self.reset_parser()
+                # Flush pending event before starting a new one
+                if self.evententry.get('event') or self.evententry.get('datum'):
+                    self.post_event()
+                else:
+                    self.reset_parser()
+                self.raw_lines.append(raw_string)
             self.parsing_stage1(eventstring)
         else:
             # Continuation of current event
