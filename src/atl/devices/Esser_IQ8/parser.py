@@ -71,9 +71,21 @@ def _esser_iq8_event_message(entry, missing_events):
         return None
 
     status = "Unbekanntes" if is_unknown else "Ungetestetes"
-    columns = ['nr.', 'datum', 'uhrzeit', 'ereignis', 'objekt 1', 'objekt 2', 'parameter']
-    present_cols = [c for c in columns if c in entry]
-    realdaten = ";".join([str(entry.get(c, '')) for c in present_cols])
+
+    # Rohdaten bevorzugen (original empfangene Zeilen);
+    # Fallback: geparste Felder ausgeben
+    raw_lines = entry.get('_raw_lines')
+    if raw_lines:
+        realdaten = "\n".join(raw_lines)
+    else:
+        skip = {'event'}
+        field_lines = []
+        for k, v in entry.items():
+            if k.startswith('_') or k in skip:
+                continue
+            if v or v == 0:
+                field_lines.append(f"  {k}: {v}")
+        realdaten = "\n".join(field_lines) if field_lines else "(keine weiteren Felder)"
 
     return (
         f"HINWEIS: {status} Ereignis '{event_name}' aufgetreten.\n"
@@ -305,7 +317,8 @@ class Parser(ParserBase):
                 'datum': datum,
                 'uhrzeit': uhrzeit,
                 'event': ereignis_raw,
-                '_line_count': 1
+                '_line_count': 1,
+                '_raw_lines': [line],
             }
             return
 
@@ -329,6 +342,7 @@ class Parser(ParserBase):
                 '_line_count': 1,
                 '_evt_first': True,
                 '_saw_detail': False,
+                '_raw_lines': [line],
             }
             return
 
@@ -357,11 +371,13 @@ class Parser(ParserBase):
                     '_line_count': 1,
                     '_evt_first': True,
                     '_saw_detail': False,
+                    '_raw_lines': [line],
                 }
                 return
 
         if self._current_event:
             self._current_event['_line_count'] += 1
+            self._current_event.setdefault('_raw_lines', []).append(line)
             if self._parse_detail_line(line):
                 pass  # Detail wurde geparst
             elif line.strip():
@@ -545,6 +561,8 @@ class Parser(ParserBase):
                     self._current_event.setdefault('info', detail_rest)
                 else:
                     self._current_event['text'] = detail_rest
+            # _raw_lines vor dem Cleanup sichern (wird für Fehlermeldungen benötigt)
+            raw_lines = self._current_event.get('_raw_lines')
             # Clean up internal helper fields before posting
             for key in list(self._current_event):
                 if key.startswith('_'):
@@ -559,7 +577,12 @@ class Parser(ParserBase):
                 if norm in SERIAL_EVENT_MAP:
                     self._current_event['event'] = SERIAL_EVENT_MAP[norm]
             entry = self.parse_entry(self._current_event)
+            # _raw_lines für check_and_notify_event temporär wieder einfügen
+            if raw_lines:
+                entry['_raw_lines'] = raw_lines
             self.check_and_notify_event(entry)
+            # _raw_lines wieder entfernen (soll nicht in der LogList erscheinen)
+            entry.pop('_raw_lines', None)
             self.post_new_entry(entry)
             self._current_event = None
 

@@ -10,34 +10,67 @@ DECKELKONTAKT geschl.: Vorhanden
 DECKELKONTAKT offen: Vorhanden
 EINSCHALTEN: Vorhanden
 EINSCHALTEN-ENDE: Vorhanden
-FEUER: Vorhanden
-FEUER Ltg.: Vorhanden
-FEUER Ltg.-ENDE: Vorhanden
-FEUER-ENDE: Vorhanden
+FEUER: Fehlt
+FEUER Ltg.: Fehlt
+FEUER Ltg.-ENDE: Fehlt
+FEUER-ENDE: Fehlt
 LTG-STÖRUNG: Vorhanden
 LTG-STÖRUNG-ENDE: Vorhanden
-MELDERTAUSCH: Vorhanden
-MELDERTAUSCH-ENDE: Vorhanden
+MELDERTAUSCH: Fehlt
+MELDERTAUSCH-ENDE: Fehlt
 REVISION gesetzt: Vorhanden
 REVISION zurückges.: Vorhanden
 STÖRUNG: Vorhanden
 STÖRUNG-ENDE: Vorhanden
 SYST. STÖRUNG: Vorhanden
 SYST. STÖRUNG-ENDE: Vorhanden
-Signalgeber zurückgesetzt: Vorhanden
-TAL: Vorhanden
-TAL-ENDE: Vorhanden
+Signalgeber zurückgesetzt: Fehlt
+TAL: Fehlt
+TAL-ENDE: Fehlt
 TASTATUR frei: Vorhanden
-TASTATUR gesperrt: Vorhanden
+TASTATUR gesperrt: Fehlt
 TEST-ALARM: Vorhanden
 TEST-ALARM-ENDE: Vorhanden
 TESTBETRIEB: Vorhanden
 TESTBETRIEB-ENDE: Vorhanden
-VORALARM: Vorhanden
-VORALARM-ENDE: Vorhanden
-Warten auf ÜE Rückmeldung: Vorhanden
+VORALARM: Fehlt
+VORALARM-ENDE: Fehlt
+Warten auf ÜE Rückmeldung: Fehlt
 Z E I T  geändert: Vorhanden
-Zentrale zurückges.: Vorhanden
+Zentrale zurückges.: Fehlt
 ÜE abgeschaltet: Vorhanden
-ÜE eingeschaltet: Vorhanden
-ÜE-Rückmeldung erkannt: Vorhanden
+ÜE eingeschaltet: Fehlt
+ÜE-Rückmeldung erkannt: Fehlt
+
+Legende:
+  Vorhanden = Realdaten in ODS vorhanden und Test in test_esser_iq8_serial_realdata.py abgedeckt
+  Fehlt     = Keine Realdaten in ODS gefunden; kein serieller Test vorhanden
+
+Raw-Event-Namen (seriell) → kanonischer Event-Name (SERIAL_EVENT_MAP / DEVICE_EVENTS):
+  A B S C H A L T U N G          → ABSCHALTUNG
+  ABSCHALTUNG aufgehoben          → ABSCHALTUNG-ENDE
+  A N G E S T E U E R T          → ANSTEUERUNG
+  ANSTEUERUNG beendet             → ANSTEUERUNG-ENDE
+  Akustik abgeschaltet            → Akustik abgeschaltet
+  Akustik eingeschaltet           → Akustik eingeschaltet
+  BEDIENSTUFE geändert            → BEDIENSTUFE geändert
+  D A T U M  geändert             → Datum geändert
+  DECKELKONTAKT geschlossen       → DECKELKONTAKT geschl.
+  DECKELKONTAKT offen             → DECKELKONTAKT offen
+  E I N S C H A L T E N          → EINSCHALTEN
+  EINSCHALTEN beendet             → EINSCHALTEN-ENDE
+  L T G - S T Ö R U N G          → LTG-STÖRUNG
+  LTG-STÖRUNG aufgehoben          → LTG-STÖRUNG-ENDE
+  REVISION gesetzt                → REVISION gesetzt
+  REVISION zurückgesetzt          → REVISION zurückges.
+  S T Ö R U N G                  → STÖRUNG
+  STÖRUNG aufgehoben              → STÖRUNG-ENDE
+  SYST. STÖRUNG erkannt           → SYST. STÖRUNG
+  SYST. STÖRUNG  beendet          → SYST. STÖRUNG-ENDE
+  T E S T - A L A R M             → TEST-ALARM
+  TEST-ALARM zurückgesetzt        → TEST-ALARM-ENDE
+  T E S T B E T R I E B           → TESTBETRIEB
+  TESTBETRIEB beendet             → TESTBETRIEB-ENDE
+  TASTATUR frei                   → TASTATUR frei
+  ÜE abgeschaltet                 → ÜE abgeschaltet
+  Z E I T  geändert               → Uhrzeit geändert

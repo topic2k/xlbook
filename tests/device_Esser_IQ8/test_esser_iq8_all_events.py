@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 import pytest
 import atl.devices.Esser_IQ8.parser as esser_parser
 from atl.devices.Esser_IQ8.parser import Parser
