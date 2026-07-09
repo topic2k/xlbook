@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 import pytest
 from atl.devices.Esser_IQ8.parser import Parser
 
@@ -374,3 +374,301 @@ class TestLuechauFragmented:
         e = parser.posted_entries[0]
         assert e['uhrzeit'] == '9:36:59'
         assert e.get('gruppe') == '40'
+
+
+# ---------------------------------------------------------------------------
+# ODS-Realdaten: Events aus "! serielle Ereignisse geparsed.ods"
+# ---------------------------------------------------------------------------
+
+class TestOdsRealdata:
+    """Tests basierend auf den Realdaten aus '! serielle Ereignisse geparsed.ods'"""
+
+    def test_akustik_eingeschaltet(self, parser):
+        """'Akustik eingeschaltet     9:13:57 30.04.'"""
+        lines = [
+            "Akustik eingeschaltet     9:13:57 30.04.",
+            "    Zentr. : 01                         ",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'Akustik eingeschaltet'
+        assert e.get('uhrzeit') == '9:13:57'
+        assert e.get('zentrale') == '01'
+
+    def test_ltg_stoerung(self, parser):
+        """'L T G - S T Ö R U N G    15:44:04 27.09.' mit Leitung und Seriennummer"""
+        lines = [
+            "L T G - S T Ö R U N G    15:44:04 27.09.",
+            "    Leitung: 0132              SerienNr  ",
+            "    Ring-2 OG bis Staffelg.",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'LTG-STÖRUNG'
+        assert e.get('leitung') == '132'
+        assert e.get('text') == 'Ring-2 OG bis Staffelg.'
+
+    def test_ltg_stoerung_aufgehoben(self, parser):
+        """'LTG-STÖRUNG  aufgehoben  15:44:20 27.09.'"""
+        lines = [
+            "LTG-STÖRUNG  aufgehoben  15:44:20 27.09.",
+            "    Leitung: 0132              SerienNr  ",
+            "    Ring-2 OG bis Staffelg.",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'LTG-STÖRUNG-ENDE'
+        assert e.get('leitung') == '132'
+
+    def test_stoerung_aufgehoben(self, parser):
+        """'STÖRUNG  aufgehoben      15:12:51 20.03.'"""
+        lines = [
+            "STÖRUNG  aufgehoben      15:12:51 20.03.",
+            "    Gruppe : 2096              Kurz/Unt  ",
+            "    Störung ext.NT RAS MG 9",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'STÖRUNG-ENDE'
+        assert e.get('gruppe') == '2096'
+
+    def test_syst_stoerung_erkannt_netzausfall(self, parser):
+        """'SYST. STÖRUNG erkannt    13:15:00 20.03.' mit Netzstörung (kurz als Parameter)"""
+        lines = [
+            "SYST. STÖRUNG erkannt    13:15:00 20.03.",
+            "    Zentr. : 01                kurz     ",
+            "    Netzstörung",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        # Parser flusht nach Zentr.-Zeile (kurz = Parameter), Netzstörung wird ignoriert
+        assert len(parser.posted_entries) >= 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'SYST. STÖRUNG'
+        assert e.get('zentrale') == '01'
+        assert e.get('text') == 'kurz'
+
+    def test_syst_stoerung_erkannt_erdschluss(self, parser):
+        """'SYST. STÖRUNG erkannt     9:07:44 30.04.' mit Erdschluss"""
+        lines = [
+            "SYST. STÖRUNG erkannt     9:07:44 30.04.",
+            "    Zentr. : 01                         ",
+            "    Erdschluss",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'SYST. STÖRUNG'
+        assert e.get('text') == 'Erdschluss'
+
+    def test_syst_stoerung_beendet(self, parser):
+        """'SYST. STÖRUNG  beendet   13:41:13 20.03.'"""
+        lines = [
+            "SYST. STÖRUNG  beendet   13:41:13 20.03.",
+            "    Zentr. : 01                kurz     ",
+            "    Netzstörung",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'SYST. STÖRUNG-ENDE'
+
+    def test_test_alarm_mit_melder(self, parser):
+        """'T E S T - A L A R M      14:03:17 20.03.' mit Gruppe und Melder"""
+        lines = [
+            "T E S T - A L A R M      14:03:17 20.03.",
+            "    Gruppe : 0083  Melder :01           ",
+            "    DKM Krnskmp Freilgr.vorne",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'TEST-ALARM'
+        assert e.get('gruppe') == '83'
+        assert e.get('melder') == '1'
+        assert e.get('text') == 'DKM Krnskmp Freilgr.vorne'
+
+    def test_test_alarm_zurueckgesetzt(self, parser):
+        """'TEST-ALARM zurückgesetzt 14:03:43 20.03.'"""
+        lines = [
+            "TEST-ALARM zurückgesetzt 14:03:43 20.03.",
+            "    Gruppe : 0083              00000000  ",
+            "    DKM Baustoffhalle Krnskmp",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'TEST-ALARM-ENDE'
+        assert e.get('gruppe') == '83'
+
+    def test_testbetrieb_beendet(self, parser):
+        """'TESTBETRIEB  beendet     15:13:02 20.03.'"""
+        lines = [
+            "TESTBETRIEB  beendet     15:13:02 20.03.",
+            "    Gruppe : 0035                       ",
+            "    DKM Eingang Profimarkt",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'TESTBETRIEB-ENDE'
+        assert e.get('gruppe') == '35'
+
+    def test_ue_abgeschaltet(self, parser):
+        """'ÜE abgeschaltet           9:07:44 30.04.'"""
+        lines = [
+            "ÜE abgeschaltet           9:07:44 30.04.",
+            "    Zentr. : 01                         ",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'ÜE abgeschaltet'
+        assert e.get('zentrale') == '01'
+
+    def test_deckelkontakt_geschlossen(self, parser):
+        """'DECKELKONTAKT geschlossen  8:14:25 24.06.' → DECKELKONTAKT geschl."""
+        lines = [
+            "DECKELKONTAKT geschlossen  8:14:25 24.06.",
+            "    Zentr. : 01                         ",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'DECKELKONTAKT geschl.'
+        assert e.get('zentrale') == '01'
+
+    def test_angesteuert(self, parser):
+        """'A N G E S T E U E R T    12:48:18 24.06.' → ANSTEUERUNG"""
+        lines = [
+            "A N G E S T E U E R T    12:48:18 24.06.",
+            "    Relais : 0011                       ",
+            "    Sammelstörung ÜG",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'ANSTEUERUNG'
+        assert e.get('relais') == '11'
+        assert e.get('text') == 'Sammelstörung ÜG'
+
+    def test_ansteuerung_beendet(self, parser):
+        """'ANSTEUERUNG  beendet     12:48:52 24.06.' → ANSTEUERUNG-ENDE"""
+        lines = [
+            "ANSTEUERUNG  beendet     12:48:52 24.06.",
+            "    Relais : 0011                       ",
+            "    Sammelstörung ÜG",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'ANSTEUERUNG-ENDE'
+        assert e.get('relais') == '11'
+
+    def test_revision_zurueckgesetzt(self, parser):
+        """'REVISION zurückgesetzt    9:34:31 30.04.' → REVISION zurückges."""
+        lines = [
+            "REVISION zurückgesetzt    9:34:31 30.04.",
+            "    Zentr. : 01                         ",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'REVISION zurückges.'
+        assert e.get('zentrale') == '01'
+
+    def test_abschaltung_leitung_tastatur(self, parser):
+        """'A B S C H A L T U N G    15:25:13 20.03.' mit Leitung Tastatur"""
+        lines = [
+            "A B S C H A L T U N G    15:25:13 20.03.",
+            "    Leitung: 0100              Tastatur  ",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'ABSCHALTUNG'
+        assert e.get('leitung') == '100'
+        assert 'Tastatur' in e.get('text', '')
+
+    def test_abschaltung_ende_leitung_tastatur(self, parser):
+        """'ABSCHALTUNG  aufgehoben  13:14:26 20.03.' mit Leitung Tastatur"""
+        lines = [
+            "ABSCHALTUNG  aufgehoben  13:14:26 20.03.",
+            "    Leitung: 0100              Tastatur  ",
+        ]
+        for line in lines:
+            parser.parse_line(line)
+        parser.finalize_pending()
+        parser.flush_line_buffer()
+
+        assert len(parser.posted_entries) == 1
+        e = parser.posted_entries[0]
+        assert e.get('event') == 'ABSCHALTUNG-ENDE'
+        assert e.get('leitung') == '100'

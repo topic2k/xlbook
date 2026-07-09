@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """Tests basierend auf den manuell ausgewerteten Beispielen aus
 '! serielle Ereignisse geparsed.ods'.
 
