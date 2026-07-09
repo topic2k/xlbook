@@ -511,13 +511,13 @@ PATTERN = (
     ),
     # pattern 4: MG, EM etc aus Ausdruck extrahieren
     re.compile(
-        r'.*R(?P<ring>.*) M.* (?P<adr>\d*) - Gruppe (?P<mg>\d*)/(?P<em>\d*)'
+        r'.*R(?P<loop>.*) M.* (?P<adr>\d*) - Gruppe (?P<mg>\d*)/(?P<em>\d*)'
         r' - (?P<typ>\S*)\s*(Ort:\s*(?P<emtext>.*?)\s*)?'
         r'MW.:\s*(?P<mw>[0-9]*)%.*$'
     ),
     # pattern 5: MG, EM etc aus Ausdruck extrahieren
     re.compile(
-        r'.*R(?P<ring>.*) M.* (?P<adr>\d*) - Gruppe '
+        r'.*R(?P<loop>.*) M.* (?P<adr>\d*) - Gruppe '
         r'(?P<mg>\d*)/(?P<em>\d*) - (?P<typ>\S*)\s*'
     ),
     # pattern 6: MW bei Ausdruck in zweiter Kopfzeile
