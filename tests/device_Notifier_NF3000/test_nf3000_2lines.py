@@ -1423,6 +1423,20 @@ def parser():
          'datum': '07-Nov-16',
          'uhrzeit': '14:19:40'
      }, False),
+    ('Störung: RS232-Fremd',
+     [
+         '00170: Mon 29-Jun-26 00:01:08:   ',
+         '      HAUPTZENTRALE Hauptzentrale:Störung: RS232-Fremd'
+     ],
+     {
+         'event': 'Störung: RS232-Fremd',
+         'lognr': '00170',
+         'wochentag': 'Mon',
+         'datum': '29-Jun-26',
+         'uhrzeit': '00:01:08',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
+     }, False),
     ('Schnittst.-Platine entfernt im Betrieb',
      [
          '00935: Die 08-Nov-16 15:27:08:   ',
@@ -1629,6 +1643,20 @@ def parser():
          'wochentag': 'Mit',
          'datum': '07-Jan-15',
          'uhrzeit': '11:02:40',
+     }, False),
+    ('ÜE-Rückmeldung gestört',
+     [
+         '65274: Sam 22-Nov-25 08:19:40:   ',
+         '     HAUPTZENTRALE Hauptzentrale:ÜE-Rückmeldung gestört'
+     ],
+     {
+         'event': 'ÜE-Rückmeldung gestört',
+         'lognr': '65274',
+         'wochentag': 'Sam',
+         'datum': '22-Nov-25',
+         'uhrzeit': '08:19:40',
+         'node': 'HAUPTZENTRALE',
+         'nodetext': 'Hauptzentrale'
      }, False),
 ])
 def test_event_parsing(parser, event_key, lines, expected_data, is_synthetic):

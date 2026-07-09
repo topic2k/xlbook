@@ -238,6 +238,7 @@ Störung: Akustik 2                                           | Vorhanden       
 Störung: Akustik 3                                           | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
 Störung: Akustik 4                                           | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
 Störung: Drucker                                             | Vorhanden       | -
+Störung: RS232-Fremd                                         | Vorhanden       | -
 Störung: Hardware Baseboard/Expansion                        | Vorhanden       | -
 Störung: Hardware CPU/Display                                | Vorhanden       | -
 Störung: Netzversorgung/PSU                                  | Vorhanden       | -
@@ -292,4 +293,5 @@ absch.Element/Test:Übertragungsfehler                        | Vorhanden       
 ÜE ausgelöst beendet                                         | Vorhanden       | -
 ÜE gelöscht                                                  | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
 ÜE-Auslösung                                                 | Fehlt           | Keine Realdaten gefunden (Ereignis trat in 278.000 Logzeilen nicht auf).
+ÜE-Rückmeldung gestört                                       | Vorhanden       | -
 Übertragungsfehler: Ring-Element                             | Vorhanden       | -
