@@ -427,6 +427,47 @@ DEVICE_EVENTS = {
     'ZENTRALEN-TEST': ('Zentralen-Test', False, 'parsing_stage2'),
     'Spannung Netzteil zu hoch': ('Spannung Netzteil zu hoch', False, 'parsing_stage2'),
     'System-Fehler': ('System-Fehler', False, 'parsing_stage2'),
+
+    # === Englische Ereignisse (EN-Sprachvariante NF3000) ===
+    'DISABLE ENTIRE ZONE': ('Gruppe abgeschaltet', False, 'parsing_stage2'),
+    'ENABLE ENTIRE ZONE': ('Gruppe eingeschaltet', False, 'parsing_stage2'),
+    'Device DISABLED': ('Melder abgeschaltet', True, 'parsing_stage4'),
+    'Device ENABLED': ('Melder eingeschaltet', True, 'parsing_stage4'),
+    'Control Outputs Disabled, ZONE': ('Alle Module Typ CTRL aus Gruppe abgeschaltet', False, 'parsing_stage2'),
+    'Control Outputs Enabled, ZONE': ('Alle Module Typ CTRL aus Gruppe eingeschaltet', False, 'parsing_stage2'),
+    'Sounders Disabled': ('Akustik ab', False, 'parsing_stage2'),
+    'Sounders Enabled': ('Akustik an', False, 'parsing_stage2'),
+    '(DISABLED) FIRE': ('FEUER abgeschalteter Melder', True, 'parsing_stage4'),
+    'Remote Fire Output Disabled': ('Abschaltung: Brandfall-Steuerungen', False, 'parsing_stage2'),
+    'Remote Fire Output Enabled': ('Einschaltung: Brandfall-Steuerungen', False, 'parsing_stage2'),
+    'Remote Fire Output Activated': ('ÜE ausgelöst', False, 'parsing_stage2'),
+    'Fault Relay Disabled': ('Sammelstörungsrelais abgeschaltet', False, 'parsing_stage2'),
+    'Fault Relay Enabled': ('Sammelstörungsrelais eingeschaltet', False, 'parsing_stage2'),
+    'SYSTEM RESET': ('Zentrale zurückgesetzt', False, 'parsing_stage2'),
+    'MUTE INTERNAL BUZZER': ('Summer aus', False, 'parsing_stage2'),
+    'SILENCE SOUNDERS': ('Akustik aus', False, 'parsing_stage2'),
+    'POWER RESTART': ('Prozessor-NEUSTART', False, 'parsing_stage2'),
+    'CONTROL MATRIX ENTRY CREATED': ('Steuermatrix: Eintrag hinzugefügt', False, 'parsing_stage2'),
+    'EDITED CHANGES CONFIRMED': ('Änderungen gespeichert', False, 'parsing_stage2'),
+    'Loop 1 Dev#0 Present': ('Ring 1 Adresse #0 vorhanden', False, 'parsing_stage2'),
+    'Loop 2 Dev#0 Present': ('Ring 2 Adresse #0 vorhanden', False, 'parsing_stage2'),
+    'Loop 3 Dev#0 Present': ('Ring 3 Adresse #0 vorhanden', False, 'parsing_stage2'),
+    'Loop 4 Dev#0 Present': ('Ring 4 Adresse #0 vorhanden', False, 'parsing_stage2'),
+    'Loop 5 Dev#0 Present': ('Ring 5 Adresse #0 vorhanden', False, 'parsing_stage2'),
+    'Loop 6 Dev#0 Present': ('Ring 6 Adresse #0 vorhanden', False, 'parsing_stage2'),
+    'Loop 7 Dev#0 Present': ('Ring 7 Adresse #0 vorhanden', False, 'parsing_stage2'),
+    'Loop 8 Dev#0 Present': ('Ring 8 Adresse #0 vorhanden', False, 'parsing_stage2'),
+    '(disabled/test) FAULT': ('STÖRUNG abgeschalteter/Test-Melder', True, 'parsing_stage4'),
+    '** FIRE **': ('FEUERALARM', True, 'parsing_stage4'),
+    'return from FIRE': ('Rückmeldung: FEUER beendet', True, 'parsing_stage4'),
+    'return from FAULT': ('Rückmeldung: STÖRUNG beendet', True, 'parsing_stage4'),
+    'MODULE OPEN CIRCUIT': ('Modul-Leitungsunterbrechung', True, 'parsing_stage4'),
+    'Module Load SHORT CCT.': ('Kurzschluss Modul-Last', True, 'parsing_stage4'),
+    'NO REPLY/MISSING': ('KEINE ANTWORT/ELEMENT FEHLT', True, 'parsing_stage4'),
+    'restored after MISSING': ('Wieder Vorhanden', True, 'parsing_stage4'),
+    'DUPLICATE Address': ('FEHLER: ADRESSE DOPPELT VERGEBEN', True, 'parsing_stage4'),
+    'TEST activation': ('TEST aktiviert: Modul', True, 'parsing_stage4'),
+    'REMOVED under test/disablement': ('Melder ABGESCHALTET', True, 'parsing_stage4'),
 }
 
 PATTERN = (
@@ -438,17 +479,17 @@ PATTERN = (
         r'(?P<uhrzeit>[0-9]{2}:[0-9]{2}:[0-9]{2}):\s*'
         r'(((?P<valueevent>[^0-9\n]*)\s+(?P<value>\d+)%?)|(?P<event>.+))?'
     ),
-    # pattern 1: 2.Zeile: MG/EM
+    # pattern 1: 2.Zeile: MG/EM (deutsch und englisch)
     re.compile(
         r"""
         \s*(
         (?P<node>\D*?)\s
         ((?P<nodenr>\d*)\s)?
-        (?P<nodetext>.*?):\s*)?((R
+        (?P<nodetext>.*?):\s*)?(((?:R|L)
         (?P<loop>\d*)\s*
-        (?P<hwtyp>(Meld\.)|(Mod\.)|(Mod))\s*
+        (?P<hwtyp>(Meld\.)|(Mod\.)|(Mod)|(Sens\.)|(Sens))\ *
         (?P<adr>\d*)(
-        (?P<sep>\s-\sGruppe)\s*
+        (?P<sep>\s-\s(?:Gruppe|Zone\s*(?P<zonenr>\d*)))\s*
         (?P<mg>\d*).
         (?P<em>\d*)?(\s*-\s)?)?\s*
         (?P<typ>.*))|(
