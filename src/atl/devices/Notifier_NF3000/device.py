@@ -52,6 +52,8 @@ class Device(BaseDevice):
         'Test: Feuer',
     ]
     column_for_event_filter = 4
+    wildcard = "NF 300-5000 Ereignisspeicher (*.txt, *.log)|*.txt;*.TXT;*.log;*.LOG|" \
+               "Alle Dateien (*.*)|*.*"
     _can_fill_service: bool = True
     _can_create_mg_list: bool = True
     _can_create_reviewer_report: bool = True
