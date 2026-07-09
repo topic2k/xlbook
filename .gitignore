@@ -191,3 +191,37 @@ dmypy.json
 /.run-bak/
 /.Sammler/
 /.idea/db-forest-config.xml
+/scripts/Ausdrck.pdf
+/scripts/ausdrck0.txt
+/scripts/ausdrck1.txt
+/scripts/ausdrck2.txt
+/scripts/Ausdrck 2.pdf
+/scripts/ausdrck3.txt
+/scripts/Ausdrck 3.pdf
+/scripts/ausdrck4.txt
+/scripts/Ausdrck 4.pdf
+/scripts/Ausdrck 5.pdf
+/scripts/ausdrck_3.txt
+/scripts/ausdrck_4.txt
+/scripts/ausdrck_5.txt
+/scripts/ausdrck_dump.txt
+/scripts/ausdrck_dump2.txt
+/scripts/Ausdrck_full.pdf
+/scripts/ausdrck_full.txt
+/scripts/Ausdrck_full_2.pdf
+/scripts/ausdrck_full_2.txt
+/scripts/Ausdrck_full_2.xml
+/scripts/Ausdrck_full_2_ohne_datutm_uhrzeit.pdf
+/scripts/ausdruck_4_mg.txt
+/scripts/ausdruck_4_strg.txt
+/scripts/ausdruck_5_mg.txt
+/scripts/ausdruck_full_2.json
+/scripts/ausdruck_full_2b.json
+/scripts/check_rfc2217.py
+/scripts/iq8_pdf_analoglinie_extract-working.py
+/scripts/iq8_pdf_extract.py
+/scripts/Report BMA Weißenhäuser Strand.pdf
+/scripts/Report BMA Weißenhäuser Strand 2.pdf
+/scripts/Report BMA Weißenhäuser Strand 3.pdf
+/scripts/Report BMA Weißenhäuser Strand 4.pdf
+/scripts/serialx_url_tester.py

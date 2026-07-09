@@ -53,7 +53,7 @@ Device-specific parsers live under `src/atl/devices/`, one sub-package per devic
 
 ### GUI
 
-The main window is assembled in `src/atl/gui/mainframe.py` (~3 600 lines) and coordinates a tabbed `mainbook.py`. The largest panels are `componentspage.py` (component management), `loglistctrl.py` (event log display), and `servicefilectrl.py` (service file view).
+The main window is assembled in `src/atl/gui/mainframe.py`  and coordinates a tabbed `mainbook.py`. The largest panels are `componentspage.py` (component management), `loglistctrl.py` (event log display), and `servicefilectrl.py` (service file view).
 
 ### Configuration
 
