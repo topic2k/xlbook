@@ -112,6 +112,45 @@ PRINTOUT OF ALL DISABLED MODULES                             | Vorhanden       |
 PRINTOUT OF ALL DISABLED SENSORS                             | Vorhanden       | -
 PRINTOUT OF ALL MODULES                                      | Vorhanden       | -
 PRINTOUT OF ALL SENSORS                                      | Vorhanden       | -
+(DISABLED) FIRE                                              | Vorhanden       | -
+Control Outputs Disabled, ZONE                               | Vorhanden       | -
+Control Outputs Enabled, ZONE                                | Vorhanden       | -
+CONTROL MATRIX ENTRY CREATED                                 | Vorhanden       | -
+Device DISABLED                                              | Vorhanden       | -
+Device ENABLED                                               | Vorhanden       | -
+DISABLE ENTIRE ZONE                                          | Vorhanden       | -
+EDITED CHANGES CONFIRMED                                     | Vorhanden       | -
+ENABLE ENTIRE ZONE                                           | Vorhanden       | -
+Fault Relay Disabled                                         | Vorhanden       | -
+Fault Relay Enabled                                          | Vorhanden       | -
+Loop 1 Dev#0 Present                                         | Vorhanden       | -
+Loop 2 Dev#0 Present                                         | Vorhanden       | -
+Loop 3 Dev#0 Present                                         | Vorhanden       | -
+Loop 4 Dev#0 Present                                         | Vorhanden       | -
+Loop 5 Dev#0 Present                                         | Vorhanden       | -
+Loop 6 Dev#0 Present                                         | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
+Loop 7 Dev#0 Present                                         | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
+Loop 8 Dev#0 Present                                         | Fehlt           | Hardware-Variante (Repräsentativer Test für diesen Hardwaretyp vorhanden).
+MUTE INTERNAL BUZZER                                         | Vorhanden       | -
+POWER RESTART                                                | Vorhanden       | -
+Remote Fire Output Activated                                 | Vorhanden       | -
+Remote Fire Output Disabled                                  | Vorhanden       | -
+Remote Fire Output Enabled                                   | Vorhanden       | -
+SILENCE SOUNDERS                                             | Vorhanden       | -
+Sounders Disabled                                            | Vorhanden       | -
+Sounders Enabled                                             | Vorhanden       | -
+SYSTEM RESET                                                 | Vorhanden       | -
+(disabled/test) FAULT                                        | Vorhanden       | -
+** FIRE **                                                   | Vorhanden       | -
+return from FIRE                                             | Vorhanden       | -
+return from FAULT                                            | Vorhanden       | -
+MODULE OPEN CIRCUIT                                          | Vorhanden       | -
+Module Load SHORT CCT.                                       | Vorhanden       | -
+NO REPLY/MISSING                                             | Vorhanden       | -
+restored after MISSING                                       | Vorhanden       | -
+DUPLICATE Address                                            | Vorhanden       | -
+TEST activation                                              | Vorhanden       | -
+REMOVED under test/disablement                               | Vorhanden       | -
 PROZESSOR-NEUSTART                                           | Vorhanden       | -
 QUITTUNG/SUMMER AUS                                          | Vorhanden       | -
 Ring 1 Adresse #0 vorhanden                                  | Vorhanden       | -

@@ -171,7 +171,12 @@ class Parser(ParserBase):
         m0 = PATTERN[0].match(eventstring)
         if m0:
             if self.parse != self.parsing_stage1:
-                self.reset_parser()
+                # Flush pending event before starting a new one
+                if self.evententry.get('event') or self.evententry.get('datum'):
+                    self.post_event()
+                else:
+                    self.reset_parser()
+                self.raw_lines.append(raw_string)
             self.parsing_stage1(eventstring)
         else:
             # Continuation of current event
@@ -215,7 +220,7 @@ class Parser(ParserBase):
 
         # Check if the event string itself contains node information (e.g. "HZ 1:EVENT")
         if event and ':' in event:
-            if any(event.strip().startswith(x) for x in ['ZENTRALE', 'HAUPTZENTRALE', 'UNTERZENTRALE', 'FERNBEDIENFELD', 'HZ', 'UZ']):
+            if any(event.strip().startswith(x) for x in ['ZENTRALE', 'HAUPTZENTRALE', 'UNTERZENTRALE', 'FERNBEDIENFELD', 'HZ', 'UZ', 'PANEL']):
                 mtch = PATTERN[1].match(event)
                 if mtch:
                     # Update evententry with extracted node info
@@ -284,6 +289,9 @@ class Parser(ParserBase):
         mtch = PATTERN[1].match(inputstr)
         if mtch:
             self.evententry.update(mtch.groupdict())
+            # Englische Variante: Zone0171/01 -> zonenr='0171', mg leer -> mg=int(zonenr)
+            if not self.evententry.get('mg') and self.evententry.get('zonenr'):
+                self.evententry['mg'] = str(int(self.evententry['zonenr']))
             event = self.evententry['grpevent']
 
             # Special case: Node is 'Ring', mapping it to 'Loop'
@@ -332,6 +340,9 @@ class Parser(ParserBase):
             elif not event and not self.evententry.get('event'):
                 self.post_event()
             elif not event and self.evententry['event'] and not self.evententry['mg']:
+                self.post_event()
+            elif not event and self.evententry.get('event') and self.evententry.get('zonenr'):
+                # Englische Variante: Zone-Nummer bereits extrahiert, kein weiterer Text erwartet
                 self.post_event()
             else:
                 self.parse = self.parsing_stage6

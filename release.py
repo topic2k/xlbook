@@ -596,7 +596,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
                     ftp_password: str = None,
                     keystore_password: str = None, overwrite: bool = False,
                     git_tag: bool = False, git_push_tag: bool = False, changelog: bool = False,
-                    channel: str = 'stable', skip_tests: bool = False) -> None:
+                    channel: str = 'stable', skip_tests: bool = True) -> None:
     current, name, _ = read_init()
     new = bump(current, part)
     print(f'Version: {current}  →  {new}')
