@@ -14,6 +14,26 @@ from release import (
 )
 
 
+def _pytest_env(project_root: Path) -> dict:
+    src_path = str(project_root / 'src')
+    pythonpath = os.environ.get('PYTHONPATH')
+    if pythonpath:
+        src_path = src_path + os.pathsep + pythonpath
+    return {'PYTHONPATH': src_path}
+
+
+def run_release_tests() -> None:
+    project_root = Path(__file__).resolve().parent
+    print(">>> F\u00fchre Tests vor dem Release aus ...")
+    try:
+        run([sys.executable, '-m', 'pytest', 'tests'], cwd=project_root, extra_env=_pytest_env(project_root))
+    except SystemExit as e:
+        if e.code == 0 or e.code is None:
+            return
+        raise ReleaseTestError(int(e.code)) from e
+    print(">>> Tests erfolgreich abgeschlossen.")
+
+
 class RedirectText:
     def __init__(self, text_ctrl):
         self.output = text_ctrl
@@ -453,9 +473,10 @@ class ReleaseGui(wx.Frame):
             if args and isinstance(args[-1], bool):
                 *release_args, skip_tests = args
 
-            # `perform_release` führt (sofern nicht übersprungen) selbst die Tests aus.
-            # Bei `skip_tests=True` werden außerdem lokale Git-Hooks (pre-commit) im Commit umgangen.
-            perform_release(*release_args, skip_tests=skip_tests)
+            if not skip_tests:
+                run_release_tests()
+
+            perform_release(*release_args)
             wx.CallAfter(wx.MessageBox, "Release erfolgreich abgeschlossen!", "Erfolg", wx.OK | wx.ICON_INFORMATION)
         except ReleaseTestError as e:
             print(f"\nFEHLER: {e}")
