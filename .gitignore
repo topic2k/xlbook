@@ -148,80 +148,9 @@ dmypy.json
 /.build/
 /.run/
 
-/.Sammler/other-images/connect_established.png
-/.Sammler/other-images/connect_no.png
-/.Sammler/other-images/fileprint.png
-/.Sammler/other-images/fileprint32.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-00.24.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-00.32.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-00.48.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-00.64.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-00.ico
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-75.24.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-75.32.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-75.48.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-75.64.png
-/.Sammler/other-images/Oxygen-Icons.org-Oxygen-Devices-network-wireless-connected-75.ico
-/.Sammler/other-images/page_white_gear.png
-/.Sammler/other-images/printer.png
-/.Sammler/other-images/Printer modern.png
-/.Sammler/other-images/printer_error.png
-/.Sammler/tests/Morley/RS485/detect-usb.py
-/.Sammler/tests/Morley/RS485/scratch.py
-/.Sammler/tests/Morley/RS485/win32gui_struct.py
-/.Sammler/tests/__init__.py
-/.Sammler/tests/common.py
-/.Sammler/2026-05-01 22_24_25-ATLogger 4.0.79 (C) 2009-2026 Torsten Pieper und ALARM-TEC Gesellschaft für Sich.png
-/.Sammler/2026-05-02 21_44_55-Einstellungen.png
-/.Sammler/2026-05-02 21_47_32-Einstellungen.png
-/.Sammler/2026-05-06 20_16_49-Junie Ultimate.png
-/.Sammler/Aufzeichnung 2026-05-01 220358.mp4
-/.Sammler/dummy.md
-/.Sammler/iq8-topologie-reader.py
-/.Sammler/Newsfire.bmp
-/.Sammler/Newsfire.svg
-/.Sammler/Newsfire2.svg
-/.Sammler/ntfy-msg-format-dialog.png
-/.Sammler/token.png
-/.Sammler/token-x.png
-/.Sammler/Workflow.odg
-/.Sammler/Workflow.png
-/.claude/settings.local.json
+
 /.misc/
 /.run-bak/
 /.Sammler/
 /.idea/db-forest-config.xml
-/scripts/Ausdrck.pdf
-/scripts/ausdrck0.txt
-/scripts/ausdrck1.txt
-/scripts/ausdrck2.txt
-/scripts/Ausdrck 2.pdf
-/scripts/ausdrck3.txt
-/scripts/Ausdrck 3.pdf
-/scripts/ausdrck4.txt
-/scripts/Ausdrck 4.pdf
-/scripts/Ausdrck 5.pdf
-/scripts/ausdrck_3.txt
-/scripts/ausdrck_4.txt
-/scripts/ausdrck_5.txt
-/scripts/ausdrck_dump.txt
-/scripts/ausdrck_dump2.txt
-/scripts/Ausdrck_full.pdf
-/scripts/ausdrck_full.txt
-/scripts/Ausdrck_full_2.pdf
-/scripts/ausdrck_full_2.txt
-/scripts/Ausdrck_full_2.xml
-/scripts/Ausdrck_full_2_ohne_datutm_uhrzeit.pdf
-/scripts/ausdruck_4_mg.txt
-/scripts/ausdruck_4_strg.txt
-/scripts/ausdruck_5_mg.txt
-/scripts/ausdruck_full_2.json
-/scripts/ausdruck_full_2b.json
-/scripts/check_rfc2217.py
-/scripts/iq8_pdf_analoglinie_extract-working.py
-/scripts/iq8_pdf_extract.py
-/scripts/Report BMA Weißenhäuser Strand.pdf
-/scripts/Report BMA Weißenhäuser Strand 2.pdf
-/scripts/Report BMA Weißenhäuser Strand 3.pdf
-/scripts/Report BMA Weißenhäuser Strand 4.pdf
-/scripts/serialx_url_tester.py
+/.idea/atlogger4.iml
