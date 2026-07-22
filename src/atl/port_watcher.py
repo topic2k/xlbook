@@ -82,5 +82,12 @@ class PortWatcher(wx.EvtHandler):
 
     def unregister_device_notifications(self):
         win32gui.PumpWaitingMessages()
-        win32gui.DestroyWindow(self.hwnd)
-        win32gui.UnregisterClass(self.wc.lpszClassName, None)
+        if self.hwnd and win32gui.IsWindow(self.hwnd):
+            win32gui.DestroyWindow(self.hwnd)
+        self.hwnd = None
+        if self.wc:
+            try:
+                win32gui.UnregisterClass(self.wc.lpszClassName, None)
+            except Exception:
+                pass
+            self.wc = None
