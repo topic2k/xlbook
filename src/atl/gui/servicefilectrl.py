@@ -1393,9 +1393,12 @@ class ServiceFileCtrl(wx.Window):
 
     def get_default_page(self) -> Union[wx.Window, None]:
         if self.default_sheet is not None:
-            return self._book.GetPage(self.default_sheet)
-        else:
-            return None
+            if self.default_sheet < self._book.GetPageCount():
+                return self._book.GetPage(self.default_sheet)
+            else:
+                # Index ungültig (z. B. nach Löschen von Seiten) – zurücksetzen
+                self.default_sheet = None
+        return None
 
     def get_current_page(self):
         return self._book.GetCurrentPage()
@@ -1724,6 +1727,9 @@ class ServiceFileCtrl(wx.Window):
         if sheet_idx == self.default_sheet:
             self.unmark_default_page()
             self.find_and_set_default_sheet()
+        elif self.default_sheet is not None and sheet_idx < self.default_sheet:
+            # Eine Seite vor dem Default-Sheet wurde gelöscht → Index anpassen
+            self.default_sheet -= 1
 
     def on_rename_sheet(self, sheet_idx):
         old_label =  self._book.GetPageText(sheet_idx)
