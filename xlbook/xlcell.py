@@ -71,7 +71,6 @@ class XLCellAttr(wx.grid.GridCellAttr):
         font = self.GetFont() if self.HasFont() else None
         text_colour = self.GetTextColour() if self.HasTextColour() else None
         bg_colour = self.GetBackgroundColour() if self.HasBackgroundColour() else None
-        h_align, v_align = self.GetAlignment() if self.HasAlignment() else (wx.ALIGN_INVALID, wx.ALIGN_INVALID)
         try:
             read_only = self.IsReadOnly()
         except RuntimeError:
@@ -80,7 +79,7 @@ class XLCellAttr(wx.grid.GridCellAttr):
             self._font_key(font),
             self._colour_key(text_colour),
             self._colour_key(bg_colour),
-            h_align, v_align, read_only,
+            read_only,
             self.align_h, self.align_v, self.indent_level, self.rotation,
             self.shrink_to_fit, self.text_direction, self.text_wrapped,
             self.border_top_line_style, self._colour_key(self.border_top_line_colour),
@@ -99,8 +98,6 @@ class XLCellAttr(wx.grid.GridCellAttr):
             attr.SetTextColour(self.GetTextColour())
         if self.HasBackgroundColour():
             attr.SetBackgroundColour(self.GetBackgroundColour())
-        if self.HasAlignment():
-            attr.SetAlignment(*self.GetAlignment())
         try:
             if self.IsReadOnly():
                 attr.SetReadOnly(True)

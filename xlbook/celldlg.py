@@ -430,19 +430,9 @@ class _AlignPanel(wx.Panel):
 
         sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Aktuelle Ausrichtung ermitteln: bevorzugt aus den Custom-Feldern,
-        # andernfalls Fallback auf wx.grid.GridCellAttr.GetAlignment().
+        # Aktuelle Ausrichtung direkt aus den XLCellAttr-Feldern lesen.
         cur_h = attr.align_h if attr else XLBOOK_ALIGN_INVALID
         cur_v = attr.align_v if attr else XLBOOK_ALIGN_INVALID
-        if attr is not None and (cur_h == XLBOOK_ALIGN_INVALID or cur_v == XLBOOK_ALIGN_INVALID):
-            try:
-                gh, gv = attr.GetAlignment()
-                if cur_h == XLBOOK_ALIGN_INVALID and gh:
-                    cur_h = gh
-                if cur_v == XLBOOK_ALIGN_INVALID and gv:
-                    cur_v = gv
-            except Exception:
-                pass
 
         sizer.Add(wx.StaticText(self, label="Horizontale Ausrichtung:"), 0, wx.ALL, 6)
         self._halign = wx.Choice(self, choices=[n for n, _ in _HALIGN_NAMES])

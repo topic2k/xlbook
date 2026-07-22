@@ -191,7 +191,9 @@ class XLCellRenderer(XLBaseRenderer):
         y = rect.GetY()
         w = rect.GetWidth()
         h = rect.GetHeight()
-        if attr.HasAlignment():
+        if isinstance(attr, XLCellAttr):
+            h_align, v_align = attr.align_h, attr.align_v
+        elif attr.HasAlignment():
             h_align, v_align = attr.GetAlignment()
         else:
             h_align, v_align = grid.GetDefaultCellAlignment()
