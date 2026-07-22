@@ -92,13 +92,13 @@ class MGListDialog(wx.Dialog):
                 | wx.LC_HRULES
                 | ulc.ULC_NO_HIGHLIGHT
             )
-            item_list.InsertColumn(0, 'event')
-            item_list.InsertColumn(1, 'event')
+            item_list.InsertColumn(0, 'MG')
+            item_list.InsertColumn(1, 'EM')
             item_list.InsertColumn(2, 'Typ')
             item_list.InsertColumn(3, 'Meldertext')
 
             for item in msg2:
-                entry = [item['event'], item['event'], item['Typ'], item['EMText']]
+                entry = [item.get('mg', ''), item.get('em', ''), item.get('typ', ''), item.get('emtext', '')]
                 item_list.Append(entry)
 
             item_list.SetColumnWidth(0, -2)
