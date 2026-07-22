@@ -168,6 +168,28 @@ table = Table(data, colWidths=col_widths, repeatRows=1)
 Alternativ: Spaltenbreiten aus den `AtlColumn`-Definitionen (`c.width`) ableiten
 und proportional auf die Seitenbreite skalieren.
 
+## Service-/Wartungs-Ereignisse hervorheben (`TableRenderCB`)
+
+Ereignisse, die auch zum Ausfüllen der Wartungstabelle verwendet werden
+(`config.service_filter[str(device)]`), werden im PDF rötlich hinterlegt.
+
+- Umgesetzt in `src/atl/gui/pdf_export.py` über die ReportLab-5-`Table`-Option
+  `renderCB` (abstrakte Basis `reportlab.platypus.tables.TableRenderCB`).
+  Klasse: `_ServiceRowHighlighter`.
+- `export_pdf(..., service_rows=...)` erhält die 0-basierten Indizes der
+  Service-Datenzeilen (Header ausgenommen). `loglistctrl.LoglistDV`
+  (`_service_events` / `_service_row_indices`) berechnet diese für
+  `export_table` und `export_marked` und übergibt sie via `meta['service_rows']`.
+- Zwei rötliche Töne (`_SHADES`): direkt aufeinanderfolgende Service-Zeilen
+  wechseln hell/dunkel ab (`shades_for_rows()`), damit sie sich abheben;
+  Nicht-Service-Zeilen behalten die normalen `ROWBACKGROUNDS`.
+- **Wichtig:** ReportLab verpackt Flowable-Zellen beim Layout in ein
+  `_ExpandedCellTuple` (Tuple). Die Farbe wird als Attribut `_atl_service_bg`
+  am `Paragraph` markiert und in `startCell` **auch in Tuple-Elementen** gesucht
+  (`_cell_bg`). Das ist robust gegenüber Seitenumbrüchen (Zellobjekte bleiben
+  beim Splitten erhalten, die Zeilennummern werden neu vergeben).
+- Gezeichnet wird in `startCell` (vor dem Zelltext, über den `ROWBACKGROUNDS`).
+
 ## Offene Punkte / TODOs
 - [ ] Font-Pfad für PyInstaller-Build testen (`.spec` anpassen)
 - [ ] Spaltenbreiten aus `AtlColumn.width` ableiten statt gleichmäßig verteilen

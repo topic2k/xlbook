@@ -2947,7 +2947,31 @@ class LoglistDV(dv.DataViewListCtrl):
                        meta_title=meta.get('title', ''),
                        meta_subject=meta.get('subject', ''),
                        meta_author=meta.get('author', ''),
-                       pdf_columns=meta.get('pdf_columns'))
+                       pdf_columns=meta.get('pdf_columns'),
+                       service_rows=meta.get('service_rows'))
+
+    def _service_events(self) -> set:
+        """Ereignis-Namen, die auch zum Ausfüllen der Wartungstabelle
+        verwendet werden (``config.service_filter[str(device)]``)."""
+        try:
+            xlbook = wx.FindWindowByName('xlBook')
+            device = getattr(xlbook, 'devices', None)
+            if device is None:
+                return set()
+            config = wx.GetApp().get_config()
+            return set(config.service_filter[str(device)])
+        except Exception:
+            return set()
+
+    def _service_row_indices(self, data_objects) -> list:
+        """0-basierte Indizes der Zeilen, deren Ereignis im Service-Filter liegt."""
+        events = self._service_events()
+        if not events:
+            return []
+        return [
+            i for i, obj in enumerate(data_objects)
+            if isinstance(obj, dict) and obj.get('event') in events
+        ]
 
     def _ask_export_path(self, filter_idx):
         """Zeigt FileDialog und gibt (path, filter_idx) zurück oder (None, None) bei Abbruch."""
@@ -3035,6 +3059,9 @@ class LoglistDV(dv.DataViewListCtrl):
             header, rows = self._pdf_columns_data(self.filtered_data, meta['pdf_columns'])
         else:
             header, rows = self._all_columns_data(self.filtered_data)
+        if chosen_idx == 4:
+            meta = dict(meta or {})
+            meta['service_rows'] = self._service_row_indices(self.filtered_data)
         self._write_export(path, chosen_idx, header, rows, meta=meta)
 
     def export_marked(self, filter_idx: int):
@@ -3059,6 +3086,9 @@ class LoglistDV(dv.DataViewListCtrl):
             header, rows = self._pdf_columns_data(data_objects, meta['pdf_columns'])
         else:
             header, rows = self._all_columns_data(data_objects)
+        if chosen_idx == 4:
+            meta = dict(meta or {})
+            meta['service_rows'] = self._service_row_indices(data_objects)
         self._write_export(path, chosen_idx, header, rows, meta=meta)
 
     def save_as(self):
