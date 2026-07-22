@@ -33,6 +33,8 @@ logger = logging.getLogger('xlbook.book')
 
 
 def _get_grid_attr_alignment(attr):
+    if isinstance(attr, XLCellAttr):
+        return attr.align_h, attr.align_v
     try:
         return attr.GetAlignment()
     except (wx.wxAssertionError, RuntimeError, SystemError):
