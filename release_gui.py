@@ -50,7 +50,7 @@ class ReleaseGui(wx.Frame):
         super(ReleaseGui, self).__init__(parent, title=title, size=wx.Size(800, 700))
 
         self.InitUI()
-        self.Centre()
+        self._restore_geometry()
 
         icon_path = os.path.join(os.path.dirname(__file__), 'src', 'atl', 'images', 'Newsfire.ico')
         if os.path.exists(icon_path):
@@ -151,7 +151,36 @@ class ReleaseGui(wx.Frame):
         cfg.Write('repo_keystore', self.repo_keystore_ctrl.GetValue())
         cfg.Write('repo_channel', self.repo_channel_choice.GetStringSelection())
 
+    def _restore_geometry(self):
+        cfg = wx.Config('ReleaseGui')
+        x = cfg.ReadInt('win_x', -1)
+        y = cfg.ReadInt('win_y', -1)
+        w = cfg.ReadInt('win_w', 800)
+        h = cfg.ReadInt('win_h', 700)
+        if x == -1 or y == -1:
+            self.Centre()
+        else:
+            # Sicherstellen, dass das Fenster auf einem sichtbaren Monitor liegt
+            disp = wx.Display.GetFromPoint(wx.Point(x, y))
+            if disp == wx.NOT_FOUND:
+                self.Centre()
+            else:
+                self.SetPosition(wx.Point(x, y))
+                self.SetSize(wx.Size(w, h))
+
+    def _save_geometry(self):
+        if self.IsIconized() or self.IsMaximized():
+            return
+        cfg = wx.Config('ReleaseGui')
+        pos = self.GetPosition()
+        size = self.GetSize()
+        cfg.WriteInt('win_x', pos.x)
+        cfg.WriteInt('win_y', pos.y)
+        cfg.WriteInt('win_w', size.width)
+        cfg.WriteInt('win_h', size.height)
+
     def _on_close(self, event):
+        self._save_geometry()
         self._save_settings()
         event.Skip()
 
@@ -706,6 +735,13 @@ class ReleaseGui(wx.Frame):
 
 
 if __name__ == '__main__':
+    if '--reset-geometry' in sys.argv:
+        cfg = wx.App()
+        c = wx.Config('ReleaseGui')
+        for key in ('win_x', 'win_y', 'win_w', 'win_h'):
+            c.DeleteEntry(key)
+        print("Fenster-Position und -Größe wurden zurückgesetzt.")
+        sys.exit(0)
     app = wx.App()
     frame = ReleaseGui(None, title="ATLogger Release Tool")
     frame.Show()
