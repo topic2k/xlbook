@@ -165,7 +165,26 @@ class Config(Section):
     user_filter_active = list()
     user_filter_inactive = list()
     pdf_author = ''
+    pdf_highlight_service = True
     pdf_columns_hidden = defaultdict(dict)
+    # Schriftart (interner Font-Schluessel), -groesse und Fett/Kursiv je PDF-Bereich
+    pdf_font_header = 'DejaVu'          # Kopf-/Fusszeilen
+    pdf_font_size_header = 7
+    pdf_font_bold_header = False
+    pdf_font_italic_header = False
+    pdf_font_table_header = 'DejaVu'    # Tabellen-Kopfzeile
+    pdf_font_size_table_header = 7
+    pdf_font_bold_table_header = True
+    pdf_font_italic_table_header = False
+    pdf_font_table_body = 'DejaVu'      # Tabellen-Inhalt
+    pdf_font_size_table_body = 7
+    pdf_font_bold_table_body = False
+    pdf_font_italic_table_body = False
+    # PDF-Export-Dialog: Fenstergeometrie [x, y, w, h] getrennt fuer
+    # ausgeblendete und sichtbare Vorschau sowie der Vorschau-Zoomfaktor.
+    pdf_dlg_geom_hidden = list()
+    pdf_dlg_geom_visible = list()
+    pdf_preview_zoom = 1.0
     ntfy_enabled = False
     ntfy_server = 'https://ntfy.sh'
     ntfy_topic = ''

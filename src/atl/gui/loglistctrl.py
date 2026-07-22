@@ -2948,7 +2948,8 @@ class LoglistDV(dv.DataViewListCtrl):
                        meta_subject=meta.get('subject', ''),
                        meta_author=meta.get('author', ''),
                        pdf_columns=meta.get('pdf_columns'),
-                       service_rows=meta.get('service_rows'))
+                       service_rows=meta.get('service_rows'),
+                       fonts=meta.get('fonts'))
 
     def _service_events(self) -> set:
         """Ereignis-Namen, die auch zum Ausfüllen der Wartungstabelle
@@ -3004,7 +3005,27 @@ class LoglistDV(dv.DataViewListCtrl):
             if not getattr(c, 'hidden', False) and getattr(c, 'id', '') and getattr(c, 'width', None)
         }
 
-    def _ask_pdf_meta(self):
+    def _pdf_preview_provider(self, data_objects, max_rows=40):
+        """Erzeugt eine Callable für die WYSIWYG-Vorschau im PdfMetaDialog.
+
+        Die zurückgegebene Funktion liefert für eine gegebene Spaltenauswahl
+        (``pdf_columns``) und den Service-Highlight-Schalter ein Tupel
+        ``(header, rows, service_rows)`` mit einer begrenzten Anzahl von
+        Beispielzeilen, damit die Vorschau schnell erzeugt werden kann.
+        """
+        sample = list(data_objects[:max_rows])
+
+        def provider(pdf_columns, highlight_service):
+            header, rows = self._pdf_columns_data(sample, pdf_columns)
+            if highlight_service:
+                service_rows = self._service_row_indices(sample)
+            else:
+                service_rows = None
+            return header, rows, service_rows
+
+        return provider
+
+    def _ask_pdf_meta(self, data_objects=None):
         """Zeigt PdfMetaDialog und gibt meta-Dict zurück oder None bei Abbruch."""
         cfg = wx.GetApp().GetTopWindow().config
         author = getattr(cfg, 'pdf_author', '') or get_default_author()
@@ -3016,17 +3037,58 @@ class LoglistDV(dv.DataViewListCtrl):
         devices = wx.GetApp().GetTopWindow().devices
         device_key = devices.get_name() or ''
         col_order = getattr(cfg, 'pdf_columns_hidden', {}).get(device_key, None)
+        highlight_service = getattr(cfg, 'pdf_highlight_service', True)
+        has_service_events = bool(self._service_events())
+        fonts = {
+            'header':       (getattr(cfg, 'pdf_font_header', 'DejaVu'),
+                             getattr(cfg, 'pdf_font_size_header', 7),
+                             getattr(cfg, 'pdf_font_bold_header', False),
+                             getattr(cfg, 'pdf_font_italic_header', False)),
+            'table_header': (getattr(cfg, 'pdf_font_table_header', 'DejaVu'),
+                             getattr(cfg, 'pdf_font_size_table_header', 7),
+                             getattr(cfg, 'pdf_font_bold_table_header', True),
+                             getattr(cfg, 'pdf_font_italic_table_header', False)),
+            'table_body':   (getattr(cfg, 'pdf_font_table_body', 'DejaVu'),
+                             getattr(cfg, 'pdf_font_size_table_body', 7),
+                             getattr(cfg, 'pdf_font_bold_table_body', False),
+                             getattr(cfg, 'pdf_font_italic_table_body', False)),
+        }
+        if data_objects is None:
+            data_objects = self.filtered_data
+        preview_provider = self._pdf_preview_provider(data_objects)
+        # Getrennt gespeicherte Fenstergeometrie/Zoom des PDF-Export-Dialogs.
+        geom_hidden = getattr(cfg, 'pdf_dlg_geom_hidden', None)
+        geom_visible = getattr(cfg, 'pdf_dlg_geom_visible', None)
+        preview_zoom = getattr(cfg, 'pdf_preview_zoom', 1.0)
         dlg = PdfMetaDialog(self, self, title=title, subject=subject, author=author,
-                            device_key=device_key, hidden_map=col_order, ui_widths=ui_widths)
+                            device_key=device_key, hidden_map=col_order, ui_widths=ui_widths,
+                            highlight_service=highlight_service, has_service_events=has_service_events,
+                            fonts=fonts, preview_provider=preview_provider,
+                            geom_hidden=geom_hidden, geom_visible=geom_visible,
+                            preview_zoom=preview_zoom)
         rc = dlg.ShowModal()
+        # Fenstergeometrie und Zoom immer sichern (auch bei Abbruch).
+        cfg.pdf_dlg_geom_hidden = list(dlg.geom_hidden)
+        cfg.pdf_dlg_geom_visible = list(dlg.geom_visible)
+        cfg.pdf_preview_zoom = float(dlg.preview_zoom)
         if rc == wx.ID_OK:
             meta = {
                 'title':      dlg.meta_title,
                 'subject':    dlg.meta_subject,
                 'author':     dlg.meta_author,
                 'pdf_columns': dlg.pdf_columns,
+                'highlight_service': dlg.highlight_service,
+                'fonts': dlg.fonts,
             }
             cfg.pdf_author = meta['author']
+            cfg.pdf_highlight_service = meta['highlight_service']
+            _fonts = meta['fonts']
+            (cfg.pdf_font_header, cfg.pdf_font_size_header,
+             cfg.pdf_font_bold_header, cfg.pdf_font_italic_header) = _fonts['header']
+            (cfg.pdf_font_table_header, cfg.pdf_font_size_table_header,
+             cfg.pdf_font_bold_table_header, cfg.pdf_font_italic_table_header) = _fonts['table_header']
+            (cfg.pdf_font_table_body, cfg.pdf_font_size_table_body,
+             cfg.pdf_font_bold_table_body, cfg.pdf_font_italic_table_body) = _fonts['table_body']
             # Spaltenreihenfolge und Hidden-Flags pro Device speichern
             # Breite: UI-Breite bevorzugen (aktuelle Loglist-Spaltenbreite), Fallback auf ATLColumn.width
             if device_key:
@@ -3042,6 +3104,8 @@ class LoglistDV(dv.DataViewListCtrl):
             cfg.save()
         else:
             meta = None
+            # Geometrie/Zoom auch bei Abbruch persistieren.
+            cfg.save()
         dlg.Destroy()
         return meta
 
@@ -3061,7 +3125,10 @@ class LoglistDV(dv.DataViewListCtrl):
             header, rows = self._all_columns_data(self.filtered_data)
         if chosen_idx == 4:
             meta = dict(meta or {})
-            meta['service_rows'] = self._service_row_indices(self.filtered_data)
+            if meta.get('highlight_service', True):
+                meta['service_rows'] = self._service_row_indices(self.filtered_data)
+            else:
+                meta['service_rows'] = None
         self._write_export(path, chosen_idx, header, rows, meta=meta)
 
     def export_marked(self, filter_idx: int):
@@ -3069,26 +3136,30 @@ class LoglistDV(dv.DataViewListCtrl):
         selected_rows = self._get_selected_rows()
         if not selected_rows:
             return
-        meta = {}
-        if filter_idx == 4:
-            meta = self._ask_pdf_meta()
-            if meta is None:
-                return
-        path, chosen_idx = self._ask_export_path(filter_idx)
-        if path is None:
-            return
         data_objects = [
             self.filtered_data[r]
             for r in selected_rows
             if 0 <= r < len(self.filtered_data)
         ]
+        meta = {}
+        if filter_idx == 4:
+            # Vorschau soll die markierten Zeilen zeigen -> data_objects übergeben
+            meta = self._ask_pdf_meta(data_objects=data_objects)
+            if meta is None:
+                return
+        path, chosen_idx = self._ask_export_path(filter_idx)
+        if path is None:
+            return
         if chosen_idx == 4 and meta and 'pdf_columns' in meta:
             header, rows = self._pdf_columns_data(data_objects, meta['pdf_columns'])
         else:
             header, rows = self._all_columns_data(data_objects)
         if chosen_idx == 4:
             meta = dict(meta or {})
-            meta['service_rows'] = self._service_row_indices(data_objects)
+            if meta.get('highlight_service', True):
+                meta['service_rows'] = self._service_row_indices(data_objects)
+            else:
+                meta['service_rows'] = None
         self._write_export(path, chosen_idx, header, rows, meta=meta)
 
     def save_as(self):

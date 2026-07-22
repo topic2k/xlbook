@@ -19,40 +19,179 @@ from reportlab.platypus.tables import TableRenderCB
 from reportlab.pdfgen.canvas import Canvas
 
 
-def _register_font():
-    """Registriert DejaVuSans als 'DejaVu' und 'DejaVu-Bold' in ReportLab."""
-    try:
-        pdfmetrics.getFont('DejaVu')
-        return  # bereits registriert
-    except Exception:
-        pass
+def _font_dirs():
+    """Liefert die Suchverzeichnisse fuer TTF-Schriftdateien.
 
-    # Suchpfade: neben der EXE, im Projektverzeichnis (src/atl/fonts/), matplotlib-Fallback
-    candidates = [
-        os.path.join(os.path.dirname(sys.executable), 'DejaVuSans.ttf'),
-        os.path.join(os.path.dirname(__file__), '..', 'fonts', 'DejaVuSans.ttf'),
+    Reihenfolge: neben der EXE, gebuendelte Schriften (``src/atl/fonts``),
+    das Windows-System-Font-Verzeichnis (``%WINDIR%\\Fonts``), das
+    benutzerspezifische Font-Verzeichnis (Windows 10+) sowie – falls
+    installiert – die von matplotlib mitgelieferten TTFs.
+    """
+    dirs = [
+        os.path.dirname(sys.executable),
+        os.path.join(os.path.dirname(__file__), '..', 'fonts'),
+        os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts'),
     ]
+    local = os.environ.get('LOCALAPPDATA')
+    if local:
+        dirs.append(os.path.join(local, 'Microsoft', 'Windows', 'Fonts'))
     try:
         import matplotlib
-        mpl_fonts = os.path.join(os.path.dirname(matplotlib.__file__), 'mpl-data', 'fonts', 'ttf')
-        candidates.append(os.path.join(mpl_fonts, 'DejaVuSans.ttf'))
-        candidates.append(os.path.join(mpl_fonts, 'DejaVuSans-Bold.ttf'))
+        dirs.append(os.path.join(
+            os.path.dirname(matplotlib.__file__), 'mpl-data', 'fonts', 'ttf'))
     except ImportError:
         pass
+    return dirs
 
-    for p in candidates:
-        if os.path.isfile(p):
-            pdfmetrics.registerFont(TTFont('DejaVu', p))
-            bold = p.replace('DejaVuSans.ttf', 'DejaVuSans-Bold.ttf')
-            if os.path.isfile(bold):
-                pdfmetrics.registerFont(TTFont('DejaVu-Bold', bold))
-            else:
-                pdfmetrics.registerFont(TTFont('DejaVu-Bold', p))
-            return
 
-    # Fallback: Helvetica (keine Umlaute, aber kein Absturz)
-    pdfmetrics.registerFont(TTFont('DejaVu', 'Helvetica'))
-    pdfmetrics.registerFont(TTFont('DejaVu-Bold', 'Helvetica-Bold'))
+def _find_font_file(filenames):
+    """Sucht die erste existierende Datei aus ``filenames`` in den Font-Verzeichnissen."""
+    for directory in _font_dirs():
+        for name in filenames:
+            path = os.path.join(directory, name)
+            if os.path.isfile(path):
+                return path
+    return None
+
+
+def _register_ttf(font_name, filenames, fallback_path=None):
+    """Registriert die erste gefundene TTF unter ``font_name``.
+
+    ``filenames`` ist eine Liste moeglicher Dateinamen (in Vorzugsreihenfolge).
+    Wird keine Datei in den Suchverzeichnissen gefunden, wird – falls angegeben
+    – ``fallback_path`` registriert. Gibt ``True`` zurueck, wenn eine
+    Registrierung erfolgte bzw. der Font bereits registriert war.
+    """
+    try:
+        pdfmetrics.getFont(font_name)
+        return True  # bereits registriert
+    except Exception:
+        pass
+    path = _find_font_file(filenames) or fallback_path
+    if path and os.path.isfile(path):
+        try:
+            pdfmetrics.registerFont(TTFont(font_name, path))
+            return True
+        except Exception:
+            pass
+    return False
+
+
+_FONTS_REGISTERED = False
+
+
+def _register_font():
+    """Registriert die TTF-Schriftfamilien fuer den PDF-Export.
+
+    - ``DejaVu`` / ``DejaVu-Bold`` (DejaVu Sans) werden vorrangig aus den
+      gebuendelten Schriften (``src/atl/fonts``) geladen – umlautsicher.
+    - ``DejaVuSerif`` und ``DejaVuSansMono`` (jeweils inkl. Bold) werden zur
+      Laufzeit aus dem System-Font-Verzeichnis registriert. Fehlen sie dort,
+      wird auf DejaVu Sans zurueckgegriffen, damit der Export nie abstuerzt und
+      Umlaute erhalten bleiben.
+    """
+    global _FONTS_REGISTERED
+    if _FONTS_REGISTERED:
+        return
+
+    sans = _find_font_file(['DejaVuSans.ttf'])
+    sans_bold = _find_font_file(['DejaVuSans-Bold.ttf']) or sans
+
+    # DejaVu Sans (Basis, umlautsicher)
+    if not _register_ttf('DejaVu', ['DejaVuSans.ttf']):
+        pdfmetrics.registerFont(TTFont('DejaVu', 'Helvetica'))
+    if not _register_ttf('DejaVu-Bold', ['DejaVuSans-Bold.ttf'], fallback_path=sans):
+        pdfmetrics.registerFont(TTFont('DejaVu-Bold', 'Helvetica-Bold'))
+
+    # DejaVu Sans – Kursiv/Fett-Kursiv (Oblique). Fallback: Regular bzw. Bold,
+    # damit Kursiv nie ins Leere laeuft und Umlaute erhalten bleiben.
+    _register_ttf('DejaVu-Italic', ['DejaVuSans-Oblique.ttf'], fallback_path=sans)
+    _register_ttf('DejaVu-BoldItalic', ['DejaVuSans-BoldOblique.ttf'], fallback_path=sans_bold)
+
+    # DejaVu Serif / DejaVu Sans Mono – zur Laufzeit aus dem System-Font-
+    # Verzeichnis. Fallback: DejaVu Sans, damit die Auswahl nie ins Leere
+    # laeuft und Umlaute erhalten bleiben.
+    _register_ttf('DejaVuSerif', ['DejaVuSerif.ttf'], fallback_path=sans)
+    _register_ttf('DejaVuSerif-Bold', ['DejaVuSerif-Bold.ttf'], fallback_path=sans_bold)
+    _register_ttf('DejaVuSerif-Italic', ['DejaVuSerif-Italic.ttf'], fallback_path=sans)
+    _register_ttf('DejaVuSerif-BoldItalic', ['DejaVuSerif-BoldItalic.ttf'], fallback_path=sans_bold)
+    _register_ttf('DejaVuSansMono', ['DejaVuSansMono.ttf'], fallback_path=sans)
+    _register_ttf('DejaVuSansMono-Bold', ['DejaVuSansMono-Bold.ttf'], fallback_path=sans_bold)
+    _register_ttf('DejaVuSansMono-Italic', ['DejaVuSansMono-Oblique.ttf'], fallback_path=sans)
+    _register_ttf('DejaVuSansMono-BoldItalic', ['DejaVuSansMono-BoldOblique.ttf'], fallback_path=sans_bold)
+
+    _FONTS_REGISTERED = True
+
+
+# Auswaehlbare Schriftarten fuer den PDF-Export.
+# Jeder Eintrag: (Anzeigename, interner Schluessel).
+# Der Schluessel wird in der Config gespeichert und ueber ``_FONT_VARIANTS``
+# auf die tatsaechlich in ReportLab registrierten Font-Namen abgebildet.
+PDF_FONT_CHOICES = [
+    ('DejaVu Sans', 'DejaVu'),
+    ('DejaVu Serif', 'DejaVuSerif'),
+    ('DejaVu Sans Mono', 'DejaVuSansMono'),
+    ('Helvetica', 'Helvetica'),
+    ('Times', 'Times'),
+    ('Courier', 'Courier'),
+]
+
+# Schluessel -> (Regular, Bold, Italic, Bold-Italic)-Fontnamen
+_FONT_VARIANTS = {
+    'DejaVu':          ('DejaVu', 'DejaVu-Bold', 'DejaVu-Italic', 'DejaVu-BoldItalic'),
+    'DejaVuSerif':     ('DejaVuSerif', 'DejaVuSerif-Bold', 'DejaVuSerif-Italic', 'DejaVuSerif-BoldItalic'),
+    'DejaVuSansMono':  ('DejaVuSansMono', 'DejaVuSansMono-Bold', 'DejaVuSansMono-Italic', 'DejaVuSansMono-BoldItalic'),
+    'Helvetica':       ('Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'),
+    'Times':           ('Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'),
+    'Courier':         ('Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'),
+}
+
+# Standard-Schrifteinstellungen je Bereich: {bereich: (font_key, size, bold, italic)}.
+DEFAULT_PDF_FONTS = {
+    'header':       ('DejaVu', 7, False, False),   # Kopf-/Fusszeilen
+    'table_header': ('DejaVu', 7, False, False),    # Tabellen-Kopfzeile
+    'table_body':   ('Courier', 7, False, False),  # Tabellen-Inhalt
+}
+
+
+def _resolve_font(font_key, bold=False, italic=False):
+    """Bildet einen Font-Schluessel + Fett/Kursiv auf einen registrierten ReportLab-Font ab."""
+    regular, bold_name, italic_name, bold_italic_name = _FONT_VARIANTS.get(
+        font_key, _FONT_VARIANTS['DejaVu'])
+    if bold and italic:
+        return bold_italic_name
+    if bold:
+        return bold_name
+    if italic:
+        return italic_name
+    return regular
+
+
+def _merge_fonts(fonts):
+    """Ergaenzt fehlende Bereiche/Werte mit den Standardwerten.
+
+    Akzeptiert sowohl das alte 2er-Format ``(font_key, size)`` als auch das
+    neue 4er-Format ``(font_key, size, bold, italic)`` (rueckwaertskompatibel).
+    """
+    merged = {}
+    for area, default in DEFAULT_PDF_FONTS.items():
+        value = (fonts or {}).get(area)
+        if not value or not isinstance(value, (list, tuple)):
+            merged[area] = default
+            continue
+        seq = list(value)
+        font_key = seq[0] if len(seq) > 0 else default[0]
+        size = seq[1] if len(seq) > 1 else default[1]
+        bold = seq[2] if len(seq) > 2 else default[2]
+        italic = seq[3] if len(seq) > 3 else default[3]
+        if font_key not in _FONT_VARIANTS:
+            font_key = default[0]
+        try:
+            size = float(size)
+        except (ValueError, TypeError):
+            size = default[1]
+        merged[area] = (font_key, size, bool(bold), bool(italic))
+    return merged
 
 
 class _NumberedCanvas(Canvas):
@@ -77,7 +216,10 @@ class _NumberedCanvas(Canvas):
     def _draw_header_footer(self, page_num, total):
         pw, ph = landscape(A4)
         self.saveState()
-        self.setFont('DejaVu', 7)
+        self.setFont(
+            _resolve_font(_export_hf_font, bold=_export_hf_bold, italic=_export_hf_italic),
+            _export_hf_size,
+        )
         self.setFillColor(colors.grey)
 
         # Header links: leer; Mitte: Titel; rechts: "Stand: TT.MM.JJJJ HH:MM"
@@ -97,6 +239,10 @@ class _NumberedCanvas(Canvas):
 _export_timestamp = datetime.datetime.now()
 _export_title = ''
 _export_subject = ''
+_export_hf_font = 'DejaVu'
+_export_hf_size = 7
+_export_hf_bold = False
+_export_hf_italic = False
 
 
 class _ServiceRowHighlighter(TableRenderCB):
@@ -193,18 +339,34 @@ def _calc_col_widths(pdf_columns, page_width):
 
 
 def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='', pdf_columns=None,
-               service_rows=None):
+               service_rows=None, fonts=None):
     """Exportiert header + rows als PDF-Tabelle im Querformat A4.
 
     ``service_rows`` ist eine optionale Menge/Liste 0-basierter Indizes in
     ``rows`` (ohne Kopfzeile). Diese Zeilen werden – analog zum Ausfüllen der
     Wartungstabelle – rötlich hervorgehoben (bei direkt folgenden Zeilen
     abwechselnd etwas abgedunkelt).
+
+    ``fonts`` ist ein optionales Dict ``{bereich: (font_key, size, bold, italic)}``
+    mit den Bereichen ``'header'`` (Kopf-/Fusszeilen), ``'table_header'``
+    (Tabellen-Kopfzeile) und ``'table_body'`` (Tabellen-Inhalt). Das alte
+    2er-Format ``(font_key, size)`` wird weiterhin akzeptiert. Fehlende
+    Angaben werden aus ``DEFAULT_PDF_FONTS`` ergaenzt.
     """
     global _export_timestamp, _export_title, _export_subject
+    global _export_hf_font, _export_hf_size, _export_hf_bold, _export_hf_italic
     _export_timestamp = datetime.datetime.now()
     _export_title = meta_title
     _export_subject = meta_subject
+
+    fonts = _merge_fonts(fonts)
+    hf_font, hf_size, hf_bold, hf_italic = fonts['header']
+    th_font, th_size, th_bold, th_italic = fonts['table_header']
+    tb_font, tb_size, tb_bold, tb_italic = fonts['table_body']
+    _export_hf_font = hf_font
+    _export_hf_size = hf_size
+    _export_hf_bold = hf_bold
+    _export_hf_italic = hf_italic
 
     _register_font()
 
@@ -222,12 +384,14 @@ def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='
 
     styles = getSampleStyleSheet()
     normal = styles['Normal']
-    normal.fontName = 'DejaVu'
-    normal.fontSize = 7
+    normal.fontName = _resolve_font(tb_font, bold=tb_bold, italic=tb_italic)
+    normal.fontSize = tb_size
+    normal.leading = tb_size * 1.2
 
     bold_style = styles['Normal'].clone('NormalBold')
-    bold_style.fontName = 'DejaVu-Bold'
-    bold_style.fontSize = 7
+    bold_style.fontName = _resolve_font(th_font, bold=th_bold, italic=th_italic)
+    bold_style.fontSize = th_size
+    bold_style.leading = th_size * 1.2
 
     # Spaltenbreiten aus ATLColumn.width ableiten (proportional skaliert)
     page_width = landscape(A4)[0] - 40  # Ränder abziehen
@@ -258,9 +422,10 @@ def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='
     table.setStyle(TableStyle([
         ('BACKGROUND',     (0, 0), (-1, 0),  colors.HexColor('#4F81BD')),
         ('TEXTCOLOR',      (0, 0), (-1, 0),  colors.white),
-        ('FONTNAME',       (0, 0), (-1, 0),  'DejaVu-Bold'),
-        ('FONTNAME',       (0, 1), (-1, -1), 'DejaVu'),
-        ('FONTSIZE',       (0, 0), (-1, -1), 7),
+        ('FONTNAME',       (0, 0), (-1, 0),  _resolve_font(th_font, bold=th_bold, italic=th_italic)),
+        ('FONTNAME',       (0, 1), (-1, -1), _resolve_font(tb_font, bold=tb_bold, italic=tb_italic)),
+        ('FONTSIZE',       (0, 0), (-1, 0),  th_size),
+        ('FONTSIZE',       (0, 1), (-1, -1), tb_size),
         ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#DCE6F1')]),
         ('GRID',           (0, 0), (-1, -1), 0.4, colors.grey),
         ('VALIGN',         (0, 0), (-1, -1), 'TOP'),
@@ -269,3 +434,34 @@ def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='
     ]))
 
     doc.build([table], canvasmaker=_NumberedCanvas)
+
+
+def render_pdf_pages(path, zoom=2.0, max_pages=None):
+    """Rendert die Seiten eines PDF zu PNG-Bytes (für die WYSIWYG-Vorschau).
+
+    Gibt eine Liste von PNG-Bytes zurück (ein Element je Seite). ``zoom``
+    skaliert die Auflösung (``1.0`` entspricht 72 dpi). ``max_pages`` begrenzt
+    optional die Anzahl der gerenderten Seiten.
+
+    Verwendet PyMuPDF (``pymupdf``/``fitz``); ist es nicht verfügbar, wird ein
+    ``ImportError`` ausgelöst, den der Aufrufer abfangen kann.
+    """
+    try:
+        import pymupdf as _fitz
+    except ImportError:  # pragma: no cover - Fallback für ältere PyMuPDF-Versionen
+        import fitz as _fitz
+
+    images = []
+    doc = _fitz.open(path)
+    try:
+        n = doc.page_count
+        if max_pages is not None:
+            n = min(n, max_pages)
+        matrix = _fitz.Matrix(zoom, zoom)
+        for i in range(n):
+            page = doc.load_page(i)
+            pix = page.get_pixmap(matrix=matrix, alpha=False)
+            images.append(pix.tobytes('png'))
+    finally:
+        doc.close()
+    return images

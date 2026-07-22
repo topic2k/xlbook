@@ -190,6 +190,188 @@ Ereignisse, die auch zum Ausfüllen der Wartungstabelle verwendet werden
   beim Splitten erhalten, die Zeilennummern werden neu vergeben).
 - Gezeichnet wird in `startCell` (vor dem Zelltext, über den `ROWBACKGROUNDS`).
 
+### Optionaler Schalter im PDF-Export-Dialog
+
+Die Hervorhebung ist optional und lässt sich pro Export im PDF-Export-Dialog
+(`PdfMetaDialog`, `src/atl/gui/dlg_pdf_meta.py`) über die Checkbox
+„Wartungs-/Service-Ereignisse farblich hervorheben" an-/abschalten.
+
+- Der Zustand wird als `config.pdf_highlight_service` (Default `True`) gespeichert
+  und beim nächsten Öffnen des Dialogs wiederhergestellt.
+- Gibt es für das aktuelle Gerät keine Service-Ereignisse
+  (`config.service_filter[str(device)]` leer), ist die Checkbox deaktiviert
+  (mit erklärendem Tooltip), da die Hervorhebung dann ohnehin wirkungslos wäre.
+- `loglistctrl.LoglistDV.export_table` / `export_marked` berechnen `service_rows`
+  nur, wenn der Schalter aktiv ist (`meta['highlight_service']`); andernfalls wird
+  `service_rows=None` an `export_pdf` übergeben und es findet keine Einfärbung statt.
+- `pdf_highlight_service` ist in `mainframe.py` (`_GENERAL_KEYS`) enthalten und wird
+  beim Zurücksetzen der allgemeinen Einstellungen mit auf den Default gesetzt.
+
+## Schriftart, Schriftgröße & Fett/Kursiv (einstellbar pro Bereich)
+
+Der PDF-Export erlaubt getrennte Schriftart, -größe sowie **Fett** und **Kursiv**
+für drei Bereiche: **Kopf-/Fußzeilen** (`header`), **Tabellen-Kopfzeile**
+(`table_header`) und **Tabellen-Inhalt** (`table_body`).
+
+- Umgesetzt in `src/atl/gui/pdf_export.py`:
+  - `PDF_FONT_CHOICES` – auswählbare Familien (Anzeigename, interner Schlüssel):
+    `DejaVu Sans`, `DejaVu Serif`, `DejaVu Sans Mono`, `Helvetica`, `Times`,
+    `Courier`.
+  - `_FONT_VARIANTS` bildet den Schlüssel auf ein 4er-Tupel
+    `(Regular, Bold, Italic, Bold-Italic)`-Fontnamen ab;
+    `_resolve_font(key, bold=, italic=)` liefert den registrierten ReportLab-Namen.
+    `DejaVu`/`DejaVuSerif`/`DejaVuSansMono` werden per `_register_font()` als TTF
+    registriert (inkl. Oblique/Italic-Varianten); die übrigen sind eingebaute
+    Type-1-Standardfonts (WinAnsi, Umlaute vorhanden, mit Bold/Oblique-Varianten).
+  - **TTF-Registrierung zur Laufzeit** (`_font_dirs()` / `_find_font_file()` /
+    `_register_ttf()`): Gesucht wird in dieser Reihenfolge – neben der EXE, in
+    den gebündelten Schriften (`src/atl/fonts`), im **Windows-System-Font-
+    Verzeichnis** (`%WINDIR%\Fonts`), im benutzerspezifischen Font-Verzeichnis
+    (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`) und – falls installiert – in den
+    matplotlib-TTFs.
+    - `DejaVu Sans` (`DejaVuSans.ttf` + Bold) wird bevorzugt aus den gebündelten
+      Schriften geladen (umlautsicher, immer vorhanden).
+    - `DejaVu Serif` (`DejaVuSerif.ttf` + Bold/Italic/BoldItalic) und
+      `DejaVu Sans Mono` (`DejaVuSansMono.ttf` + Bold/Oblique/BoldOblique) werden
+      **zur Laufzeit aus dem System-Font-Verzeichnis** registriert. Fehlen sie
+      dort, greift ein Fallback auf DejaVu Sans (Regular bzw. Bold), damit die
+      Auswahl nie ins Leere läuft und Umlaute erhalten bleiben.
+    - Kursiv/Fett-Kursiv von `DejaVu Sans` kommen aus `DejaVuSans-Oblique.ttf`
+      bzw. `DejaVuSans-BoldOblique.ttf` (Fallback: Regular/Bold).
+    - `_register_font()` registriert alle Familien einmalig (Guard
+      `_FONTS_REGISTERED`).
+  - `DEFAULT_PDF_FONTS` = `{header: ('DejaVu', 7, False, False),
+    table_header: ('DejaVu', 7, True, False), table_body: ('DejaVu', 7, False, False)}`
+    (Tabellen-Kopfzeile ist per Default fett).
+  - `export_pdf(..., fonts=...)` erhält ein Dict
+    `{bereich: (font_key, size, bold, italic)}`. `_merge_fonts()` ergänzt
+    fehlende/ungültige Werte robust mit den Defaults und akzeptiert weiterhin
+    das alte 2er-Format `(font_key, size)` (bold/italic = False).
+  - Kopf-/Fußzeile nutzt die Modul-Globals `_export_hf_font`/`_export_hf_size`/
+    `_export_hf_bold`/`_export_hf_italic` (gesetzt in `export_pdf`, verwendet in
+    `_NumberedCanvas._draw_header_footer`). Tabellen-Kopfzeile und -Inhalt nutzen
+    die per Checkbox gewählte Bold/Italic-Variante ihrer Familie.
+- Persistenz (`src/atl/config.py`, je ein einfacher Skalar):
+  `pdf_font_header`/`pdf_font_size_header`/`pdf_font_bold_header`/
+  `pdf_font_italic_header` (analog für `table_header` und `table_body`).
+  Alle Keys sind in `mainframe._GENERAL_KEYS` (Reset „Allgemein").
+- UI: `PdfMetaDialog` (`src/atl/gui/dlg_pdf_meta.py`) zeigt im Rahmen
+  „Schriftarten" je Bereich ein `wx.Choice` (Familie) + `wx.SpinCtrl` (4–48 pt)
+  + zwei `wx.CheckBox` (**Fett**/**Kursiv**); Property `fonts` liefert das Dict
+  mit 4er-Tupeln (`_font_value`/`_split_font_value`). `loglistctrl._ask_pdf_meta`
+  lädt/speichert die Config-Werte und übergibt `meta['fonts']` an `export_pdf`.
+
+## WYSIWYG-Vorschau im PDF-Export-Dialog
+
+Der PDF-Export-Dialog (`PdfMetaDialog`, `src/atl/gui/dlg_pdf_meta.py`) zeigt
+rechts neben den Eingabefeldern eine **WYSIWYG-Vorschau** des zu erzeugenden
+PDFs. Sie wird bei jeder Änderung (Titel/Betreff/Ersteller, Schriftarten/-größen,
+Service-Highlight, Spaltenauswahl) automatisch aktualisiert.
+
+- **Render-Pipeline:** In `src/atl/gui/pdf_export.py` erzeugt
+  `render_pdf_pages(path, zoom=2.0, max_pages=None)` aus einem PDF eine Liste von
+  PNG-Bytes (ein Element je Seite) mittels **PyMuPDF** (`import pymupdf`, Fallback
+  `import fitz`). Die Funktion ist bewusst **frei von wx-Abhängigkeiten**.
+- **Temp-PDF:** Der Dialog schreibt für die Vorschau ein Temp-PDF
+  (`tempfile.mkdtemp(prefix='atl_pdf_preview_')` → `preview.pdf`) über dieselbe
+  `export_pdf(...)`-Funktion wie der echte Export – dadurch ist die Vorschau
+  pixelgenau (WYSIWYG). Das Temp-Verzeichnis wird bei OK/Abbrechen/Schließen via
+  `_cleanup_preview()` gelöscht.
+- **Anzeige & Navigation:** Ein `wx.ScrolledWindow` mit `wx.StaticBitmap` zeigt
+  die aktuelle Seite; das Bild wird auf die Fensterbreite skaliert (Basis) und
+  anschließend mit dem Benutzer-Zoom multipliziert (`_bitmap_for_page`). Buttons
+  „◀/▶" blättern durch die Seiten, ein Label zeigt „Seite x/y", die Buttons
+  „−/+" und ein „100 %"-Label steuern/zeigen den Zoom, zusätzliche Buttons
+  „100 %" und „Ganze Seite" setzen den Zoom auf feste Werte, ein
+  „Aktualisieren"-Button erzwingt einen Neuaufbau.
+- **Zoom (Strg + Plus/Minus, Strg + Mausrad, −/+-Buttons, „100 %"/„Ganze Seite"):**
+  Der Zoomfaktor `_zoom` (Default `1.0` == „an Fensterbreite angepasst") wird über
+  `_set_zoom` / `_zoom_in` / `_zoom_out` / `_zoom_reset` gesteuert und auf
+  `_ZOOM_MIN`..`_ZOOM_MAX` (0.25–5.0, Schritt `_ZOOM_STEP` 1.25) geklemmt
+  (`_clamp_zoom`). Bedienung: `−/+`-Buttons, Button „100 %" (== `_zoom_reset`,
+  Zoom `1.0`), Button „Ganze Seite" (`_zoom_fit_page`: passt die ganze Seite –
+  Breite **und** Höhe – ins Vorschaufenster), `EVT_CHAR_HOOK` (`_on_char_hook`:
+  Strg + `+`/`=`, Strg + `-`, Strg + `0` zum Zurücksetzen) und Mausrad über dem
+  Vorschaufenster **nur mit gedrückter Strg-Taste** (`_on_preview_wheel`, nur bei
+  sichtbarer Vorschau; ohne Strg scrollt das Rad normal). Ein Zoom neu-**skaliert**
+  nur das aktuelle Seitenbild (kein erneutes PDF-Rendern). Der Faktor wird als
+  `config.pdf_preview_zoom` persistiert (Property `preview_zoom`).
+- **Scrollbalken-stabile Skalierung (verhindert Repaint-Schleife bei „Ganze
+  Seite"):** Sowohl die Basis-Skalierung (`_bitmap_for_page`) als auch das
+  Einpassen der ganzen Seite (`_zoom_fit_page`) verwenden die Hilfsmethode
+  `_available_view_size()`. Diese leitet die verfügbare Anzeigefläche aus
+  `preview_win.GetSize()` ab (bleibt konstant, wenn ein Scrollbalken
+  erscheint/verschwindet) und reserviert immer Platz für Rahmen, Innenabstand
+  und einen möglichen Scrollbalken (`wx.SYS_VSCROLL_X`). Zuvor wurde
+  `GetClientSize()` benutzt, dessen Breite/Höhe sich beim Ein-/Ausblenden der
+  Bildlaufleisten ändert – dadurch kam es bei „Ganze Seite" zu einer
+  oszillierenden Kette aus `EVT_SIZE` → Neu-Skalieren → Scrollbalken toggeln →
+  `EVT_SIZE` … (Flackern/Größenwechsel der Tabelle). Mit der stabilen Bezugsgröße
+  ist das Einpassen idempotent (kein Zoom-Drift beim Re-Skalieren durch den
+  Resize-Timer).
+- **Fenstergeometrie getrennt je Zustand:** Fenstergröße **und** -position werden
+  getrennt für **ausgeblendete** und **sichtbare** Vorschau gemerkt
+  (`self._geom = {'hidden': [x,y,w,h], 'visible': [...]}`). Beim Umschalten
+  (`_set_preview_visible`) wird zunächst die aktuelle Geometrie des bisherigen
+  Zustands via `_capture_geometry` gesichert, danach die gespeicherte Geometrie
+  des Zielzustands via `_apply_geometry` (auf `GetMinSize` geklemmt) wieder
+  hergestellt; fehlt sie, greift der Default (`Fit()` bzw. Vorschaubreite). Beim
+  Öffnen wird die gespeicherte `hidden`-Geometrie angewendet, sonst zentriert.
+  `_on_ok`/`_on_cancel`/`_on_close` erfassen die Geometrie des aktuellen
+  Zustands. `loglistctrl._ask_pdf_meta` lädt `config.pdf_dlg_geom_hidden` /
+  `pdf_dlg_geom_visible` / `pdf_preview_zoom`, übergibt sie an den Dialog und
+  speichert sie **immer** zurück (auch bei Abbruch, jeweils mit `cfg.save()`).
+  Alle drei Keys sind in `mainframe._GENERAL_KEYS` (Reset „Allgemein").
+- **Ein-/ausklappbar (Default: ausgeblendet):** Die Vorschau ist beim Öffnen des
+  Dialogs **ausgeblendet**; der Dialog erscheint kompakt (nur die linke
+  Eingabespalte, `Fit()`). Ein Button „Vorschau einblenden ▸" / „Vorschau
+  ausblenden ◂" (`btn_toggle_preview`) schaltet sie um (`_on_toggle_preview` →
+  `_set_preview_visible`). Beim Einblenden wird das Vorschau-Sizer sichtbar
+  gemacht (`szr_top.Show(..., recursive=True)`), der Dialog auf Vorschaubreite
+  vergrößert und **einmalig** gerendert; beim Ausblenden schrumpft er wieder via
+  `Fit()`. `_schedule_preview`/`_refresh_preview` sind No-Ops, solange die
+  Vorschau ausgeblendet ist (`_preview_visible`), sodass im ausgeblendeten
+  Zustand kein Temp-PDF erzeugt wird. Ohne `preview_provider` gibt es weder
+  Umschaltbutton noch Vorschaupanel.
+- **Debounce:** Änderungen starten einen `wx.Timer` (`StartOnce(400ms)`) neu, um
+  bei schnellem Tippen nicht bei jedem Zeichen zu rendern (`_schedule_preview`).
+- **Repaint-Drosselung bei Fenstergrößenänderung:** `EVT_SIZE` des
+  Vorschaufensters feuert beim Resize sehr häufig. Statt bei jedem Event neu zu
+  skalieren/zu zeichnen, startet `_on_preview_win_size` einen eigenen
+  Drossel-Timer (`_resize_timer`, `StartOnce(120ms)`) neu; erst wenn das
+  Größenändern kurz ruht, passt `_on_resize_timer` das aktuelle Seitenbild
+  **einmalig** über `_show_page` an die neue Breite an. Beide Timer werden in
+  `_cleanup_preview()` gestoppt. Wichtig: Es wird nur neu **skaliert** (kein
+  erneutes PDF-Rendern), das teure `export_pdf`/`render_pdf_pages` bleibt dem
+  Inhalts-Debounce vorbehalten.
+- **Beispieldaten:** `loglistctrl.LoglistDV._pdf_preview_provider(data_objects,
+  max_rows=40)` liefert eine Callable
+  `provider(pdf_columns, highlight_service) -> (header, rows, service_rows)` mit
+  einer begrenzten Zeilenzahl (Performance). `_ask_pdf_meta(data_objects=...)`
+  übergibt sie als `preview_provider` an den Dialog; `export_marked` baut die
+  markierten Zeilen **vor** dem Dialog auf, damit die Vorschau die tatsächliche
+  Auswahl zeigt (`export_table` nutzt `self.filtered_data`).
+- **Gemerkte Spaltenauswahl (pro Gerät):** Die im Dialog „Spalten für
+  PDF-Export..." gewählte Reihenfolge, Sichtbarkeit (`hidden`) und Breite der
+  Spalten wird pro Gerät in `config.pdf_columns_hidden[device_key]` als geordnete
+  Liste `[{id, hidden, width}, ...]` gespeichert. `loglistctrl._ask_pdf_meta`
+  lädt sie beim Öffnen (übergeben als `hidden_map`) und speichert sie bei „OK"
+  wieder zurück (`cfg.save()`); der Dialog wendet die gespeicherte Reihenfolge
+  und die Hidden-Flags im Konstruktor auf seine `pdf_columns`-Kopie an. Neu
+  hinzugekommene Spalten (nicht in der gespeicherten Liste) werden hinten
+  angehängt. `pdf_columns_hidden` ist in `mainframe._GENERAL_KEYS` (Reset
+  „Allgemein").
+- **Robustheit:** Fehler beim Datenermitteln/Rendern werden abgefangen und als
+  Text im Vorschaubereich angezeigt, statt den Dialog abstürzen zu lassen.
+- **Tests:** `tests/test_pdf_preview.py` (Render-Pipeline),
+  `tests/test_pdf_preview_dialog.py` (Dialog end-to-end inkl. Ein-/Ausklappen,
+  `fonts`-Property, **Zoom-Grenzen/Konstruktor** und **getrennte Geometrie je
+  Zustand**, **Zoom „100 %"/„Ganze Seite"** und **Anwenden gespeicherter
+  Spaltenauswahl**, mit wx-`importorskip`), `tests/test_pdf_columns_persist.py`
+  (Config-Round-Trip von `pdf_columns_hidden`) und `tests/test_pdf_fonts.py`
+  (Font-Modell `_resolve_font`/`_merge_fonts`, Rückwärtskompatibilität, Export mit
+  Fett/Kursiv).
+
 ## Offene Punkte / TODOs
 - [ ] Font-Pfad für PyInstaller-Build testen (`.spec` anpassen)
 - [ ] Spaltenbreiten aus `AtlColumn.width` ableiten statt gleichmäßig verteilen
