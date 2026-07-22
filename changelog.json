@@ -1,4 +1,24 @@
 {
+  "4.0.149": [
+    "`fix(atl): Fehlerbehandlung bei UnregisterClass und DestroyWindow verbessert`",
+    "`fix(gui): Spaltennamen und Datenzuordnung in der Print-Ausgabe angepasst`",
+    "XLBook-Modul angepasst: Änderungen an der Datei.",
+    "`fix(gui): Korrektur der Default-Page-Handhabung nach Löschung von Tabs`",
+    "`feat(nf3000): Unterstützung für wildcard-Filter beim Ereignisspeicherimport hinzugefügt`",
+    "`fix(nf3000): Parsing-Feldname 'ring' in 'loop' geändert`",
+    "`test(nf3000): Realdaten-Test für fehlendes abgeschaltetes Modul ergänzt`",
+    "`feat(nf3000): Neue Ereignisse 'RS232-Fremd' und 'ÜE-Rückmeldung gestört' hinzugefügt`",
+    "update .gitignore",
+    "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
+    "`test(esser_iq8): Realdaten-Tests für serielle Ereignisse hinzugefügt`",
+    "Merge remote-tracking branch 'origin/v4_dev' into v4_dev",
+    "`fix(nf3000): Behebung von Parsing-Fehlern bei nicht abgeschlossenen Ereignissen`",
+    "`test: Entfernen veralteter Unit-Tests für BMZ-Diff-Dialoge und Komponentenbaum-Navigation`",
+    "`test(nf3000): Englischsprachige Ereignisabdeckung hinzugefügt`",
+    "`feat(debug): Debug-Test-Feature erweitert, um gezielte Crash-Tests zu ermöglichen`",
+    "\"Fix typo in CLAUDE.md and update libs/xlbook file\"",
+    "`chore(docs,ci): hinzufügen von Commit-Richtlinien und IDE-Konfigurationen`"
+  ],
   "4.0.148": [
     "Crash-Dump-Bereinigung vor Updates hinzugefügt: Nutzer werden vor einem Update gefragt, ob alte Crash-Dumps im jeweiligen Ordner gelöscht werden sollen."
   ],
