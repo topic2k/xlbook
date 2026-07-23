@@ -2947,8 +2947,10 @@ class LoglistDV(dv.DataViewListCtrl):
                        meta_title=meta.get('title', ''),
                        meta_subject=meta.get('subject', ''),
                        meta_author=meta.get('author', ''),
+                       meta_keywords=meta.get('keywords', ''),
+                       meta_creator=meta.get('creator', ''),
                        pdf_columns=meta.get('pdf_columns'),
-                       service_rows=meta.get('service_rows'),
+                       row_colors=meta.get('row_colors'),
                        fonts=meta.get('fonts'))
 
     def _service_events(self) -> set:
@@ -2973,6 +2975,32 @@ class LoglistDV(dv.DataViewListCtrl):
             i for i, obj in enumerate(data_objects)
             if isinstance(obj, dict) and obj.get('event') in events
         ]
+
+    def _device_events(self) -> list:
+        """Sortierte Liste aller Ereignisnamen des aktuellen Geräts."""
+        try:
+            devices = wx.GetApp().GetTopWindow().devices
+            if getattr(devices, 'current', None) is None:
+                return []
+            return list(devices.get_list_of_events())
+        except Exception:
+            return []
+
+    def _row_colors_for(self, data_objects, event_colors) -> dict:
+        """Bildet Datenzeilen auf ihre Hintergrundfarbe ab (nach Ereignis).
+
+        ``event_colors`` ist eine Zuordnung ``{Ereignisname: '#RRGGBB'}``.
+        Rückgabe: ``{Zeilenindex: '#RRGGBB'}`` bzw. ``None``, wenn keine Farbe
+        zutrifft.
+        """
+        if not event_colors:
+            return None
+        result = {
+            i: event_colors[obj.get('event')]
+            for i, obj in enumerate(data_objects)
+            if isinstance(obj, dict) and obj.get('event') in event_colors
+        }
+        return result or None
 
     def _ask_export_path(self, filter_idx):
         """Zeigt FileDialog und gibt (path, filter_idx) zurück oder (None, None) bei Abbruch."""
@@ -3005,23 +3033,22 @@ class LoglistDV(dv.DataViewListCtrl):
             if not getattr(c, 'hidden', False) and getattr(c, 'id', '') and getattr(c, 'width', None)
         }
 
-    def _pdf_preview_provider(self, data_objects, max_rows=40):
+    def _pdf_preview_provider(self, data_objects, max_rows=None):
         """Erzeugt eine Callable für die WYSIWYG-Vorschau im PdfMetaDialog.
 
         Die zurückgegebene Funktion liefert für eine gegebene Spaltenauswahl
-        (``pdf_columns``) und den Service-Highlight-Schalter ein Tupel
-        ``(header, rows, service_rows)`` mit einer begrenzten Anzahl von
-        Beispielzeilen, damit die Vorschau schnell erzeugt werden kann.
+        (``pdf_columns``) und die Ereignis-Farbzuordnung (``event_colors``) ein
+        Tupel ``(header, rows, row_colors)``. Standardmäßig (``max_rows=None``)
+        werden ALLE Zeilen berücksichtigt, damit die Vorschau die tatsächliche
+        Anzahl Seiten widerspiegelt. Wird ``max_rows`` gesetzt, begrenzt es die
+        Anzahl der Beispielzeilen (z. B. für Tests).
         """
-        sample = list(data_objects[:max_rows])
+        sample = list(data_objects if max_rows is None else data_objects[:max_rows])
 
-        def provider(pdf_columns, highlight_service):
+        def provider(pdf_columns, event_colors):
             header, rows = self._pdf_columns_data(sample, pdf_columns)
-            if highlight_service:
-                service_rows = self._service_row_indices(sample)
-            else:
-                service_rows = None
-            return header, rows, service_rows
+            row_colors = self._row_colors_for(sample, event_colors)
+            return header, rows, row_colors
 
         return provider
 
@@ -3031,14 +3058,17 @@ class LoglistDV(dv.DataViewListCtrl):
         author = getattr(cfg, 'pdf_author', '') or get_default_author()
         title = getattr(cfg, 'pdf_title', '')
         subject = getattr(cfg, 'pdf_subject', '')
+        keywords = getattr(cfg, 'pdf_keywords', '')
+        creator = getattr(cfg, 'pdf_creator', '')
         # Aktuelle UI-Spaltenbreiten lesen (vor dem Dialog)
         ui_widths = self._read_ui_col_widths()
         # Device-Key und gespeicherte Hidden-Flags laden
         devices = wx.GetApp().GetTopWindow().devices
         device_key = devices.get_name() or ''
         col_order = getattr(cfg, 'pdf_columns_hidden', {}).get(device_key, None)
-        highlight_service = getattr(cfg, 'pdf_highlight_service', True)
-        has_service_events = bool(self._service_events())
+        # Ereignisnamen des aktuellen Geräts und gespeicherte Farben je Ereignis.
+        event_names = self._device_events()
+        event_colors = dict(getattr(cfg, 'pdf_event_colors', {}).get(device_key, {}) or {})
         fonts = {
             'header':       (getattr(cfg, 'pdf_font_header', 'DejaVu'),
                              getattr(cfg, 'pdf_font_size_header', 7),
@@ -3062,10 +3092,10 @@ class LoglistDV(dv.DataViewListCtrl):
         preview_zoom = getattr(cfg, 'pdf_preview_zoom', 1.0)
         dlg = PdfMetaDialog(self, self, title=title, subject=subject, author=author,
                             device_key=device_key, hidden_map=col_order, ui_widths=ui_widths,
-                            highlight_service=highlight_service, has_service_events=has_service_events,
+                            event_names=event_names, event_colors=event_colors,
                             fonts=fonts, preview_provider=preview_provider,
                             geom_hidden=geom_hidden, geom_visible=geom_visible,
-                            preview_zoom=preview_zoom)
+                            preview_zoom=preview_zoom, keywords=keywords, creator=creator)
         rc = dlg.ShowModal()
         # Fenstergeometrie und Zoom immer sichern (auch bei Abbruch).
         cfg.pdf_dlg_geom_hidden = list(dlg.geom_hidden)
@@ -3076,12 +3106,22 @@ class LoglistDV(dv.DataViewListCtrl):
                 'title':      dlg.meta_title,
                 'subject':    dlg.meta_subject,
                 'author':     dlg.meta_author,
+                'keywords':   dlg.meta_keywords,
+                'creator':    dlg.meta_creator,
                 'pdf_columns': dlg.pdf_columns,
-                'highlight_service': dlg.highlight_service,
+                'event_colors': dlg.event_colors,
                 'fonts': dlg.fonts,
             }
             cfg.pdf_author = meta['author']
-            cfg.pdf_highlight_service = meta['highlight_service']
+            cfg.pdf_title = meta['title']
+            cfg.pdf_subject = meta['subject']
+            cfg.pdf_keywords = meta['keywords']
+            cfg.pdf_creator = meta['creator']
+            # Ereignis-Farben pro Device speichern.
+            if device_key:
+                if not hasattr(cfg, 'pdf_event_colors') or not isinstance(cfg.pdf_event_colors, dict):
+                    cfg.pdf_event_colors = {}
+                cfg.pdf_event_colors[device_key] = dict(meta['event_colors'])
             _fonts = meta['fonts']
             (cfg.pdf_font_header, cfg.pdf_font_size_header,
              cfg.pdf_font_bold_header, cfg.pdf_font_italic_header) = _fonts['header']
@@ -3090,11 +3130,15 @@ class LoglistDV(dv.DataViewListCtrl):
             (cfg.pdf_font_table_body, cfg.pdf_font_size_table_body,
              cfg.pdf_font_bold_table_body, cfg.pdf_font_italic_table_body) = _fonts['table_body']
             # Spaltenreihenfolge und Hidden-Flags pro Device speichern
-            # Breite: UI-Breite bevorzugen (aktuelle Loglist-Spaltenbreite), Fallback auf ATLColumn.width
+            # Breite: die im Dialog gesetzte Breite (inkl. per Drag&Drop in der
+            # Vorschau geänderter Spaltenbreiten) hat Vorrang; Fallback auf die
+            # aktuelle UI-Breite der Loglist.
             if device_key:
                 col_order = [
                     {'id': getattr(c, 'id', ''), 'hidden': getattr(c, 'hidden', False),
-                     'width': ui_widths.get(getattr(c, 'id', ''), getattr(c, 'width', None))}
+                     'title': getattr(c, 'title', ''),
+                     'width': getattr(c, 'width', None) if getattr(c, 'width', None) is not None
+                              else ui_widths.get(getattr(c, 'id', ''), None)}
                     for c in dlg.pdf_columns
                     if getattr(c, 'id', '')
                 ]
@@ -3125,10 +3169,8 @@ class LoglistDV(dv.DataViewListCtrl):
             header, rows = self._all_columns_data(self.filtered_data)
         if chosen_idx == 4:
             meta = dict(meta or {})
-            if meta.get('highlight_service', True):
-                meta['service_rows'] = self._service_row_indices(self.filtered_data)
-            else:
-                meta['service_rows'] = None
+            meta['row_colors'] = self._row_colors_for(
+                self.filtered_data, meta.get('event_colors'))
         self._write_export(path, chosen_idx, header, rows, meta=meta)
 
     def export_marked(self, filter_idx: int):
@@ -3156,10 +3198,8 @@ class LoglistDV(dv.DataViewListCtrl):
             header, rows = self._all_columns_data(data_objects)
         if chosen_idx == 4:
             meta = dict(meta or {})
-            if meta.get('highlight_service', True):
-                meta['service_rows'] = self._service_row_indices(data_objects)
-            else:
-                meta['service_rows'] = None
+            meta['row_colors'] = self._row_colors_for(
+                data_objects, meta.get('event_colors'))
         self._write_export(path, chosen_idx, header, rows, meta=meta)
 
     def save_as(self):

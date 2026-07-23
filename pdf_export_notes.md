@@ -281,14 +281,14 @@ Service-Highlight, Spaltenauswahl) automatisch aktualisiert.
   die aktuelle Seite; das Bild wird auf die Fensterbreite skaliert (Basis) und
   anschließend mit dem Benutzer-Zoom multipliziert (`_bitmap_for_page`). Buttons
   „◀/▶" blättern durch die Seiten, ein Label zeigt „Seite x/y", die Buttons
-  „−/+" und ein „100 %"-Label steuern/zeigen den Zoom, zusätzliche Buttons
-  „100 %" und „Ganze Seite" setzen den Zoom auf feste Werte, ein
+  „−/+" und ein „Volle Breite"-Label steuern/zeigen den Zoom, zusätzliche Buttons
+  „Volle Breite" und „Ganze Seite" setzen den Zoom auf feste Werte, ein
   „Aktualisieren"-Button erzwingt einen Neuaufbau.
-- **Zoom (Strg + Plus/Minus, Strg + Mausrad, −/+-Buttons, „100 %"/„Ganze Seite"):**
+- **Zoom (Strg + Plus/Minus, Strg + Mausrad, −/+-Buttons, „Volle Breite"/„Ganze Seite"):**
   Der Zoomfaktor `_zoom` (Default `1.0` == „an Fensterbreite angepasst") wird über
   `_set_zoom` / `_zoom_in` / `_zoom_out` / `_zoom_reset` gesteuert und auf
   `_ZOOM_MIN`..`_ZOOM_MAX` (0.25–5.0, Schritt `_ZOOM_STEP` 1.25) geklemmt
-  (`_clamp_zoom`). Bedienung: `−/+`-Buttons, Button „100 %" (== `_zoom_reset`,
+  (`_clamp_zoom`). Bedienung: `−/+`-Buttons, Button „Volle Breite" (== `_zoom_reset`,
   Zoom `1.0`), Button „Ganze Seite" (`_zoom_fit_page`: passt die ganze Seite –
   Breite **und** Höhe – ins Vorschaufenster), `EVT_CHAR_HOOK` (`_on_char_hook`:
   Strg + `+`/`=`, Strg + `-`, Strg + `0` zum Zurücksetzen) und Mausrad über dem
@@ -352,25 +352,59 @@ Service-Highlight, Spaltenauswahl) automatisch aktualisiert.
   markierten Zeilen **vor** dem Dialog auf, damit die Vorschau die tatsächliche
   Auswahl zeigt (`export_table` nutzt `self.filtered_data`).
 - **Gemerkte Spaltenauswahl (pro Gerät):** Die im Dialog „Spalten für
-  PDF-Export..." gewählte Reihenfolge, Sichtbarkeit (`hidden`) und Breite der
-  Spalten wird pro Gerät in `config.pdf_columns_hidden[device_key]` als geordnete
-  Liste `[{id, hidden, width}, ...]` gespeichert. `loglistctrl._ask_pdf_meta`
+  PDF-Export..." gewählte Reihenfolge, Sichtbarkeit (`hidden`), Breite **und der
+  Spaltentitel** (`title`) werden pro Gerät in
+  `config.pdf_columns_hidden[device_key]` als geordnete Liste
+  `[{id, hidden, title, width}, ...]` gespeichert. `loglistctrl._ask_pdf_meta`
   lädt sie beim Öffnen (übergeben als `hidden_map`) und speichert sie bei „OK"
-  wieder zurück (`cfg.save()`); der Dialog wendet die gespeicherte Reihenfolge
-  und die Hidden-Flags im Konstruktor auf seine `pdf_columns`-Kopie an. Neu
-  hinzugekommene Spalten (nicht in der gespeicherten Liste) werden hinten
-  angehängt. `pdf_columns_hidden` ist in `mainframe._GENERAL_KEYS` (Reset
-  „Allgemein").
+  wieder zurück (`cfg.save()`); der Dialog wendet die gespeicherte Reihenfolge,
+  die Hidden-Flags und den gemerkten Titel im Konstruktor auf seine
+  `pdf_columns`-Kopie an (Titel nur, wenn nicht leer). Der Titel selbst wird im
+  `ColumnsDialog` (Spalte „Spaltentitel", `get_column_defs` → `column_def.title`)
+  editiert; da er geräteabhängig ist, überschreibt der gemerkte Wert den
+  Default-Titel des Geräts. Neu hinzugekommene Spalten (nicht in der
+  gespeicherten Liste) werden hinten angehängt. `pdf_columns_hidden` ist in
+  `mainframe._GENERAL_KEYS` (Reset „Allgemein").
 - **Robustheit:** Fehler beim Datenermitteln/Rendern werden abgefangen und als
   Text im Vorschaubereich angezeigt, statt den Dialog abstürzen zu lassen.
 - **Tests:** `tests/test_pdf_preview.py` (Render-Pipeline),
   `tests/test_pdf_preview_dialog.py` (Dialog end-to-end inkl. Ein-/Ausklappen,
   `fonts`-Property, **Zoom-Grenzen/Konstruktor** und **getrennte Geometrie je
-  Zustand**, **Zoom „100 %"/„Ganze Seite"** und **Anwenden gespeicherter
+  Zustand**, **Zoom „Volle Breite"/„Ganze Seite"** und **Anwenden gespeicherter
   Spaltenauswahl**, mit wx-`importorskip`), `tests/test_pdf_columns_persist.py`
   (Config-Round-Trip von `pdf_columns_hidden`) und `tests/test_pdf_fonts.py`
   (Font-Modell `_resolve_font`/`_merge_fonts`, Rückwärtskompatibilität, Export mit
   Fett/Kursiv).
+
+## Einstellungsdialog als Notebook + erweiterte PDF-Metadaten
+
+Der PDF-Export-Dialog (`PdfMetaDialog`, `src/atl/gui/dlg_pdf_meta.py`) legt seine
+Einstellungen in einem `wx.Notebook` (`self.notebook`) mit drei Registerkarten ab
+(die WYSIWYG-Vorschau bleibt rechts daneben, der „Vorschau einblenden"-Button
+unter dem Notebook):
+
+- **„Metadaten"** (`page_meta`): Titel (`txt_title`), Betreff (`txt_subject`),
+  Ersteller (`txt_author`) sowie **neu** Stichwörter (`txt_keywords`) und
+  Erstellungsprogramm (`txt_creator`).
+- **„Schriftarten"** (`page_fonts`): die drei Font-Zeilen (Kopf-/Fußzeilen,
+  Tabellen-Kopfzeile, Tabellen-Inhalt). `_add_font_row(parent, sizer, label,
+  value)` erhält jetzt das `parent`-Fenster (die Notebook-Seite), da die
+  Steuerelemente Kinder der Seite sein müssen (nicht mehr `self`).
+- **„Optionen"** (`page_opts`): Checkbox „Wartungs-/Service-Ereignisse farblich
+  hervorheben" und Button „Spalten für PDF-Export...".
+
+Erweiterte PDF-Metadaten (`export_pdf(..., meta_keywords='', meta_creator='')`):
+- `meta_keywords` → PDF-`keywords`, `meta_creator` → PDF-`creator`. Bleiben sie
+  leer, greifen die bisherigen Vorgaben (`Ereignisspeicher, …` bzw.
+  `ATLogger – www.atlogger.de`).
+- Getter am Dialog: `meta_keywords`, `meta_creator` (analog `meta_title` etc.).
+- Persistenz (`src/atl/config.py`): `pdf_title`, `pdf_subject`, `pdf_keywords`,
+  `pdf_creator` (alle Default `''`). `loglistctrl._ask_pdf_meta` lädt sie beim
+  Öffnen, gibt `keywords`/`creator` an den Dialog und speichert alle vier bei
+  „OK" zurück; `_write_export` reicht `meta['keywords']`/`meta['creator']` an
+  `export_pdf` durch.
+- Tests: `tests/test_pdf_meta_notebook.py` (eingebettete Metadaten via PyMuPDF,
+  Vorgaben bei leeren Werten, Notebook mit drei Seiten, neue Getter).
 
 ## Offene Punkte / TODOs
 - [ ] Font-Pfad für PyInstaller-Build testen (`.spec` anpassen)

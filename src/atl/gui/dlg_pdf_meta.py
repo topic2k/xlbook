@@ -15,10 +15,11 @@ import tempfile
 
 import wx
 
+from reportlab.lib.pagesizes import A4, landscape
+
 from .dlg_loglist_columns import ColumnsDialog
-from .pdf_export import PDF_FONT_CHOICES, DEFAULT_PDF_FONTS, export_pdf, render_pdf_pages
-
-
+from .pdf_export import (PDF_FONT_CHOICES, DEFAULT_PDF_FONTS, export_pdf,
+                         render_pdf_pages, _calc_col_widths)
 
 
 class PdfMetaDialog(wx.Dialog):
@@ -29,7 +30,16 @@ class PdfMetaDialog(wx.Dialog):
     _ZOOM_MAX = 5.0
     _ZOOM_STEP = 1.25
 
-    def __init__(self, parent, loglist_ctrl, title='', subject='', author='', device_key='', hidden_map=None, ui_widths=None, highlight_service=True, has_service_events=True, fonts=None, preview_provider=None, geom_hidden=None, geom_visible=None, preview_zoom=1.0):
+    # Auflösung, mit der das Vorschau-PDF zu PNG gerendert wird (72 dpi * Faktor).
+    _PREVIEW_RENDER_ZOOM = 2.0
+    # Toleranz (px) fuer das Treffen einer Spaltengrenze mit der Maus.
+    _COL_DRAG_TOL_PX = 5
+    # Mindestabstand (px) zwischen benachbarten Grenzen beim Ziehen.
+    _COL_DRAG_MIN_PX = 8
+    # Mindestbreite einer Spalte in Roh-Einheiten (analog _calc_col_widths).
+    _COL_DRAG_MIN_RAW = 15.0
+
+    def __init__(self, parent, loglist_ctrl, title='', subject='', author='', device_key='', hidden_map=None, ui_widths=None, event_names=None, event_colors=None, fonts=None, preview_provider=None, geom_hidden=None, geom_visible=None, preview_zoom=1.0, keywords='', creator=''):
         super().__init__(
             parent, wx.ID_ANY, 'PDF-Export',
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.MAXIMIZE_BOX
@@ -37,7 +47,12 @@ class PdfMetaDialog(wx.Dialog):
         self._log = logging.getLogger('ATLogger.PdfMetaDialog')
         self._device_key = device_key
         self._loglist_ctrl = loglist_ctrl
-        # Callable(pdf_columns, highlight_service) -> (header, rows, service_rows)
+        # Ereignisnamen des aktuellen Geräts und die (gespeicherten)
+        # Hintergrundfarben je Ereignis für die 'Ereignisse'-Seite.
+        self._event_names = list(event_names or [])
+        self._event_colors_initial = dict(event_colors or {})
+        self._event_color_ctrls = {}
+        # Callable(pdf_columns, event_colors) -> (header, rows, row_colors)
         # liefert die Beispieldaten für die WYSIWYG-Vorschau.
         self._preview_provider = preview_provider
         # Temp-Verzeichnis + aktueller Vorschau-Zustand
@@ -45,6 +60,20 @@ class PdfMetaDialog(wx.Dialog):
         self._preview_pages = []      # Liste von PNG-Bytes (je Seite)
         self._preview_page = 0        # aktuell angezeigte Seite (0-basiert)
         self._preview_visible = False  # Vorschau standardmäßig ausgeblendet
+        # --- Zustand fuer das Ziehen der Spaltenbreiten in der Vorschau ---
+        self._col_drag_active = False
+        self._col_drag_index = -1          # Index der aktiven Spaltengrenze
+        self._col_drag_start_x = 0.0       # Ausgangs-Pixelposition der Grenze
+        self._col_drag_cur_x = 0.0         # aktuelle (gezogene) Pixelposition
+        self._col_drag_limits = (0.0, 0.0)  # erlaubter Pixelbereich (min, max)
+        self._col_overlay = None           # wx.Overlay fuer die Ziehen-Hilfslinie
+        # Geometrie des zuletzt gezeichneten Vorschaubildes (Pixel<->Punkt)
+        self._preview_boundaries_px = []   # x-Pixel der inneren Spaltengrenzen
+        self._preview_px_per_pt = 0.0      # Pixel je PDF-Punkt im Vorschaubild
+        self._preview_table_width_pt = 0.0  # Tabellenbreite in Punkt
+        self._preview_table_left_px = 0.0  # linker Tabellenrand in Pixel
+        self._preview_table_right_px = 0.0  # rechter Tabellenrand in Pixel
+        self._preview_total_raw = 0.0      # Summe der Roh-Breiten (sichtbar)
         # Getrennt gespeicherte Fenstergeometrie [x, y, w, h] je Zustand
         self._geom = {
             'hidden':  self._sanitize_geom(geom_hidden),
@@ -72,6 +101,9 @@ class PdfMetaDialog(wx.Dialog):
                     col.hidden = entry.get('hidden', False)
                     if 'width' in entry and entry['width'] is not None:
                         col.width = entry['width']
+                    # Gemerkten (geräteabhängigen) Spaltentitel wiederherstellen.
+                    if entry.get('title'):
+                        col.title = entry['title']
                     ordered.append(col)
             # Spalten die neu hinzugekommen sind (nicht in gespeicherter Reihenfolge) anhängen
             ordered.extend(name_to_col.values())
@@ -83,65 +115,86 @@ class PdfMetaDialog(wx.Dialog):
                 if name and name in hidden_map:
                     col.hidden = hidden_map[name]
 
-        # --- Felder ---
-        lbl_title   = wx.StaticText(self, label='Titel (Kopfzeile Mitte):')
-        lbl_subject = wx.StaticText(self, label='Betreff (Fußzeile Mitte):')
-        lbl_author  = wx.StaticText(self, label='Ersteller:')
-
-        self.txt_title   = wx.TextCtrl(self, value=title,   size=(320, -1))
-        self.txt_subject = wx.TextCtrl(self, value=subject, size=(320, -1))
-        self.txt_author  = wx.TextCtrl(self, value=author,  size=(320, -1))
-
-        # Schalter: Wartungs-/Service-Ereignisse rötlich hervorheben
-        self.chk_highlight = wx.CheckBox(
-            self, label='Wartungs-/Service-Ereignisse farblich hervorheben'
-        )
-        self.chk_highlight.SetValue(bool(highlight_service))
-        if not has_service_events:
-            # Kein Gerät / keine Service-Ereignisse -> Schalter ohne Wirkung
-            self.chk_highlight.Enable(False)
-            self.chk_highlight.SetToolTip(
-                'Für dieses Gerät sind keine Wartungs-/Service-Ereignisse definiert.'
-            )
-
-        # Schriftart-/Schriftgroesse-Auswahl je Bereich
+        # Font-Auswahllisten (Schluessel/Anzeigenamen) fuer die Schriftarten-Seite
         self._font_keys = [key for _label, key in PDF_FONT_CHOICES]
         self._font_labels = [label for label, _key in PDF_FONT_CHOICES]
         fonts = fonts or {}
-        box_fonts = wx.StaticBox(self, label='Schriftarten')
-        szr_fonts = wx.StaticBoxSizer(box_fonts, wx.VERTICAL)
+
+        # --- Notebook mit den Einstellungsseiten ---
+        self.notebook = wx.Notebook(self)
+
+        # Seite 1: PDF-Metadaten -----------------------------------------
+        page_meta = wx.Panel(self.notebook)
+        lbl_title = wx.StaticText(page_meta, label='Titel (Kopfzeile Mitte):')
+        lbl_subject = wx.StaticText(page_meta, label='Betreff (Fußzeile Mitte):')
+        lbl_author = wx.StaticText(page_meta, label='Ersteller:')
+        lbl_keywords = wx.StaticText(page_meta, label='Stichwörter:')
+        lbl_creator = wx.StaticText(page_meta, label='Erstellungsprogramm:')
+
+        self.txt_title = wx.TextCtrl(page_meta, value=title,    size=wx.Size(320, -1))
+        self.txt_subject = wx.TextCtrl(page_meta, value=subject,  size=wx.Size(320, -1))
+        self.txt_author = wx.TextCtrl(page_meta, value=author,   size=wx.Size(320, -1))
+        self.txt_keywords = wx.TextCtrl(page_meta, value=keywords, size=wx.Size(320, -1))
+        self.txt_creator = wx.TextCtrl(page_meta, value=creator,  size=wx.Size(320, -1))
+        self.txt_keywords.SetToolTip(
+            'Stichwörter für die PDF-Metadaten (kommagetrennt).')
+        self.txt_creator.SetToolTip(
+            'Erstellungsprogramm für die PDF-Metadaten. Leer = Vorgabe.')
+
+        fgs = wx.FlexGridSizer(rows=5, cols=2, vgap=8, hgap=8)
+        fgs.AddGrowableCol(1, 1)
+        fgs.Add(lbl_title,    0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(self.txt_title,    1, wx.EXPAND)
+        fgs.Add(lbl_subject,  0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(self.txt_subject,  1, wx.EXPAND)
+        fgs.Add(lbl_author,   0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(self.txt_author,   1, wx.EXPAND)
+        fgs.Add(lbl_keywords, 0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(self.txt_keywords, 1, wx.EXPAND)
+        fgs.Add(lbl_creator,  0, wx.ALIGN_CENTER_VERTICAL)
+        fgs.Add(self.txt_creator,  1, wx.EXPAND)
+        szr_meta = wx.BoxSizer(wx.VERTICAL)
+        szr_meta.Add(fgs, 0, wx.EXPAND | wx.ALL, 12)
+        page_meta.SetSizer(szr_meta)
+
+        # Seite 2: Schriftarten ------------------------------------------
+        page_fonts = wx.Panel(self.notebook)
         fgs_fonts = wx.FlexGridSizer(rows=3, cols=5, vgap=6, hgap=8)
         fgs_fonts.AddGrowableCol(1, 1)
         (self.cho_font_header, self.spn_size_header,
          self.chk_bold_header, self.chk_italic_header) = self._add_font_row(
-            fgs_fonts, 'Kopf-/Fußzeilen:', fonts.get('header', DEFAULT_PDF_FONTS['header']))
+            page_fonts, fgs_fonts, 'Kopf-/Fußzeilen:', fonts.get('header', DEFAULT_PDF_FONTS['header']))
         (self.cho_font_theader, self.spn_size_theader,
          self.chk_bold_theader, self.chk_italic_theader) = self._add_font_row(
-            fgs_fonts, 'Tabellen-Kopfzeile:', fonts.get('table_header', DEFAULT_PDF_FONTS['table_header']))
+            page_fonts, fgs_fonts, 'Tabellen-Kopfzeile:', fonts.get('table_header', DEFAULT_PDF_FONTS['table_header']))
         (self.cho_font_tbody, self.spn_size_tbody,
          self.chk_bold_tbody, self.chk_italic_tbody) = self._add_font_row(
-            fgs_fonts, 'Tabellen-Inhalt:', fonts.get('table_body', DEFAULT_PDF_FONTS['table_body']))
-        szr_fonts.Add(fgs_fonts, 0, wx.EXPAND | wx.ALL, 8)
+            page_fonts, fgs_fonts, 'Tabellen-Inhalt:', fonts.get('table_body', DEFAULT_PDF_FONTS['table_body']))
+        szr_fonts = wx.BoxSizer(wx.VERTICAL)
+        szr_fonts.Add(fgs_fonts, 0, wx.EXPAND | wx.ALL, 12)
+        page_fonts.SetSizer(szr_fonts)
 
-        btn_columns = wx.Button(self, label='Spalten für PDF-Export...')
-        btn_ok      = wx.Button(self, id=wx.ID_OK,     label='&OK')
-        btn_cancel  = wx.Button(self, id=wx.ID_CANCEL, label='&Abbrechen')
+        # Seite 3: Ereignisse (Hintergrundfarbe je Ereignis) -------------
+        page_events = self._build_events_page(self.notebook)
 
-        # --- Layout: linke Spalte (Eingaben) ---
-        fgs = wx.FlexGridSizer(rows=3, cols=2, vgap=8, hgap=8)
-        fgs.AddGrowableCol(1, 1)
-        fgs.Add(lbl_title,   0, wx.ALIGN_CENTER_VERTICAL)
-        fgs.Add(self.txt_title,   1, wx.EXPAND)
-        fgs.Add(lbl_subject, 0, wx.ALIGN_CENTER_VERTICAL)
-        fgs.Add(self.txt_subject, 1, wx.EXPAND)
-        fgs.Add(lbl_author,  0, wx.ALIGN_CENTER_VERTICAL)
-        fgs.Add(self.txt_author,  1, wx.EXPAND)
+        # Seite 4: Optionen ----------------------------------------------
+        page_opts = wx.Panel(self.notebook)
+        btn_columns = wx.Button(page_opts, label='Spalten für PDF-Export...')
+        szr_opts = wx.BoxSizer(wx.VERTICAL)
+        szr_opts.Add(btn_columns, 0, wx.ALL, 12)
+        page_opts.SetSizer(szr_opts)
 
+        self.notebook.AddPage(page_meta, 'Metadaten')
+        self.notebook.AddPage(page_fonts, 'Schriftarten')
+        self.notebook.AddPage(page_events, 'Ereignisse')
+        self.notebook.AddPage(page_opts, 'Optionen')
+
+        btn_ok = wx.Button(self, id=wx.ID_OK, label='&OK')
+        btn_cancel = wx.Button(self, id=wx.ID_CANCEL, label='&Abbrechen')
+
+        # --- Layout: linke Spalte (Notebook + Vorschau-Umschalter) ---
         szr_left = wx.BoxSizer(wx.VERTICAL)
-        szr_left.Add(fgs, 0, wx.EXPAND | wx.ALL, 15)
-        szr_left.Add(szr_fonts, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 15)
-        szr_left.Add(self.chk_highlight, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 15)
-        szr_left.Add(btn_columns, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 15)
+        szr_left.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 10)
 
         # Umschalter für die WYSIWYG-Vorschau (nur wenn Vorschau verfügbar)
         self.btn_toggle_preview = None
@@ -191,33 +244,96 @@ class PdfMetaDialog(wx.Dialog):
         if self._szr_preview is not None:
             self.btn_toggle_preview.Bind(wx.EVT_BUTTON, self._on_toggle_preview)
             self._szr_top.Show(self._szr_preview, False, recursive=True)
-        self.SetMinSize((420, -1))
+        self.SetMinSize(wx.Size(420, -1))
         self.Fit()
         # Gespeicherte Geometrie des ausgeblendeten Zustands anwenden, sonst zentrieren.
         if not self._apply_geometry('hidden'):
             self.CenterOnParent()
 
-    def _add_font_row(self, sizer, label, value):
+    @staticmethod
+    def _wx_colour_from_hex(hexstr):
+        """Wandelt einen Hex-String (z. B. ``'#F8CDCD'``) in ein ``wx.Colour``."""
+        s = str(hexstr or '').lstrip('#')
+        try:
+            r = int(s[0:2], 16)
+            g = int(s[2:4], 16)
+            b = int(s[4:6], 16)
+        except (ValueError, IndexError):
+            return wx.Colour(248, 205, 205)  # Vorgabe: helles Rot (#F8CDCD)
+        return wx.Colour(r, g, b)
+
+    def _build_events_page(self, parent):
+        """Baut die 'Ereignisse'-Seite (Hintergrundfarbe je Ereignis).
+
+        Für jedes Ereignis des aktuellen Geräts entsteht eine Zeile mit einem
+        Ankreuzfeld (``hervorheben``) und einem Farbwähler. Nur angekreuzte
+        Ereignisse liefern in :pyattr:`event_colors` eine Farbe.
+        """
+        page = wx.ScrolledWindow(parent, style=wx.VSCROLL)
+        page.SetScrollRate(0, 10)
+        szr = wx.BoxSizer(wx.VERTICAL)
+        info = wx.StaticText(
+            page, label='Hintergrundfarbe je Ereignis für die PDF-Tabelle:')
+        szr.Add(info, 0, wx.ALL, 12)
+        if self._event_names:
+            fgs = wx.FlexGridSizer(rows=len(self._event_names), cols=3, vgap=6, hgap=10)
+            fgs.AddGrowableCol(0, 1)
+            for ev in self._event_names:
+                lbl = wx.StaticText(page, label=str(ev))
+                chk = wx.CheckBox(page, label='hervorheben')
+                pick = wx.ColourPickerCtrl(page)
+                initial = self._event_colors_initial.get(ev)
+                if initial:
+                    chk.SetValue(True)
+                    pick.SetColour(self._wx_colour_from_hex(initial))
+                else:
+                    chk.SetValue(False)
+                    pick.SetColour(self._wx_colour_from_hex('#F8CDCD'))
+                pick.Enable(chk.GetValue())
+                chk.Bind(wx.EVT_CHECKBOX, self._on_event_toggle)
+                pick.Bind(wx.EVT_COLOURPICKER_CHANGED, self._on_control_changed)
+                fgs.Add(lbl, 0, wx.ALIGN_CENTER_VERTICAL)
+                fgs.Add(chk, 0, wx.ALIGN_CENTER_VERTICAL)
+                fgs.Add(pick, 0, wx.ALIGN_CENTER_VERTICAL)
+                self._event_color_ctrls[ev] = (chk, pick)
+            szr.Add(fgs, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        else:
+            szr.Add(
+                wx.StaticText(page, label='Für dieses Gerät sind keine Ereignisse definiert.'),
+                0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        page.SetSizer(szr)
+        return page
+
+    def _on_event_toggle(self, event):
+        """Aktiviert/deaktiviert den Farbwähler passend zum Ankreuzfeld."""
+        for _ev, (chk, pick) in self._event_color_ctrls.items():
+            pick.Enable(chk.GetValue())
+        self._schedule_preview()
+        event.Skip()
+
+    def _add_font_row(self, parent, sizer, label, value):
         """Fügt eine Zeile (Label, Schriftart-Choice, Größen-Spin, Fett, Kursiv) hinzu.
 
-        ``value`` ist ein ``(font_key, size[, bold, italic])``-Tupel für die
-        Vorbelegung (das alte 2er-Format wird weiterhin akzeptiert). Gibt
+        ``parent`` ist das Fenster (z. B. die Notebook-Seite), zu dem die
+        erzeugten Steuerelemente gehören. ``value`` ist ein
+        ``(font_key, size[, bold, italic])``-Tupel für die Vorbelegung (das alte
+        2er-Format wird weiterhin akzeptiert). Gibt
         ``(wx.Choice, wx.SpinCtrl, wx.CheckBox, wx.CheckBox)`` zurück.
         """
         font_key, size, bold, italic = self._split_font_value(value)
-        cho = wx.Choice(self, choices=self._font_labels)
+        cho = wx.Choice(parent, choices=self._font_labels)
         try:
             idx = self._font_keys.index(font_key)
         except ValueError:
             idx = 0
         cho.SetSelection(idx)
-        spn = wx.SpinCtrl(self, min=4, max=48, initial=int(round(float(size))))
+        spn = wx.SpinCtrl(parent, min=4, max=48, initial=int(round(float(size))))
         spn.SetToolTip('Schriftgröße in Punkt')
-        chk_bold = wx.CheckBox(self, label='Fett')
+        chk_bold = wx.CheckBox(parent, label='Fett')
         chk_bold.SetValue(bool(bold))
-        chk_italic = wx.CheckBox(self, label='Kursiv')
+        chk_italic = wx.CheckBox(parent, label='Kursiv')
         chk_italic.SetValue(bool(italic))
-        sizer.Add(wx.StaticText(self, label=label), 0, wx.ALIGN_CENTER_VERTICAL)
+        sizer.Add(wx.StaticText(parent, label=label), 0, wx.ALIGN_CENTER_VERTICAL)
         sizer.Add(cho, 1, wx.EXPAND)
         sizer.Add(spn, 0, wx.ALIGN_CENTER_VERTICAL)
         sizer.Add(chk_bold, 0, wx.ALIGN_CENTER_VERTICAL)
@@ -256,7 +372,10 @@ class PdfMetaDialog(wx.Dialog):
         real_ctrl.columns = self.pdf_columns
         try:
             pdf_label = 'Spalten für PDF-Ausgabe\n(Anlagentyp: %s)' % (self._device_key or '')
-            dlg = ColumnsDialog(real_ctrl, label_text=pdf_label)
+            # Header-Breiten NICHT aus der Loglist übernehmen – die (ggf. per
+            # Drag in der Vorschau angepassten) Breiten der pdf_columns sollen
+            # beim Bearbeiten der Spalten erhalten bleiben.
+            dlg = ColumnsDialog(real_ctrl, label_text=pdf_label, read_header_widths=False)
             if dlg.ShowModal() == wx.ID_OK:
                 self.pdf_columns = dlg.get_column_defs()
                 self._schedule_preview()
@@ -417,25 +536,208 @@ class PdfMetaDialog(wx.Dialog):
             self._zoom_out()
 
     # ------------------------------------------------------------------
+    # Spaltenbreiten per Drag&Drop in der Vorschau
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _boundaries_from_widths(col_widths_pt, left_pt, px_per_pt):
+        """Berechnet die x-Pixelpositionen der inneren Spaltengrenzen.
+
+        ``col_widths_pt`` sind die (proportionalen) Spaltenbreiten in Punkt,
+        ``left_pt`` der linke Tabellenrand in Punkt und ``px_per_pt`` der
+        Umrechnungsfaktor Punkt->Pixel. Zurückgegeben werden nur die inneren
+        Grenzen (Anzahl = Spalten - 1), aufsteigend sortiert.
+        """
+        boundaries = []
+        x_pt = left_pt
+        for w_pt in list(col_widths_pt)[:-1]:
+            x_pt += w_pt
+            boundaries.append(x_pt * px_per_pt)
+        return boundaries
+
+    @staticmethod
+    def _compute_drag_widths(wa, wb, delta_raw, min_raw):
+        """Verschiebt ``delta_raw`` zwischen zwei Spaltenbreiten (Summe konstant).
+
+        ``wa``/``wb`` sind die Roh-Breiten der linken bzw. rechten Spalte,
+        ``delta_raw`` der zu verschiebende Betrag (positiv = linke Spalte wird
+        breiter). Beide Ergebnisbreiten werden auf ``min_raw`` begrenzt, ohne
+        die Summe ``wa + wb`` zu verändern. Rückgabe: ``(new_a, new_b)``.
+        """
+        wa = float(wa)
+        wb = float(wb)
+        total = wa + wb
+        new_a = wa + delta_raw
+        # Auf [min_raw, total - min_raw] begrenzen, damit beide >= min_raw sind.
+        upper = total - min_raw
+        if upper < min_raw:
+            # Zu wenig Platz fuer zwei Mindestbreiten -> gleichmaessig aufteilen.
+            half = total / 2.0
+            return half, half
+        new_a = max(min_raw, min(new_a, upper))
+        new_b = total - new_a
+        return new_a, new_b
+
+    def _boundary_hit_test(self, x):
+        """Gibt den Index der Spaltengrenze nahe Pixel ``x`` zurück (sonst -1)."""
+        bounds = self._preview_boundaries_px
+        if not bounds:
+            return -1
+        tol = self._COL_DRAG_TOL_PX
+        best = -1
+        best_d = tol + 1
+        for i, bx in enumerate(bounds):
+            d = abs(x - bx)
+            if d <= tol and d < best_d:
+                best_d = d
+                best = i
+        return best
+
+    def _on_preview_mouse_motion(self, event):
+        """Setzt den Größenänderungs-Cursor bzw. zeichnet die Ziehen-Hilfslinie."""
+        if self._col_drag_active:
+            x = event.GetX()
+            lo, hi = self._col_drag_limits
+            x = max(lo, min(hi, x))
+            self._col_drag_cur_x = x
+            self._draw_drag_guide(x)
+            return
+        idx = self._boundary_hit_test(event.GetX())
+        if idx >= 0:
+            self.preview_bmp.SetCursor(wx.Cursor(wx.CURSOR_SIZEWE))
+        else:
+            self.preview_bmp.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
+        event.Skip()
+
+    def _on_preview_mouse_down(self, event):
+        """Startet das Ziehen, wenn nahe einer Spaltengrenze geklickt wurde."""
+        idx = self._boundary_hit_test(event.GetX())
+        if idx < 0:
+            event.Skip()
+            return
+        bounds = self._preview_boundaries_px
+        left = (bounds[idx - 1] if idx > 0 else self._preview_table_left_px)
+        right = (bounds[idx + 1] if idx + 1 < len(bounds)
+                 else self._preview_table_right_px)
+        lo = left + self._COL_DRAG_MIN_PX
+        hi = right - self._COL_DRAG_MIN_PX
+        if hi <= lo:
+            event.Skip()
+            return
+        self._col_drag_active = True
+        self._col_drag_index = idx
+        self._col_drag_limits = (lo, hi)
+        self._col_drag_start_x = bounds[idx]
+        self._col_drag_cur_x = bounds[idx]
+        self._col_overlay = wx.Overlay()
+        if not self.preview_bmp.HasCapture():
+            self.preview_bmp.CaptureMouse()
+        self.preview_bmp.SetCursor(wx.Cursor(wx.CURSOR_SIZEWE))
+        self._draw_drag_guide(bounds[idx])
+
+    def _on_preview_mouse_up(self, event):
+        """Beendet das Ziehen und übernimmt die neue Spaltenbreite."""
+        if not self._col_drag_active:
+            event.Skip()
+            return
+        self._col_drag_active = False
+        if self.preview_bmp.HasCapture():
+            self.preview_bmp.ReleaseMouse()
+        self._clear_drag_guide()
+        self._apply_column_drag(self._col_drag_index, self._col_drag_cur_x)
+
+    def _on_preview_capture_lost(self, event):
+        """Bricht ein laufendes Ziehen sauber ab, wenn die Maus-Capture verloren geht."""
+        self._col_drag_active = False
+        self._clear_drag_guide()
+
+    def _on_preview_mouse_leave(self, event):
+        """Setzt den Cursor zurück, wenn die Maus das Bild verlässt (ohne Ziehen)."""
+        if not self._col_drag_active:
+            self.preview_bmp.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
+        event.Skip()
+
+    def _draw_drag_guide(self, x):
+        """Zeichnet die vertikale Hilfslinie an Pixelposition ``x``."""
+        if self._col_overlay is None:
+            return
+        try:
+            dc = wx.ClientDC(self.preview_bmp)
+            odc = wx.DCOverlay(self._col_overlay, dc)
+            odc.Clear()
+            h = self.preview_bmp.GetSize().height
+            dc.SetPen(wx.Pen(wx.Colour(200, 0, 0), 1, wx.PENSTYLE_SOLID))
+            dc.DrawLine(int(x), 0, int(x), h)
+            del odc
+        except Exception:
+            self._log.debug('Ziehen-Hilfslinie konnte nicht gezeichnet werden', exc_info=True)
+
+    def _clear_drag_guide(self):
+        """Entfernt die Ziehen-Hilfslinie und verwirft das Overlay."""
+        if self._col_overlay is None:
+            return
+        try:
+            dc = wx.ClientDC(self.preview_bmp)
+            odc = wx.DCOverlay(self._col_overlay, dc)
+            odc.Clear()
+            del odc
+            self._col_overlay.Reset()
+        except Exception:
+            self._log.debug('Ziehen-Hilfslinie konnte nicht entfernt werden', exc_info=True)
+        finally:
+            self._col_overlay = None
+
+    def _apply_column_drag(self, idx, x_px):
+        """Übernimmt eine gezogene Grenze in die Breiten der Spalten ``idx``/``idx+1``.
+
+        Die Breite wird zwischen den beiden benachbarten Spalten verschoben
+        (Summe bleibt konstant), sodass die übrigen Grenzen unverändert bleiben.
+        Anschließend wird die Vorschau neu erzeugt.
+        """
+        bounds = self._preview_boundaries_px
+        if not bounds or idx < 0 or idx >= len(bounds):
+            return
+        px_per_pt = self._preview_px_per_pt
+        table_width_pt = self._preview_table_width_pt
+        total_raw = self._preview_total_raw
+        if px_per_pt <= 0 or table_width_pt <= 0 or total_raw <= 0:
+            return
+        visible = self._visible_pdf_columns()
+        if idx + 1 >= len(visible):
+            return
+        delta_px = x_px - bounds[idx]
+        # Pixel -> Punkt -> Roh-Breite (proportional, vgl. _calc_col_widths).
+        delta_raw = (delta_px / px_per_pt) * (total_raw / table_width_pt)
+        col_a = visible[idx]
+        col_b = visible[idx + 1]
+        wa = float(getattr(col_a, 'width', 60) or 60)
+        wb = float(getattr(col_b, 'width', 60) or 60)
+        new_a, new_b = self._compute_drag_widths(
+            wa, wb, delta_raw, self._COL_DRAG_MIN_RAW)
+        min_raw = int(self._COL_DRAG_MIN_RAW)
+        col_a.width = max(int(round(new_a)), min_raw)
+        col_b.width = max(int(round(new_b)), min_raw)
+        self._refresh_preview()
+
+    # ------------------------------------------------------------------
     # WYSIWYG-Vorschau
     # ------------------------------------------------------------------
     def _build_preview_panel(self):
         """Baut das rechte Vorschaupanel und gibt dessen Sizer zurück."""
-        box = wx.StaticBox(self, label='Vorschau (WYSIWYG)')
+        box = wx.StaticBox(self, label='Vorschau')
         szr = wx.StaticBoxSizer(box, wx.VERTICAL)
 
         # Navigationsleiste: Seite zurück/vor, Seitenanzeige, Zoom, Aktualisieren
-        self.btn_prev = wx.Button(box, label='◀', size=(36, -1))
-        self.btn_next = wx.Button(box, label='▶', size=(36, -1))
+        self.btn_prev = wx.Button(box, label='◀')  # , size=wx.Size(36, -1))
+        self.btn_next = wx.Button(box, label='▶')  # , size=wx.Size(36, -1))
         self.lbl_page = wx.StaticText(box, label='Seite –/–')
-        self.btn_zoom_out = wx.Button(box, label='−', size=(36, -1))
-        self.btn_zoom_in = wx.Button(box, label='+', size=(36, -1))
-        self.lbl_zoom = wx.StaticText(box, label='100 %')
-        self.btn_zoom_100 = wx.Button(box, label='100 %', size=(56, -1))
+        self.btn_zoom_out = wx.Button(box, label='−', size=wx.Size(36, -1))
+        self.btn_zoom_in = wx.Button(box, label='+', size=wx.Size(36, -1))
+        self.lbl_zoom = wx.StaticText(box, label='Volle Breite')
+        self.btn_zoom_width = wx.Button(box, label='Volle Breite')  # , size=wx.Size(56, -1))
         self.btn_zoom_fit = wx.Button(box, label='Ganze Seite')
         self.btn_zoom_out.SetToolTip('Verkleinern (Strg + -)')
         self.btn_zoom_in.SetToolTip('Vergrößern (Strg + +)')
-        self.btn_zoom_100.SetToolTip('Zoom auf 100 % zurücksetzen (Strg + 0)')
+        self.btn_zoom_width.SetToolTip('Zoom auf volle Breite zurücksetzen (Strg + 0)')
         self.btn_zoom_fit.SetToolTip('Ganze Seite ins Fenster einpassen')
         self.btn_refresh = wx.Button(box, label='Aktualisieren')
 
@@ -447,7 +749,7 @@ class PdfMetaDialog(wx.Dialog):
         nav.Add(self.btn_zoom_out, 0, wx.RIGHT, 4)
         nav.Add(self.lbl_zoom, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
         nav.Add(self.btn_zoom_in, 0, wx.RIGHT, 8)
-        nav.Add(self.btn_zoom_100, 0, wx.RIGHT, 4)
+        nav.Add(self.btn_zoom_width, 0, wx.RIGHT, 4)
         nav.Add(self.btn_zoom_fit, 0, wx.RIGHT, 8)
         nav.Add(self.btn_refresh, 0)
         szr.Add(nav, 0, wx.EXPAND | wx.ALL, 6)
@@ -457,6 +759,8 @@ class PdfMetaDialog(wx.Dialog):
         self.preview_win.SetScrollRate(10, 10)
         self.preview_win.SetBackgroundColour(wx.Colour(120, 120, 120))
         self.preview_bmp = wx.StaticBitmap(self.preview_win)
+        self.preview_bmp.SetToolTip(
+            'Spaltenbreiten anpassen: Spaltengrenze mit der Maus ziehen.')
         win_szr = wx.BoxSizer(wx.VERTICAL)
         win_szr.Add(self.preview_bmp, 0, wx.ALL, 8)
         self.preview_win.SetSizer(win_szr)
@@ -466,11 +770,17 @@ class PdfMetaDialog(wx.Dialog):
         self.btn_next.Bind(wx.EVT_BUTTON, lambda e: self._goto_page(self._preview_page + 1))
         self.btn_zoom_out.Bind(wx.EVT_BUTTON, lambda e: self._zoom_out())
         self.btn_zoom_in.Bind(wx.EVT_BUTTON, lambda e: self._zoom_in())
-        self.btn_zoom_100.Bind(wx.EVT_BUTTON, lambda e: self._zoom_reset())
+        self.btn_zoom_width.Bind(wx.EVT_BUTTON, lambda e: self._zoom_reset())
         self.btn_zoom_fit.Bind(wx.EVT_BUTTON, lambda e: self._zoom_fit_page())
         self.btn_refresh.Bind(wx.EVT_BUTTON, lambda e: self._refresh_preview())
         self.preview_win.Bind(wx.EVT_SIZE, self._on_preview_win_size)
         self.preview_win.Bind(wx.EVT_MOUSEWHEEL, self._on_preview_wheel)
+        # Ziehen der Spaltenbreiten direkt im Vorschaubild.
+        self.preview_bmp.Bind(wx.EVT_MOTION, self._on_preview_mouse_motion)
+        self.preview_bmp.Bind(wx.EVT_LEFT_DOWN, self._on_preview_mouse_down)
+        self.preview_bmp.Bind(wx.EVT_LEFT_UP, self._on_preview_mouse_up)
+        self.preview_bmp.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self._on_preview_capture_lost)
+        self.preview_bmp.Bind(wx.EVT_LEAVE_WINDOW, self._on_preview_mouse_leave)
 
         self._update_zoom_label()
         self._update_nav()
@@ -480,7 +790,8 @@ class PdfMetaDialog(wx.Dialog):
         """Bindet Änderungs-Events aller Steuerelemente an die Live-Vorschau."""
         if self._preview_provider is None:
             return
-        for ctrl in (self.txt_title, self.txt_subject, self.txt_author):
+        for ctrl in (self.txt_title, self.txt_subject, self.txt_author,
+                     self.txt_keywords, self.txt_creator):
             ctrl.Bind(wx.EVT_TEXT, self._on_control_changed)
         for cho in (self.cho_font_header, self.cho_font_theader, self.cho_font_tbody):
             cho.Bind(wx.EVT_CHOICE, self._on_control_changed)
@@ -490,7 +801,6 @@ class PdfMetaDialog(wx.Dialog):
                     self.chk_bold_theader, self.chk_italic_theader,
                     self.chk_bold_tbody, self.chk_italic_tbody):
             chk.Bind(wx.EVT_CHECKBOX, self._on_control_changed)
-        self.chk_highlight.Bind(wx.EVT_CHECKBOX, self._on_control_changed)
 
     def _on_control_changed(self, event):
         self._schedule_preview()
@@ -512,17 +822,17 @@ class PdfMetaDialog(wx.Dialog):
             else 'Vorschau einblenden  ▸')
         if self._preview_visible:
             # Dialog auf Vorschaubreite vergrößern (nur, wenn er zu klein ist).
-            self.SetMinSize((900, 560))
+            self.SetMinSize(wx.Size(900, 560))
             self.Layout()
             # Gespeicherte Geometrie des sichtbaren Zustands anwenden, sonst Default.
             if not self._apply_geometry('visible'):
                 w, h = self.GetSize()
-                self.SetSize((max(w, 980), max(h, 640)))
+                self.SetSize(wx.Size(max(w, 980), max(h, 640)))
             self.Layout()
             self._refresh_preview()
         else:
             # Vorschau ausgeblendet -> Dialog wieder kompakt.
-            self.SetMinSize((420, -1))
+            self.SetMinSize(wx.Size(420, -1))
             self.Layout()
             # Gespeicherte Geometrie des ausgeblendeten Zustands anwenden, sonst Fit.
             if not self._apply_geometry('hidden'):
@@ -544,8 +854,8 @@ class PdfMetaDialog(wx.Dialog):
         if self._preview_provider is None or not self._preview_visible:
             return
         try:
-            header, rows, service_rows = self._preview_provider(
-                self.pdf_columns, self.highlight_service
+            header, rows, row_colors = self._preview_provider(
+                self.pdf_columns, self.event_colors
             )
         except Exception:
             self._log.exception('Vorschau-Daten konnten nicht ermittelt werden')
@@ -561,11 +871,14 @@ class PdfMetaDialog(wx.Dialog):
                 meta_title=self.meta_title,
                 meta_subject=self.meta_subject,
                 meta_author=self.meta_author,
+                meta_keywords=self.meta_keywords,
+                meta_creator=self.meta_creator,
                 pdf_columns=self.pdf_columns,
-                service_rows=service_rows,
+                row_colors=row_colors,
                 fonts=self.fonts,
             )
-            self._preview_pages = render_pdf_pages(pdf_path, zoom=2.0)
+            self._preview_pages = render_pdf_pages(
+                pdf_path, zoom=self._PREVIEW_RENDER_ZOOM)
         except Exception:
             self._log.exception('Vorschau konnte nicht erzeugt werden')
             self._show_preview_error('Vorschau konnte nicht erzeugt werden.')
@@ -586,6 +899,56 @@ class PdfMetaDialog(wx.Dialog):
         self.preview_win.Layout()
         self.preview_win.FitInside()
 
+    def _visible_pdf_columns(self):
+        """Sichtbare Spalten in Anzeige-Reihenfolge (analog _calc_col_widths)."""
+        return [c for c in self.pdf_columns if not getattr(c, 'hidden', False)]
+
+    def _update_preview_geometry(self, scale):
+        """Berechnet und speichert das Pixel<->Punkt-Mapping der Vorschau.
+
+        ``scale`` ist der in ``_bitmap_for_page`` verwendete Anzeigefaktor.
+        Aus den proportionalen Spaltenbreiten (wie im PDF-Export) werden die
+        x-Pixelpositionen der inneren Spaltengrenzen im gerenderten Bild
+        abgeleitet und für die Drag&Drop-Interaktion vorgehalten.
+        """
+        # Pixel je PDF-Punkt: Render-Zoom (PNG) * Anzeige-Skalierung.
+        px_per_pt = self._PREVIEW_RENDER_ZOOM * scale
+        # Tabellenbreite in Punkt (Seitenbreite abzüglich der Ränder, vgl. export_pdf).
+        table_width_pt = landscape(A4)[0] - 40
+        left_margin_pt = 20
+        visible = self._visible_pdf_columns()
+        col_widths_pt = _calc_col_widths(self.pdf_columns, table_width_pt) or []
+        total_raw = sum(
+            max(getattr(c, 'width', 60) or 60, 20) for c in visible)
+
+        boundaries = self._boundaries_from_widths(
+            col_widths_pt, left_margin_pt, px_per_pt)
+
+        self._preview_px_per_pt = px_per_pt
+        self._preview_table_width_pt = float(table_width_pt)
+        self._preview_table_left_px = left_margin_pt * px_per_pt
+        self._preview_table_right_px = (left_margin_pt + table_width_pt) * px_per_pt
+        self._preview_total_raw = float(total_raw)
+        self._preview_boundaries_px = boundaries
+        return boundaries
+
+    def _draw_column_handles(self, bmp, boundaries):
+        """Zeichnet dezente Griffe an den Spaltengrenzen in das Vorschaubild."""
+        if not boundaries:
+            return
+        h = bmp.GetHeight()
+        dc = wx.MemoryDC(bmp)
+        try:
+            dc.SetPen(wx.Pen(wx.Colour(80, 80, 80), 1))
+            dc.SetBrush(wx.Brush(wx.Colour(255, 255, 255)))
+            for bx in boundaries:
+                x = int(round(bx))
+                # kleiner Greifer am oberen Rand der Seite
+                dc.DrawRectangle(x - 2, 0, 4, 10)
+        finally:
+            dc.SelectObject(wx.NullBitmap)
+        _ = h  # Höhe derzeit nicht benötigt, Greifer nur oben
+
     def _bitmap_for_page(self, page_index):
         """Erzeugt eine an Fensterbreite und Zoomfaktor angepasste ``wx.Bitmap``."""
         png = self._preview_pages[page_index]
@@ -604,7 +967,11 @@ class PdfMetaDialog(wx.Dialog):
         if abs(scale - 1.0) > 1e-3:
             img = img.Scale(max(int(iw * scale), 1), max(int(ih * scale), 1),
                             wx.IMAGE_QUALITY_HIGH)
-        return img.ConvertToBitmap()
+        bmp = img.ConvertToBitmap()
+        # Pixel<->Punkt-Mapping aktualisieren und Griffe einzeichnen.
+        boundaries = self._update_preview_geometry(scale)
+        self._draw_column_handles(bmp, boundaries)
+        return bmp
 
     def _show_page(self, page_index):
         """Zeigt die Seite ``page_index`` im Vorschaufenster an."""
@@ -659,6 +1026,14 @@ class PdfMetaDialog(wx.Dialog):
 
     def _cleanup_preview(self):
         """Stoppt die Timer und entfernt das Temp-Verzeichnis der Vorschau."""
+        # Laufendes Ziehen sauber beenden.
+        self._col_drag_active = False
+        try:
+            if getattr(self, 'preview_bmp', None) is not None and self.preview_bmp.HasCapture():
+                self.preview_bmp.ReleaseMouse()
+        except Exception:
+            pass
+        self._clear_drag_guide()
         for _attr in ('_preview_timer', '_resize_timer'):
             try:
                 timer = getattr(self, _attr, None)
@@ -693,8 +1068,22 @@ class PdfMetaDialog(wx.Dialog):
         return self.txt_author.GetValue().strip()
 
     @property
-    def highlight_service(self):
-        return self.chk_highlight.GetValue()
+    def meta_keywords(self):
+        return self.txt_keywords.GetValue().strip()
+
+    @property
+    def meta_creator(self):
+        return self.txt_creator.GetValue().strip()
+
+    @property
+    def event_colors(self):
+        """Zuordnung ``{Ereignisname: '#RRGGBB'}`` der aktivierten Ereignisse."""
+        result = {}
+        for ev, (chk, pick) in getattr(self, '_event_color_ctrls', {}).items():
+            if chk.GetValue():
+                c = pick.GetColour()
+                result[ev] = '#%02X%02X%02X' % (c.Red(), c.Green(), c.Blue())
+        return result
 
     @property
     def fonts(self):

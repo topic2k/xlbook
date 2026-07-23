@@ -21,12 +21,17 @@ ALIGN_OLV = ['left', 'center', 'right']
 
 class ColumnsDialog(wx.Dialog):
     """ Auswahl und Reihenfolge der anzuzeigenden Spalten. """
-    def __init__(self, parent, wxid=wx.ID_ANY, title='Spaltenauswahl', name='ColumnsDialog', label_text=None):
+    def __init__(self, parent, wxid=wx.ID_ANY, title='Spaltenauswahl', name='ColumnsDialog', label_text=None, read_header_widths=True):
         super().__init__(parent, wxid, title, name=name,  style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.parent = parent
         self._log = logging.getLogger('ATLogger.ColumnsDialog')
         self.drag_idx = None
+        # Ob die aktuellen Spaltenbreiten aus dem Header des Parent-Controls
+        # uebernommen werden sollen. Beim PDF-Export sollen die bereits in den
+        # uebergebenen Spalten gesetzten (ggf. per Drag angepassten) Breiten
+        # erhalten bleiben -> False.
+        self._read_header_widths = read_header_widths
 
         # Layout
         self.cList = ulc.UltimateListCtrl(
@@ -66,7 +71,7 @@ class ColumnsDialog(wx.Dialog):
                             idx, getattr(c_defn,'id',None), getattr(c_defn,'title',None),
                             getattr(c_defn,'hidden',None), getattr(c_defn,'list_index',getattr(c_defn,'list_column_index',None)), getattr(c_defn,'width',None))
             # hidden wird direkt aus c_defn gelesen; list_index bestimmt nur die Reihenfolge
-            if not getattr(c_defn, 'hidden', False):
+            if self._read_header_widths and not getattr(c_defn, 'hidden', False):
                 # Sichtbare Spalte: Breite aus dem Header übernehmen
                 # vis_idx_map liefert den korrekten sichtbaren Index (nicht list_index!)
                 vis_pos = vis_idx_map.get(idx)

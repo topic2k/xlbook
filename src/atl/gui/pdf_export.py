@@ -10,6 +10,7 @@ import os
 import sys
 
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.pdfbase import pdfmetrics
@@ -149,7 +150,7 @@ _FONT_VARIANTS = {
 # Standard-Schrifteinstellungen je Bereich: {bereich: (font_key, size, bold, italic)}.
 DEFAULT_PDF_FONTS = {
     'header':       ('DejaVu', 7, False, False),   # Kopf-/Fusszeilen
-    'table_header': ('DejaVu', 7, False, False),    # Tabellen-Kopfzeile
+    'table_header': ('DejaVu', 7, False, False),   # Tabellen-Kopfzeile
     'table_body':   ('Courier', 7, False, False),  # Tabellen-Inhalt
 }
 
@@ -262,6 +263,69 @@ class _ServiceRowHighlighter(TableRenderCB):
     # zwei rötliche Töne: hell und etwas abgedunkelt
     _SHADES = (colors.HexColor('#F8CDCD'), colors.HexColor('#EFA9A9'))
 
+    # Faktor, um den eine Farbe für jede zweite gleichfarbige Zeile
+    # abgedunkelt wird (0..1; kleiner = dunkler).
+    _DARKEN_FACTOR = 0.86
+
+    @staticmethod
+    def _darken(colour, factor=None):
+        """Gibt eine etwas abgedunkelte Variante von ``colour`` zurück.
+
+        ``colour`` ist eine ReportLab-``Color``; jeder RGB-Kanal wird mit
+        ``factor`` (Standard: :pyattr:`_DARKEN_FACTOR`) multipliziert. Der
+        Alphawert bleibt erhalten.
+        """
+        if factor is None:
+            factor = _ServiceRowHighlighter._DARKEN_FACTOR
+        clamp = lambda v: max(0.0, min(1.0, v * factor))
+        return colors.Color(
+            clamp(colour.red), clamp(colour.green), clamp(colour.blue),
+            getattr(colour, 'alpha', 1))
+
+    @classmethod
+    def shades_from_colors(cls, row_colors, n_rows):
+        """Wandelt eine Zuordnung ``{Zeilenindex -> Farbe}`` in konkrete Farben um.
+
+        ``row_colors`` bildet 0-basierte Datenzeilen-Indizes (ohne Kopfzeile)
+        auf eine Farbe ab. Die Farbe darf ein Hex-String (z. B. ``'#F8CDCD'``)
+        oder bereits ein ReportLab-``Color`` sein. Rückgabe: ``dict``
+        {Datenzeilen-Index -> Color}. Nur Indizes ``0 <= i < n_rows`` werden
+        berücksichtigt.
+
+        Folgen mehrere Zeilen mit **derselben** Hintergrundfarbe direkt
+        aufeinander, so wird jede zweite dieser Zeilen etwas abgedunkelt
+        (:pymeth:`_darken`), damit sie sich voneinander abheben.
+        """
+        # 1) Basisfarben je Zeile ermitteln (Hex -> Color).
+        base = {}
+        for i, colour in (row_colors or {}).items():
+            if colour is None:
+                continue
+            try:
+                idx = int(i)
+            except (ValueError, TypeError):
+                continue
+            if not (0 <= idx < n_rows):
+                continue
+            base[idx] = colors.HexColor(colour) if isinstance(colour, str) else colour
+        # 2) Bei direkt folgenden Zeilen gleicher Farbe abwechselnd abdunkeln.
+        result = {}
+        prev_rgb = None
+        alt = 0
+        for i in range(n_rows):
+            colour = base.get(i)
+            if colour is None:
+                prev_rgb = None
+                continue
+            cur_rgb = (colour.red, colour.green, colour.blue)
+            if prev_rgb is not None and cur_rgb == prev_rgb:
+                alt ^= 1
+            else:
+                alt = 0
+            result[i] = cls._darken(colour) if alt else colour
+            prev_rgb = cur_rgb
+        return result
+
     @classmethod
     def shades_for_rows(cls, service_rows, n_rows):
         """Ordnet Service-Datenzeilen r\u00f6tliche Farben zu.
@@ -328,18 +392,92 @@ class _ServiceRowHighlighter(TableRenderCB):
     def endTable(self, T): pass
 
 
-def _calc_col_widths(pdf_columns, page_width):
-    """Leitet Spaltenbreiten proportional aus ATLColumn.width ab."""
+# Mindest-Spaltenbreite (Punkt) fuer den PDF-Export. Muss groesser als die
+# Summe aus Left-/Right-Padding der Tabellenzellen (6 + 6 = 12 pt) sein, sonst
+# liefert ReportLab beim Layout eine negative verfuegbare Breite und bricht mit
+# ``ValueError: flowable given negative availWidth`` ab. Etwas Reserve fuer
+# minimalen Inhalt.
+_MIN_COL_WIDTH = 16.0
+
+
+def _calc_col_widths(pdf_columns, page_width, min_width=None):
+    """Leitet Spaltenbreiten proportional aus ATLColumn.width ab.
+
+    Nach der proportionalen Skalierung wird sichergestellt, dass keine Spalte
+    schmaler als ``min_width`` (bzw. ``_MIN_COL_WIDTH``) wird. Andernfalls
+    koennen – bei stark dominierenden Spalten – einzelne Spalten so schmal
+    werden, dass die Zellen-Innenpolster (Left/Right-Padding) die verfuegbare
+    Breite negativ machen und ReportLab abstuerzt. Zu schmale Spalten werden
+    daher auf ``min_width`` festgesetzt und der fehlende Platz anteilig von den
+    breiteren Spalten abgezogen (Gesamtbreite bleibt ``page_width``).
+    """
     visible = [c for c in pdf_columns if not getattr(c, 'hidden', False)]
     raw_widths = [max(getattr(c, 'width', 60) or 60, 20) for c in visible]
+    n = len(raw_widths)
+    if n == 0:
+        return None
     total = sum(raw_widths)
     if total <= 0:
         return None
-    return [page_width * w / total for w in raw_widths]
+    if min_width is None:
+        min_width = _MIN_COL_WIDTH
+
+    # Passen selbst die Mindestbreiten nicht auf die Seite, gleichmaessig
+    # aufteilen (Tabelle passt ohnehin nicht, aber kein Absturz).
+    if min_width * n >= page_width:
+        return [page_width / n] * n
+
+    widths = [page_width * w / total for w in raw_widths]
+    fixed = [False] * n
+    # Iterativ: alle Spalten unter der Mindestbreite auf min_width festsetzen und
+    # den entstehenden Fehlbetrag anteilig von den (noch) freien Spalten abziehen.
+    # Da min_width * n < page_width gilt, konvergiert dies zu einer gueltigen
+    # Verteilung.
+    while True:
+        deficit = 0.0
+        for i in range(n):
+            if not fixed[i] and widths[i] < min_width:
+                deficit += min_width - widths[i]
+                widths[i] = min_width
+                fixed[i] = True
+        if deficit <= 1e-9:
+            break
+        free_total = sum(widths[i] for i in range(n) if not fixed[i])
+        if free_total <= 0:
+            break
+        for i in range(n):
+            if not fixed[i]:
+                widths[i] -= deficit * widths[i] / free_total
+    return widths
+
+
+# Ausrichtung (ATLColumn.align) -> ReportLab-Paragraph-Alignment.
+_ALIGN_MAP = {
+    'left': TA_LEFT,
+    'center': TA_CENTER,
+    'right': TA_RIGHT,
+}
+
+
+def _col_alignments(pdf_columns, col_count):
+    """Ermittelt je (sichtbarer) Spalte das Paragraph-Alignment.
+
+    Gibt eine Liste von ReportLab-Alignment-Konstanten der Länge ``col_count``
+    zurück. Ohne ``pdf_columns`` (bzw. bei Längenabweichung) werden alle
+    Spalten linksbündig ausgerichtet.
+    """
+    if pdf_columns:
+        visible = [c for c in pdf_columns if not getattr(c, 'hidden', False)]
+        if len(visible) == col_count:
+            return [
+                _ALIGN_MAP.get(getattr(c, 'align', 'left') or 'left', TA_LEFT)
+                for c in visible
+            ]
+    return [TA_LEFT] * col_count
 
 
 def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='', pdf_columns=None,
-               service_rows=None, fonts=None):
+               service_rows=None, fonts=None, meta_keywords='', meta_creator='', row_colors=None):
     """Exportiert header + rows als PDF-Tabelle im Querformat A4.
 
     ``service_rows`` ist eine optionale Menge/Liste 0-basierter Indizes in
@@ -347,11 +485,20 @@ def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='
     Wartungstabelle – rötlich hervorgehoben (bei direkt folgenden Zeilen
     abwechselnd etwas abgedunkelt).
 
+    ``row_colors`` ist eine optionale Zuordnung ``{Zeilenindex -> Farbe}``
+    (0-basiert in ``rows``, Farbe als Hex-String oder ReportLab-``Color``).
+    Ist ``row_colors`` gesetzt, erhalten die betreffenden Zeilen exakt die
+    angegebene Hintergrundfarbe und ``service_rows`` wird ignoriert.
+
     ``fonts`` ist ein optionales Dict ``{bereich: (font_key, size, bold, italic)}``
     mit den Bereichen ``'header'`` (Kopf-/Fusszeilen), ``'table_header'``
     (Tabellen-Kopfzeile) und ``'table_body'`` (Tabellen-Inhalt). Das alte
     2er-Format ``(font_key, size)`` wird weiterhin akzeptiert. Fehlende
     Angaben werden aus ``DEFAULT_PDF_FONTS`` ergaenzt.
+
+    ``meta_keywords`` (Stichwörter) und ``meta_creator`` (Erstellungsprogramm)
+    fliessen als weitere PDF-Metadaten in das Dokument ein. Bleiben sie leer,
+    werden sinnvolle Vorgaben verwendet.
     """
     global _export_timestamp, _export_title, _export_subject
     global _export_hf_font, _export_hf_size, _export_hf_bold, _export_hf_italic
@@ -378,8 +525,8 @@ def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='
         title=meta_title or 'Ereignisliste ATLogger',
         author=meta_author or 'ATLogger',
         subject=meta_subject or 'Ereignisliste Export',
-        creator='ATLogger – www.atlogger.de',
-        keywords='Ereignisspeicher, Ereignisliste, ATLogger, Export',
+        creator=meta_creator or 'ATLogger – www.atlogger.de',
+        keywords=meta_keywords or 'Ereignisspeicher, Ereignisliste, ATLogger, Export',
     )
 
     styles = getSampleStyleSheet()
@@ -401,15 +548,37 @@ def export_pdf(path, header, rows, meta_title='', meta_subject='', meta_author='
     else:
         col_widths = [page_width / col_count] * col_count if col_count else None
 
+    # Ausrichtung je Spalte (aus ATLColumn.align) ermitteln und je Spalte
+    # eigene, entsprechend ausgerichtete Paragraph-Styles vorbereiten. Die
+    # sichtbaren pdf_columns haben dieselbe Reihenfolge wie ``header``/``rows``.
+    col_aligns = _col_alignments(pdf_columns, col_count)
+    body_styles = []
+    header_styles = []
+    for j, ta in enumerate(col_aligns):
+        bs = normal.clone('NormalCol%d' % j)
+        bs.alignment = ta
+        body_styles.append(bs)
+        hs = bold_style.clone('NormalBoldCol%d' % j)
+        hs.alignment = ta
+        header_styles.append(hs)
+
     # Zellen als Paragraph für Zeilenumbruch bei langen Texten.
     # Service-Zeilen (auch für die Wartungstabelle verwendete Ereignisse)
     # erhalten einen rötlichen Hintergrund; direkt aufeinanderfolgende
     # Service-Zeilen wechseln dabei die Schattierung.
-    shade_by_row = _ServiceRowHighlighter.shades_for_rows(service_rows, len(rows))
+    if row_colors:
+        shade_by_row = _ServiceRowHighlighter.shades_from_colors(row_colors, len(rows))
+    else:
+        shade_by_row = _ServiceRowHighlighter.shades_for_rows(service_rows, len(rows))
     data = []
     for i, row in enumerate([header] + rows):
-        style = bold_style if i == 0 else normal
-        cells = [Paragraph(str(cell), style) for cell in row]
+        row_styles = header_styles if i == 0 else body_styles
+        cells = [
+            Paragraph(str(cell),
+                      row_styles[j] if j < len(row_styles)
+                      else (bold_style if i == 0 else normal))
+            for j, cell in enumerate(row)
+        ]
         if i > 0:
             colour = shade_by_row.get(i - 1)
             if colour is not None:
