@@ -57,6 +57,7 @@ _DEFAULTDICT_FACTORIES = {
     'event_filter':        list,
     'service_filter':      list,
     'pdf_columns_hidden':  dict,
+    'pdf_event_colors':    dict,
     'ntfy_filter':         list,
     'ntfy_msg_format':     list,
 }
@@ -165,7 +166,13 @@ class Config(Section):
     user_filter_active = list()
     user_filter_inactive = list()
     pdf_author = ''
-    pdf_highlight_service = True
+    pdf_title = ''
+    pdf_subject = ''
+    pdf_keywords = ''
+    pdf_creator = ''
+    # Hintergrundfarbe (Hex, z. B. '#F8CDCD') je Geraet und Ereignisname fuer
+    # die PDF-Tabelle: {device_long_name: {event_name: hex_color}}.
+    pdf_event_colors = defaultdict(dict)
     pdf_columns_hidden = defaultdict(dict)
     # Schriftart (interner Font-Schluessel), -groesse und Fett/Kursiv je PDF-Bereich
     pdf_font_header = 'DejaVu'          # Kopf-/Fusszeilen
