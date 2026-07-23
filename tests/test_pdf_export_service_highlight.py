@@ -67,6 +67,76 @@ def test_export_pdf_with_service_rows_creates_valid_pdf(tmp_path):
     assert len(data) > 500
 
 
+def test_shades_from_colors_maps_hex_to_color():
+    from reportlab.lib import colors
+    shades = _ServiceRowHighlighter.shades_from_colors(
+        {0: '#FF0000', 2: colors.HexColor('#00FF00')}, 4)
+    assert shades[0] == colors.HexColor('#FF0000')
+    assert shades[2] == colors.HexColor('#00FF00')
+    assert 1 not in shades and 3 not in shades
+
+
+def test_shades_from_colors_ignores_out_of_range_and_none():
+    shades = _ServiceRowHighlighter.shades_from_colors(
+        {0: '#FF0000', 5: '#00FF00', 1: None}, 3)
+    assert list(shades.keys()) == [0]
+
+
+def test_shades_from_colors_alternate_same_color_consecutive():
+    from reportlab.lib import colors
+    # 0,1,2 alle rot -> hell, abgedunkelt, hell
+    shades = _ServiceRowHighlighter.shades_from_colors(
+        {0: '#FF0000', 1: '#FF0000', 2: '#FF0000'}, 3)
+    base = colors.HexColor('#FF0000')
+    dark = _ServiceRowHighlighter._darken(base)
+    assert shades[0] == base
+    assert shades[1] == dark
+    assert shades[2] == base
+    # Die abgedunkelte Variante ist dunkler als das Original.
+    assert dark.red < base.red or dark.green < base.green or dark.blue < base.blue
+
+
+def test_shades_from_colors_no_darken_when_color_changes():
+    from reportlab.lib import colors
+    # Aufeinanderfolgend, aber unterschiedliche Farben -> keine Abdunklung.
+    shades = _ServiceRowHighlighter.shades_from_colors(
+        {0: '#FF0000', 1: '#00FF00', 2: '#FF0000'}, 3)
+    assert shades[0] == colors.HexColor('#FF0000')
+    assert shades[1] == colors.HexColor('#00FF00')
+    assert shades[2] == colors.HexColor('#FF0000')
+
+
+def test_shades_from_colors_gap_resets_alternation():
+    from reportlab.lib import colors
+    base = colors.HexColor('#FF0000')
+    dark = _ServiceRowHighlighter._darken(base)
+    # Run 0,1 (hell, dunkel); Luecke bei 2; Run 3,4 (hell, dunkel).
+    shades = _ServiceRowHighlighter.shades_from_colors(
+        {0: '#FF0000', 1: '#FF0000', 3: '#FF0000', 4: '#FF0000'}, 5)
+    assert shades[0] == base
+    assert shades[1] == dark
+    assert 2 not in shades
+    assert shades[3] == base
+    assert shades[4] == dark
+
+
+def test_export_pdf_with_row_colors_creates_valid_pdf(tmp_path):
+    header = ['Datum', 'Uhrzeit', 'Ereignis']
+    rows = [
+        ['21.04.2026', '12:00:00', 'FEUER'],
+        ['21.04.2026', '12:00:01', 'STÖRUNG'],
+        ['21.04.2026', '12:00:02', 'FEUER'],
+    ]
+    out = tmp_path / 'export_row_colors.pdf'
+    export_pdf(str(out), header, rows, meta_title='Test',
+               row_colors={0: '#FF0000', 2: '#00FF00'})
+
+    assert out.is_file()
+    data = out.read_bytes()
+    assert data.startswith(b'%PDF')
+    assert len(data) > 500
+
+
 def test_export_pdf_without_service_rows_still_works(tmp_path):
     header = ['A', 'B']
     rows = [['1', '2'], ['3', '4']]
