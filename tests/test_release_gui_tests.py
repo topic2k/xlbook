@@ -9,7 +9,8 @@ import pytest
 
 def _import_release_gui(monkeypatch):
     project_root = Path(__file__).resolve().parents[1]
-    monkeypatch.syspath_prepend(str(project_root))
+    build_tools = project_root / 'build-tools'
+    monkeypatch.syspath_prepend(str(build_tools))
     wx_stub = types.SimpleNamespace(Frame=object)
     monkeypatch.setitem(sys.modules, 'wx', wx_stub)
     sys.modules.pop('release_gui', None)
@@ -32,7 +33,7 @@ def test_run_release_tests_runs_pytest_before_release(monkeypatch):
     assert len(calls) == 1
     cmd, cwd, input_str, extra_env = calls[0]
     assert cmd == ['python-test', '-m', 'pytest', 'tests']
-    assert cwd == release_gui.Path(release_gui.__file__).resolve().parent
+    assert cwd == release_gui.Path(release_gui.__file__).resolve().parents[1]
     assert input_str is None
     assert extra_env == {'PYTHONPATH': str(cwd / 'src')}
 

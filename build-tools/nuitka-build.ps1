@@ -1,3 +1,6 @@
+# Skript liegt in build-tools\, arbeitet aber immer relativ zur Projektwurzel.
+Set-Location (Split-Path -Parent $PSScriptRoot)
+
 python -m nuitka `
     --mode=standalone `
     --windows-console-mode=disable `

@@ -28,11 +28,11 @@ python tests/test_colourchoice.py
 python -c "import importlib; m=importlib.import_module('src.atl.gui.colourchoice'); print(hasattr(m,'ColourChoice'))"
 ```
 
-**Release:**
+**Release:** (build/release tooling lives in `build-tools/`)
 ```bash
-uv run python release_gui.py          # interactive GUI
-uv run python release.py patch        # bump patch version
-uv run python release.py --tufup --upload  # publish TUF update
+uv run python build-tools/release_gui.py          # interactive GUI
+uv run python build-tools/release.py patch        # bump patch version
+uv run python build-tools/release.py --tufup --upload  # publish TUF update
 ```
 
 ## Architecture

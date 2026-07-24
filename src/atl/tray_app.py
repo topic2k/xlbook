@@ -113,7 +113,7 @@ def _flush_sentry(config: Any) -> int:
 # Eindeutige AppUserModelID. Ohne sie ordnet Windows die Toast-
 # Benachrichtigungen dem Host-Prozess zu (z. B. "python.exe" bzw. ein
 # Standard-Icon). Mit gesetzter ID und einer dazu passenden
-# Autostart-Verknüpfung (siehe installer.iss, Parameter AppUserModelID)
+# Autostart-Verknüpfung (siehe build-tools/installer.iss, Parameter AppUserModelID)
 # zeigt der Toast korrekt Name ("ATLogger") und Icon (Newsfire) an.
 APP_USER_MODEL_ID = 'ATLogger Updater'
 

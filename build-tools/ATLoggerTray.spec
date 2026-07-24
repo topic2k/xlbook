@@ -5,12 +5,18 @@ Erzeugt nur die Tray-EXE samt Abhängigkeiten.  Die resultierende
 ``dist/ATLoggerTray/ATLoggerTray.exe`` kann direkt in ein bestehendes
 ATLogger-Installationsverzeichnis kopiert werden.
 
-Aufruf:
-    pyinstaller ATLoggerTray.spec
+Aufruf (aus der Projektwurzel):
+    pyinstaller build-tools/ATLoggerTray.spec
 """
+import os
 import sys
 from pathlib import Path
 from PyInstaller.utils.hooks import copy_metadata, collect_submodules
+
+# Diese Spec liegt in build-tools/. Damit alle relativen Pfade (src/, changelog.json, ...)
+# unabhängig vom Aufruf-Ort auf die Projektwurzel zeigen, wird das Arbeitsverzeichnis
+# auf das übergeordnete Verzeichnis der Spec gesetzt.
+os.chdir(Path(SPECPATH).parent)
 
 sys.path.insert(0, str(Path('src').resolve()))
 

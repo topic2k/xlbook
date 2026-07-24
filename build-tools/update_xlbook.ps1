@@ -1,5 +1,8 @@
 # Skript zum Aktualisieren von xlbook und Synchronisieren der uv-Umgebung
 
+# Skript liegt in build-tools\, arbeitet aber immer relativ zur Projektwurzel.
+Set-Location (Split-Path -Parent $PSScriptRoot)
+
 Write-Host "--- Aktualisiere xlbook ---" -ForegroundColor Cyan
 if (Test-Path "libs/xlbook") {
     git -C libs/xlbook pull

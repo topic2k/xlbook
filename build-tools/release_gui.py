@@ -14,6 +14,10 @@ from release import (
 )
 
 
+# Skript liegt in build-tools/; Projektwurzel ist eine Ebene darüber.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
 def _pytest_env(project_root: Path) -> dict:
     src_path = str(project_root / 'src')
     pythonpath = os.environ.get('PYTHONPATH')
@@ -23,7 +27,7 @@ def _pytest_env(project_root: Path) -> dict:
 
 
 def run_release_tests() -> None:
-    project_root = Path(__file__).resolve().parent
+    project_root = PROJECT_ROOT
     print(">>> F\u00fchre Tests vor dem Release aus ...")
     try:
         run([sys.executable, '-m', 'pytest', 'tests'], cwd=project_root, extra_env=_pytest_env(project_root))
@@ -52,7 +56,7 @@ class ReleaseGui(wx.Frame):
         self.InitUI()
         self._restore_geometry()
 
-        icon_path = os.path.join(os.path.dirname(__file__), 'src', 'atl', 'images', 'Newsfire.ico')
+        icon_path = os.path.join(str(PROJECT_ROOT), 'src', 'atl', 'images', 'Newsfire.ico')
         if os.path.exists(icon_path):
             self.SetIcon(wx.Icon(icon_path, wx.BITMAP_TYPE_ICO))
 
@@ -735,6 +739,8 @@ class ReleaseGui(wx.Frame):
 
 
 if __name__ == '__main__':
+    # Skript liegt in build-tools/, arbeitet aber immer relativ zur Projektwurzel.
+    os.chdir(PROJECT_ROOT)
     if '--reset-geometry' in sys.argv:
         cfg = wx.App()
         c = wx.Config('ReleaseGui')

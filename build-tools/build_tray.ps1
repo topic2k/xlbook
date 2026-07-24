@@ -11,11 +11,11 @@
     erzeugte ATLoggerTray.exe dorthin kopiert (überschreibt vorhandene).
 
 .EXAMPLE
-    # Nur bauen
-    .\build_tray.ps1
+    # Nur bauen (aus der Projektwurzel)
+    .\build-tools\build_tray.ps1
 
     # Bauen und in Installation kopieren
-    .\build_tray.ps1 -Deploy "C:\Program Files\ATLogger"
+    .\build-tools\build_tray.ps1 -Deploy "C:\Program Files\ATLogger"
 #>
 param(
     [string]$Deploy
@@ -23,11 +23,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Skript liegt in build-tools\, arbeitet aber immer relativ zur Projektwurzel.
+Set-Location (Split-Path -Parent $PSScriptRoot)
+
 Write-Host "=== ATLoggerTray Build ===" -ForegroundColor Cyan
 
 # Build mit PyInstaller
 Write-Host "Starte PyInstaller ..." -ForegroundColor Yellow
-uv run pyinstaller ATLoggerTray.spec --noconfirm
+uv run pyinstaller "$PSScriptRoot\ATLoggerTray.spec" --noconfirm
 if ($LASTEXITCODE -ne 0) {
     Write-Host "FEHLER: PyInstaller-Build fehlgeschlagen." -ForegroundColor Red
     exit 1

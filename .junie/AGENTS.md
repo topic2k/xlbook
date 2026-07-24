@@ -17,25 +17,31 @@ uv sync
 ```
 This will install dependencies from `pyproject.toml`, including local packages like `xlbook`.
 
+> **Hinweis:** Alle Build-/Release-Werkzeuge liegen im Unterordner `build-tools/`
+> (`ATLogger.spec`, `ATLoggerTray.spec`, `installer.iss`, `nuitka.options`,
+> `nuitka-build.ps1`, `build_tray.ps1`, `update_xlbook.ps1`, `release.py`,
+> `release_gui.py`). Sie sind so gebaut, dass sie ihr Projektwurzel-Verzeichnis
+> selbst auflösen; führe sie am besten aus der Projektwurzel aus.
+
 ### Building Executables
-- **PyInstaller**: Use the provided configuration in `ATLogger.spec`:
+- **PyInstaller**: Use the provided configuration in `build-tools/ATLogger.spec`:
   ```powershell
-  pyinstaller ATLogger.spec
+  pyinstaller build-tools/ATLogger.spec
   ```
-- **Nuitka**: Use the provided script `nuitka-build.ps1` or run:
+- **Nuitka**: Use the provided script `build-tools/nuitka-build.ps1` or run:
   ```powershell
-  nuitka --options-file=nuitka.options src/ATLogger.py
+  nuitka --options-file=build-tools/nuitka.options src/ATLogger.py
   ```
 
 ### Deployment & Release
 For official releases and deployment, use the automated release scripts:
-- **CLI Release**: `release.py` handles version bumping, building, tagging, and uploading.
+- **CLI Release**: `build-tools/release.py` handles version bumping, building, tagging, and uploading.
   ```powershell
-  python release.py [patch|minor|major] --tufup --upload --git-tag --changelog
+  python build-tools/release.py [patch|minor|major] --tufup --upload --git-tag --changelog
   ```
-- **GUI Release**: `release_gui.py` provides a graphical interface for the release process, including options for FTP upload and TUF repository management.
+- **GUI Release**: `build-tools/release_gui.py` provides a graphical interface for the release process, including options for FTP upload and TUF repository management.
   ```powershell
-  python release_gui.py
+  python build-tools/release_gui.py
   ```
 
 ## 2. Testing

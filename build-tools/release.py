@@ -2,11 +2,11 @@
 """
 release.py — bump version, build with PyInstaller, create Inno Setup installer.
 
-Usage:
-    python release.py          # bump patch:  4.0.1 → 4.0.2
-    python release.py minor    # bump minor:  4.0.1 → 4.1.0
-    python release.py major    # bump major:  4.0.1 → 5.0.0
-    python release.py --dry-run            # show new version, do not change anything
+Usage (aus der Projektwurzel; das Skript liegt in build-tools/):
+    python build-tools/release.py          # bump patch:  4.0.1 → 4.0.2
+    python build-tools/release.py minor    # bump minor:  4.0.1 → 4.1.0
+    python build-tools/release.py major    # bump major:  4.0.1 → 5.0.0
+    python build-tools/release.py --dry-run            # show new version, do not change anything
 """
 
 import argparse
@@ -22,6 +22,12 @@ from ftplib import FTP, error_perm
 from pathlib import Path
 
 # ... (rest stays the same until patch functions)
+
+# Verzeichnis dieses Skripts (build-tools) und Projektwurzel (eine Ebene darüber).
+# Alle CWD-relativen Pfade (src/, dist/, changelog.json, tests, ...) beziehen sich
+# auf die Projektwurzel; main()/GUI wechseln beim Start dorthin.
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPT_DIR.parent
 
 INIT_FILE = Path('src/atl/__init__.py')
 VERSION_RE = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.MULTILINE)
@@ -202,7 +208,7 @@ def zip_bundle(version: str, name: str) -> Path:
 
 def build_installer(version: str, channel: str = 'stable') -> None:
     _, name, base_url = read_init()
-    output_dir = str(Path(__file__).parent / 'dist')
+    output_dir = str(PROJECT_ROOT / 'dist')
     is_beta = channel == 'beta'
     setup_filename = f'{name}-{version}-beta-Setup' if is_beta else f'{name}-{version}-Setup'
     cmd = [
@@ -219,7 +225,7 @@ def build_installer(version: str, channel: str = 'stable') -> None:
     ]
     if is_beta:
         cmd.append('/dMyAppVersionType=beta')
-    cmd.append('installer.iss')
+    cmd.append(str(SCRIPT_DIR / 'installer.iss'))
     print(f'>>> {ISCC} (Inno Setup)')
     run(cmd)
 
@@ -227,7 +233,7 @@ def build_installer(version: str, channel: str = 'stable') -> None:
 def build_frozen_app() -> None:
     current, name, _ = read_init()
     print(f'>>> Erstelle lokale Frozen-App für {name} {current} (ohne Versionsänderung)')
-    run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', 'ATLogger.spec'])
+    run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', str(SCRIPT_DIR / 'ATLogger.spec')])
     print(f'>>> Lokale Frozen-App erstellt: dist/{name}')
 
 
@@ -578,7 +584,7 @@ def _pytest_env(project_root: Path) -> dict[str, str]:
 
 
 def run_release_tests() -> None:
-    project_root = Path(__file__).resolve().parent
+    project_root = PROJECT_ROOT
     print(">>> Führe Tests vor dem Release aus ...")
     try:
         run([sys.executable, '-m', 'pytest', 'tests'], cwd=project_root, extra_env=_pytest_env(project_root))
@@ -643,7 +649,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
             push_git_tags(dry_run=dry_run)
 
     # Build the bundle with PyInstaller
-    run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', 'ATLogger.spec'])
+    run(['uv', 'run', '--extra', 'dev', 'pyinstaller', '--clean', '-y', str(SCRIPT_DIR / 'ATLogger.spec')])
 
     # version.txt ins Distributionsverzeichnis schreiben, damit die TrayApp
     # die installierte ATLogger-Version ermitteln kann (statt ihrer eigenen).
@@ -781,6 +787,8 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
 
 
 def main() -> None:
+    # Skript liegt in build-tools/, arbeitet aber immer relativ zur Projektwurzel.
+    os.chdir(PROJECT_ROOT)
     parser = argparse.ArgumentParser(description='Release script for ATLogger.')
     parser.add_argument('part', choices=['patch', 'minor', 'major'], default='patch', nargs='?',
                         help='Which version part to bump (default: patch)')

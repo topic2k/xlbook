@@ -148,7 +148,7 @@ def _register_font():
 
 ### Empfehlung für Deployment
 Die Datei `DejaVuSans.ttf` und `DejaVuSans-Bold.ttf` in `src/atl/fonts/` ablegen
-und in `ATLogger.spec` (PyInstaller) als `datas` einbinden:
+und in `build-tools/ATLogger.spec` (PyInstaller) als `datas` einbinden:
 ```python
 datas=[('src/atl/fonts/*.ttf', 'atl/fonts')],
 ```

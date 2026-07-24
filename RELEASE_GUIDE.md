@@ -75,9 +75,9 @@ Bevor das erste Update verteilt werden kann, muss das TUF-Repository initialisie
 Sie haben die Wahl zwischen einer komfortablen grafischen Oberfläche oder der Automatisierung per Kommandozeile.
 
 ### Methode A: Grafische Oberfläche (Empfohlen)
-Starten Sie das Release-Tool:
+Starten Sie das Release-Tool (die Build-/Release-Skripte liegen in `build-tools/`):
 ```bash
-uv run python release_gui.py
+uv run python build-tools/release_gui.py
 ```
 **Funktionen:**
 -   Auswahl des Version-Bumps (patch, minor, major) mit Live-Vorschau.
@@ -91,19 +91,19 @@ uv run python release_gui.py
 -   Echtzeit-Log des Build-Prozesses.
 
 ### Methode B: Kommandozeile
-Das Skript `release.py` führt alle Schritte nacheinander aus:
+Das Skript `build-tools/release.py` führt alle Schritte nacheinander aus:
 ```bash
 # Standard: Patch-Version erhöhen & Programm bauen (Stable)
-uv run python release.py
+uv run python build-tools/release.py
 
 # Version erhöhen, TUF-Update erstellen und hochladen (Stable)
-uv run python release.py --tufup --upload
+uv run python build-tools/release.py --tufup --upload
 
 # Minor-Version (4.0.x -> 4.1.0) ohne Upload (Stable)
-uv run python release.py minor --tufup
+uv run python build-tools/release.py minor --tufup
 
 # Beta-Release: Patch-Version erhöhen, TUF-Update erstellen und hochladen
-uv run python release.py --channel beta --tufup --upload
+uv run python build-tools/release.py --channel beta --tufup --upload
 ```
 **Wichtige Parameter:**
 -   `--channel stable|beta`: Release-Kanal (Standard: `stable`). Setzt automatisch den passenden Keystore-Pfad (`../ATLogger4-upd-repo-beta/keystore`) und FTP-Pfad (`/html/atlogger/upd-repo-beta/`).
@@ -169,7 +169,7 @@ uv run --project ../ATLogger4 tufup targets remove-latest keystore
 ## 7. Server-Konfiguration & Troubleshooting
 
 ### FTP-Upload
-`release.py` optimiert den Upload: Es werden nur Dateien hochgeladen, deren Größe sich geändert hat (außer JSON-Metadaten, diese werden immer aktualisiert).
+`build-tools/release.py` optimiert den Upload: Es werden nur Dateien hochgeladen, deren Größe sich geändert hat (außer JSON-Metadaten, diese werden immer aktualisiert).
 Zusätzlich wird die Inno Setup Datei (`*-Setup.exe`) automatisch in den Ordner `/v4/` hochgeladen, sofern die Option `--upload` aktiv ist.
 
 ### Webserver (.htaccess)

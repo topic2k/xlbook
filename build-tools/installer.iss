@@ -51,6 +51,9 @@ DefaultGroupName={#MyAppName} 4
   #define MyAppOutputBase MyAppName + "-" + MyAppVersion + "-Setup"
 #endif
 OutputBaseFilename={#MyAppOutputBase}
+; Diese Skriptdatei liegt in build-tools\. Als Basis fuer alle relativen
+; Quellpfade (src\, dist\, docs\, ...) dient die Projektwurzel eine Ebene darueber.
+SourceDir={#SourcePath}..
 OutputDir=.\.dist
 SetupIconFile=src\atl\images\Newsfire.ico
 ShowLanguageDialog=auto
