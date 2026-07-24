@@ -115,7 +115,7 @@ def _flush_sentry(config: Any) -> int:
 # Standard-Icon). Mit gesetzter ID und einer dazu passenden
 # Autostart-Verknüpfung (siehe build-tools/installer.iss, Parameter AppUserModelID)
 # zeigt der Toast korrekt Name ("ATLogger") und Icon (Newsfire) an.
-APP_USER_MODEL_ID = 'ATLogger Updater'
+APP_USER_MODEL_ID = 'ATLogger-tuf7 Updater'
 
 
 def _set_app_user_model_id() -> None:
@@ -705,7 +705,7 @@ if _WX_AVAILABLE:
         return app
 
 
-_TRAY_MUTEX_NAME = 'ATLoggerTrayApp-SingleInstance-Mutex'
+_TRAY_MUTEX_NAME = f'{__app__}TrayApp-SingleInstance-Mutex'
 
 
 def _own_pid_chain() -> set[int]:
@@ -740,8 +740,8 @@ def _find_tray_pids() -> list[int]:
                 name = (proc.info['name'] or '').lower()
                 cmdline = proc.info['cmdline'] or []
                 cmdline_str = ' '.join(cmdline)
-                # Gefrorene Variante: ATLoggerTray.exe
-                if name == 'atloggertray.exe':
+                # Gefrorene Variante: <App>Tray.exe (z. B. ATLogger-tuf7Tray.exe)
+                if name == f'{__app__}Tray.exe'.lower():
                     pids.append(pid)
                 # Quellcode-Variante: python.exe mit ATLoggerTray im Kommando
                 elif name in ('python.exe', 'pythonw.exe') and 'ATLoggerTray' in cmdline_str:

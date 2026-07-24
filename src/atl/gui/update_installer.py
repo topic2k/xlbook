@@ -52,8 +52,8 @@ start "" "{app_exe}"
 def build_changelog_url(update_base_url):
     parsed_url = urlsplit(str(update_base_url).strip())
     if parsed_url.scheme and parsed_url.netloc:
-        return urlunsplit((parsed_url.scheme, parsed_url.netloc, '/v4/changelog.json', '', ''))
-    return 'v4/changelog.json'
+        return urlunsplit((parsed_url.scheme, parsed_url.netloc, '/v4-tuf7/changelog.json', '', ''))
+    return 'v4-tuf7/changelog.json'
 
 
 def _powershell_single_quoted(value):

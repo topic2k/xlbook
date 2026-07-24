@@ -51,16 +51,16 @@ dev = [
 [[tool.cxfreeze.executables]]
 script = "src/ATLogger.py"
 base = "Win32GUI"
-target_name = "ATLogger"
+target_name = "ATLogger-tuf7"
 icon = "src/atl/images/Newsfire.ico"
 copyright = "Copyright (C) 2009-2026 T.Pieper & ALARM-TEC GmbH"
-shortcut_name = "ATLogger 4"
-shortcut_dir = "ATLogger 4"
+shortcut_name = "ATLogger-tuf7"
+shortcut_dir = "ATLogger-tuf7"
 
 [tool.nuitka]
 mode = "standalone"
 windows-console-mode = "disable"
-product-name = "ATLogger"
+product-name = "ATLogger-tuf7"
 product-version = "4.0.0"
 copyright = "2009-2026 Torsten Pieper & ALARM-TEC GmbH"
 windows-icon-from-ico = "src/atl/images/Newsfire.ico"

@@ -4,12 +4,12 @@ from atl.gui.update_installer import build_changelog_url, build_update_install_c
 
 
 def test_changelog_url_uses_v4_directory_for_stable_and_beta_repositories():
-    assert build_changelog_url('https://atlogger.de/upd-repo') == 'https://atlogger.de/v4/changelog.json'
-    assert build_changelog_url('https://atlogger.de/upd-repo-beta/') == 'https://atlogger.de/v4/changelog.json'
+    assert build_changelog_url('https://atlogger.de/upd-repo') == 'https://atlogger.de/v4-tuf7/changelog.json'
+    assert build_changelog_url('https://atlogger.de/upd-repo-beta/') == 'https://atlogger.de/v4-tuf7/changelog.json'
 
 
 def test_changelog_url_preserves_configured_server():
-    assert build_changelog_url('https://updates.example.test/custom/repo') == 'https://updates.example.test/v4/changelog.json'
+    assert build_changelog_url('https://updates.example.test/custom/repo') == 'https://updates.example.test/v4-tuf7/changelog.json'
 
 
 def test_windows_update_batch_waits_for_process_and_file_unlock():

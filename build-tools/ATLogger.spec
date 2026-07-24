@@ -110,7 +110,7 @@ a_tray = Analysis(
 
 # Gemeinsame Abhängigkeiten deduplizieren: alle Binaries/Datas werden der
 # Haupt-EXE (ATLogger) zugeordnet, die Tray-EXE referenziert sie.
-MERGE((a, 'ATLogger', 'ATLogger'), (a_tray, 'ATLoggerTray', 'ATLoggerTray'))
+MERGE((a, __app__, __app__), (a_tray, f'{__app__}Tray', f'{__app__}Tray'))
 
 pyz = PYZ(a.pure)
 pyz_tray = PYZ(a_tray.pure)
@@ -120,9 +120,9 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='ATLogger',
+    name=__app__,
     icon='src\\atl\\images\\Newsfire.ico',
-    version=_make_version_info('ATLogger', 'ATLogger – Alarmprotokoll-Viewer', 'ATLogger.exe'),
+    version=_make_version_info(__app__, 'ATLogger – Alarmprotokoll-Viewer', f'{__app__}.exe'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -139,9 +139,9 @@ exe_tray = EXE(
     a_tray.scripts,
     [],
     exclude_binaries=True,
-    name='ATLoggerTray',
+    name=f'{__app__}Tray',
     icon='src\\atl\\images\\Newsfire.ico',
-    version=_make_version_info('ATLoggerTray', 'ATLogger Tray – Update-Dienst', 'ATLoggerTray.exe'),
+    version=_make_version_info(f'{__app__}Tray', 'ATLogger Tray – Update-Dienst', f'{__app__}Tray.exe'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -163,5 +163,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='ATLogger',
+    name=__app__,
 )

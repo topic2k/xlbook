@@ -37,10 +37,10 @@ URI_RE = re.compile(r'^__uri__\s*=\s*r?["\']([^"\']+)["\']', re.MULTILINE)
 ISCC = r'c:\Program Files (x86)\Inno Setup 6\iscc.exe'
 DEF_HOST = 'host249.alfahosting-server.de'
 DEF_USER = 'web1010'
-DEF_PATH = '/html/atlogger/upd-repo/'
-DEF_PATH_BETA = '/html/atlogger/upd-repo-beta/'
-DEF_KEYSTORE_BETA = '../ATLogger4-upd-repo-beta/keystore'
-DEF_SETUP_PATH = '/html/atlogger/v4/'
+DEF_PATH = '/html/atlogger/upd-repo-tuf7/'
+DEF_PATH_BETA = '/html/atlogger/upd-repo-beta-tuf7/'
+DEF_KEYSTORE_BETA = '../ATLogger4-upd-repo-beta-tuf7/keystore'
+DEF_SETUP_PATH = '/html/atlogger/v4-tuf7/'
 DEF_PORT = 21
 PATCHED_TUFUP_VERSION = "0.10.0"
 
@@ -596,7 +596,7 @@ def run_release_tests() -> None:
 
 
 def perform_release(part: str, dry_run: bool = False, tufup: bool = False, upload: bool = False,
-                    keystore: str = '../ATLogger4-upd-repo/keystore', ftp_host: str = DEF_HOST,
+                    keystore: str = '../ATLogger4-upd-repo-tuf7/keystore', ftp_host: str = DEF_HOST,
                     ftp_user: str = DEF_USER, ftp_path: str = DEF_PATH,
                     ftp_setup_path: str = DEF_SETUP_PATH,
                     ftp_password: str = None,
@@ -795,8 +795,8 @@ def main() -> None:
     parser.add_argument('--dry-run', action='store_true', help='Show new version without making changes')
     parser.add_argument('--tufup', action='store_true', help='Add the new version to the tufup repository')
     parser.add_argument('--upload', action='store_true', help='Upload the tufup repository via FTP')
-    parser.add_argument('--keystore', type=str, default='../ATLogger4-upd-repo/keystore',
-                        help='Path to the tufup keystore (default: ../ATLogger4-upd-repo/keystore)')
+    parser.add_argument('--keystore', type=str, default='../ATLogger4-upd-repo-tuf7/keystore',
+                        help='Path to the tufup keystore (default: ../ATLogger4-upd-repo-tuf7/keystore)')
     parser.add_argument('--ftp-host', type=str, default=DEF_HOST, help=f'FTP host (default: {DEF_HOST})')
     parser.add_argument('--ftp-user', type=str, default=DEF_USER, help=f'FTP user (default: {DEF_USER})')
     parser.add_argument('--ftp-path', type=str, default=DEF_PATH, help=f'FTP path for repo (default: {DEF_PATH})')
@@ -815,7 +815,7 @@ def main() -> None:
     keystore = args.keystore
     ftp_path = args.ftp_path
     if args.channel == 'beta':
-        if keystore == '../ATLogger4-upd-repo/keystore':
+        if keystore == '../ATLogger4-upd-repo-tuf7/keystore':
             keystore = DEF_KEYSTORE_BETA
         if ftp_path == DEF_PATH:
             ftp_path = DEF_PATH_BETA

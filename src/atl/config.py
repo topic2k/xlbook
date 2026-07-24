@@ -161,8 +161,8 @@ class Config(Section):
     tray_update_check = True
     tray_update_interval = 'Täglich'
     tray_last_update_check = ''
-    update_url = 'https://atlogger.de/upd-repo'
-    update_url_beta = 'https://atlogger.de/upd-repo-beta'
+    update_url = 'https://atlogger.de/upd-repo-tuf7'
+    update_url_beta = 'https://atlogger.de/upd-repo-beta-tuf7'
     user_filter_active = list()
     user_filter_inactive = list()
     pdf_author = ''

@@ -36,7 +36,7 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$exePath = "dist\ATLoggerTray\ATLoggerTray.exe"
+$exePath = "dist\ATLogger-tuf7Tray\ATLogger-tuf7Tray.exe"
 if (-not (Test-Path $exePath)) {
     Write-Host "FEHLER: $exePath nicht gefunden." -ForegroundColor Red
     exit 1
@@ -50,7 +50,7 @@ if ($Deploy) {
         Write-Host "FEHLER: Zielverzeichnis '$Deploy' existiert nicht." -ForegroundColor Red
         exit 1
     }
-    $src = "dist\ATLoggerTray"
+    $src = "dist\ATLogger-tuf7Tray"
     Write-Host "Kopiere nach '$Deploy' ..." -ForegroundColor Yellow
     Copy-Item "$src\*" -Destination $Deploy -Recurse -Force
     Write-Host "Deploy abgeschlossen." -ForegroundColor Green

@@ -127,12 +127,12 @@ class ReleaseGui(wx.Frame):
         self.git_tag_cb.SetValue(cfg.ReadBool('git_tag', True))
         self.git_push_tag_cb.SetValue(cfg.ReadBool('git_push_tag', False))
         self.changelog_cb.SetValue(cfg.ReadBool('changelog', True))
-        self.keystore_ctrl.SetValue(cfg.Read('keystore', '../ATLogger4-upd-repo/keystore'))
+        self.keystore_ctrl.SetValue(cfg.Read('keystore', '../ATLogger4-upd-repo-tuf7/keystore'))
         self.ftp_host_ctrl.SetValue(cfg.Read('ftp_host', DEF_HOST))
         self.ftp_user_ctrl.SetValue(cfg.Read('ftp_user', DEF_USER))
         self.ftp_path_ctrl.SetValue(cfg.Read('ftp_path', DEF_PATH))
         self.ftp_setup_ctrl.SetValue(cfg.Read('ftp_setup_path', DEF_SETUP_PATH))
-        self.repo_keystore_ctrl.SetValue(cfg.Read('repo_keystore', '../ATLogger4-upd-repo/keystore'))
+        self.repo_keystore_ctrl.SetValue(cfg.Read('repo_keystore', '../ATLogger4-upd-repo-tuf7/keystore'))
         self.repo_channel_choice.SetStringSelection(cfg.Read('repo_channel', 'Stable'))
 
     def _save_settings(self):
@@ -282,7 +282,7 @@ class ReleaseGui(wx.Frame):
 
         self.keystore_label = wx.StaticText(details_box, label="Keystore:")
         fgs.Add(self.keystore_label, 0, wx.ALIGN_CENTER_VERTICAL)
-        self.keystore_ctrl = wx.TextCtrl(details_box, value='../ATLogger4-upd-repo/keystore')
+        self.keystore_ctrl = wx.TextCtrl(details_box, value='../ATLogger4-upd-repo-tuf7/keystore')
         self.keystore_ctrl.Bind(wx.EVT_TEXT, self.CheckKeystoreEncryption)
         fgs.Add(self.keystore_ctrl, 1, wx.EXPAND)
 
@@ -331,7 +331,7 @@ class ReleaseGui(wx.Frame):
         self.repo_channel_choice.Bind(wx.EVT_CHOICE, self.OnRepoChannelChanged)
         repo_channel_sizer.Add(self.repo_channel_choice, 0, wx.RIGHT, 15)
         repo_channel_sizer.Add(wx.StaticText(repo_box, label="Keystore:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
-        self.repo_keystore_ctrl = wx.TextCtrl(repo_box, value='../ATLogger4-upd-repo/keystore', size=(250, -1))
+        self.repo_keystore_ctrl = wx.TextCtrl(repo_box, value='../ATLogger4-upd-repo-tuf7/keystore', size=(250, -1))
         self.repo_keystore_ctrl.Bind(wx.EVT_TEXT, self.OnRepoKeystoreChanged)
         repo_channel_sizer.Add(self.repo_keystore_ctrl, 1, wx.EXPAND | wx.RIGHT, 5)
         self.repo_keystore_pw_label = wx.StaticText(repo_box, label="Passwort:")
@@ -403,7 +403,7 @@ class ReleaseGui(wx.Frame):
             self.keystore_ctrl.SetValue(DEF_KEYSTORE_BETA)
             self.ftp_path_ctrl.SetValue(DEF_PATH_BETA)
         else:
-            self.keystore_ctrl.SetValue('../ATLogger4-upd-repo/keystore')
+            self.keystore_ctrl.SetValue('../ATLogger4-upd-repo-tuf7/keystore')
             self.ftp_path_ctrl.SetValue(DEF_PATH)
         self.CheckKeystoreEncryption()
 
@@ -556,7 +556,7 @@ class ReleaseGui(wx.Frame):
         if channel == 'Beta':
             self.repo_keystore_ctrl.SetValue(DEF_KEYSTORE_BETA)
         else:
-            self.repo_keystore_ctrl.SetValue('../ATLogger4-upd-repo/keystore')
+            self.repo_keystore_ctrl.SetValue('../ATLogger4-upd-repo-tuf7/keystore')
         self.OnRepoKeystoreChanged()
         self.OnRepoRefresh()
 

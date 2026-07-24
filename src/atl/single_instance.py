@@ -21,11 +21,11 @@ IPC_HOST = '127.0.0.1'
 # Außerhalb des Windows-Ephemeralport-Bereichs (49152–65535), damit der Port
 # nicht zufällig von Windows für ausgehende Verbindungen anderer Prozesse
 # belegt wird.
-IPC_PORT = 47104
-IPC_MAGIC = 'ATLOGGER4-IPC-1'
+IPC_PORT = 47105
+IPC_MAGIC = 'ATLOGGER4-TUF7-IPC-1'
 IPC_TIMEOUT = 1.5
-FROZEN_URL_SCHEME = 'atlogger'
-SOURCE_URL_SCHEME = 'atlog'
+FROZEN_URL_SCHEME = 'atlogger-tuf7'
+SOURCE_URL_SCHEME = 'atlog-tuf7'
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 python -m nuitka `
     --mode=standalone `
     --windows-console-mode=disable `
-    --product-name=ATLogger `
+    --product-name=ATLogger-tuf7 `
     --product-version=4.0.0 `
     "--copyright=2009-2026 Torsten Pieper & ALARM-TEC GmbH" `
     --windows-icon-from-ico=src/atl/images/Newsfire.ico `

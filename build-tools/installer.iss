@@ -7,10 +7,10 @@
 ;#define MyAppVersionType "" ; set to "beta" for beta releases
 #define MyAppPublisher "Torsten Pieper + ALARM-TEC GmbH"
 #define MyAppURL "https://www.atlogger.de/"
-#define MyAppExeName "ATLogger.exe"
+#define MyAppExeName "ATLogger-tuf7.exe"
 ; Eigenständige Tray-Anwendung (Update-Dienst): Update-Check + Sentry-Versand,
 ; gestartet per Autostart bei der Benutzeranmeldung.
-#define MyTrayExeName "ATLoggerTray.exe"
+#define MyTrayExeName "ATLogger-tuf7Tray.exe"
 #define MyCompany "ALARM-TEC GmbH"
 #define MyCompanyURL "https://www.ALARM-TEC.de/"
 
@@ -22,7 +22,7 @@
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 AllowNoIcons=yes
-AppId={{64426127-EA9D-4DCB-B322-F8DDCE2AA198}
+AppId={{4AE31CDF-0FDE-4DF5-8D81-4A33D12DC57B}
 #ifdef MyAppVersionType
   #if MyAppVersionType == "beta"
     #define MyAppDisplayName MyAppName + " (Beta)"
@@ -39,8 +39,8 @@ AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 AppVersion={#MyAppVersion}
 Compression=lzma
-DefaultDirName={autopf}\{#MyAppName}4
-DefaultGroupName={#MyAppName} 4
+DefaultDirName={autopf}\{#MyAppName}
+DefaultGroupName={#MyAppName}
 #ifdef MyAppVersionType
   #if MyAppVersionType == "beta"
     #define MyAppOutputBase MyAppName + "-" + MyAppVersion + "-beta-Setup"
@@ -90,7 +90,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostarttray"; Description: "Update-Dienst (Tray-Symbol) bei der Anmeldung automatisch starten"; GroupDescription: "Update-Dienst:"
 
 [Files]
-Source: "dist\ATLogger\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\ATLogger-tuf7\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "src\Template.xlsx"; DestDir: "{app}"; Flags: ignoreversion
 Source: "docs\Benutzerhandbuch.html"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "docs\manual.css"; DestDir: "{app}\docs"; Flags: ignoreversion
@@ -107,15 +107,15 @@ Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: 
 ; Start-Menü-Eintrag für den Update-Dienst (immer sichtbar, unabhängig vom Autostart-Task).
 ; AppUserModelID muss mit APP_USER_MODEL_ID in src\atl\tray_app.py übereinstimmen,
 ; damit Windows-Toasts Name ("ATLogger") und Icon (Newsfire) korrekt anzeigen.
-Name: "{group}\ATLogger Updater"; Filename: "{app}\{#MyTrayExeName}"; IconFilename: "{app}\{#MyTrayExeName}"; AppUserModelID: "ATLogger Updater"; Comment: "ATLogger Update-Dienst (Tray-Symbol) manuell starten"
+Name: "{group}\ATLogger-tuf7 Updater"; Filename: "{app}\{#MyTrayExeName}"; IconFilename: "{app}\{#MyTrayExeName}"; AppUserModelID: "ATLogger-tuf7 Updater"; Comment: "ATLogger-tuf7 Update-Dienst (Tray-Symbol) manuell starten"
 ; Autostart-Verknüpfung für den Update-Dienst (startet für alle Benutzer bei der Anmeldung).
-Name: "{commonstartup}\{#MyAppName} Updater"; Filename: "{app}\{#MyTrayExeName}"; IconFilename: "{app}\{#MyTrayExeName}"; AppUserModelID: "ATLogger Updater"; Tasks: autostarttray
+Name: "{commonstartup}\{#MyAppName} Updater"; Filename: "{app}\{#MyTrayExeName}"; IconFilename: "{app}\{#MyTrayExeName}"; AppUserModelID: "ATLogger-tuf7 Updater"; Tasks: autostarttray
 
 [Registry]
-Root: HKCR; Subkey: "atlogger"; ValueType: string; ValueName: ""; ValueData: "URL:ATLogger Protocol"; Flags: uninsdeletekey
-Root: HKCR; Subkey: "atlogger"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKCR; Subkey: "atlogger\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"
-Root: HKCR; Subkey: "atlogger\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKCR; Subkey: "atlogger-tuf7"; ValueType: string; ValueName: ""; ValueData: "URL:ATLogger-tuf7 Protocol"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "atlogger-tuf7"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCR; Subkey: "atlogger-tuf7\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"
+Root: HKCR; Subkey: "atlogger-tuf7\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 
 [UninstallDelete]
 ; Löscht alle Dateien im App-Verzeichnis, auch solche die per In-App-Update hinzugekommen sind
@@ -171,7 +171,7 @@ end;
 
 function GetUserDataDir(): String;
 begin
-  Result := ExpandConstant('{localappdata}\ATLogger');
+  Result := ExpandConstant('{localappdata}\ATLogger-tuf7');
 end;
 
 { Löscht alle Dateien im Crash-Dump-Ordner (nicht den Ordner selbst). }

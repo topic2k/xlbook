@@ -20,6 +20,8 @@ os.chdir(Path(SPECPATH).parent)
 
 sys.path.insert(0, str(Path('src').resolve()))
 
+from atl import __app__
+
 _common_datas = [
     *copy_metadata('odfdo'),
     ('src\\atl\\images', 'atl\\images'),
@@ -55,7 +57,7 @@ exe_tray = EXE(
     a_tray.scripts,
     [],
     exclude_binaries=True,
-    name='ATLoggerTray',
+    name=f'{__app__}Tray',
     icon='src\\atl\\images\\Newsfire.ico',
     debug=False,
     bootloader_ignore_signals=False,
@@ -76,5 +78,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='ATLoggerTray',
+    name=f'{__app__}Tray',
 )

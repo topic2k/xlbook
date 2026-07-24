@@ -5,7 +5,7 @@
 # All Rights Reserved.
 #
 
-__app__ = 'ATLogger'
+__app__ = 'ATLogger-tuf7'
 __author__ = 'Torsten Pieper'
 __vendor__ = 'ALARM-TEC GmbH'
 __vendor_full__ = 'ALARM-TEC Gesellschaft für Sicherheitstechnik mbH'
