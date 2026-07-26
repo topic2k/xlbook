@@ -141,7 +141,7 @@ requires-dist = [
     { name = "sqladmin", marker = "extra == 'dev'" },
     { name = "sqlalchemy", marker = "extra == 'dev'", specifier = ">=2.0" },
     { name = "tomli-w", specifier = ">=1.2.0" },
-    { name = "tufup" },
+    { name = "tufup", specifier = "==0.10.0" },
     { name = "win11toast", specifier = ">=0.36.3" },
     { name = "wxpython", specifier = ">=4.1.0" },
     { name = "xlbook", editable = "libs/xlbook" },

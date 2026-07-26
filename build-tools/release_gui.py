@@ -50,11 +50,15 @@ class RedirectText:
         pass
 
 class ReleaseGui(wx.Frame):
-    def __init__(self, parent, title):
+    def __init__(self, parent, title, load_config=True):
         super(ReleaseGui, self).__init__(parent, title=title, size=wx.Size(800, 700))
 
+        self._load_config = load_config
         self.InitUI()
-        self._restore_geometry()
+        if load_config:
+            self._restore_geometry()
+        else:
+            self.Centre()
 
         icon_path = os.path.join(str(PROJECT_ROOT), 'src', 'atl', 'images', 'Newsfire.ico')
         if os.path.exists(icon_path):
@@ -106,7 +110,8 @@ class ReleaseGui(wx.Frame):
 
         panel.SetSizer(main_sizer)
 
-        self._load_settings()
+        if getattr(self, '_load_config', True):
+            self._load_settings()
         self.UpdateNextVersion()
         self.OnToggleTufup()
         self.OnToggleUpload()
@@ -748,7 +753,8 @@ if __name__ == '__main__':
             c.DeleteEntry(key)
         print("Fenster-Position und -Größe wurden zurückgesetzt.")
         sys.exit(0)
+    load_config = '--no-config' not in sys.argv
     app = wx.App()
-    frame = ReleaseGui(None, title="ATLogger Release Tool")
+    frame = ReleaseGui(None, title="ATLogger Release Tool", load_config=load_config)
     frame.Show()
     app.MainLoop()

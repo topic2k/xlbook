@@ -6,7 +6,7 @@ from securesystemslib import interface
 def decrypt_keys():
     # Pfad zur Konfiguration relativ zum ATLogger4 Verzeichnis
     config_path = Path('../ATLogger4-upd-repo/.tufup-repo-config').resolve()
-    
+
     if not config_path.exists():
         print(f"Fehler: Konfigurationsdatei nicht gefunden unter {config_path}")
         print("Stellen Sie sicher, dass das Repository-Verzeichnis existiert.")
@@ -36,15 +36,15 @@ def decrypt_keys():
             print(f"Warnung: Schlüsseldatei für '{role}' nicht gefunden in {key_path}")
             new_encrypted_keys.append(role)
             continue
-        
+
         try:
             # Importiere den verschlüsselten Key (mit Passwort)
             private_key = interface.import_ed25519_privatekey_from_file(str(key_path), password)
-            
+
             # Speichere den Key unverschlüsselt (einfaches JSON-Dump des Dicts)
             with open(key_path, 'w', encoding='utf-8') as f:
                 json.dump(private_key, f, indent=4)
-            
+
             print(f"  [OK] Schlüssel für '{role}' entschlüsselt.")
             success_count += 1
         except Exception as e:

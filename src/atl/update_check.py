@@ -26,7 +26,7 @@ import os
 import shutil
 import socket
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Optional, NamedTuple
 from urllib.parse import urlparse
 
 from . import __app__, __channel__, __version__
@@ -35,6 +35,32 @@ logger = logging.getLogger(__name__)
 
 # Unterverzeichnis im Daten-/Cache-Verzeichnis für den Update-Client.
 UPDATE_CACHE_DIRNAME = 'update-cache'
+
+
+class UpdateCandidate(NamedTuple):
+    """Eine zur Installation verfügbare Update-Version eines Kanals.
+
+    ``version``  – Versionsnummer als String (z. B. ``'4.0.153'``).
+    ``use_beta`` – ``True``, wenn die Version aus dem Beta-Repo stammt und
+                   folglich über den Beta-Kanal installiert werden muss.
+    ``channel``  – sprechende Kanal-Bezeichnung (``'stable'`` / ``'beta'``)
+                   für Anzeige/Logging.
+    """
+
+    version: str
+    use_beta: bool
+    channel: str
+
+
+def _version_gt(a: Any, b: Any) -> bool:
+    """True, wenn Version ``a`` echt neuer ist als Version ``b`` (PEP 440)."""
+    try:
+        from packaging.version import Version
+
+        return Version(str(a)) > Version(str(b))
+    except Exception:
+        return str(a) > str(b)
+
 
 # Mapping der in der GUI angebotenen Intervall-Bezeichnungen auf Sekunden.
 # ``Bei jedem Start`` entspricht 0 Sekunden -> der Check ist immer fällig.
@@ -119,9 +145,28 @@ def mark_update_checked(config: Any, now: Optional[datetime] = None) -> None:
             logger.exception('Konnte Config nach Update-Check nicht speichern.')
 
 
-def _update_base_url(config: Any) -> str:
-    """Liefert die Repository-Basis-URL passend zum gewählten Kanal."""
-    use_beta = bool(getattr(config, 'update_beta', True)) or __channel__ == 'beta'
+def _use_beta(config: Any) -> bool:
+    """Ob der Beta-Kanal verwendet werden soll.
+
+    Maßgeblich ist **ausschließlich** die Benutzer-Einstellung
+    ``config.update_beta``. Der Build-``__channel__`` darf den Kanal *nicht*
+    erzwingen – andernfalls würden auf einem Beta-Build Beta-Versionen auch
+    dann gesucht und angeboten, wenn der Benutzer die Beta-Suche deaktiviert
+    hat. Diese Funktion ist die *einzige* Stelle, an der der Kanal bestimmt
+    wird, damit URL-, Root-Anker- und Cache-Auswahl garantiert zusammenpassen.
+    """
+    return bool(getattr(config, 'update_beta', True))
+
+
+def _update_base_url(config: Any, use_beta: Optional[bool] = None) -> str:
+    """Liefert die Repository-Basis-URL passend zum gewählten Kanal.
+
+    ``use_beta`` kann explizit gesetzt werden, um gezielt die URL eines
+    bestimmten Kanals zu erhalten (z. B. um Stable und Beta getrennt
+    abzufragen). Ohne Angabe richtet sich der Kanal nach ``_use_beta``.
+    """
+    if use_beta is None:
+        use_beta = _use_beta(config)
     if use_beta:
         return str(getattr(config, 'update_url_beta', '') or '').rstrip('/')
     return str(getattr(config, 'update_url', '') or '').rstrip('/')
@@ -152,10 +197,18 @@ def has_internet(config: Any = None, timeout: float = 3.0) -> bool:
     return False
 
 
-def _bundled_root_metadata() -> Optional[str]:
-    """Pfad zur mitgelieferten TUF-Root-Metadatendatei (Kanal-abhängig)."""
+def _bundled_root_metadata(config: Any, use_beta: Optional[bool] = None) -> Optional[str]:
+    """Pfad zur mitgelieferten TUF-Root-Metadatendatei (Kanal-abhängig).
+
+    Der Anker muss zum tatsächlich abgefragten Kanal passen (siehe
+    ``_use_beta``); andernfalls würden Beta-Metadaten gegen den Stable-Root
+    geprüft und die Signaturprüfung schlägt fehl (``timestamp was signed by
+    0/1 keys``). ``use_beta`` kann explizit gesetzt werden, um gezielt den
+    Anker eines Kanals zu erhalten.
+    """
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    use_beta = __channel__ == 'beta'
+    if use_beta is None:
+        use_beta = _use_beta(config)
     filename = 'root-beta.json' if use_beta else 'root.json'
     path = os.path.join(base_dir, filename)
     if os.path.exists(path):
@@ -222,8 +275,14 @@ def _installed_version() -> str:
     return __version__
 
 
-def build_client(config: Any, data_dir: str):
-    """Baut einen tufup-Client auf. Gibt ``None`` zurück, wenn nicht möglich."""
+def build_client(config: Any, data_dir: str, use_beta: Optional[bool] = None):
+    """Baut einen tufup-Client auf. Gibt ``None`` zurück, wenn nicht möglich.
+
+    ``use_beta`` kann explizit gesetzt werden, um gezielt einen Client für
+    einen bestimmten Kanal (Stable oder Beta) aufzubauen – URL, Root-Anker und
+    Cache-Verzeichnis richten sich dann nach diesem Kanal. Ohne Angabe richtet
+    sich der Kanal nach ``_use_beta(config)``.
+    """
     try:
         import pathlib
 
@@ -232,12 +291,18 @@ def build_client(config: Any, data_dir: str):
         logger.warning('tufup ist nicht verfügbar – Update-Check übersprungen.')
         return None
 
-    base_url = _update_base_url(config)
+    if use_beta is None:
+        use_beta = _use_beta(config)
+
+    base_url = _update_base_url(config, use_beta)
     if not base_url:
         logger.warning('Keine Update-URL konfiguriert – Update-Check übersprungen.')
         return None
 
-    cache_dir = os.path.join(data_dir, UPDATE_CACHE_DIRNAME)
+    # Cache pro Kanal trennen, damit ein Kanalwechsel nicht den bereits
+    # abgelegten (dann falschen) Root-Anker wiederverwendet.
+    cache_name = UPDATE_CACHE_DIRNAME + ('-beta' if use_beta else '')
+    cache_dir = os.path.join(data_dir, cache_name)
     metadata_dir = os.path.join(cache_dir, 'metadata')
     target_dir = os.path.join(cache_dir, 'targets')
     os.makedirs(metadata_dir, exist_ok=True)
@@ -245,22 +310,48 @@ def build_client(config: Any, data_dir: str):
 
     # Beim ersten Lauf muss eine vertrauenswürdige root.json vorhanden sein.
     root_dest = os.path.join(metadata_dir, 'root.json')
+    bootstrapped_from = None
     if not os.path.exists(root_dest):
-        bundled = _bundled_root_metadata()
+        bundled = _bundled_root_metadata(config, use_beta)
         if not bundled:
             logger.warning('Keine root.json gefunden – Update-Check übersprungen.')
             return None
         shutil.copyfile(bundled, root_dest)
+        bootstrapped_from = bundled
+
+    current_version = _installed_version()
+    metadata_base_url = f'{base_url}/metadata/'
+    target_base_url = f'{base_url}/targets/'
+    # Diagnose-Ausgabe: exakt die Werte, mit denen der Client arbeitet
+    # (App-Name, installierte Version, Kanal, Server/URL-Pfade, Cache, Anker).
+    logger.info(
+        'Update-Client-Konfiguration: app_name=%s, aktuelle_version=%s, '
+        'kanal=%s, __channel__=%s, __app__=%s, __version__=%s, '
+        'basis_url=%s, metadata_url=%s, targets_url=%s, cache_dir=%s, '
+        'root_anker=%s (%s)',
+        __app__,
+        current_version,
+        'beta' if use_beta else 'stable',
+        __channel__,
+        __app__,
+        __version__,
+        base_url,
+        metadata_base_url,
+        target_base_url,
+        cache_dir,
+        os.path.basename(bootstrapped_from) if bootstrapped_from else '(bereits im Cache)',
+        bootstrapped_from if bootstrapped_from else root_dest,
+    )
 
     try:
         return Client(
             app_name=__app__,
             app_install_dir=pathlib.Path(_prog_dir()),
-            current_version=_installed_version(),
+            current_version=current_version,
             metadata_dir=pathlib.Path(metadata_dir),
-            metadata_base_url=f'{base_url}/metadata/',
+            metadata_base_url=metadata_base_url,
             target_dir=pathlib.Path(target_dir),
-            target_base_url=f'{base_url}/targets/',
+            target_base_url=target_base_url,
             refresh_required=False,
         )
     except Exception:
@@ -268,39 +359,164 @@ def build_client(config: Any, data_dir: str):
         return None
 
 
+def _log_available_targets(client: Any) -> None:
+    """Protokolliert (best-effort) die auf dem Server sichtbaren Ziel-Archive.
+
+    Bildet die tufup-Auswahllogik nach: Ziel-Archive werden nach *Name*
+    (``current_archive.name``, entspricht dem übergebenen App-Namen) und einer
+    *höheren Version* als der aktuell installierten gefiltert. Die Ausgabe zeigt
+    das installierte Archiv, alle vom Server angebotenen Target-Namen, das
+    neueste passende Archiv sowie die Anzahl echter Neuerungen. So lassen sich
+    Namens-, Kanal- oder Versions-Diskrepanzen erkennen, wenn kein Update
+    gefunden wird.
+    """
+    try:
+        cur = client.current_archive
+        cur_name = cur.name
+        cur_version = cur.version
+        cur_str = f'{cur.name} {cur.version} ({cur.filename})'
+    except Exception as exc:  # current_archive kann bei fehlendem Archiv werfen
+        cur_name = None
+        cur_version = None
+        cur_str = f'(nicht ermittelbar: {exc})'
+    try:
+        metas = list(client.trusted_target_metas)
+    except Exception:
+        logger.info('Update-Diagnose: konnte Server-Targets nicht auflisten.')
+        return
+    names = sorted({getattr(m, 'name', '?') for m in metas})
+    archives = [
+        m for m in metas
+        if getattr(m, 'is_archive', False) and getattr(m, 'name', None) == cur_name
+    ]
+    archives.sort(key=lambda m: m.version)
+    latest = archives[-1] if archives else None
+    newer = [m for m in archives if cur_version is not None and m.version > cur_version]
+    logger.info(
+        'Update-Diagnose: filter_name=%s, installiertes_archiv=%s, '
+        'targets_gesamt=%d, target_namen=%s, passende_archive=%d, '
+        'neuestes_passendes_archiv=%s, echte_neuere_archive=%d',
+        cur_name,
+        cur_str,
+        len(metas),
+        names,
+        len(archives),
+        f'{latest.name} {latest.version}' if latest is not None else '(keins)',
+        len(newer),
+    )
+
+
+def _channel_new_version(config: Any, data_dir: str, use_beta: bool) -> tuple[bool, Optional[str]]:
+    """Fragt genau *einen* Kanal ab (Stable oder Beta).
+
+    Gibt ``(contacted, version)`` zurück: ``contacted`` ist ``True``, wenn der
+    Server erfolgreich kontaktiert wurde (auch wenn kein Update vorliegt);
+    ``version`` ist die Versionsnummer der neuesten verfügbaren (neueren)
+    Version als String oder ``None``. Für den Stable-Kanal wird ``pre=None``
+    verwendet, für Beta ``pre='b'`` (schließt Vorabversionen ein).
+    """
+    client = build_client(config, data_dir, use_beta=use_beta)
+    if client is None:
+        return False, None
+
+    use_beta = bool(getattr(config, 'update_beta', True)) or __channel__ == 'beta'
+    pre = 'b' if use_beta else None
+    logger.info(
+        'Update-Check: suche nach Updates (kanal=%s, pre=%r, aktuelle_version=%s).',
+        'beta' if use_beta else 'stable', pre, _installed_version(),
+    )
+    try:
+        new_archive = client.check_for_updates(pre=pre)
+    except SystemExit:
+        # tufup kann bei "refresh_required" sys.exit() aufrufen; hier abfangen.
+        logger.warning('Update-Check abgebrochen (refresh erforderlich).')
+        return False, None
+    except Exception:
+        logger.exception('Update-Check (%s) fehlgeschlagen.', 'beta' if use_beta else 'stable')
+        return False, None
+    _log_available_targets(client)
+
+    if new_archive is None:
+        logger.info('Kein neues Update verfügbar (kanal=%s).', 'beta' if use_beta else 'stable')
+        return True, None
+
+    version = str(getattr(new_archive, 'version', '') or '')
+    logger.info(
+        'Neue Version verfügbar: %s (kanal=%s, archiv=%s).',
+        version, 'beta' if use_beta else 'stable', getattr(new_archive, 'name', '?'),
+    )
+    return True, version
+
+
+def find_update_candidates(config: Any, data_dir: str, mark=None) -> list[UpdateCandidate]:
+    """Ermittelt die dem Benutzer anzubietenden Update-Versionen.
+
+    Der **Stable-Kanal wird immer** geprüft. Ist der Beta-Kanal aktiviert
+    (``_use_beta``), wird **zusätzlich** der Beta-Kanal geprüft. Werden auf
+    beiden Kanälen neue Versionen gefunden, werden **beide** angeboten, sofern
+    die Beta-Version echt neuer ist als die neueste Stable-Version; andernfalls
+    wird nur die Stable-Version angeboten. Wird nur auf einem Kanal etwas
+    gefunden, wird diese eine Version angeboten.
+
+    ``mark`` ist ein optionaler Callback (z. B. ``mark_update_checked``), der
+    einmalig aufgerufen wird, sobald mindestens ein Kanal erfolgreich
+    kontaktiert wurde.
+    """
+    contacted = False
+
+    # Stable immer prüfen.
+    s_ok, stable_ver = _channel_new_version(config, data_dir, use_beta=False)
+    contacted = contacted or s_ok
+
+    # Beta nur zusätzlich prüfen, wenn der Beta-Kanal aktiviert ist.
+    beta_ver: Optional[str] = None
+    if _use_beta(config):
+        b_ok, beta_ver = _channel_new_version(config, data_dir, use_beta=True)
+        contacted = contacted or b_ok
+
+    if contacted and mark is not None:
+        try:
+            mark(config)
+        except Exception:
+            logger.exception('Konnte Update-Check-Zeitstempel nicht speichern.')
+
+    stable_c = UpdateCandidate(stable_ver, False, 'stable') if stable_ver else None
+    beta_c = UpdateCandidate(beta_ver, True, 'beta') if beta_ver else None
+
+    if stable_c and beta_c:
+        # Beide anbieten – aber nur, wenn die Beta-Version echt neuer ist.
+        if _version_gt(beta_c.version, stable_c.version):
+            logger.info(
+                'Update-Kandidaten: Stable %s und Beta %s (Beta neuer).',
+                stable_c.version, beta_c.version,
+            )
+            return [stable_c, beta_c]
+        logger.info(
+            'Update-Kandidaten: nur Stable %s (Beta %s nicht neuer).',
+            stable_c.version, beta_c.version,
+        )
+        return [stable_c]
+    if stable_c:
+        logger.info('Update-Kandidaten: nur Stable %s.', stable_c.version)
+        return [stable_c]
+    if beta_c:
+        logger.info('Update-Kandidaten: nur Beta %s.', beta_c.version)
+        return [beta_c]
+    return []
+
+
 def check_for_update(config: Any, data_dir: str) -> Optional[str]:
-    """Führt den eigentlichen Update-Check durch.
+    """Führt den eigentlichen Update-Check durch (konfigurierter Kanal).
 
     Gibt die Versionsnummer einer verfügbaren neuen Version als String zurück
     oder ``None``, wenn kein Update verfügbar ist bzw. der Check nicht
     durchgeführt werden konnte. Bei einem (auch erfolglosen) Netzwerkkontakt
     wird der Zeitstempel ``last_update_check`` aktualisiert.
     """
-    client = build_client(config, data_dir)
-    if client is None:
-        return None
-
-    use_beta = bool(getattr(config, 'update_beta', True)) or __channel__ == 'beta'
-    pre = 'b' if use_beta else None
-    try:
-        new_archive = client.check_for_updates(pre=pre)
-    except SystemExit:
-        # tufup kann bei "refresh_required" sys.exit() aufrufen; hier abfangen.
-        logger.warning('Update-Check abgebrochen (refresh erforderlich).')
-        return None
-    except Exception:
-        logger.exception('Update-Check fehlgeschlagen.')
-        return None
-
-    # Erfolgreich kontaktiert -> Zeitstempel merken (auch wenn kein Update).
-    mark_update_checked(config)
-
-    if new_archive is None:
-        logger.info('Kein neues Update verfügbar.')
-        return None
-
-    version = str(getattr(new_archive, 'version', '') or '')
-    logger.info('Neue Version verfügbar: %s', version)
+    contacted, version = _channel_new_version(config, data_dir, _use_beta(config))
+    if contacted:
+        # Erfolgreich kontaktiert -> Zeitstempel merken (auch wenn kein Update).
+        mark_update_checked(config)
     return version
 
 
@@ -327,6 +543,23 @@ def set_auto_check(config: Any, enabled: bool) -> bool:
     config.update_check = bool(enabled)
     _save_config(config)
     return config.update_check
+
+
+def is_beta_enabled(config: Any) -> bool:
+    """True, wenn der Beta-Kanal für die Update-Suche aktiviert ist."""
+    return bool(getattr(config, 'update_beta', True))
+
+
+def set_beta_enabled(config: Any, enabled: bool) -> bool:
+    """Aktiviert/Deaktiviert den Beta-Kanal für die Update-Suche und speichert.
+
+    Der Beta-Kanal wird von ATLogger und Tray-App gemeinsam genutzt
+    (``config.update_beta``). URL-, Root-Anker- und Cache-Auswahl richten sich
+    einheitlich nach dieser Einstellung (siehe ``_use_beta``).
+    """
+    config.update_beta = bool(enabled)
+    _save_config(config)
+    return config.update_beta
 
 
 def get_check_interval(config: Any) -> str:
@@ -400,37 +633,37 @@ def tray_mark_update_checked(config: Any, now: Optional[datetime] = None) -> Non
             logger.exception('Konnte Config nach Tray-Update-Check nicht speichern.')
 
 
+def tray_find_update_candidates(config: Any, data_dir: str) -> list[UpdateCandidate]:
+    """Ermittelt für die Tray-App die anzubietenden Update-Versionen.
+
+    Wie ``find_update_candidates`` (Stable immer, Beta zusätzlich falls aktiv),
+    aber der Zeitstempel wird in ``tray_last_update_check`` geschrieben und vom
+    Benutzer ignorierte Versionen werden herausgefiltert.
+    """
+    candidates = find_update_candidates(
+        config, data_dir, mark=tray_mark_update_checked
+    )
+    result = [c for c in candidates if not is_version_ignored(config, c.version)]
+    if len(result) != len(candidates):
+        logger.info(
+            'Tray: %d Kandidat(en) wegen Ignorier-Liste ausgefiltert.',
+            len(candidates) - len(result),
+        )
+    return result
+
+
 def tray_check_for_update(config: Any, data_dir: str) -> Optional[str]:
-    """Führt den Update-Check für die Tray-App durch.
+    """Führt den Update-Check für die Tray-App durch (nur konfigurierter Kanal).
 
     Wie ``check_for_update``, schreibt den Zeitstempel aber in
     ``tray_last_update_check`` statt ``last_update_check``, damit die
-    Tray-App unabhängig von ATLogger.exe arbeitet.
+    Tray-App unabhängig von ATLogger.exe arbeitet. Für die Mehr-Kanal-Auswahl
+    (Stable *und* Beta) nutzt die Tray-App ``tray_find_update_candidates``.
     """
-    client = build_client(config, data_dir)
-    if client is None:
-        return None
-
-    use_beta = bool(getattr(config, 'update_beta', True)) or __channel__ == 'beta'
-    pre = 'b' if use_beta else None
-    try:
-        new_archive = client.check_for_updates(pre=pre)
-    except SystemExit:
-        logger.warning('Tray-Update-Check abgebrochen (refresh erforderlich).')
-        return None
-    except Exception:
-        logger.exception('Tray-Update-Check fehlgeschlagen.')
-        return None
-
-    # Erfolgreich kontaktiert -> Tray-Zeitstempel merken (auch wenn kein Update).
-    tray_mark_update_checked(config)
-
-    if new_archive is None:
-        logger.info('Tray: Kein neues Update verfügbar.')
-        return None
-
-    version = str(getattr(new_archive, 'version', '') or '')
-    logger.info('Tray: Neue Version verfügbar: %s', version)
+    contacted, version = _channel_new_version(config, data_dir, _use_beta(config))
+    if contacted:
+        # Erfolgreich kontaktiert -> Tray-Zeitstempel merken (auch wenn kein Update).
+        tray_mark_update_checked(config)
     return version
 
 
@@ -504,7 +737,7 @@ def _restart_batch_template(restart_tray: bool = False, restart_app: bool = True
     return template, extra
 
 
-def apply_update(config: Any, data_dir: str, as_admin: bool = True, restart_tray: bool = False, restart_app: bool = True) -> bool:
+def apply_update(config: Any, data_dir: str, as_admin: bool = True, restart_tray: bool = False, restart_app: bool = True, use_beta: Optional[bool] = None) -> bool:
     """Lädt das verfügbare Update herunter und installiert es.
 
     Bei Erfolg verlässt der aktuelle Prozess die Anwendung (tufup ruft intern
@@ -512,8 +745,15 @@ def apply_update(config: Any, data_dir: str, as_admin: bool = True, restart_tray
     ATLogger wird nur neu gestartet, wenn ``restart_app=True`` (Standard).
     Gibt ``False`` zurück, wenn kein Update verfügbar ist oder der Vorgang
     nicht eingeleitet werden konnte.
+
+    ``use_beta`` bestimmt, aus welchem Kanal/Repo installiert wird. Ohne Angabe
+    richtet sich der Kanal nach ``_use_beta(config)``. Der Tray übergibt hier
+    gezielt den Kanal der vom Benutzer ausgewählten Version.
     """
-    client = build_client(config, data_dir)
+    if use_beta is None:
+        use_beta = _use_beta(config)
+
+    client = build_client(config, data_dir, use_beta=use_beta)
     if client is None:
         return False
 

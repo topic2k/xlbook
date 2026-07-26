@@ -27,7 +27,7 @@ Das Kontextmenü des Tray-Symbols bietet:
 
 Der Tooltip des Tray-Symbols zeigt dieselben Statusinformationen kompakt an.
 
-Die reine Entscheidungslogik (``find_new_version``) ist frei von
+Die reine Entscheidungslogik (``find_new_versions``) ist frei von
 wx-Abhängigkeiten, damit sie aus Unit-Tests heraus prüfbar ist.
 """
 
@@ -38,7 +38,7 @@ import os
 import subprocess
 import sys
 import threading
-import time
+
 from typing import Any, Optional
 
 from . import __app__, __vendor__, __version__
@@ -52,23 +52,20 @@ _TIMER_INTERVAL_MS = 5 * 60 * 1000  # Timer feuert alle 5 Minuten
 _INITIAL_DELAY_MS = 20 * 1000
 
 
-def find_new_version(config: Any, data_dir: str) -> Optional[str]:
-    """Führt einen Update-Check durch und filtert ignorierte Versionen heraus.
+def find_new_versions(config: Any, data_dir: str) -> list:
+    """Führt einen Mehr-Kanal-Update-Check durch und liefert die Kandidaten.
 
-    Gibt die Versionsnummer einer verfügbaren, nicht ignorierten neuen Version
-    zurück, andernfalls ``None``. wx-frei und damit testbar.
-    Verwendet tray-spezifische Config-Schlüssel, damit das Intervall der
-    Tray-App unabhängig von ATLogger.exe gespeichert wird.
+    Der **Stable-Kanal wird immer** geprüft; ist der Beta-Kanal aktiviert, wird
+    **zusätzlich** Beta geprüft und – sofern die Beta-Version neuer als die
+    neueste Stable-Version ist – werden **beide** Versionen zur Auswahl
+    angeboten. Ignorierte Versionen werden herausgefiltert. Gibt eine Liste von
+    ``update_check.UpdateCandidate`` zurück (leer, wenn kein Update vorliegt).
+    wx-frei und damit testbar. Verwendet tray-spezifische Config-Schlüssel,
+    damit das Intervall der Tray-App unabhängig von ATLogger.exe ist.
     """
     from . import update_check
 
-    version = update_check.tray_check_for_update(config, data_dir)
-    if not version:
-        return None
-    if update_check.is_version_ignored(config, version):
-        logger.info('Update %s ist als ignoriert markiert – kein Hinweis.', version)
-        return None
-    return version
+    return update_check.tray_find_update_candidates(config, data_dir)
 
 
 def _atlogger_executable() -> list[str]:
@@ -132,6 +129,87 @@ def _set_app_user_model_id() -> None:
         logger.exception('AppUserModelID konnte nicht gesetzt werden.')
 
 
+# Gruppe und Tags der Toasts. Sie erlauben es, eine bereits angezeigte bzw. ins
+# Windows-Benachrichtigungs-Center (Action Center) verschobene Meldung gezielt
+# wieder zu entfernen – ``win11toast.clear_toast`` benötigt dafür Tag *und*
+# Gruppe.
+TOAST_GROUP = 'ATLogger-Updates'
+TOAST_TAG_UPDATE = 'update'
+TOAST_TAG_CHOICE = 'update-choice'
+TOAST_TAG_INFO = 'info'
+
+
+def _dismiss_reason_is_user_canceled(dismissed: Any) -> bool:
+    """Ob ein win11toast-``on_dismissed``-Ergebnis dem Schließen per X-Button
+    entspricht (``ToastDismissalReason.USER_CANCELED`` hat den Wert 0).
+
+    ``dismissed`` ist die Liste, in der der ``on_dismissed``-Callback seine
+    Argumente sammelt; win11toast ruft den Callback mit einem Tupel
+    ``(reason,)`` auf (z. B. ``(<ToastDismissalReason.USER_CANCELED: 0>,)``).
+    """
+    if not dismissed:
+        return False
+    args = dismissed[0]
+    if isinstance(args, (tuple, list)):
+        reason = args[0] if args else None
+    else:
+        reason = args
+    if reason is None:
+        return False
+    try:
+        return int(getattr(reason, 'value', reason)) == 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _clear_toast(tag: str, group: str) -> None:
+    """Entfernt eine Benachrichtigung wieder aus dem Windows-Benachrichtigungs-
+    Center (Action Center).
+
+    Wird genutzt, wenn der Benutzer eine Meldung per X-Button schließt: ohne
+    dies bliebe der Toast dort bestehen.
+
+    Hinweis: ``win11toast.clear_toast`` ruft intern fälschlich
+    ``history.remove(tag, group, app_id)`` auf – die WinRT-Methode ``remove``
+    akzeptiert aber nur ein Argument (``tag``); das führt zu
+    ``TypeError: Invalid parameter count``. Für Tag + Gruppe (+ App-ID) ist
+    ``remove_grouped_tag_with_id`` bzw. ``remove_grouped_tag`` korrekt. Daher
+    wird die WinRT-History-API hier direkt angesprochen.
+    """
+    try:
+        from winrt.windows.ui.notifications import ToastNotificationManager
+
+        history = ToastNotificationManager.history
+        # Bevorzugt mit App-ID (drei Argumente), sonst ohne (zwei Argumente).
+        remove_with_id = getattr(history, 'remove_grouped_tag_with_id', None)
+        remove_no_id = getattr(history, 'remove_grouped_tag', None)
+        if remove_with_id is not None:
+            remove_with_id(tag, group, APP_USER_MODEL_ID)
+        elif remove_no_id is not None:
+            remove_no_id(tag, group)
+        else:  # pragma: no cover - sehr alte winrt-Version
+            raise AttributeError('remove_grouped_tag[_with_id] nicht verfügbar')
+        logger.debug('_clear_toast: Toast tag=%r group=%r entfernt.', tag, group)
+    except Exception:
+        logger.exception(
+            'Toast konnte nicht aus dem Benachrichtigungs-Center entfernt werden.'
+        )
+
+
+def _clear_toast_if_user_canceled(dismissed: Any, tag: str, group: str) -> bool:
+    """Entfernt den Toast aus dem Benachrichtigungs-Center, falls er per
+    X-Button (``USER_CANCELED``) geschlossen wurde. Gibt ``True`` zurück, wenn
+    entfernt wurde."""
+    if _dismiss_reason_is_user_canceled(dismissed):
+        logger.debug(
+            'Toast per X geschlossen – entferne Meldung aus dem '
+            'Benachrichtigungs-Center (tag=%r, group=%r).', tag, group,
+        )
+        _clear_toast(tag, group)
+        return True
+    return False
+
+
 try:
     import wx
     import wx.adv
@@ -145,6 +223,7 @@ if _WX_AVAILABLE:
 
     # Menü-IDs
     ID_TOGGLE_AUTOCHECK = wx.NewIdRef()
+    ID_TOGGLE_BETA = wx.NewIdRef()
     ID_CHECK_NOW = wx.NewIdRef()
     ID_START_ATLOGGER = wx.NewIdRef()
     ID_EXIT = wx.NewIdRef()
@@ -163,12 +242,14 @@ if _WX_AVAILABLE:
             super().__init__(iconType=wx.adv.TBI_DEFAULT_TYPE)
             self._busy = False
             self._toast_active = False
-            self._pending_version: Optional[str] = None
+            # Die vom Benutzer zur Installation ausgewählte Version (inkl. Kanal).
+            self._pending_candidate: Optional[Any] = None
             self._icon = _load_icon()
             self._update_tooltip()
 
             self.Bind(wx.adv.EVT_TASKBAR_LEFT_DCLICK, self._on_start_atlogger)
             self.Bind(wx.EVT_MENU, self._on_toggle_autocheck, id=ID_TOGGLE_AUTOCHECK)
+            self.Bind(wx.EVT_MENU, self._on_toggle_beta, id=ID_TOGGLE_BETA)
             self.Bind(wx.EVT_MENU, self._on_check_now, id=ID_CHECK_NOW)
             self.Bind(wx.EVT_MENU, self._on_start_atlogger, id=ID_START_ATLOGGER)
             self.Bind(wx.EVT_MENU, self._on_exit, id=ID_EXIT)
@@ -182,7 +263,6 @@ if _WX_AVAILABLE:
         # -- Menü ------------------------------------------------------
         def CreatePopupMenu(self) -> 'wx.Menu':
             from . import update_check
-            from datetime import timezone
 
             menu = wx.Menu()
 
@@ -224,11 +304,13 @@ if _WX_AVAILABLE:
                 ni.Enable(False)
 
                 current_interval = update_check.tray_get_check_interval(config)
+                beta_enabled = update_check.is_beta_enabled(config)
 
             except Exception:
                 logger.exception('Konnte Tray-Update-Check-Status nicht ermitteln.')
                 auto_enabled = False
                 current_interval = 'Täglich'
+                beta_enabled = False
 
             menu.AppendSeparator()
             item = menu.AppendCheckItem(
@@ -252,6 +334,14 @@ if _WX_AVAILABLE:
                 )
             menu.AppendSubMenu(interval_menu, 'Prüfintervall')
 
+            beta_item = menu.AppendCheckItem(
+                ID_TOGGLE_BETA, 'Beta-Versionen einbeziehen'
+            )
+            try:
+                beta_item.Check(beta_enabled)
+            except Exception:
+                pass
+
             menu.Append(ID_CHECK_NOW, 'Jetzt auf Updates prüfen')
             menu.AppendSeparator()
             menu.Append(ID_START_ATLOGGER, f'{__app__} starten')
@@ -274,6 +364,21 @@ if _WX_AVAILABLE:
                 )
             except Exception:
                 logger.exception('Auto-Check konnte nicht umgeschaltet werden.')
+
+        def _on_toggle_beta(self, _event) -> None:
+            from . import update_check
+
+            try:
+                config = _load_config()
+                new_state = not update_check.is_beta_enabled(config)
+                update_check.set_beta_enabled(config, new_state)
+                # self._notify(
+                #     f'{__app__} Updater',
+                #     'Beta-Versionen werden '
+                #     + ('einbezogen.' if new_state else 'nicht mehr einbezogen.'),
+                # )
+            except Exception:
+                logger.exception('Beta-Kanal konnte nicht umgeschaltet werden.')
 
         def _on_check_now(self, _event) -> None:
             self._start_cycle(force=True)
@@ -364,18 +469,20 @@ if _WX_AVAILABLE:
             worker.start()
 
         def _run_cycle(self, force: bool) -> None:
-            version: Optional[str] = None
+            candidates: list = []
             try:
-                version = self._cycle(force)
+                candidates = self._cycle(force)
             except Exception:
                 logger.exception('Tray-Dienst: Hintergrund-Durchlauf fehlgeschlagen.')
             finally:
                 self._busy = False
-                logger.debug('_run_cycle: Zyklus beendet, version=%s.', version)
+                logger.debug('_run_cycle: Zyklus beendet, kandidaten=%s.',
+                             [f'{c.channel}:{c.version}' for c in candidates])
             wx.CallAfter(self._update_tooltip)
-            if version:
-                logger.debug('_run_cycle: Neue Version gefunden: %s – zeige Toast.', version)
-                wx.CallAfter(self._show_update_toast, version)
+            if candidates:
+                logger.debug('_run_cycle: %d Update-Kandidat(en) gefunden – präsentiere.',
+                             len(candidates))
+                wx.CallAfter(self._present_candidates, candidates)
             elif force:
                 logger.debug('_run_cycle: Kein Update gefunden (force=True) – Info-Toast.')
                 wx.CallAfter(
@@ -384,8 +491,12 @@ if _WX_AVAILABLE:
                     'Es ist kein neues Update verfügbar.',
                 )
 
-        def _cycle(self, force: bool) -> Optional[str]:
-            """Eigentliche Arbeit (läuft im Worker-Thread, kein wx)."""
+        def _cycle(self, force: bool) -> list:
+            """Eigentliche Arbeit (läuft im Worker-Thread, kein wx).
+
+            Gibt die Liste der anzubietenden Update-Kandidaten zurück (Stable
+            und – falls aktiviert – zusätzlich Beta), oder eine leere Liste.
+            """
             from . import update_check
             from .utils import get_data_dir
 
@@ -398,17 +509,17 @@ if _WX_AVAILABLE:
             update_now = force or auto_due
 
             if not sentry_enabled and not update_now:
-                return None
+                return []
             if not update_check.has_internet(config):
                 logger.info('Tray-Dienst: keine Internetverbindung.')
-                return None
+                return []
 
             if sentry_enabled:
                 _flush_sentry(config)
 
             if update_now:
-                return find_new_version(config, get_data_dir())
-            return None
+                return find_new_versions(config, get_data_dir())
+            return []
 
         # -- Benachrichtigungen ---------------------------------------
         def _notify(self, title: str, message: str) -> None:
@@ -422,37 +533,76 @@ if _WX_AVAILABLE:
                         {'placement': 'appLogoOverride', 'src': icon_path}
                         if os.path.exists(icon_path) else None
                     )
-                    w11toast(title, message, icon=icon, app_id=APP_USER_MODEL_ID)
+                    dismissed: list = []
+
+                    def on_dismissed(args):
+                        dismissed.append(args)
+
+                    w11toast(
+                        title, message, icon=icon, app_id=APP_USER_MODEL_ID,
+                        on_dismissed=on_dismissed,
+                        tag=TOAST_TAG_INFO, group=TOAST_GROUP,
+                    )
+                    # Per X geschlossene Meldung nicht im Benachrichtigungs-
+                    # Center liegen lassen.
+                    _clear_toast_if_user_canceled(
+                        dismissed, TOAST_TAG_INFO, TOAST_GROUP
+                    )
                 except Exception:
                     logger.exception('Benachrichtigung konnte nicht angezeigt werden.')
             threading.Thread(target=_do, daemon=True).start()
 
-        def _show_update_toast(self, version: str) -> None:
-            if self._toast_active:
-                logger.debug('_show_update_toast: Toast bereits aktiv – kein weiterer Toast für %s.', version)
+        @staticmethod
+        def _candidate_label(candidate: Any) -> str:
+            """Sprechende Kanal-Bezeichnung eines Kandidaten ('Beta'/'Stable')."""
+            return 'Beta' if getattr(candidate, 'use_beta', False) else 'Stable'
+
+        def _present_candidates(self, candidates: list) -> None:
+            """Präsentiert die gefundenen Update-Kandidaten (Main-Thread).
+
+            Bei einer Version: normaler Update-Toast. Bei zwei Versionen
+            (Stable + neuere Beta): Auswahl-Toast, damit der Benutzer
+            entscheidet, welche Version installiert wird.
+            """
+            if not candidates:
                 return
-            self._pending_version = version
+            if self._toast_active:
+                logger.debug('_present_candidates: Toast bereits aktiv – übersprungen.')
+                return
+            if len(candidates) == 1:
+                self._show_update_toast(candidates[0])
+            else:
+                self._show_choice_toast(candidates)
+
+        def _show_update_toast(self, candidate: Any) -> None:
+            if self._toast_active:
+                logger.debug('_show_update_toast: Toast bereits aktiv – kein weiterer Toast für %s.', candidate)
+                return
+            self._pending_candidate = candidate
             self._toast_active = True
-            logger.debug('_show_update_toast: Starte Toast-Thread für Version %s.', version)
+            logger.debug('_show_update_toast: Starte Toast-Thread für %s %s.',
+                         self._candidate_label(candidate), candidate.version)
             # win11toast in eigenem Thread, damit der wx-MainLoop nicht blockiert.
             worker = threading.Thread(
-                target=self._show_win11toast, args=(version,), daemon=True
+                target=self._show_win11toast, args=(candidate,), daemon=True
             )
             worker.start()
 
-        def _show_win11toast(self, version: str) -> None:
+        def _show_win11toast(self, candidate: Any) -> None:
             """Zeigt einen nativen Windows-11-Toast mit drei Schaltflächen.
 
             Läuft im Hintergrund-Thread (blockierend bis zur Nutzeraktion).
             """
-            logger.debug('_show_win11toast: Starte Toast für Version %s.', version)
+            version = candidate.version
+            label = self._candidate_label(candidate)
+            logger.debug('_show_win11toast: Starte Toast für %s %s.', label, version)
             try:
                 from win11toast import toast as w11toast
-                
+
             except ImportError:
                 logger.warning('win11toast nicht verfügbar – Fallback auf Dialog.')
                 self._toast_active = False
-                wx.CallAfter(self._prompt_install, version)
+                wx.CallAfter(self._prompt_install, candidate)
                 return
 
             base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -463,15 +613,20 @@ if _WX_AVAILABLE:
             )
 
             clicked: list = []
+            dismissed: list = []
 
             def on_click(args):
                 logger.debug('_show_win11toast: on_click aufgerufen mit args=%r.', args)
                 clicked.append(args)
 
+            def on_dismissed(args):
+                logger.debug('_show_win11toast: on_dismissed aufgerufen mit args=%r.', args)
+                dismissed.append(args)
+
             try:
                 w11toast(
                     f'{__app__}: Update verfügbar',
-                    f'Version {version} steht zur Verfügung.',
+                    f'Version {version} ({label}) steht zur Verfügung.',
                     icon=icon,
                     buttons=[
                         {'activationType': 'protocol', 'arguments': 'http:später',
@@ -482,15 +637,18 @@ if _WX_AVAILABLE:
                          'content': 'Installieren'},
                     ],
                     on_click=on_click,
+                    on_dismissed=on_dismissed,
                     app_id=APP_USER_MODEL_ID,
+                    tag=TOAST_TAG_UPDATE,
+                    group=TOAST_GROUP,
                     scenario='reminder',  # länger sichtbar, bis Nutzer reagiert (nur Windows 11)
                 )
             except Exception:
                 logger.exception('win11toast konnte nicht angezeigt werden.')
                 self._toast_active = False
-                wx.CallAfter(self._prompt_install, version)
+                wx.CallAfter(self._prompt_install, candidate)
                 return
-            
+
             action = clicked[0] if clicked else None
             logger.debug('_show_win11toast: Toast geschlossen, raw action=%r.', action)
             if isinstance(action, dict):
@@ -505,21 +663,130 @@ if _WX_AVAILABLE:
                 wx.CallAfter(self._ignore_pending)
             else:
                 logger.debug('_show_win11toast: Nutzer wählt Später (oder kein Klick).')
-            # 'später' oder kein Klick: pending_version bleibt erhalten
-            
-        def _prompt_install(self, version: Optional[str]) -> None:
+                # Schließt der Nutzer den Toast per X (USER_CANCELED), bleibt er
+                # sonst im Benachrichtigungs-Center liegen – hier entfernen.
+                _clear_toast_if_user_canceled(dismissed, TOAST_TAG_UPDATE, TOAST_GROUP)
+            # 'später' oder kein Klick: pending_candidate bleibt erhalten
+
+        def _show_choice_toast(self, candidates: list) -> None:
+            """Startet den Auswahl-Toast bei mehreren verfügbaren Versionen."""
+            if self._toast_active:
+                logger.debug('_show_choice_toast: Toast bereits aktiv – übersprungen.')
+                return
+            self._toast_active = True
+            logger.debug('_show_choice_toast: Starte Auswahl-Toast für %s.',
+                         [f'{self._candidate_label(c)}:{c.version}' for c in candidates])
+            worker = threading.Thread(
+                target=self._show_choice_win11toast, args=(candidates,), daemon=True
+            )
+            worker.start()
+
+        def _show_choice_win11toast(self, candidates: list) -> None:
+            """Zeigt einen Toast mit einer Schaltfläche je Version + *Später*.
+
+            Der Benutzer entscheidet, welche Version (Stable oder Beta)
+            installiert wird. Läuft im Hintergrund-Thread.
+            """
+            stable_c = next((c for c in candidates if not c.use_beta), None)
+            beta_c = next((c for c in candidates if c.use_beta), None)
+            try:
+                from win11toast import toast as w11toast
+            except ImportError:
+                logger.warning('win11toast nicht verfügbar – Fallback auf Auswahl-Dialog.')
+                self._toast_active = False
+                wx.CallAfter(self._prompt_choice, candidates)
+                return
+
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            icon_path = os.path.join(base_dir, 'images', 'Newsfire.ico')
+            icon = (
+                {'placement': 'appLogoOverride', 'src': icon_path}
+                if os.path.exists(icon_path) else None
+            )
+
+            buttons = [
+                {'activationType': 'protocol', 'arguments': 'http:später',
+                 'content': 'Später'},
+            ]
+            if stable_c is not None:
+                buttons.append({
+                    'activationType': 'protocol', 'arguments': 'http:install_stable',
+                    'content': f'Stable {stable_c.version}',
+                })
+            if beta_c is not None:
+                buttons.append({
+                    'activationType': 'protocol', 'arguments': 'http:install_beta',
+                    'content': f'Beta {beta_c.version}',
+                })
+
+            body_parts = []
+            if stable_c is not None:
+                body_parts.append(f'Stable {stable_c.version}')
+            if beta_c is not None:
+                body_parts.append(f'Beta {beta_c.version}')
+            body = 'Verfügbar: ' + ' und '.join(body_parts) + '.\nBitte Version wählen.'
+
+            clicked: list = []
+            dismissed: list = []
+
+            def on_click(args):
+                logger.debug('_show_choice_win11toast: on_click args=%r.', args)
+                clicked.append(args)
+
+            def on_dismissed(args):
+                logger.debug('_show_choice_win11toast: on_dismissed args=%r.', args)
+                dismissed.append(args)
+
+            try:
+                w11toast(
+                    f'{__app__}: Update verfügbar',
+                    body,
+                    icon=icon,
+                    buttons=buttons,
+                    on_click=on_click,
+                    on_dismissed=on_dismissed,
+                    app_id=APP_USER_MODEL_ID,
+                    tag=TOAST_TAG_CHOICE,
+                    group=TOAST_GROUP,
+                    scenario='reminder',
+                )
+            except Exception:
+                logger.exception('Auswahl-Toast konnte nicht angezeigt werden.')
+                self._toast_active = False
+                wx.CallAfter(self._prompt_choice, candidates)
+                return
+
+            action = clicked[0] if clicked else None
+            if isinstance(action, dict):
+                action = action.get('arguments')
+            logger.debug('_show_choice_win11toast: Ausgewertete Aktion=%r.', action)
+            self._toast_active = False
+            if action == 'http:install_stable' and stable_c is not None:
+                self._pending_candidate = stable_c
+                wx.CallAfter(self._install_pending)
+            elif action == 'http:install_beta' and beta_c is not None:
+                self._pending_candidate = beta_c
+                wx.CallAfter(self._install_pending)
+            else:
+                logger.debug('_show_choice_win11toast: Nutzer wählt Später (oder kein Klick).')
+                # Per X geschlossene Meldung aus dem Benachrichtigungs-Center entfernen.
+                _clear_toast_if_user_canceled(dismissed, TOAST_TAG_CHOICE, TOAST_GROUP)
+
+        def _prompt_install(self, candidate: Any) -> None:
             """Fallback-Dialog falls win11toast nicht verfügbar ist.
 
             Zeigt drei Schaltflächen: *Installieren* (Ja), *Ignorieren*
             (Nein) und *Später* (Abbrechen).
             """
-            if not version:
+            if not candidate:
                 return
-            self._pending_version = version
+            self._pending_candidate = candidate
+            version = candidate.version
+            label = self._candidate_label(candidate)
             style = wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION | wx.STAY_ON_TOP
             dlg = wx.MessageDialog(
                 None,
-                f'Version {version} steht zur Verfügung.\n\n'
+                f'Version {version} ({label}) steht zur Verfügung.\n\n'
                 'Möchten Sie das Update jetzt installieren?',
                 f'{__app__}: Update verfügbar',
                 style=style,
@@ -537,26 +804,51 @@ if _WX_AVAILABLE:
             elif result == wx.ID_NO:
                 self._ignore_pending()
             else:
-                self._pending_version = version
+                self._pending_candidate = candidate
+
+        def _prompt_choice(self, candidates: list) -> None:
+            """Fallback-Auswahldialog für mehrere Versionen (ohne win11toast)."""
+            if not candidates:
+                return
+            choices = [
+                f'{self._candidate_label(c)} {c.version}' for c in candidates
+            ]
+            dlg = wx.SingleChoiceDialog(
+                None,
+                'Es stehen mehrere Versionen zur Verfügung.\n'
+                'Bitte wählen Sie die zu installierende Version:',
+                f'{__app__}: Update verfügbar',
+                choices,
+            )
+            try:
+                result = dlg.ShowModal()
+                selection = dlg.GetSelection()
+            finally:
+                dlg.Destroy()
+            if result == wx.ID_OK and 0 <= selection < len(candidates):
+                self._pending_candidate = candidates[selection]
+                self._install_pending()
 
         def _install_pending(self) -> None:
-            version = self._pending_version
-            self._pending_version = None
+            candidate = self._pending_candidate
+            self._pending_candidate = None
+            if not candidate:
+                return
             worker = threading.Thread(
-                target=self._install, args=(version,), daemon=True
+                target=self._install, args=(candidate,), daemon=True
             )
             worker.start()
 
         def _ignore_pending(self) -> None:
             from . import update_check
 
-            version = self._pending_version
-            self._pending_version = None
-            if not version:
+            candidate = self._pending_candidate
+            self._pending_candidate = None
+            if not candidate:
                 return
             try:
                 config = _load_config()
-                update_check.ignore_version(config, version)
+                update_check.ignore_version(config, candidate.version)
             except Exception:
                 logger.exception('Version konnte nicht ignoriert werden.')
 
@@ -660,9 +952,16 @@ if _WX_AVAILABLE:
                 except Exception:
                     logger.exception('_offer_clear_crash_dumps: Fehler beim Löschen.')
 
-        def _install(self, version: Optional[str]) -> None:
+        def _install(self, candidate: Any) -> None:
             from . import update_check
             from .utils import get_data_dir
+
+            if not candidate:
+                return
+            use_beta = bool(getattr(candidate, 'use_beta', False))
+            logger.info('Installiere Update %s (kanal=%s).',
+                        getattr(candidate, 'version', '?'),
+                        'beta' if use_beta else 'stable')
 
             atlogger_was_running = self._is_atlogger_running()
             if atlogger_was_running:
@@ -690,6 +989,7 @@ if _WX_AVAILABLE:
                     config, get_data_dir(),
                     restart_tray=True,
                     restart_app=atlogger_was_running,
+                    use_beta=use_beta,
                 )
             except SystemExit:
                 raise
@@ -705,7 +1005,7 @@ if _WX_AVAILABLE:
         return app
 
 
-_TRAY_MUTEX_NAME = 'ATLoggerTrayApp-SingleInstance-Mutex'
+_TRAY_MUTEX_NAME = f'{__app__}TrayApp-SingleInstance-Mutex'
 
 
 def _own_pid_chain() -> set[int]:
@@ -740,8 +1040,8 @@ def _find_tray_pids() -> list[int]:
                 name = (proc.info['name'] or '').lower()
                 cmdline = proc.info['cmdline'] or []
                 cmdline_str = ' '.join(cmdline)
-                # Gefrorene Variante: ATLoggerTray.exe
-                if name == 'atloggertray.exe':
+                # Gefrorene Variante: <App>Tray.exe (z. B. ATLoggerTray.exe)
+                if name == f'{__app__}Tray.exe'.lower():
                     pids.append(pid)
                 # Quellcode-Variante: python.exe mit ATLoggerTray im Kommando
                 elif name in ('python.exe', 'pythonw.exe') and 'ATLoggerTray' in cmdline_str:

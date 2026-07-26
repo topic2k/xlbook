@@ -157,11 +157,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             try:
                 def parse_v(v):
                     return [int(x) for x in str(v).split('.')]
-                
+
                 curr_v = parse_v(__version__)
                 original_count = len(config.ignored_versions)
                 config.ignored_versions = [
-                    v for v in config.ignored_versions 
+                    v for v in config.ignored_versions
                     if parse_v(v) > curr_v
                 ]
                 if len(config.ignored_versions) != original_count:
@@ -274,7 +274,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         debug_pane = self.aui_mgr.GetPane('Pane_Debug')
         if debug_pane.IsOk():
             debug_pane.Show(self.debug_active or self.verbose_active)
-        
+
         self.aui_mgr.Update()
 
         # self.pdfsaver = PdfSaver(config)
@@ -1020,7 +1020,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         import requests
         results = ["=== Update-Funktionalität Test ==="]
         changelog_data = None
-        
+
         # 1. URLs prüfen (kanalabhängig)
         if self.config.update_beta:
             base_url = self.config.update_url_beta.rstrip('/')
@@ -1030,7 +1030,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         targets_url = f"{base_url}/targets/"
         results.append(f"Kanal: {'Beta' if self.config.update_beta else 'Stable'}")
         results.append(f"Base URL: {base_url}")
-        
+
         # 2. Server-Erreichbarkeit prüfen (HTTP HEAD)
         for name, url in [("Metadata", metadata_url), ("Targets", targets_url)]:
             try:
@@ -1039,7 +1039,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                     test_url = f"{url}timestamp.json"
                 else:
                     test_url = url
-                
+
                 resp = requests.head(test_url, timeout=5)
                 if resp.status_code < 400:
                     status = "OK"
@@ -1047,7 +1047,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                     status = "OK (Verzeichniszugriff eingeschränkt, aber vermutlich erreichbar)"
                 else:
                     status = f"Fehler {resp.status_code}"
-                
+
                 results.append(f"{name} Server ({test_url}): {status}")
             except Exception as e:
                 results.append(f"{name} Server: Verbindung fehlgeschlagen ({e})")
@@ -1059,14 +1059,14 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             if resp.status_code == 200:
                 changelog_data = resp.json()
                 results.append(f"Changelog Server ({cl_url}): OK")
-                
+
                 # Versionen sortieren (absteigend)
                 def parse_v(v):
                     try:
                         return [int(x) for x in str(v).split('.')]
                     except:
                         return [0]
-                
+
                 versions = sorted(changelog_data.keys(), key=parse_v, reverse=True)
                 top_3 = versions[:5]
                 if top_3:
@@ -1100,12 +1100,12 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             local_root_path = os.path.join(metadata_dir, 'root.json')
             if os.path.exists(embedded_root_path):
                 shutil.copy2(embedded_root_path, local_root_path)
-            
+
             results.append(f"Lokale root.json: {local_root_path}")
             results.append(f"Vorhanden: {'Ja' if os.path.exists(local_root_path) else 'NEIN'}")
 
             install_dir = pathlib.Path(os.path.dirname(sys.executable)) if hasattr(sys, 'frozen') else pathlib.Path.cwd()
-            
+
             # Schreibrechte prüfen
             is_writable = os.access(install_dir, os.W_OK)
             if is_writable:
@@ -1116,7 +1116,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                     os.remove(test_file)
                 except:
                     is_writable = False
-            
+
             results.append(f"Installationsverzeichnis: {install_dir}")
             results.append(f"Schreibrechte vorhanden: {'Ja' if is_writable else 'NEIN (Admin-Rechte erforderlich)'}")
 
@@ -1153,11 +1153,11 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             results.append(f"Update verfügbar: {'Ja' if new_update else 'Nein'}")
             if new_update:
                 results.append(f"Neue Version: {new_update.version}")
-            
+
             # Anzeige der letzten verfügbaren Versionen aus den Metadaten
             try:
                 all_archives = [
-                    tm for tm in client.trusted_target_metas 
+                    tm for tm in client.trusted_target_metas
                     if tm.is_archive and tm.id == __app__
                 ]
                 all_archives.sort(key=lambda x: x.version, reverse=True)
@@ -2370,7 +2370,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.config.last_path = dlg.GetDirectory()
         self._current_logfile = fname
         dlg.Destroy()
-        
+
         if rc != wx.ID_OK:
             return
 
@@ -2435,7 +2435,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
         self.parser_proc_cmd.send(('set_synochat_config', self._synochat_config_dict()))
         serial_codepage = self.devices.current.serial_codepage or self.devices.current.codepage
         self.serial_proc_cmd.send(('set_device', self.devices.get_module_name(), serial_codepage))
-        
+
         self.serial_proc_cmd.send('get_status')
         if self.devices.can_read_serial():
             self.gui_tb_comport.EnableTool(ids.ID_LOGGING_ON_OFF, True)
@@ -3122,13 +3122,13 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                     if resp.status_code == 200:
                         cl_data = resp.json()
                         relevant = []
-                        
+
                         def parse_v(v):
                             return [int(x) for x in str(v).split('.')]
 
                         curr_v = parse_v(__version__)
                         new_v = parse_v(new_version)
-                        
+
                         for ver, changes in cl_data.items():
                             try:
                                 v = parse_v(ver)
@@ -3138,7 +3138,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                                     relevant.append("")
                             except:
                                 continue
-                        
+
                         if relevant:
                             changelog_text = "\n".join(relevant)
                         else:
@@ -3190,7 +3190,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                     log.info(f"Calling client.download_and_apply_update(as_admin={needs_admin})...")
                     # skip_confirmation=True ist essenziell für GUI-Apps, da sonst auf Konsolen-Input gewartet wird
                     # as_admin=True fordert UAC-Elevation an, falls das Installationsverzeichnis geschützt ist
-                    
+
                     # Automatischer Neustart nach Update (Windows)
                     # Auf Mac ist der Neustart bereits in tufup implementiert.
                     extra_kwargs = {}
@@ -3216,7 +3216,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                         as_admin=needs_admin,
                         **extra_kwargs
                     )
-                    
+
                     # Falls download_and_apply_update zurückkehrt, wurde der Prozess nicht beendet (Fehler oder Abbruch)
                     log.warning("client.download_and_apply_update returned unexpectedly.")
                     progress_dlg.Destroy()

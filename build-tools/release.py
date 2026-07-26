@@ -66,7 +66,7 @@ def get_git_commits(since_tag: str | None = None) -> list[str]:
     cmd = ['git', 'log', '--oneline']
     if since_tag:
         cmd.append(f'{since_tag}..HEAD')
-    
+
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, check=True, encoding='utf-8')
         lines = res.stdout.strip().split('\n')
@@ -140,11 +140,11 @@ def update_changelog_json(version: str, commits: list[str], dry_run: bool = Fals
             data = json.loads(cl_path.read_text(encoding='utf-8'))
         except Exception:
             data = {}
-    
+
     # Only add if there are commits or version is new
     if commits or version not in data:
         data[version] = commits
-    
+
     # Sort keys descending by version (rough sort, should be enough for simple versioning)
     import json
     sorted_keys = sorted(data.keys(), key=lambda v: [int(x) for x in v.split('.')], reverse=True)
@@ -153,7 +153,7 @@ def update_changelog_json(version: str, commits: list[str], dry_run: bool = Fals
     print(f'>>> Updating {cl_path} for version {version}')
     if not dry_run:
         cl_path.write_text(json.dumps(sorted_data, indent=2, ensure_ascii=False), encoding='utf-8')
-    
+
     return cl_path
 
 
@@ -252,10 +252,10 @@ def run(
     env['PYTHONIOENCODING'] = 'utf-8'
 
     # Capture output and stream it to sys.stdout to ensure it's captured by RedirectText in GUI
-    # If input_str is provided, we use a PIPE for stdin. 
+    # If input_str is provided, we use a PIPE for stdin.
     # Otherwise, we use None (inherit) for CLI interactivity.
     stdin_mode = subprocess.PIPE if input_str is not None else None
-    
+
     # Using binary mode (no text=True) and no buffering (bufsize=0)
     # to avoid blocking on line endings or internal TextIOWrapper buffers
     # especially on Windows where prompts often don't have newlines.
@@ -276,23 +276,23 @@ def run(
             chunk = proc.stdout.read(1)
             if not chunk:
                 break
-            
+
             # Decode for the GUI/CLI output
             try:
                 text = chunk.decode('utf-8', errors='replace')
             except:
                 text = '?'
-            
+
             sys.stdout.write(text)
             sys.stdout.flush()
-            
+
             buffer += chunk
-            
+
             # Search for password or overwrite prompts in the buffer
             low_buf = buffer.lower()
             if (b"enter password" in low_buf and b":" in buffer[-5:]) or \
                (b"overwrite?" in low_buf and b"?" in buffer[-5:]):
-                
+
                 if b"overwrite?" in low_buf:
                     # Always say "yes" to overwrite if we already deleted the file
                     # but somehow it still asks, or for other files (patches).
@@ -303,14 +303,14 @@ def run(
                 else:
                     # No password provided, send empty line (will likely fail later)
                     response = b"\n"
-                
+
                 if proc.stdin:
                     proc.stdin.write(response)
                     proc.stdin.flush()
-                
+
                 # Clear buffer to avoid repeated triggers for the same prompt
                 buffer = b""
-            
+
             # Reset buffer on newlines to keep it manageable
             if chunk == b'\n':
                 buffer = b""
@@ -319,11 +319,11 @@ def run(
     # even if we are temporarily blocked or waiting for input.
     t = threading.Thread(target=stream_output, daemon=True)
     t.start()
-    
+
     return_code = proc.wait()
     # Wait a bit for the thread to finish reading any remaining buffered output
     t.join(timeout=2.0)
-    
+
     if return_code != 0:
         sys.exit(return_code)
 
@@ -398,7 +398,7 @@ def ftp_upload_dir(local_dir: Path, host: str, user: str, password: str, remote_
                 else:
                     should_upload = True
                     local_size = item.stat().st_size
-                    
+
                     if item.name in remote_items:
                         facts = remote_items[item.name]
                         remote_size = -1
@@ -410,12 +410,12 @@ def ftp_upload_dir(local_dir: Path, host: str, user: str, password: str, remote_
                                 remote_size = ftp.size(item.name)
                             except (error_perm, Exception):
                                 pass
-                        
+
                         if remote_size == local_size and item.suffix.lower() != '.json':
                             # Bei JSON-Dateien (Metadaten) sind wir vorsichtig,
                             # da sich die Version/Zeitstempel ändern kann, ohne die Größe zu ändern.
                             should_upload = False
-                    
+
                     if should_upload:
                         print(f"  {item.name} ... ", end='', flush=True)
                         with open(item, 'rb') as f:
@@ -452,7 +452,7 @@ def patch_tufup(password: str | None) -> None:
     def patched_sign_role(self, role_name, private_key_path):
         # Wenn password ein leerer String ist, behandle es wie None (für securesystemslib)
         active_password = password if password else None
-        
+
         try:
             # Versuche mit Passwort (falls gesetzt), prompt=False
             ssl_key = import_ed25519_privatekey_from_file(
@@ -637,7 +637,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
         # If tests are explicitly skipped, also bypass local git hooks (pre-commit),
         # because they frequently run the same test suite.
         if not git_commit(new, files_to_commit, dry_run=dry_run, no_verify=skip_tests):
-            # If commit fails, we might still want to continue with the build, 
+            # If commit fails, we might still want to continue with the build,
             # but we should probably not tag if git_tag was requested.
             git_tag = False
 
@@ -745,7 +745,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
             print(f">>> Uploading setup {setup_file.name} to {ftp_host}:{ftp_setup_path}")
             if not ftp_password:
                 ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
-            
+
             with FTP(ftp_host) as ftp:
                 ftp.login(user=ftp_user, passwd=ftp_password)
                 # Navigiere zum Pfad
@@ -757,7 +757,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
                         print(f"Erstelle Verzeichnis: {part}")
                         ftp.mkd(part)
                         ftp.cwd(part)
-                
+
                 with setup_file.open('rb') as f:
                     ftp.storbinary(f"STOR {setup_file.name}", f)
                     print(f">>> Uploading {setup_file.name} done!")
@@ -770,7 +770,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
             print(f">>> Uploading {cl_file} to {ftp_host}:{ftp_setup_path}")
             if not ftp_password:
                 ftp_password = getpass.getpass(f"FTP-Passwort für {ftp_user}@{ftp_host}: ")
-            
+
             with FTP(ftp_host) as ftp:
                 ftp.login(user=ftp_user, passwd=ftp_password)
                 # Navigiere zum Setup-Pfad (/v4/)
@@ -780,7 +780,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
                         ftp.cwd(part)
                     except error_perm:
                         pass
-                
+
                 with cl_file.open('rb') as f:
                     ftp.storbinary(f"STOR {cl_file.name}", f)
                     print(f">>> Uploading {cl_file} done!")

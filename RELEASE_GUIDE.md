@@ -22,7 +22,7 @@ Der Workflow besteht aus zwei Hauptkomponenten:
     ```
 
 ### Repository-Struktur (Lokal)
-Für die Updates sollten **zwei** separate Verzeichnisse (außerhalb des Codes) existieren — eines pro Release-Kanal:
+Für die Updates existieren **zwei** separate Verzeichnisse (außerhalb des Codes) existieren — eines pro Release-Kanal:
 
 | Kanal  | Lokales Verzeichnis              | Server-Pfad                        |
 |--------|----------------------------------|------------------------------------|

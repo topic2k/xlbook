@@ -15,7 +15,7 @@ dependencies = [
     "odfdo>=3.23.0",
     "sentry-sdk>=2.66.1",
     "pywin32>=312",
-    "tufup",
+    "tufup==0.10.0",
     "reportlab>=5.0.0",
     "tomli-w>=1.2.0",
     "qrcode>=8.2",
@@ -67,6 +67,10 @@ windows-icon-from-ico = "src/atl/images/Newsfire.ico"
 follow-imports = true
 follow-import-to = ["atl"]
 include-package = ["atl.devices"]
+include-distribution-metadata = [
+    "odfdo", "wxPython", "serialx", "xlrd", "xlwt", "openpyxl", "pillow",
+    "lxml", "tufup", "tuf", "cryptography", "requests", "xlbook",
+]
 include-data-dir = ["src/atl/images=atl/images"]
 include-data-files = ["src/atl/devices=atl/devices=**/event_coverage_report.txt"]
 output-dir = "nuitka-out"

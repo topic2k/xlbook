@@ -15,7 +15,7 @@ import threading
 import time
 from typing import Any, Optional
 
-from . import __channel__, __version__
+from . import __app__, __channel__, __version__
 
 try:
     from sentry_sdk.transport import Transport as _SentryTransport
@@ -384,7 +384,7 @@ def init_sentry(config) -> bool:
         traces_sample_rate=0.0,
         profiles_sample_rate=0.0,
     )
-    sentry_sdk.set_tag('app', 'ATLogger')
+    sentry_sdk.set_tag('app', __app__)
     sentry_sdk.set_tag('channel', __channel__)
     client_transport = sentry_sdk.get_client().transport
     if isinstance(client_transport, PersistentSentryTransport):

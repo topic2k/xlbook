@@ -7,9 +7,21 @@ from PyInstaller.utils.hooks import copy_metadata, collect_submodules
 # Diese Spec liegt in build-tools/. Damit alle relativen Pfade (src/, changelog.json,
 # docs/, ...) unabhängig vom Aufruf-Ort auf die Projektwurzel zeigen, wird das
 # Arbeitsverzeichnis auf das übergeordnete Verzeichnis der Spec gesetzt.
-os.chdir(Path(SPECPATH).parent)
+_PROJECT_ROOT = Path(SPECPATH).parent
+os.chdir(_PROJECT_ROOT)
 
 sys.path.insert(0, str(Path('src').resolve()))
+
+# PyInstaller (6.x) löst relative Pfade im Analysis(...) – sowohl Skripte als auch
+# datas/icon – relativ zum Spec-Verzeichnis (build-tools/) auf, nicht relativ zum
+# via os.chdir gesetzten Arbeitsverzeichnis. Deshalb werden alle projektinternen
+# Quellpfade hier absolut aus der Projektwurzel gebildet.
+def _p(rel):
+    return str(_PROJECT_ROOT / Path(rel))
+
+
+_MAIN_SCRIPT = _p('src/ATLogger.py')
+_TRAY_SCRIPT = _p('src/ATLoggerTray.py')
 
 from atl import __app__, __version__, __vendor_full__, __copyright__
 
@@ -54,21 +66,42 @@ def _make_version_info(product_name, file_description, original_filename):
 
 def collect_event_coverage_reports():
     reports = []
-    devices_dir = Path('src') / 'atl' / 'devices'
+    devices_dir = _PROJECT_ROOT / 'src' / 'atl' / 'devices'
     for report in sorted(devices_dir.glob('*/event_coverage_report.txt')):
         target_dir = Path('atl') / 'devices' / report.parent.name
         reports.append((str(report), str(target_dir)))
     return reports
 
+def _collect_pkg_metadata():
+    """Kopiert die dist-info-Metadaten der im Info-Dialog angezeigten Pakete.
+
+    Ohne diese Metadaten kann ``importlib.metadata`` in der gefrorenen
+    Anwendung keine Paketversionen ermitteln, sodass im ``AboutDialog`` unter
+    "Laufzeitumgebung" die Versionen fehlen würden.
+    """
+    metas = []
+    for dist in [
+        'odfdo', 'wxPython', 'serialx', 'pyserial', 'xlrd', 'xlwt',
+        'openpyxl', 'pillow', 'lxml', 'tufup', 'tuf', 'cryptography',
+        'requests', 'xlbook',
+    ]:
+        try:
+            metas += copy_metadata(dist)
+        except Exception:
+            # Nicht installierte/optionale Pakete überspringen.
+            pass
+    return metas
+
+
 _common_datas = [
-    *copy_metadata('odfdo'),
-    ('src\\atl\\images', 'atl\\images'),
-    ('src\\atl\\root.json', 'atl'),
-    ('src\\atl\\root-beta.json', 'atl'),
+    *_collect_pkg_metadata(),
+    (_p('src/atl/images'), 'atl\\images'),
+    (_p('src/atl/root.json'), 'atl'),
+    (_p('src/atl/root-beta.json'), 'atl'),
     *collect_event_coverage_reports(),
-    ('src\\atl\\fonts\\*.ttf', 'atl\\fonts'),
-    ('changelog.json', '.'),
-    ('docs\\Benutzerhandbuch.html', 'docs'),
+    (_p('src/atl/fonts/*.ttf'), 'atl\\fonts'),
+    (_p('changelog.json'), '.'),
+    (_p('docs/Benutzerhandbuch.html'), 'docs'),
 ]
 _common_hiddenimports = [
     *collect_submodules('atl.devices'),
@@ -79,8 +112,8 @@ _common_hiddenimports = [
 ]
 
 a = Analysis(
-    ['src\\ATLogger.py'],
-    pathex=['src'],
+    [_MAIN_SCRIPT],
+    pathex=[_p('src')],
     binaries=[],
     datas=_common_datas,
     hiddenimports=_common_hiddenimports,
@@ -95,8 +128,8 @@ a = Analysis(
 # Eigenständige Tray-Anwendung (Update-Dienst) als zweite EXE im selben
 # Verteilungsverzeichnis. Sie wird vom Setup optional in den Autostart gelegt.
 a_tray = Analysis(
-    ['src\\ATLoggerTray.py'],
-    pathex=['src'],
+    [_TRAY_SCRIPT],
+    pathex=[_p('src')],
     binaries=[],
     datas=_common_datas,
     hiddenimports=_common_hiddenimports,
@@ -110,7 +143,7 @@ a_tray = Analysis(
 
 # Gemeinsame Abhängigkeiten deduplizieren: alle Binaries/Datas werden der
 # Haupt-EXE (ATLogger) zugeordnet, die Tray-EXE referenziert sie.
-MERGE((a, 'ATLogger', 'ATLogger'), (a_tray, 'ATLoggerTray', 'ATLoggerTray'))
+MERGE((a, __app__, __app__), (a_tray, f'{__app__}Tray', f'{__app__}Tray'))
 
 pyz = PYZ(a.pure)
 pyz_tray = PYZ(a_tray.pure)
@@ -120,9 +153,9 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='ATLogger',
-    icon='src\\atl\\images\\Newsfire.ico',
-    version=_make_version_info('ATLogger', 'ATLogger – Alarmprotokoll-Viewer', 'ATLogger.exe'),
+    name=__app__,
+    icon=_p('src/atl/images/Newsfire.ico'),
+    version=_make_version_info(__app__, 'ATLogger – Alarmprotokoll-Viewer', f'{__app__}.exe'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -139,9 +172,9 @@ exe_tray = EXE(
     a_tray.scripts,
     [],
     exclude_binaries=True,
-    name='ATLoggerTray',
-    icon='src\\atl\\images\\Newsfire.ico',
-    version=_make_version_info('ATLoggerTray', 'ATLogger Tray – Update-Dienst', 'ATLoggerTray.exe'),
+    name=f'{__app__}Tray',
+    icon=_p('src/atl/images/Newsfire.ico'),
+    version=_make_version_info(f'{__app__}Tray', 'ATLogger Tray – Update-Dienst', f'{__app__}Tray.exe'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -163,5 +196,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='ATLogger',
+    name=__app__,
 )

@@ -6,7 +6,7 @@ from securesystemslib import keys
 def encrypt_keys():
     # Pfad zur Konfiguration relativ zum ATLogger4 Verzeichnis
     config_path = Path('../ATLogger4-upd-repo/.tufup-repo-config').resolve()
-    
+
     if not config_path.exists():
         print(f"Fehler: Konfigurationsdatei nicht gefunden unter {config_path}")
         print("Stellen Sie sicher, dass das Repository-Verzeichnis existiert.")
@@ -23,7 +23,7 @@ def encrypt_keys():
     # Alle Rollen finden, die einen Key im Keystore haben
     # Wir nehmen die Rollen aus der key_map
     all_roles = config.get('key_map', {}).keys()
-    
+
     to_encrypt = []
     for role in all_roles:
         if role not in encrypted_keys:
@@ -40,7 +40,7 @@ def encrypt_keys():
     if not password:
         print("Fehler: Passwort darf nicht leer sein.")
         return
-        
+
     confirm_password = getpass.getpass("Passwort bestätigen: ")
     if password != confirm_password:
         print("Fehler: Passwörter stimmen nicht überein.")
@@ -55,14 +55,14 @@ def encrypt_keys():
             # Lade den unverschlüsselten Key
             with open(key_path, 'r', encoding='utf-8') as f:
                 key_dict = json.load(f)
-            
+
             # Verschlüssele den Key
             encrypted_str = keys.encrypt_key(key_dict, password)
-            
+
             # Speichere den verschlüsselten Key
             with open(key_path, 'w', encoding='utf-8') as f:
                 f.write(encrypted_str)
-            
+
             print(f"  [OK] Schlüssel für '{role}' verschlüsselt.")
             if role not in new_encrypted_keys:
                 new_encrypted_keys.append(role)
@@ -78,6 +78,6 @@ def encrypt_keys():
     print("\nFertig!")
     if success_count > 0:
         print(f"{success_count} Schlüssel wurden verschlüsselt und die Konfiguration wurde aktualisiert.")
-    
+
 if __name__ == "__main__":
     encrypt_keys()

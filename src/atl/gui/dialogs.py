@@ -5,6 +5,7 @@
 # All Rights Reserved.
 #
 
+import importlib
 import os
 import sys
 from collections import OrderedDict
@@ -85,6 +86,66 @@ Verwendete Symbole/Icons sind von folgenden Icon-Packs/Autoren:
          http://www.dezinerfolio.com/2007/07/17/aqua-gloss-icons-the-psd
 
 '''
+
+
+# Zuordnung von Anzeige-/Distributionsname zum Import-Namen des Moduls.
+# Wird als Fallback benötigt, wenn in einer gefrorenen Anwendung
+# (PyInstaller/Nuitka) die dist-info-Metadaten fehlen und die Version daher
+# nicht über importlib.metadata, sondern nur über das importierte Modul
+# ermittelt werden kann.
+_IMPORT_NAME_FALLBACK = {
+    'wxPython': 'wx',
+    'pyserial': 'serial',
+    'serialx': 'serial',
+    'PIL': 'PIL',
+    'Pillow': 'PIL',
+    'lxml': 'lxml.etree',
+}
+
+
+def _module_version(import_name):
+    """Liest ein Versionsattribut aus dem importierten Modul.
+
+    Gibt die Version als String zurück oder ``None``, wenn das Modul nicht
+    importiert werden kann bzw. kein Versionsattribut besitzt.
+    """
+    try:
+        module = importlib.import_module(import_name)
+    except Exception:
+        return None
+    for attr in ('__version__', 'version', 'VERSION', '__VERSION__'):
+        value = getattr(module, attr, None)
+        if value:
+            if isinstance(value, (tuple, list)):
+                return '.'.join(str(part) for part in value)
+            return str(value)
+    return None
+
+
+def _resolve_package_version(pkg, dist_map):
+    """Ermittelt ``(Anzeigename, Version)`` für ein Paket möglichst robust.
+
+    In gefrorenen Anwendungen fehlen häufig die dist-info-Metadaten, sodass
+    ``importlib.metadata`` keine Version findet. In diesem Fall wird auf das
+    Versionsattribut des importierten Moduls zurückgegriffen, damit die
+    Version dennoch angezeigt werden kann. ``Version`` ist ``None``, wenn sie
+    auf keinem Weg ermittelt werden konnte.
+    """
+    # 1) Paketname direkt als Distributionsname versuchen.
+    try:
+        return pkg, pkg_version(pkg)
+    except PackageNotFoundError:
+        pass
+    # 2) Import-Name -> Distributionsname über die Metadaten-Karte auflösen.
+    for dist in dist_map.get(pkg, ()) or ():
+        try:
+            return dist, pkg_version(dist)
+        except PackageNotFoundError:
+            continue
+    # 3) Fallback: Version aus dem importierten Modul (frozen ohne Metadaten).
+    import_name = _IMPORT_NAME_FALLBACK.get(pkg, pkg)
+    version = _module_version(import_name)
+    return pkg, version
 
 
 class AboutDialog(wx.Dialog):
@@ -369,33 +430,25 @@ class AboutDialog(wx.Dialog):
             'lxml',
             'odfdo',
             'tufup',
+            'tuf',
             'cryptography',
             'requests',
         ]
         shown = set()
         dist_map = packages_distributions()
         for pkg in packages_to_show:
-            # Versuche zuerst den Paketnamen direkt, dann über dist_map
-            dist_name = None
-            try:
-                pkg_version(pkg)
-                dist_name = pkg
-            except PackageNotFoundError:
-                # Suche über Import-Name
-                dists = dist_map.get(pkg)
-                if dists:
-                    dist_name = dists[0]
-            if dist_name and dist_name not in shown:
-                try:
-                    ver = pkg_version(dist_name)
-                    shown.add(dist_name)
-                    st_pkg = wx.StaticText(scroll_panel, wx.ID_ANY, dist_name)
-                    szr_env.Add(st_pkg, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
-                    st_ver = wx.StaticText(scroll_panel, wx.ID_ANY, ver)
-                    st_ver.SetFont(font_fixed)
-                    szr_env.Add(st_ver, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
-                except PackageNotFoundError:
-                    pass
+            # Version robust ermitteln: erst über die Metadaten (dist-info),
+            # dann als Fallback über das importierte Modul. Letzteres greift in
+            # der gefrorenen Anwendung, in der die Metadaten häufig fehlen.
+            dist_name, ver = _resolve_package_version(pkg, dist_map)
+            if not ver or dist_name in shown:
+                continue
+            shown.add(dist_name)
+            st_pkg = wx.StaticText(scroll_panel, wx.ID_ANY, dist_name)
+            szr_env.Add(st_pkg, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+            st_ver = wx.StaticText(scroll_panel, wx.ID_ANY, ver)
+            st_ver.SetFont(font_fixed)
+            szr_env.Add(st_ver, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
 
         szr_scroll.Add(szr_env, 1, wx.ALIGN_CENTER_HORIZONTAL | wx.TOP, 5)
 
@@ -976,11 +1029,11 @@ class UpdateInfoDialog(BaseDialog):
         icon = wx.ArtProvider.GetBitmap(wx.ART_INFORMATION, wx.ART_MESSAGE_BOX)
         if icon.IsOk():
             header_szr.Add(wx.StaticBitmap(self, bitmap=icon), 0, wx.ALL, 10)
-        
+
         title_font = self.GetFont()
         title_font.SetWeight(wx.FONTWEIGHT_BOLD)
         title_font.SetPointSize(title_font.GetPointSize() + 2)
-        
+
         header_txt = wx.StaticText(self, label="Eine neue Version von ATLogger ist verfügbar!")
         header_txt.SetFont(title_font)
         header_szr.Add(header_txt, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 10)
@@ -988,11 +1041,11 @@ class UpdateInfoDialog(BaseDialog):
 
         # Gitter für Versionsinformationen
         fgs = wx.FlexGridSizer(2, 2, 10, 20)
-        
+
         fgs.Add(wx.StaticText(self, label="Aktuell installiert:"), 0, wx.ALIGN_CENTER_VERTICAL)
         curr_ver = wx.StaticText(self, label=__version__)
         fgs.Add(curr_ver, 0, wx.ALIGN_CENTER_VERTICAL)
-        
+
         fgs.Add(wx.StaticText(self, label="Verfügbares Update:"), 0, wx.ALIGN_CENTER_VERTICAL)
         new_ver_txt = wx.StaticText(self, label=str(version))
         new_ver_txt.SetForegroundColour(wx.Colour(0, 128, 0)) # Dunkelgrün
@@ -1000,14 +1053,14 @@ class UpdateInfoDialog(BaseDialog):
         new_ver_font.SetWeight(wx.FONTWEIGHT_BOLD)
         new_ver_txt.SetFont(new_ver_font)
         fgs.Add(new_ver_txt, 0, wx.ALIGN_CENTER_VERTICAL)
-        
+
         vbox.Add(fgs, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 20)
 
         # Changelog (falls vorhanden) am Ende
         if changelog:
             vbox.Add(wx.StaticText(self, label="Änderungen:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
             self.log_ctrl = wx.TextCtrl(
-                self, 
+                self,
                 style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL
             )
             self.log_ctrl.SetValue(changelog)
@@ -1024,7 +1077,7 @@ class UpdateInfoDialog(BaseDialog):
 
     def create_std_button_sizer(self):
         stdbtnbox = wx.BoxSizer(wx.HORIZONTAL)
-        
+
         # "Nicht wieder zeigen" Checkbox hier nicht sinnvoll/gewünscht
         stdbtnbox.AddStretchSpacer()
 
@@ -1099,10 +1152,10 @@ class UpdateDebugDialog(BaseDialog):
         icon = wx.ArtProvider.GetBitmap(wx.ART_INFORMATION, wx.ART_MESSAGE_BOX)
         if icon.IsOk():
             header_szr.Add(wx.StaticBitmap(self, bitmap=icon), 0, wx.ALL, 10)
-        
+
         title_font = self.GetFont()
         title_font.SetWeight(wx.FONTWEIGHT_BOLD)
-        
+
         header_txt = wx.StaticText(self, label="Diagnose der Update-Funktionalität")
         header_txt.SetFont(title_font)
         header_szr.Add(header_txt, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 10)
@@ -1116,7 +1169,7 @@ class UpdateDebugDialog(BaseDialog):
         for line in results:
             if not line or line.startswith("==="):
                 continue
-            
+
             if ": " in line:
                 key, val = line.split(": ", 1)
                 st_key = wx.StaticText(self, label=key.strip() + ":")
@@ -1124,7 +1177,7 @@ class UpdateDebugDialog(BaseDialog):
                 bold_font.SetWeight(wx.FONTWEIGHT_BOLD)
                 st_key.SetFont(bold_font)
                 fgs.Add(st_key, 0, wx.ALIGN_LEFT)
-                
+
                 # Wenn der Wert sehr lang ist (z.B. Pfad), AutoWrap nutzen oder einfach StaticText
                 st_val = wx.StaticText(self, label=val.strip())
                 fgs.Add(st_val, 1, wx.EXPAND)
@@ -1140,12 +1193,12 @@ class UpdateDebugDialog(BaseDialog):
         if changelog_data:
             vbox.Add(wx.StaticLine(self), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
             vbox.Add(wx.StaticText(self, label="Verfügbares Changelog am Server:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
-            
+
             log_ctrl = wx.TextCtrl(
-                self, 
+                self,
                 style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL
             )
-            
+
             # Formatierte Anzeige des Changelogs
             log_text = ""
             for v, entries in changelog_data.items():
@@ -1156,7 +1209,7 @@ class UpdateDebugDialog(BaseDialog):
                 else:
                     log_text += f"  {entries}\n"
                 log_text += "\n"
-                
+
             log_ctrl.SetValue(log_text.strip())
             vbox.Add(log_ctrl, 1, wx.EXPAND | wx.ALL, 10)
 
