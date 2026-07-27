@@ -1648,6 +1648,7 @@ dependencies = [
     { name = "odfdo" },
     { name = "openpyxl" },
     { name = "wxpython" },
+    { name = "xlrd" },
 ]
 
 [package.metadata]
@@ -1657,6 +1658,7 @@ requires-dist = [
     { name = "odfdo", specifier = ">=3.22.6" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "wxpython", specifier = ">=4.2.5" },
+    { name = "xlrd", specifier = ">=2.0.1" },
 ]
 
 [package.metadata.requires-dev]
