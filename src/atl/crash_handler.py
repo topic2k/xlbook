@@ -42,7 +42,7 @@ def get_crash_dir() -> str:
     try:
         # utils benötigt wx - erst hier importieren, damit das Modul auch ohne
         # laufende wx-App importierbar bleibt.
-        from atl.utils import get_data_dir
+        from .utils import get_data_dir
         base = get_data_dir()
     except Exception:
         base = os.path.dirname(os.path.abspath(sys.argv[0]))
@@ -218,7 +218,7 @@ def _show_in_applog(crash_dir: str, tb_text: str, dump_files: list[str]) -> None
     try:
         import wx
         import logging
-        from atl import logger as atl_logger
+        from . import logger as atl_logger
 
         msg_lines = [
             '=' * 72,

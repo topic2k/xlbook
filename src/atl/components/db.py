@@ -30,7 +30,8 @@ import sqlite3
 from datetime import datetime
 from typing import Any, Iterable, List, Optional, Tuple
 
-from atl import logger
+from .. import logger
+from .. import const
 
 # ---------------------------------------------------------------------------
 # Schema fuer die Eingabefelder pro Komponentenart
@@ -39,35 +40,35 @@ from atl import logger
 # (key, label, dtype, choices_or_None)
 FieldDef = Tuple[str, str, str, Optional[str]]
 
-MAINTENANCE_MODES = ('wartung', 'inspektion')
+MAINTENANCE_MODES = (const.MODE_WARTUNG, const.MODE_INSPEKTION)
 MAINTENANCE_REQUIREMENTS = ('required', 'optional', 'readonly', 'hidden')
 MAINTENANCE_AUTO_ACTIONS = ('check', 'set_today', 'copy_event_value')
 
 DEFAULT_MAINTENANCE_RULES: tuple[tuple[str, str, str, str, Optional[str], Optional[str]], ...] = (
-    ('melder', 'zuletzt_geprueft', 'wartung', 'required', '*', 'feuer'),
-    ('melder', 'meldertext', 'wartung', 'optional', None, None),
-    ('melder', 'zuletzt_geprueft', 'inspektion', 'required', '*', 'feuer'),
-    ('modul', 'zuletzt_geprueft', 'wartung', 'required', '*', 'feuer'),
-    ('modul', 'meldertext', 'wartung', 'optional', None, None),
-    ('modul', 'zuletzt_geprueft', 'inspektion', 'required', '*', 'feuer'),
-    ('eingang', 'zuletzt_geprueft', 'wartung', 'required', '*', 'stoerung'),
-    ('eingang', 'funktion', 'wartung', 'optional', None, None),
-    ('ausgang', 'zuletzt_geprueft', 'wartung', 'required', '*', 'ansteuerung'),
-    ('ausgang', 'funktion', 'wartung', 'optional', None, None),
-    ('netzteil', 'akku_datum', 'wartung', 'required', None, None),
-    ('netzteil', 'ruhestrom', 'wartung', 'optional', None, None),
-    ('netzteil', 'alarmstrom', 'wartung', 'optional', None, None),
-    ('netzteil', 'ladespannung', 'wartung', 'required', None, None),
-    ('netzteil', 'akkuspannung', 'wartung', 'required', None, None),
-    ('netzteil', 'spannung_10min', 'wartung', 'required', None, None),
+    (const.KIND_MELDER, const.KEY_ZULETZT_GEPRUEFT, const.MODE_WARTUNG, 'required', '*', 'feuer'),
+    (const.KIND_MELDER, const.KEY_MELDERTEXT, const.MODE_WARTUNG, 'optional', None, None),
+    (const.KIND_MELDER, const.KEY_ZULETZT_GEPRUEFT, const.MODE_INSPEKTION, 'required', '*', 'feuer'),
+    (const.KIND_MODUL, const.KEY_ZULETZT_GEPRUEFT, const.MODE_WARTUNG, 'required', '*', 'feuer'),
+    (const.KIND_MODUL, const.KEY_MELDERTEXT, const.MODE_WARTUNG, 'optional', None, None),
+    (const.KIND_MODUL, const.KEY_ZULETZT_GEPRUEFT, const.MODE_INSPEKTION, 'required', '*', 'feuer'),
+    (const.KIND_EINGANG, const.KEY_ZULETZT_GEPRUEFT, const.MODE_WARTUNG, 'required', '*', 'stoerung'),
+    (const.KIND_EINGANG, const.KEY_FUNKTION, const.MODE_WARTUNG, 'optional', None, None),
+    (const.KIND_AUSGANG, const.KEY_ZULETZT_GEPRUEFT, const.MODE_WARTUNG, 'required', '*', 'ansteuerung'),
+    (const.KIND_AUSGANG, const.KEY_FUNKTION, const.MODE_WARTUNG, 'optional', None, None),
+    (const.KIND_NETZTEIL, 'akku_datum', const.MODE_WARTUNG, 'required', None, None),
+    (const.KIND_NETZTEIL, 'ruhestrom', const.MODE_WARTUNG, 'optional', None, None),
+    (const.KIND_NETZTEIL, 'alarmstrom', const.MODE_WARTUNG, 'optional', None, None),
+    (const.KIND_NETZTEIL, 'ladespannung', const.MODE_WARTUNG, 'required', None, None),
+    (const.KIND_NETZTEIL, 'akkuspannung', const.MODE_WARTUNG, 'required', None, None),
+    (const.KIND_NETZTEIL, 'spannung_10min', const.MODE_WARTUNG, 'required', None, None),
 )
 
 FIELD_SCHEMA: dict[str, List[FieldDef]] = {
-    'netzteil': [
-        ('standort', 'Standort', 'text', None),
-        ('hersteller', 'Hersteller', 'text', None),
-        ('modell', 'Modell', 'text', None),
-        ('einbaudatum', 'Einbau-Datum', 'date', None),
+    const.KIND_NETZTEIL: [
+        (const.KEY_STANDORT, 'Standort', 'text', None),
+        (const.KEY_HERSTELLER, 'Hersteller', 'text', None),
+        (const.KEY_MODELL, 'Modell', 'text', None),
+        (const.KEY_EINBAUDATUM, 'Einbau-Datum', 'date', None),
         ('sicherung', 'Sicherung', 'text', None),
         # Optionale Verknuepfung an einen Modul-Eingang (alternativ zur
         # BMZ-Bindung). Wird nur genutzt, wenn das Netzteil keiner BMZ
@@ -83,74 +84,74 @@ FIELD_SCHEMA: dict[str, List[FieldDef]] = {
         ('akkuspannung', 'Akkuspannung', 'text', None),
         ('spannung_10min', 'Spannung nach 10 Minuten', 'text', None),
     ],
-    'bmz': [
-        ('standort', 'Standort', 'text', None),
-        ('hersteller', 'Hersteller', 'text', None),
-        ('modell', 'Modell', 'text', None),
-        ('einbaudatum', 'Einbau-Datum', 'date', None),
+    const.KIND_BMZ: [
+        (const.KEY_STANDORT, 'Standort', 'text', None),
+        (const.KEY_HERSTELLER, 'Hersteller', 'text', None),
+        (const.KEY_MODELL, 'Modell', 'text', None),
+        (const.KEY_EINBAUDATUM, 'Einbau-Datum', 'date', None),
         ('sicherung', 'Sicherung', 'text', None),
         ('vernetzt', 'vernetzt', 'bool', None),
         ('netzteil_id', 'Netzteil', 'ref_netzteil', None),
     ],
-    'melder': [
-        ('typ', 'Typ', 'text', None),
-        ('einbaudatum', 'Einbau-Datum', 'date', None),
-        ('zuletzt_geprueft', 'zuletzt geprueft am', 'date', None),
-        ('hardwareadresse', 'Hardware-Adresse', 'int', None),
-        ('gruppennummer', 'Gruppennummer', 'int', None),
+    const.KIND_MELDER: [
+        (const.KEY_TYP, 'Typ', 'text', None),
+        (const.KEY_EINBAUDATUM, 'Einbau-Datum', 'date', None),
+        (const.KEY_ZULETZT_GEPRUEFT, 'zuletzt geprueft am', 'date', None),
+        (const.KEY_HARDWAREADRESSE, 'Hardware-Adresse', 'int', None),
+        (const.KEY_GRUPPENNUMMER, 'Gruppennummer', 'int', None),
         # gruppentext wird zentral in 'zone_texts' verwaltet (siehe DB-Helper)
         # und im UI als virtuelles Feld gerendert; daher hier nicht im Schema.
-        ('meldernummer', 'Meldernummer', 'int', None),
-        ('meldertext', 'Meldertext', 'text', None),
+        (const.KEY_MELDERNUMMER, 'Meldernummer', 'int', None),
+        (const.KEY_MELDERTEXT, 'Meldertext', 'text', None),
     ],
-    'modul': [
-        ('typ', 'Typ', 'text', None),
-        ('einbaudatum', 'Einbau-Datum', 'date', None),
-        ('zuletzt_geprueft', 'zuletzt geprueft am', 'date', None),
-        ('hardwareadresse', 'Hardware-Adresse', 'int', None),
-        ('gruppennummer', 'Gruppennummer', 'int', None),
+    const.KIND_MODUL: [
+        (const.KEY_TYP, 'Typ', 'text', None),
+        (const.KEY_EINBAUDATUM, 'Einbau-Datum', 'date', None),
+        (const.KEY_ZULETZT_GEPRUEFT, 'zuletzt geprueft am', 'date', None),
+        (const.KEY_HARDWAREADRESSE, 'Hardware-Adresse', 'int', None),
+        (const.KEY_GRUPPENNUMMER, 'Gruppennummer', 'int', None),
         # gruppentext wird zentral in 'zone_texts' verwaltet.
-        ('meldernummer', 'Meldernummer', 'int', None),
-        ('meldertext', 'Meldertext', 'text', None),
+        (const.KEY_MELDERNUMMER, 'Meldernummer', 'int', None),
+        (const.KEY_MELDERTEXT, 'Meldertext', 'text', None),
     ],
-    'eingang': [
-        ('funktion', 'Funktion', 'text', None),
-        ('zuletzt_geprueft', 'zuletzt geprueft am', 'date', None),
-        ('gruppennummer', 'Gruppennummer', 'int', None),
-        ('meldernummer', 'Meldernummer', 'int', None),
+    const.KIND_EINGANG: [
+        (const.KEY_FUNKTION, 'Funktion', 'text', None),
+        (const.KEY_ZULETZT_GEPRUEFT, 'zuletzt geprueft am', 'date', None),
+        (const.KEY_GRUPPENNUMMER, 'Gruppennummer', 'int', None),
+        (const.KEY_MELDERNUMMER, 'Meldernummer', 'int', None),
     ],
-    'ausgang': [
-        ('funktion', 'Funktion', 'text', None),
-        ('zuletzt_geprueft', 'zuletzt geprueft am', 'date', None),
-        ('gruppennummer', 'Gruppennummer', 'int', None),
-        ('meldernummer', 'Meldernummer', 'int', None),
+    const.KIND_AUSGANG: [
+        (const.KEY_FUNKTION, 'Funktion', 'text', None),
+        (const.KEY_ZULETZT_GEPRUEFT, 'zuletzt geprueft am', 'date', None),
+        (const.KEY_GRUPPENNUMMER, 'Gruppennummer', 'int', None),
+        (const.KEY_MELDERNUMMER, 'Meldernummer', 'int', None),
     ],
-    'hauptmelder': [
-        ('standort', 'Standort', 'text', None),
+    const.KIND_HAUPTMELDER: [
+        (const.KEY_STANDORT, 'Standort', 'text', None),
         ('konzessionaer', 'Konzessionär', 'choice', 'Bosch|Siemens|Büttner'),
         ('min', 'MIN', 'text', None),
         ('kennwort', 'Kennwort', 'text', None),
     ],
-    'fibs': [
-        ('standort', 'Standort', 'text', None),
-        ('hersteller', 'Hersteller', 'text', None),
-        ('modell', 'Modell', 'text', None),
-        ('einbaudatum', 'Einbau-Datum', 'date', None),
+    const.KIND_FIBS: [
+        (const.KEY_STANDORT, 'Standort', 'text', None),
+        (const.KEY_HERSTELLER, 'Hersteller', 'text', None),
+        (const.KEY_MODELL, 'Modell', 'text', None),
+        (const.KEY_EINBAUDATUM, 'Einbau-Datum', 'date', None),
         ('laufkartengroesse', 'Laufkartengroesse', 'choice', 'A4|A3'),
     ],
-    'schluesseldepot': [
-        ('standort', 'Standort', 'text', None),
-        ('hersteller', 'Hersteller', 'text', None),
-        ('modell', 'Modell', 'text', None),
-        ('einbaudatum', 'Einbau-Datum', 'date', None),
+    const.KIND_SCHLUESSELDEPOT: [
+        (const.KEY_STANDORT, 'Standort', 'text', None),
+        (const.KEY_HERSTELLER, 'Hersteller', 'text', None),
+        (const.KEY_MODELL, 'Modell', 'text', None),
+        (const.KEY_EINBAUDATUM, 'Einbau-Datum', 'date', None),
     ],
-    'freischaltelement': [
-        ('standort', 'Standort', 'text', None),
-        ('hersteller', 'Hersteller', 'text', None),
-        ('modell', 'Modell', 'text', None),
-        ('einbaudatum', 'Einbau-Datum', 'date', None),
+    const.KIND_FREISCHALTELEMENT: [
+        (const.KEY_STANDORT, 'Standort', 'text', None),
+        (const.KEY_HERSTELLER, 'Hersteller', 'text', None),
+        (const.KEY_MODELL, 'Modell', 'text', None),
+        (const.KEY_EINBAUDATUM, 'Einbau-Datum', 'date', None),
     ],
-    'wachdienst': [
+    const.KIND_WACHDIENST: [
         ('name', 'Name', 'combobox', None),
         ('telefonnummer', 'Telefonnummer', 'combobox', None),
         ('ident_nr', 'Ident-Nr', 'text', None),
@@ -159,29 +160,29 @@ FIELD_SCHEMA: dict[str, List[FieldDef]] = {
         ('bemerkungen', 'Bemerkungen', 'multiline', None),
     ],
     # 'group' hat keine eigenen Felder
-    'group': [],
+    const.KIND_GROUP: [],
 }
 
 # Default-Werte fuer einzelne Felder, die beim Anlegen einer neuen Komponente
 # vorbelegt werden sollen.
 _DEFAULT_VALUES: dict[str, dict[str, str]] = {
-    'modul': {
-        'typ': 'M701',
+    const.KIND_MODUL: {
+        const.KEY_TYP: 'M701',
     },
 }
 
 # Veraltete Schema-Schlüssel, die bei der Migration aus alten DBs entfernt
 # werden duerfen. Pro `kind`.
 _OBSOLETE_KEYS: dict[str, set[str]] = {
-    'modul': {'hat_eigene_nummer', 'gruppentext'},
-    'melder': {'gruppentext'},
-    'hauptmelder': {'vorhanden'},
-    'fibs': {'vorhanden'},
-    'schluesseldepot': {'vorhanden'},
-    'freischaltelement': {'vorhanden'},
+    const.KIND_MODUL: {'hat_eigene_nummer', const.KEY_GRUPPENTEXT},
+    const.KIND_MELDER: {const.KEY_GRUPPENTEXT},
+    const.KIND_HAUPTMELDER: {'vorhanden'},
+    const.KIND_FIBS: {'vorhanden'},
+    const.KIND_SCHLUESSELDEPOT: {'vorhanden'},
+    const.KIND_FREISCHALTELEMENT: {'vorhanden'},
     # 'modul_id' am Netzteil wurde durch 'eingang_id' (Verknuepfung mit
     # Modul-Eingang statt Modul) ersetzt. 'typ' wurde in 'modell' umbenannt.
-    'netzteil': {'modul_id', 'typ'},
+    const.KIND_NETZTEIL: {'modul_id', const.KEY_TYP},
 }
 
 # ---------------------------------------------------------------------------
@@ -321,20 +322,20 @@ def component_preset_values(
 ) -> List[str]:
     """Liefert kontextabhaengige Vorgaben fuer freitextfaehige Comboboxen."""
     values: List[str] = []
-    if key == 'hersteller':
+    if key == const.KEY_HERSTELLER:
         values.extend(_HERSTELLER_PRESETS)
-    elif key == 'modell':
-        if kind == 'netzteil':
+    elif key == const.KEY_MODELL:
+        if kind == const.KIND_NETZTEIL:
             values.extend(_manufacturer_values(_NETZTEIL_MODELL_PRESETS, hersteller))
-        elif kind == 'bmz':
+        elif kind == const.KIND_BMZ:
             values.extend(_manufacturer_values(_BMZ_MODELL_PRESETS, hersteller))
         else:
             values.extend(_manufacturer_values(_BMZ_MODELL_PRESETS, hersteller))
             values.extend(_manufacturer_values(_NETZTEIL_MODELL_PRESETS, hersteller))
-    elif key == 'typ':
-        if kind == 'melder':
+    elif key == const.KEY_TYP:
+        if kind == const.KIND_MELDER:
             values.extend(_panel_type_values(_MELDER_TYP_PRESETS, hersteller, bmz_modell))
-        elif kind == 'modul':
+        elif kind == const.KIND_MODUL:
             values.extend(_panel_type_values(_MODUL_TYP_PRESETS, hersteller, bmz_modell))
         else:
             values.extend(_panel_type_values(_MELDER_TYP_PRESETS, hersteller, bmz_modell))
@@ -347,19 +348,19 @@ def component_preset_values(
 
 # Anzeigename pro `kind` (fuer den Tree).
 KIND_LABEL: dict[str, str] = {
-    'group': 'Gruppe',
-    'netzteil': 'Netzteil',
-    'bmz': 'BMZ',
-    'ring': 'Ring',
-    'melder': 'Melder',
-    'modul': 'Modul',
-    'eingang': 'Eingang',
-    'ausgang': 'Ausgang',
-    'hauptmelder': 'Hauptmelder',
-    'fibs': 'FIBS',
-    'schluesseldepot': 'Schlüsseldepot',
-    'freischaltelement': 'Freischaltelement',
-    'wachdienst': 'Wachdienst',
+    const.KIND_GROUP: 'Gruppe',
+    const.KIND_NETZTEIL: 'Netzteil',
+    const.KIND_BMZ: 'BMZ',
+    const.KIND_RING: 'Ring',
+    const.KIND_MELDER: 'Melder',
+    const.KIND_MODUL: 'Modul',
+    const.KIND_EINGANG: 'Eingang',
+    const.KIND_AUSGANG: 'Ausgang',
+    const.KIND_HAUPTMELDER: 'Hauptmelder',
+    const.KIND_FIBS: 'FIBS',
+    const.KIND_SCHLUESSELDEPOT: 'Schlüsseldepot',
+    const.KIND_FREISCHALTELEMENT: 'Freischaltelement',
+    const.KIND_WACHDIENST: 'Wachdienst',
 }
 
 
@@ -568,14 +569,14 @@ class ComponentsDB:
                     if old_key in _OBSOLETE_KEYS.get(kind, set()):
                         # Bei 'gruppentext' den vorhandenen Wert vor dem
                         # Loeschen in die zentrale zone_texts-Tabelle uebernehmen.
-                        if old_key == 'gruppentext' and kind in ('melder', 'modul'):
+                        if old_key == const.KEY_GRUPPENTEXT and kind in (const.KIND_MELDER, const.KIND_MODUL):
                             self._migrate_gruppentext_to_zone(cid, kind)
                         self._conn.execute(
                             "DELETE FROM component_props "
                             "WHERE component_id = ? AND key = ?",
                             (cid, old_key),
                         )
-                if kind in ('netzteil', 'bmz'):
+                if kind in (const.KIND_NETZTEIL, const.KIND_BMZ):
                     self._sync_prop_positions_to_schema(cid, schema)
         self._conn.commit()
 
@@ -697,7 +698,7 @@ class ComponentsDB:
             if not r:
                 break
             parent_id, k = r
-            if k == 'bmz':
+            if k == const.KIND_BMZ:
                 bmz_id = int(cid)
                 break
             cid = parent_id
@@ -1347,7 +1348,7 @@ class ComponentsDB:
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (cid, key, dtype, value, choices, pos),
             )
-        if kind == 'bmz':
+        if kind == const.KIND_BMZ:
             self.sync_linked_netzteil_from_bmz(cid)
         self._maybe_commit()
         return cid
@@ -1357,12 +1358,12 @@ class ComponentsDB:
             "UPDATE component_props SET value = ? WHERE component_id = ? AND key = ?",
             (value, component_id, key),
         )
-        if key in ('hersteller', 'modell', 'einbaudatum', 'sicherung', 'netzteil_id'):
+        if key in (const.KEY_HERSTELLER, const.KEY_MODELL, const.KEY_EINBAUDATUM, 'sicherung', 'netzteil_id'):
             kind = self._conn.execute(
                 "SELECT kind FROM components WHERE id = ?",
                 (component_id,),
             ).fetchone()
-            if kind and kind[0] == 'bmz':
+            if kind and kind[0] == const.KIND_BMZ:
                 self.sync_linked_netzteil_from_bmz(component_id)
         self._maybe_commit()
 
@@ -1437,7 +1438,7 @@ class ComponentsDB:
             key: value
             for key, _dtype, value, _choices, _pos in self.get_props(bmz_id)
         }
-        for key in ('hersteller', 'modell', 'einbaudatum', 'sicherung'):
+        for key in (const.KEY_HERSTELLER, const.KEY_MODELL, const.KEY_EINBAUDATUM, 'sicherung'):
             self._conn.execute(
                 "UPDATE component_props SET value = ? "
                 "WHERE component_id = ? AND key = ?",
@@ -1460,7 +1461,7 @@ class ComponentsDB:
             if not row:
                 return None
             parent_id, kind = row
-            if kind == 'bmz':
+            if kind == const.KIND_BMZ:
                 return int(cid)
             cid = parent_id
         return None
@@ -1504,7 +1505,7 @@ class ComponentsDB:
         if not comp:
             return None
         kind = comp[2]
-        if kind not in ('melder', 'modul'):
+        if kind not in (const.KIND_MELDER, const.KIND_MODUL):
             return None
         bmz_id = self.get_bmz_for_component(component_id)
         if bmz_id is None:
@@ -1525,7 +1526,7 @@ class ComponentsDB:
         if not comp:
             return False
         kind = comp[2]
-        if kind not in ('melder', 'modul'):
+        if kind not in (const.KIND_MELDER, const.KIND_MODUL):
             return False
         bmz_id = self.get_bmz_for_component(component_id)
         if bmz_id is None:
@@ -1687,14 +1688,14 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
             db._conn.commit()
 
         # ---- Netzteile ------------------------------------------------
-        g_nt = db.add_component('group', 'Netzteile', position=0)
+        g_nt = db.add_component(const.KIND_GROUP, 'Netzteile', position=0)
         nt_extra = db.add_component(
-            'netzteil', 'Netzteil 1', parent_id=g_nt, position=0,
-            props=_props_with_values('netzteil', {
-                'standort': 'Technikraum UG',
-                'hersteller': 'FG',
-                'modell': 'FG24204',
-                'einbaudatum': '2022-05-12',
+            const.KIND_NETZTEIL, 'Netzteil 1', parent_id=g_nt, position=0,
+            props=_props_with_values(const.KIND_NETZTEIL, {
+                const.KEY_STANDORT: 'Technikraum UG',
+                const.KEY_HERSTELLER: 'FG',
+                const.KEY_MODELL: 'FG24204',
+                const.KEY_EINBAUDATUM: '2022-05-12',
                 'sicherung': 'UV-UG/F12',
                 'anzahl_akkus': 2,
                 'akku_hersteller': 'Yuasa',
@@ -1708,12 +1709,12 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
             }),
         )
         nt_bmz1 = db.add_component(
-            'netzteil', 'Netzteil BMZ 1', parent_id=g_nt, position=1,
-            props=_props_with_values('netzteil', {
-                'standort': 'BMZ-Raum EG',
-                'hersteller': 'Notifier',
-                'modell': 'NF-PSU',
-                'einbaudatum': '2023-09-01',
+            const.KIND_NETZTEIL, 'Netzteil BMZ 1', parent_id=g_nt, position=1,
+            props=_props_with_values(const.KIND_NETZTEIL, {
+                const.KEY_STANDORT: 'BMZ-Raum EG',
+                const.KEY_HERSTELLER: 'Notifier',
+                const.KEY_MODELL: 'NF-PSU',
+                const.KEY_EINBAUDATUM: '2023-09-01',
                 'sicherung': 'UV-EG/F3',
                 'anzahl_akkus': 2,
                 'akku_hersteller': 'Yuasa',
@@ -1727,12 +1728,12 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
             }),
         )
         nt_bmz2 = db.add_component(
-            'netzteil', 'Netzteil BMZ 2', parent_id=g_nt, position=2,
-            props=_props_with_values('netzteil', {
-                'standort': 'BMZ-Raum 1. OG',
-                'hersteller': 'Esser',
-                'modell': 'IQ8-PSU',
-                'einbaudatum': '2024-04-15',
+            const.KIND_NETZTEIL, 'Netzteil BMZ 2', parent_id=g_nt, position=2,
+            props=_props_with_values(const.KIND_NETZTEIL, {
+                const.KEY_STANDORT: 'BMZ-Raum 1. OG',
+                const.KEY_HERSTELLER: 'Esser',
+                const.KEY_MODELL: 'IQ8-PSU',
+                const.KEY_EINBAUDATUM: '2024-04-15',
                 'sicherung': 'UV-OG/F7',
                 'anzahl_akkus': 2,
                 'akku_hersteller': 'Panasonic',
@@ -1749,194 +1750,194 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
         _ = nt_extra
 
         # ---- BMZ's ----------------------------------------------------
-        g_bmz = db.add_component('group', "BMZ's", position=1)
+        g_bmz = db.add_component(const.KIND_GROUP, "BMZ's", position=1)
         bmz1 = db.add_component(
-            'bmz', 'BMZ 1', parent_id=g_bmz, position=0,
-            props=_props_with_values('bmz', {
-                'standort': 'BMZ-Raum EG',
-                'hersteller': 'Notifier',
-                'modell': 'NF3000',
-                'einbaudatum': '2023-09-01',
+            const.KIND_BMZ, 'BMZ 1', parent_id=g_bmz, position=0,
+            props=_props_with_values(const.KIND_BMZ, {
+                const.KEY_STANDORT: 'BMZ-Raum EG',
+                const.KEY_HERSTELLER: 'Notifier',
+                const.KEY_MODELL: 'NF3000',
+                const.KEY_EINBAUDATUM: '2023-09-01',
                 'sicherung': 'UV-EG/F3',
                 'vernetzt': '1',
                 'netzteil_id': nt_bmz1,
             }),
         )
-        ring1 = db.add_component('ring', 'Ring 1', parent_id=bmz1, position=0,
+        ring1 = db.add_component(const.KIND_RING, 'Ring 1', parent_id=bmz1, position=0,
                                  props=[])
         # Ring 1 -> Melder
-        g_melder = db.add_component('group', 'Melder', parent_id=ring1, position=0)
+        g_melder = db.add_component(const.KIND_GROUP, 'Melder', parent_id=ring1, position=0)
         db.add_component(
-            'melder', 'Melder 1', parent_id=g_melder, position=0,
-            props=_props_with_values('melder', {
-                'typ': 'OOH',
-                'einbaudatum': '2023-09-01',
-                'zuletzt_geprueft': '2026-03-15',
-                'hardwareadresse': 1,
-                'gruppennummer': 1,
-                'meldernummer': 1,
-                'meldertext': 'Foyer EG',
+            const.KIND_MELDER, 'Melder 1', parent_id=g_melder, position=0,
+            props=_props_with_values(const.KIND_MELDER, {
+                const.KEY_TYP: 'OOH',
+                const.KEY_EINBAUDATUM: '2023-09-01',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_HARDWAREADRESSE: 1,
+                const.KEY_GRUPPENNUMMER: 1,
+                const.KEY_MELDERNUMMER: 1,
+                const.KEY_MELDERTEXT: 'Foyer EG',
             }),
         )
         db.add_component(
-            'melder', 'Melder 2', parent_id=g_melder, position=1,
-            props=_props_with_values('melder', {
-                'typ': 'OOH',
-                'einbaudatum': '2023-09-01',
-                'zuletzt_geprueft': '2026-03-15',
-                'hardwareadresse': 2,
-                'gruppennummer': 1,
-                'meldernummer': 2,
-                'meldertext': 'Flur EG',
+            const.KIND_MELDER, 'Melder 2', parent_id=g_melder, position=1,
+            props=_props_with_values(const.KIND_MELDER, {
+                const.KEY_TYP: 'OOH',
+                const.KEY_EINBAUDATUM: '2023-09-01',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_HARDWAREADRESSE: 2,
+                const.KEY_GRUPPENNUMMER: 1,
+                const.KEY_MELDERNUMMER: 2,
+                const.KEY_MELDERTEXT: 'Flur EG',
             }),
         )
-        db.set_zone_text(bmz1, 'melder', 1, 'Foyer / Flur EG')
+        db.set_zone_text(bmz1, const.KIND_MELDER, 1, 'Foyer / Flur EG')
         # Ring 1 -> Module (je ein Beispielmodul pro bekanntem Modul-Typ).
-        g_modul = db.add_component('group', 'Module', parent_id=ring1, position=1)
+        g_modul = db.add_component(const.KIND_GROUP, 'Module', parent_id=ring1, position=1)
 
         # M701: keine eigene Gruppen-/Meldernummer, ein Ausgang.
         m_m701 = db.add_component(
-            'modul', 'Modul M701', parent_id=g_modul, position=0,
-            props=_props_with_values('modul', {
-                'typ': 'M701',
-                'einbaudatum': '2023-09-01',
-                'zuletzt_geprueft': '2026-03-15',
-                'hardwareadresse': 11,
-                'meldertext': 'RWA-Ausgang',
+            const.KIND_MODUL, 'Modul M701', parent_id=g_modul, position=0,
+            props=_props_with_values(const.KIND_MODUL, {
+                const.KEY_TYP: 'M701',
+                const.KEY_EINBAUDATUM: '2023-09-01',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_HARDWAREADRESSE: 11,
+                const.KEY_MELDERTEXT: 'RWA-Ausgang',
             }),
         )
         db.add_component(
-            'ausgang', 'Ausgang 1', parent_id=m_m701, position=0,
-            props=_props_with_values('ausgang', {
-                'funktion': 'Ansteuerung RWA',
-                'zuletzt_geprueft': '2026-03-15',
-                'gruppennummer': 5,
-                'meldernummer': 1,
+            const.KIND_AUSGANG, 'Ausgang 1', parent_id=m_m701, position=0,
+            props=_props_with_values(const.KIND_AUSGANG, {
+                const.KEY_FUNKTION: 'Ansteuerung RWA',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_GRUPPENNUMMER: 5,
+                const.KEY_MELDERNUMMER: 1,
             }),
         )
 
         # M710: keine eigene Gruppen-/Meldernummer, ein Eingang.
         m_m710 = db.add_component(
-            'modul', 'Modul M710', parent_id=g_modul, position=1,
-            props=_props_with_values('modul', {
-                'typ': 'M710',
-                'einbaudatum': '2023-09-01',
-                'zuletzt_geprueft': '2026-03-15',
-                'hardwareadresse': 12,
-                'meldertext': 'Netzteil-Störmeldung',
+            const.KIND_MODUL, 'Modul M710', parent_id=g_modul, position=1,
+            props=_props_with_values(const.KIND_MODUL, {
+                const.KEY_TYP: 'M710',
+                const.KEY_EINBAUDATUM: '2023-09-01',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_HARDWAREADRESSE: 12,
+                const.KEY_MELDERTEXT: 'Netzteil-Störmeldung',
             }),
         )
         m_m710_eingang = db.add_component(
-            'eingang', 'Eingang 1', parent_id=m_m710, position=0,
-            props=_props_with_values('eingang', {
-                'funktion': 'Stoerung Netzteil 1',
-                'zuletzt_geprueft': '2026-03-15',
-                'gruppennummer': 6,
-                'meldernummer': 1,
+            const.KIND_EINGANG, 'Eingang 1', parent_id=m_m710, position=0,
+            props=_props_with_values(const.KIND_EINGANG, {
+                const.KEY_FUNKTION: 'Stoerung Netzteil 1',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_GRUPPENNUMMER: 6,
+                const.KEY_MELDERNUMMER: 1,
             }),
         )
         db.set_prop(nt_extra, 'eingang_id', str(m_m710_eingang))
 
         # M720: keine eigene Gruppen-/Meldernummer, zwei Eingaenge.
         m_m720 = db.add_component(
-            'modul', 'Modul M720', parent_id=g_modul, position=2,
-            props=_props_with_values('modul', {
-                'typ': 'M720',
-                'einbaudatum': '2023-09-01',
-                'zuletzt_geprueft': '2026-03-15',
-                'hardwareadresse': 13,
-                'meldertext': 'Technik-Störungen',
+            const.KIND_MODUL, 'Modul M720', parent_id=g_modul, position=2,
+            props=_props_with_values(const.KIND_MODUL, {
+                const.KEY_TYP: 'M720',
+                const.KEY_EINBAUDATUM: '2023-09-01',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_HARDWAREADRESSE: 13,
+                const.KEY_MELDERTEXT: 'Technik-Störungen',
             }),
         )
         db.add_component(
-            'eingang', 'Eingang 1', parent_id=m_m720, position=0,
-            props=_props_with_values('eingang', {
-                'funktion': 'Stoerung Lueftung',
-                'zuletzt_geprueft': '2026-03-15',
-                'gruppennummer': 7,
-                'meldernummer': 1,
+            const.KIND_EINGANG, 'Eingang 1', parent_id=m_m720, position=0,
+            props=_props_with_values(const.KIND_EINGANG, {
+                const.KEY_FUNKTION: 'Stoerung Lueftung',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_GRUPPENNUMMER: 7,
+                const.KEY_MELDERNUMMER: 1,
             }),
         )
         db.add_component(
-            'eingang', 'Eingang 2', parent_id=m_m720, position=1,
-            props=_props_with_values('eingang', {
-                'funktion': 'Stoerung Heizung',
-                'zuletzt_geprueft': '2026-03-15',
-                'gruppennummer': 7,
-                'meldernummer': 2,
+            const.KIND_EINGANG, 'Eingang 2', parent_id=m_m720, position=1,
+            props=_props_with_values(const.KIND_EINGANG, {
+                const.KEY_FUNKTION: 'Stoerung Heizung',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_GRUPPENNUMMER: 7,
+                const.KEY_MELDERNUMMER: 2,
             }),
         )
 
         # M721: keine eigene Gruppen-/Meldernummer, zwei Eingaenge + ein Ausgang.
         m_m721 = db.add_component(
-            'modul', 'Modul M721', parent_id=g_modul, position=3,
-            props=_props_with_values('modul', {
-                'typ': 'M721',
-                'einbaudatum': '2023-09-01',
-                'zuletzt_geprueft': '2026-03-15',
-                'hardwareadresse': 14,
-                'meldertext': 'Türsteuerung',
+            const.KIND_MODUL, 'Modul M721', parent_id=g_modul, position=3,
+            props=_props_with_values(const.KIND_MODUL, {
+                const.KEY_TYP: 'M721',
+                const.KEY_EINBAUDATUM: '2023-09-01',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_HARDWAREADRESSE: 14,
+                const.KEY_MELDERTEXT: 'Türsteuerung',
             }),
         )
         db.add_component(
-            'eingang', 'Eingang 1', parent_id=m_m721, position=0,
-            props=_props_with_values('eingang', {
-                'funktion': 'Tuerkontakt',
-                'zuletzt_geprueft': '2026-03-15',
-                'gruppennummer': 8,
-                'meldernummer': 1,
+            const.KIND_EINGANG, 'Eingang 1', parent_id=m_m721, position=0,
+            props=_props_with_values(const.KIND_EINGANG, {
+                const.KEY_FUNKTION: 'Tuerkontakt',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_GRUPPENNUMMER: 8,
+                const.KEY_MELDERNUMMER: 1,
             }),
         )
         db.add_component(
-            'eingang', 'Eingang 2', parent_id=m_m721, position=1,
-            props=_props_with_values('eingang', {
-                'funktion': 'Sabotagekontakt',
-                'zuletzt_geprueft': '2026-03-15',
-                'gruppennummer': 8,
-                'meldernummer': 2,
+            const.KIND_EINGANG, 'Eingang 2', parent_id=m_m721, position=1,
+            props=_props_with_values(const.KIND_EINGANG, {
+                const.KEY_FUNKTION: 'Sabotagekontakt',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_GRUPPENNUMMER: 8,
+                const.KEY_MELDERNUMMER: 2,
             }),
         )
         db.add_component(
-            'ausgang', 'Ausgang 1', parent_id=m_m721, position=2,
-            props=_props_with_values('ausgang', {
-                'funktion': 'Ansteuerung Tuer',
-                'zuletzt_geprueft': '2026-03-15',
-                'gruppennummer': 8,
-                'meldernummer': 3,
+            const.KIND_AUSGANG, 'Ausgang 1', parent_id=m_m721, position=2,
+            props=_props_with_values(const.KIND_AUSGANG, {
+                const.KEY_FUNKTION: 'Ansteuerung Tuer',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_GRUPPENNUMMER: 8,
+                const.KEY_MELDERNUMMER: 3,
             }),
         )
 
         # eK 4/2: hat eigene Gruppen-/Meldernummer, vier Eingaenge + zwei Ausgaenge.
         m_ek = db.add_component(
-            'modul', 'Modul eK 4/2', parent_id=g_modul, position=4,
-            props=_props_with_values('modul', {
-                'typ': 'eK 4/2',
-                'einbaudatum': '2023-09-01',
-                'zuletzt_geprueft': '2026-03-15',
-                'hardwareadresse': 15,
-                'gruppennummer': 9,
-                'meldernummer': 1,
-                'meldertext': 'Technikmodul eK 4/2',
+            const.KIND_MODUL, 'Modul eK 4/2', parent_id=g_modul, position=4,
+            props=_props_with_values(const.KIND_MODUL, {
+                const.KEY_TYP: 'eK 4/2',
+                const.KEY_EINBAUDATUM: '2023-09-01',
+                const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                const.KEY_HARDWAREADRESSE: 15,
+                const.KEY_GRUPPENNUMMER: 9,
+                const.KEY_MELDERNUMMER: 1,
+                const.KEY_MELDERTEXT: 'Technikmodul eK 4/2',
             }),
         )
         for i in range(4):
             db.add_component(
-                'eingang', f'Eingang {i + 1}', parent_id=m_ek, position=i,
-                props=_props_with_values('eingang', {
-                    'funktion': f'Eingang {i + 1}',
-                    'zuletzt_geprueft': '2026-03-15',
-                    'gruppennummer': 9,
-                    'meldernummer': i + 2,
+                const.KIND_EINGANG, f'Eingang {i + 1}', parent_id=m_ek, position=i,
+                props=_props_with_values(const.KIND_EINGANG, {
+                    const.KEY_FUNKTION: f'Eingang {i + 1}',
+                    const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                    const.KEY_GRUPPENNUMMER: 9,
+                    const.KEY_MELDERNUMMER: i + 2,
                 }),
             )
         for i in range(2):
             db.add_component(
-                'ausgang', f'Ausgang {i + 1}', parent_id=m_ek, position=4 + i,
-                props=_props_with_values('ausgang', {
-                    'funktion': f'Ausgang {i + 1}',
-                    'zuletzt_geprueft': '2026-03-15',
-                    'gruppennummer': 9,
-                    'meldernummer': 6 + i,
+                const.KIND_AUSGANG, f'Ausgang {i + 1}', parent_id=m_ek, position=4 + i,
+                props=_props_with_values(const.KIND_AUSGANG, {
+                    const.KEY_FUNKTION: f'Ausgang {i + 1}',
+                    const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                    const.KEY_GRUPPENNUMMER: 9,
+                    const.KEY_MELDERNUMMER: 6 + i,
                 }),
             )
 
@@ -1952,71 +1953,71 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
             Ausgaenge der ohne eigene Nummer ausgestatteten Module
             verwendet.
             """
-            g_meld = db.add_component('group', 'Melder', parent_id=ring_id, position=0)
+            g_meld = db.add_component(const.KIND_GROUP, 'Melder', parent_id=ring_id, position=0)
             for i in range(melder_count):
                 db.add_component(
-                    'melder', f'Melder {i + 1}', parent_id=g_meld, position=i,
-                    props=_props_with_values('melder', {
-                        'typ': 'OOH',
-                        'einbaudatum': '2023-09-01',
-                        'zuletzt_geprueft': '2026-03-15',
-                        'hardwareadresse': i + 1,
-                        'gruppennummer': group_no,
-                        'meldernummer': i + 1,
-                        'meldertext': f'Meldertext {group_no}.{i + 1}',
+                    const.KIND_MELDER, f'Melder {i + 1}', parent_id=g_meld, position=i,
+                    props=_props_with_values(const.KIND_MELDER, {
+                        const.KEY_TYP: 'OOH',
+                        const.KEY_EINBAUDATUM: '2023-09-01',
+                        const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                        const.KEY_HARDWAREADRESSE: i + 1,
+                        const.KEY_GRUPPENNUMMER: group_no,
+                        const.KEY_MELDERNUMMER: i + 1,
+                        const.KEY_MELDERTEXT: f'Meldertext {group_no}.{i + 1}',
                     }),
                 )
             if not modul_specs:
                 return
-            g_mod = db.add_component('group', 'Module', parent_id=ring_id, position=1)
+            g_mod = db.add_component(const.KIND_GROUP, 'Module', parent_id=ring_id, position=1)
             for mi, (mtyp, mname) in enumerate(modul_specs):
                 spec_ = MODUL_TYPE_SPECS.get(mtyp, _DEFAULT_MODUL_SPEC)
                 m_props = {
-                    'typ': mtyp,
-                    'einbaudatum': '2023-09-01',
-                    'zuletzt_geprueft': '2026-03-15',
-                    'hardwareadresse': 100 + group_no * 10 + mi,
-                    'meldertext': mname,
+                    const.KEY_TYP: mtyp,
+                    const.KEY_EINBAUDATUM: '2023-09-01',
+                    const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                    const.KEY_HARDWAREADRESSE: 100 + group_no * 10 + mi,
+                    const.KEY_MELDERTEXT: mname,
                 }
                 if spec_.get('has_own_number'):
-                    m_props['gruppennummer'] = group_no + 10 + mi
-                    m_props['meldernummer'] = 1
+                    m_props[const.KEY_GRUPPENNUMMER] = group_no + 10 + mi
+                    m_props[const.KEY_MELDERNUMMER] = 1
                 m_id = db.add_component(
-                    'modul', mname, parent_id=g_mod, position=mi,
-                    props=_props_with_values('modul', m_props),
+                    const.KIND_MODUL, mname, parent_id=g_mod, position=mi,
+                    props=_props_with_values(const.KIND_MODUL, m_props),
                 )
                 # Eingaenge
                 for ei in range(int(spec_.get('max_inputs', 0))):
                     db.add_component(
-                        'eingang', f'Eingang {ei + 1}',
+                        const.KIND_EINGANG, f'Eingang {ei + 1}',
                         parent_id=m_id, position=ei,
-                        props=_props_with_values('eingang', {
-                            'funktion': f'Eingang {ei + 1}',
-                            'zuletzt_geprueft': '2026-03-15',
-                            'gruppennummer': group_no + 20 + mi,
-                            'meldernummer': ei + 1,
+                        props=_props_with_values(const.KIND_EINGANG, {
+                            const.KEY_FUNKTION: f'Eingang {ei + 1}',
+                            const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                            const.KEY_GRUPPENNUMMER: group_no + 20 + mi,
+                            const.KEY_MELDERNUMMER: ei + 1,
                         }),
                     )
                 # Ausgaenge
                 base = int(spec_.get('max_inputs', 0))
                 for oi in range(int(spec_.get('max_outputs', 0))):
                     db.add_component(
-                        'ausgang', f'Ausgang {oi + 1}',
+                        const.KIND_AUSGANG, f'Ausgang {oi + 1}',
                         parent_id=m_id, position=base + oi,
-                        props=_props_with_values('ausgang', {
-                            'funktion': f'Ausgang {oi + 1}',
-                            'zuletzt_geprueft': '2026-03-15',
-                            'gruppennummer': group_no + 20 + mi,
-                            'meldernummer': base + oi + 1,
+                        props=_props_with_values(const.KIND_AUSGANG, {
+                            const.KEY_FUNKTION: f'Ausgang {oi + 1}',
+                            const.KEY_ZULETZT_GEPRUEFT: '2026-03-15',
+                            const.KEY_GRUPPENNUMMER: group_no + 20 + mi,
+                            const.KEY_MELDERNUMMER: base + oi + 1,
                         }),
                     )
 
-        ring2 = db.add_component('ring', 'Ring 2', parent_id=bmz1, position=1, props=[])
+        ring2 = db.add_component(const.KIND_RING, 'Ring 2', parent_id=bmz1, position=1, props=[])
         _populate_simple_ring(
             ring2, group_no=2, melder_count=4,
             modul_specs=[('M710', 'Modul 1'), ('M720', 'Modul 2')],
         )
-        ring3 = db.add_component('ring', 'Ring 3', parent_id=bmz1, position=2, props=[])
+        ring3 = db.add_component(const.KIND_RING, 'Ring 3', parent_id=bmz1, position=2, props=[])
         _populate_simple_ring(
             ring3, group_no=3, melder_count=6,
             modul_specs=[('M701', 'Modul 1'), ('eK 4/2', 'Modul 2')],
@@ -2024,70 +2025,70 @@ def init_sample_database(path: Optional[str] = None, force: bool = False) -> str
 
         # ---- BMZ 2 ----------------------------------------------------
         bmz2 = db.add_component(
-            'bmz', 'BMZ 2', parent_id=g_bmz, position=1,
-            props=_props_with_values('bmz', {
-                'standort': 'BMZ-Raum 1. OG',
-                'hersteller': 'Esser',
-                'modell': 'IQ8Control C',
-                'einbaudatum': '2024-04-15',
+            const.KIND_BMZ, 'BMZ 2', parent_id=g_bmz, position=1,
+            props=_props_with_values(const.KIND_BMZ, {
+                const.KEY_STANDORT: 'BMZ-Raum 1. OG',
+                const.KEY_HERSTELLER: 'Esser',
+                const.KEY_MODELL: 'IQ8Control C',
+                const.KEY_EINBAUDATUM: '2024-04-15',
                 'sicherung': 'UV-OG/F7',
                 'vernetzt': '1',
                 'netzteil_id': nt_bmz2,
             }),
         )
-        bmz2_ring1 = db.add_component('ring', 'Ring 1', parent_id=bmz2, position=0, props=[])
+        bmz2_ring1 = db.add_component(const.KIND_RING, 'Ring 1', parent_id=bmz2, position=0, props=[])
         _populate_simple_ring(
             bmz2_ring1, group_no=11, melder_count=5,
             modul_specs=[('M721', 'Modul 1')],
         )
-        bmz2_ring2 = db.add_component('ring', 'Ring 2', parent_id=bmz2, position=1, props=[])
+        bmz2_ring2 = db.add_component(const.KIND_RING, 'Ring 2', parent_id=bmz2, position=1, props=[])
         _populate_simple_ring(
             bmz2_ring2, group_no=12, melder_count=3,
             modul_specs=[('M710', 'Modul 1'), ('M701', 'Modul 2')],
         )
 
         # ---- Sonstiges ------------------------------------------------
-        g_fw = db.add_component('group', 'Sonstiges', position=2)
+        g_fw = db.add_component(const.KIND_GROUP, 'Sonstiges', position=2)
         db.add_component(
-            'hauptmelder', 'Hauptmelder', parent_id=g_fw, position=0,
-            props=_props_with_values('hauptmelder', {
-                'standort': 'Feuerwehr-Zugang Haupteingang',
+            const.KIND_HAUPTMELDER, 'Hauptmelder', parent_id=g_fw, position=0,
+            props=_props_with_values(const.KIND_HAUPTMELDER, {
+                const.KEY_STANDORT: 'Feuerwehr-Zugang Haupteingang',
                 'konzessionaer': 'Bosch',
                 'min': 'FPI-510123',
                 'kennwort': 'geheim',
             }),
         )
         db.add_component(
-            'fibs', 'FIBS', parent_id=g_fw, position=1,
-            props=_props_with_values('fibs', {
-                'standort': 'Feuerwehr-Informationszentrale',
-                'hersteller': 'Sysco',
-                'modell': 'FIBS-2',
-                'einbaudatum': '2023-09-01',
+            const.KIND_FIBS, 'FIBS', parent_id=g_fw, position=1,
+            props=_props_with_values(const.KIND_FIBS, {
+                const.KEY_STANDORT: 'Feuerwehr-Informationszentrale',
+                const.KEY_HERSTELLER: 'Sysco',
+                const.KEY_MODELL: 'FIBS-2',
+                const.KEY_EINBAUDATUM: '2023-09-01',
                 'laufkartengroesse': 'A4',
             }),
         )
         db.add_component(
-            'schluesseldepot', 'Schlüsseldepot', parent_id=g_fw, position=2,
-            props=_props_with_values('schluesseldepot', {
-                'standort': 'Fassade Haupteingang',
-                'hersteller': 'Kruse',
-                'modell': 'SD3',
-                'einbaudatum': '2023-09-01',
+            const.KIND_SCHLUESSELDEPOT, 'Schlüsseldepot', parent_id=g_fw, position=2,
+            props=_props_with_values(const.KIND_SCHLUESSELDEPOT, {
+                const.KEY_STANDORT: 'Fassade Haupteingang',
+                const.KEY_HERSTELLER: 'Kruse',
+                const.KEY_MODELL: 'SD3',
+                const.KEY_EINBAUDATUM: '2023-09-01',
             }),
         )
         db.add_component(
-            'freischaltelement', 'Freischaltelement', parent_id=g_fw, position=3,
-            props=_props_with_values('freischaltelement', {
-                'standort': 'Feuerwehr-Zugang Haupteingang',
-                'hersteller': 'Kruse',
-                'modell': 'FSE 2003',
-                'einbaudatum': '2023-09-01',
+            const.KIND_FREISCHALTELEMENT, 'Freischaltelement', parent_id=g_fw, position=3,
+            props=_props_with_values(const.KIND_FREISCHALTELEMENT, {
+                const.KEY_STANDORT: 'Feuerwehr-Zugang Haupteingang',
+                const.KEY_HERSTELLER: 'Kruse',
+                const.KEY_MODELL: 'FSE 2003',
+                const.KEY_EINBAUDATUM: '2023-09-01',
             }),
         )
         db.add_component(
-            'wachdienst', 'Wachdienst', parent_id=g_fw, position=4,
-            props=_props_with_values('wachdienst', {
+            const.KIND_WACHDIENST, 'Wachdienst', parent_id=g_fw, position=4,
+            props=_props_with_values(const.KIND_WACHDIENST, {
                 'name': 'Sicherheitsdienst Musterstadt',
                 'telefonnummer': '+49 123 456789',
                 'ident_nr': 'WD-4711',

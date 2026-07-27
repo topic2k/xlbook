@@ -13,6 +13,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Callable, Literal, Optional
 
+from ... import const
 from ..db import ComponentsDB, FIELD_SCHEMA
 
 MergeChoice = Literal['import', 'existing']
@@ -63,16 +64,16 @@ _MODUL_HINTS = (
 def _classify(physical_type: str) -> str:
     """Liefert 'melder' oder 'modul' anhand des PhysicalDevType."""
     if not physical_type:
-        return 'melder'
+        return const.KIND_MELDER
     t = physical_type.strip().lower()
     for h in _MELDER_HINTS:
         if h in t:
-            return 'melder'
+            return const.KIND_MELDER
     for h in _MODUL_HINTS:
         if h in t:
-            return 'modul'
+            return const.KIND_MODUL
     # Default: als Melder behandeln (haeufiger in NF3000-Daten).
-    return 'melder'  # TODO: Einen Fehler melden und Benutzer darauf hinweisen.
+    return const.KIND_MELDER  # TODO: Einen Fehler melden und Benutzer darauf hinweisen.
 
 
 def _normalize_modul_typ(physical_type: str) -> str:
@@ -91,9 +92,9 @@ def _normalize_modul_typ(physical_type: str) -> str:
 def _root_group(db: ComponentsDB, name: str, position: int) -> int:
     """Liefert die Wurzel-Gruppe `name` (legt sie bei Bedarf an)."""
     for cid, kind, n, _pos in db.get_roots():
-        if kind == 'group' and n == name:
+        if kind == const.KIND_GROUP and n == name:
             return int(cid)
-    return db.add_component('group', name, position=position)
+    return db.add_component(const.KIND_GROUP, name, position=position)
 
 
 def _find_child(db: ComponentsDB, parent_id: int, kind: str, name: str) -> Optional[int]:
@@ -119,7 +120,7 @@ def _props(kind: str, values: dict) -> list:
 def _prop_map(kind: str, values: dict) -> dict[str, tuple[str, Optional[str], Optional[str]]]:
     result = {}
     for key, _label, dtype, choices in FIELD_SCHEMA.get(kind, []):
-        if kind == 'bmz' and key == 'netzteil_id':
+        if kind == const.KIND_BMZ and key == 'netzteil_id':
             continue
         v = values.get(key)
         value = None if v is None or v == '' else str(v)
@@ -131,7 +132,7 @@ def _props_from_snapshot(node: ComponentSnapshot) -> list:
     result = []
     used = set()
     for key, _label, dtype, choices in FIELD_SCHEMA.get(node.kind, []):
-        if node.kind == 'bmz' and key == 'netzteil_id':
+        if node.kind == const.KIND_BMZ and key == 'netzteil_id':
             continue
         _dtype, value, _choices = node.props.get(key, (dtype, None, choices))
         result.append((key, dtype, value, choices))
@@ -158,10 +159,10 @@ def _prop_value(node: ComponentSnapshot, key: str) -> Optional[str]:
 
 
 def _compare_path_part(node: ComponentSnapshot) -> tuple[str, str]:
-    if node.kind == 'ring':
+    if node.kind == const.KIND_RING:
         return node.kind, f'Ring {node.position + 1}'
-    if node.kind in ('melder', 'modul'):
-        hardwareadresse = _prop_value(node, 'hardwareadresse')
+    if node.kind in (const.KIND_MELDER, const.KIND_MODUL):
+        hardwareadresse = _prop_value(node, const.KEY_HARDWAREADRESSE)
         if hardwareadresse not in (None, ''):
             return node.kind, f'Hardwareadresse {hardwareadresse}'
     return node.kind, node.name
@@ -204,9 +205,9 @@ def build_import_snapshot(label: str, payload: list) -> tuple[ComponentSnapshot,
     elements, zones = payload
     bmz_name = label or 'BMZ'
     root = ComponentSnapshot(
-        'bmz', bmz_name, props=_prop_map('bmz', {
-            'hersteller': 'Notifier',
-            'modell': 'NF3000',
+        const.KIND_BMZ, bmz_name, props=_prop_map(const.KIND_BMZ, {
+            const.KEY_HERSTELLER: 'Notifier',
+            const.KEY_MODELL: 'NF3000',
         })
     )
     zone_texts: dict[tuple[str, int], str] = {}
@@ -220,7 +221,7 @@ def build_import_snapshot(label: str, payload: list) -> tuple[ComponentSnapshot,
         per_ring.setdefault(ring_no, []).append(el)
 
     for ring_no in sorted(per_ring.keys()):
-        ring = ComponentSnapshot('ring', f'Ring {ring_no}', position=ring_no - 1)
+        ring = ComponentSnapshot(const.KIND_RING, f'Ring {ring_no}', position=ring_no - 1)
         root.children.append(ring)
         melder_group: Optional[ComponentSnapshot] = None
         modul_group: Optional[ComponentSnapshot] = None
@@ -236,51 +237,51 @@ def build_import_snapshot(label: str, payload: list) -> tuple[ComponentSnapshot,
             adr = el[_ADR]
             gruppentext = (zones.get(mg) or '') if isinstance(zones, dict) else ''
 
-            if kind == 'melder':
+            if kind == const.KIND_MELDER:
                 if melder_group is None:
-                    group = ComponentSnapshot('group', 'Melder', position=0)
+                    group = ComponentSnapshot(const.KIND_GROUP, 'Melder', position=0)
                     melder_group = group
                     ring.children.append(group)
                 else:
                     group = melder_group
                 name = em_text.strip() or f'Melder {melder_pos + 1}'
                 group.children.append(ComponentSnapshot(
-                    'melder', name, position=melder_pos,
-                    props=_prop_map('melder', {
-                        'typ': phys,
-                        'hardwareadresse': adr,
-                        'gruppennummer': mg,
-                        'meldernummer': em if em else adr,
-                        'meldertext': em_text,
+                    const.KIND_MELDER, name, position=melder_pos,
+                    props=_prop_map(const.KIND_MELDER, {
+                        const.KEY_TYP: phys,
+                        const.KEY_HARDWAREADRESSE: adr,
+                        const.KEY_GRUPPENNUMMER: mg,
+                        const.KEY_MELDERNUMMER: em if em else adr,
+                        const.KEY_MELDERTEXT: em_text,
                     })
                 ))
                 if gruppentext:
                     try:
-                        zone_texts[('melder', int(mg))] = str(gruppentext)
+                        zone_texts[(const.KIND_MELDER, int(mg))] = str(gruppentext)
                     except (TypeError, ValueError):
                         pass
                 melder_pos += 1
             else:
                 if modul_group is None:
-                    group = ComponentSnapshot('group', 'Module', position=1)
+                    group = ComponentSnapshot(const.KIND_GROUP, 'Module', position=1)
                     modul_group = group
                     ring.children.append(group)
                 else:
                     group = modul_group
                 name = em_text.strip() or f'Modul {modul_pos + 1}'
                 group.children.append(ComponentSnapshot(
-                    'modul', name, position=modul_pos,
-                    props=_prop_map('modul', {
-                        'typ': _normalize_modul_typ(phys),
-                        'hardwareadresse': adr,
-                        'gruppennummer': mg,
-                        'meldernummer': em if em else adr,
-                        'meldertext': em_text,
+                    const.KIND_MODUL, name, position=modul_pos,
+                    props=_prop_map(const.KIND_MODUL, {
+                        const.KEY_TYP: _normalize_modul_typ(phys),
+                        const.KEY_HARDWAREADRESSE: adr,
+                        const.KEY_GRUPPENNUMMER: mg,
+                        const.KEY_MELDERNUMMER: em if em else adr,
+                        const.KEY_MELDERTEXT: em_text,
                     })
                 ))
                 if gruppentext:
                     try:
-                        zone_texts[('modul', int(mg))] = str(gruppentext)
+                        zone_texts[(const.KIND_MODUL, int(mg))] = str(gruppentext)
                     except (TypeError, ValueError):
                         pass
                 modul_pos += 1
@@ -296,7 +297,7 @@ def build_existing_snapshot(db: ComponentsDB, bmz_id: int) -> tuple[ComponentSna
         _cid, _parent_id, kind, name, position = db.get_component(component_id)
         props = {}
         for key, dtype, value, choices, _pos in db.get_props(component_id):
-            if kind == 'bmz' and key == 'netzteil_id':
+            if kind == const.KIND_BMZ and key == 'netzteil_id':
                 continue
             props[key] = (dtype, value, choices)
         node = ComponentSnapshot(kind, name, int(position), props)
@@ -308,9 +309,9 @@ def build_existing_snapshot(db: ComponentsDB, bmz_id: int) -> tuple[ComponentSna
     zone_texts: dict[tuple[str, int], str] = {}
     comp_map, _id_to_path = _component_maps(root)
     for node in comp_map.values():
-        if node.kind not in ('melder', 'modul'):
+        if node.kind not in (const.KIND_MELDER, const.KIND_MODUL):
             continue
-        _dtype, number, _choices = node.props.get('gruppennummer', ('int', None, None))
+        _dtype, number, _choices = node.props.get(const.KEY_GRUPPENNUMMER, ('int', None, None))
         try:
             nummer = int(number) if number not in (None, '') else None
         except (TypeError, ValueError):
@@ -455,23 +456,23 @@ def _write_snapshot(
     netzteil_id: Optional[int],
     parent_id: Optional[int],
 ) -> tuple[dict, int]:
-    stats = {'bmz': 0, 'ringe': 0, 'melder': 0, 'module': 0, 'replaced': 0}
+    stats = {const.KIND_BMZ: 0, 'ringe': 0, const.KIND_MELDER: 0, 'module': 0, 'replaced': 0}
 
     def add_node(node: ComponentSnapshot, node_parent_id: Optional[int]) -> int:
         props = _props_from_snapshot(node)
-        if node.kind == 'bmz' and netzteil_id is not None:
+        if node.kind == const.KIND_BMZ and netzteil_id is not None:
             props.append(('netzteil_id', 'ref_netzteil', str(netzteil_id), None))
         component_id = db.add_component(
             node.kind, node.name, parent_id=node_parent_id,
             position=node.position, props=props,
         )
-        if node.kind == 'bmz':
-            stats['bmz'] += 1
-        elif node.kind == 'ring':
+        if node.kind == const.KIND_BMZ:
+            stats[const.KIND_BMZ] += 1
+        elif node.kind == const.KIND_RING:
             stats['ringe'] += 1
-        elif node.kind == 'melder':
-            stats['melder'] += 1
-        elif node.kind == 'modul':
+        elif node.kind == const.KIND_MELDER:
+            stats[const.KIND_MELDER] += 1
+        elif node.kind == const.KIND_MODUL:
             stats['module'] += 1
         for child in node.children:
             add_node(child, component_id)
@@ -503,7 +504,7 @@ def import_panels(
     Rueckgabe: Statistik-Dict mit Zaehlern.
     """
     stats = {
-        'bmz': 0, 'ringe': 0, 'melder': 0, 'module': 0,
+        const.KIND_BMZ: 0, 'ringe': 0, const.KIND_MELDER: 0, 'module': 0,
         'replaced': 0, 'unchanged': 0, 'unchanged_names': [],
     }
 
@@ -516,7 +517,7 @@ def import_panels(
         panel_mode = mode
 
         # Modus-spezifische Behandlung bei Namenskollision.
-        existing_bmz = _find_child(db, g_bmz, 'bmz', bmz_name)
+        existing_bmz = _find_child(db, g_bmz, const.KIND_BMZ, bmz_name)
         if existing_bmz is not None:
             if merge_callback is not None:
                 existing_snapshot, existing_zones = build_existing_snapshot(db, existing_bmz)
@@ -548,22 +549,22 @@ def import_panels(
             else:
                 # 'append' -> Suffix anhaengen
                 idx = 2
-                while _find_child(db, g_bmz, 'bmz', f'{bmz_name} ({idx})') is not None:
+                while _find_child(db, g_bmz, const.KIND_BMZ, f'{bmz_name} ({idx})') is not None:
                     idx += 1
                 bmz_name = f'{bmz_name} ({idx})'
                 import_snapshot.name = bmz_name
 
         # Leeres Netzteil anlegen und mit der BMZ verlinken.
-        nt_pos = db.count_siblings_of_kind(g_nt, 'netzteil')
+        nt_pos = db.count_siblings_of_kind(g_nt, const.KIND_NETZTEIL)
         nt_id = db.add_component(
-            'netzteil',
+            const.KIND_NETZTEIL,
             f'Netzteil {bmz_name}',
             parent_id=g_nt,
             position=nt_pos,
-            props=_props('netzteil', {}),
+            props=_props(const.KIND_NETZTEIL, {}),
         )
 
-        import_snapshot.position = db.count_siblings_of_kind(g_bmz, 'bmz')
+        import_snapshot.position = db.count_siblings_of_kind(g_bmz, const.KIND_BMZ)
         written, _bmz_id = _write_snapshot(
             db, import_snapshot, import_zones, nt_id, parent_id=g_bmz,
         )

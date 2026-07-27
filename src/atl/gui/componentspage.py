@@ -43,10 +43,11 @@ from ..components import (
     modul_type_spec,
 )
 from .. import diagnostics, ids
+from .. import const
 from ..atlevents import EVT_NEW_ENTRY, NBPageChanged, NBPageUnchanged
 
 if TYPE_CHECKING:
-    from atl.components.importers.nf3000 import BMZDiffRow, MergeChoice
+    from ..components.importers.nf3000 import BMZDiffRow, MergeChoice
 
 
 # Labels für virtuelle Felder, die nicht im FIELD_SCHEMA stehen
@@ -71,9 +72,9 @@ _IMPORT_FILE_WILDCARD = (
     'Alle Dateien (*.*)|*.*'
 )
 
-_TEXT_COMBOBOX_KEYS = {'hersteller', 'modell', 'typ', 'akku_hersteller', 'akku_typ'}
-_DEPENDENT_TEXT_COMBOBOX_KEYS = {'modell', 'typ', 'akku_typ'}
-_LINKED_NETZTEIL_BMZ_FIELDS = {'hersteller', 'modell', 'einbaudatum', 'sicherung'}
+_TEXT_COMBOBOX_KEYS = {const.KEY_HERSTELLER, const.KEY_MODELL, const.KEY_TYP, 'akku_hersteller', 'akku_typ'}
+_DEPENDENT_TEXT_COMBOBOX_KEYS = {const.KEY_MODELL, const.KEY_TYP, 'akku_typ'}
+_LINKED_NETZTEIL_BMZ_FIELDS = {const.KEY_HERSTELLER, const.KEY_MODELL, const.KEY_EINBAUDATUM, 'sicherung'}
 _NETZTEIL_AKKU_SECTION_FIRST_KEY = 'anzahl_akkus'
 _BMZ_ROOT_GROUP_NAME = "BMZ's"
 _BMZ_ROOT_GROUP_KEY = "bmz's"
@@ -89,20 +90,20 @@ _ROOT_GROUP_CANONICAL_NAMES = {
 }
 _PROTECTED_ROOT_GROUP_NAMES = {'netzteile', _BMZ_ROOT_GROUP_KEY, _SONSTIGES_ROOT_GROUP_KEY}
 _ROOT_ADDABLE_KINDS = [
-    'bmz', 'netzteil', 'hauptmelder', 'fibs',
-    'schluesseldepot', 'freischaltelement', 'wachdienst',
+    const.KIND_BMZ, const.KIND_NETZTEIL, const.KIND_HAUPTMELDER, const.KIND_FIBS,
+    const.KIND_SCHLUESSELDEPOT, const.KIND_FREISCHALTELEMENT, const.KIND_WACHDIENST,
 ]
 _ROOT_CONTAINER_BY_KIND = {
-    'bmz': _BMZ_ROOT_GROUP_NAME,
-    'netzteil': 'Netzteile',
-    'hauptmelder': _SONSTIGES_ROOT_GROUP_NAME,
-    'fibs': _SONSTIGES_ROOT_GROUP_NAME,
-    'schluesseldepot': _SONSTIGES_ROOT_GROUP_NAME,
-    'freischaltelement': _SONSTIGES_ROOT_GROUP_NAME,
-    'wachdienst': _SONSTIGES_ROOT_GROUP_NAME,
+    const.KIND_BMZ: _BMZ_ROOT_GROUP_NAME,
+    const.KIND_NETZTEIL: 'Netzteile',
+    const.KIND_HAUPTMELDER: _SONSTIGES_ROOT_GROUP_NAME,
+    const.KIND_FIBS: _SONSTIGES_ROOT_GROUP_NAME,
+    const.KIND_SCHLUESSELDEPOT: _SONSTIGES_ROOT_GROUP_NAME,
+    const.KIND_FREISCHALTELEMENT: _SONSTIGES_ROOT_GROUP_NAME,
+    const.KIND_WACHDIENST: _SONSTIGES_ROOT_GROUP_NAME,
 }
 _FIRE_DEPARTMENT_PERIPHERIE_KINDS = {
-    'hauptmelder', 'fibs', 'schluesseldepot', 'freischaltelement', 'wachdienst',
+    const.KIND_HAUPTMELDER, const.KIND_FIBS, const.KIND_SCHLUESSELDEPOT, const.KIND_FREISCHALTELEMENT, const.KIND_WACHDIENST,
 }
 
 def _maint_lock_debug(msg: str) -> None:
@@ -245,30 +246,30 @@ def _root_group_key(name: str) -> str:
 # Für 'group' werden die zulässigen Kinder zusätzlich aus dem Gruppennamen
 # bzw. aus bereits vorhandenen Geschwisterkindern abgeleitet.
 _PARENT_KIND_TO_CHILD_KINDS: dict[Optional[str], list[str]] = {
-    None: ['group', 'bmz'],
-    'bmz': ['ring'],
-    'ring': ['melder', 'modul'],
-    'modul': ['eingang', 'ausgang'],
+    None: [const.KIND_GROUP, const.KIND_BMZ],
+    const.KIND_BMZ: [const.KIND_RING],
+    const.KIND_RING: [const.KIND_MELDER, const.KIND_MODUL],
+    const.KIND_MODUL: [const.KIND_EINGANG, const.KIND_AUSGANG],
     # Leaf-Komponenten ohne sinnvolle Kinder:
-    'netzteil': [],
-    'melder': [],
-    'eingang': [],
-    'ausgang': [],
-    'hauptmelder': [],
-    'fibs': [],
-    'schluesseldepot': [],
-    'freischaltelement': [],
-    'wachdienst': [],
+    const.KIND_NETZTEIL: [],
+    const.KIND_MELDER: [],
+    const.KIND_EINGANG: [],
+    const.KIND_AUSGANG: [],
+    const.KIND_HAUPTMELDER: [],
+    const.KIND_FIBS: [],
+    const.KIND_SCHLUESSELDEPOT: [],
+    const.KIND_FREISCHALTELEMENT: [],
+    const.KIND_WACHDIENST: [],
 }
 
 # Fallback: Wenn der Gruppenname auf eine Komponentenart hindeutet.
 _GROUP_NAME_TO_KINDS: dict[str, list[str]] = {
-    'netzteile': ['netzteil'],
-    _BMZ_ROOT_GROUP_KEY: ['bmz'],
-    'melder': ['melder'],
-    'module': ['modul'],
+    'netzteile': [const.KIND_NETZTEIL],
+    _BMZ_ROOT_GROUP_KEY: [const.KIND_BMZ],
+    'melder': [const.KIND_MELDER],
+    'module': [const.KIND_MODUL],
     _SONSTIGES_ROOT_GROUP_KEY: [
-        'hauptmelder', 'fibs', 'schluesseldepot', 'freischaltelement', 'wachdienst',
+        const.KIND_HAUPTMELDER, const.KIND_FIBS, const.KIND_SCHLUESSELDEPOT, const.KIND_FREISCHALTELEMENT, const.KIND_WACHDIENST,
     ],
 }
 
@@ -984,7 +985,7 @@ class ComponentsPage(wx.Panel):
         self, child: tuple[int, str, str, int]
     ) -> tuple[Any, ...]:
         cid, kind, _name, pos = child
-        if kind not in ('melder', 'modul'):
+        if kind not in (const.KIND_MELDER, const.KIND_MODUL):
             return (1, pos, cid)
         adr, gnr, mnr, typ, mtext, _gtext = self._row_values(cid, kind)
         if self._sort_column == self._COL_ADR:
@@ -1027,13 +1028,13 @@ class ComponentsPage(wx.Panel):
     ) -> None:
         # Bei Modulen Eingänge vor Ausgängen anzeigen (sonstige Reihenfolge
         # bleibt durch position erhalten).
-        if parent_kind == 'modul':
-            kind_order = {'eingang': 0, 'ausgang': 1}
+        if parent_kind == const.KIND_MODUL:
+            kind_order = {const.KIND_EINGANG: 0, const.KIND_AUSGANG: 1}
             children.sort(key=lambda c: (kind_order.get(c[1], 99), c[3]))
             return
         if self._sort_column not in (self._COL_ADR, self._COL_GNR, self._COL_TYP):
             return
-        if not any(c[1] in ('melder', 'modul') for c in children):
+        if not any(c[1] in (const.KIND_MELDER, const.KIND_MODUL) for c in children):
             return
         children.sort(key=self._component_sort_key)
         if not self._sort_ascending:
@@ -1076,15 +1077,15 @@ class ComponentsPage(wx.Panel):
         """
         # Netzteil mit Modul-Eingang-Bindung: Werte vom verknüpften
         # Eingang holen (gespiegelt).
-        if kind == 'netzteil':
+        if kind == const.KIND_NETZTEIL:
             try:
                 eid = self._db.get_linked_eingang_id(component_id)
             except Exception:
                 eid = None
             if eid is not None:
-                return self._row_values(eid, 'eingang')
+                return self._row_values(eid, const.KIND_EINGANG)
             return ('', '', '', '', '', '')
-        if kind not in ('melder', 'modul', 'eingang', 'ausgang'):
+        if kind not in (const.KIND_MELDER, const.KIND_MODUL, const.KIND_EINGANG, const.KIND_AUSGANG):
             return ('', '', '', '', '', '')
         try:
             props = self._db.get_props(component_id)
@@ -1092,14 +1093,14 @@ class ComponentsPage(wx.Panel):
             return ('', '—', '—', '', '', '')
         values = {p[0]: p[2] for p in props}
         adr = ''
-        if kind in ('melder', 'modul'):
-            adr = (values.get('hardwareadresse') or '').strip()
-        gnr = self._format_nr(values.get('gruppennummer'), 0)
-        mnr = self._format_nr(values.get('meldernummer'), 2)
-        typ = (values.get('typ') or '').strip()
-        mtext = (values.get('meldertext') or '').strip()
+        if kind in (const.KIND_MELDER, const.KIND_MODUL):
+            adr = (values.get(const.KEY_HARDWAREADRESSE) or '').strip()
+        gnr = self._format_nr(values.get(const.KEY_GRUPPENNUMMER), 0)
+        mnr = self._format_nr(values.get(const.KEY_MELDERNUMMER), 2)
+        typ = (values.get(const.KEY_TYP) or '').strip()
+        mtext = (values.get(const.KEY_MELDERTEXT) or '').strip()
         gtext = ''
-        if kind in ('melder', 'modul'):
+        if kind in (const.KIND_MELDER, const.KIND_MODUL):
             try:
                 gtext = self._db.get_zone_text_for_component(component_id) or ''
             except Exception:
@@ -1115,7 +1116,7 @@ class ComponentsPage(wx.Panel):
         gelassen — die Identifikation erfolgt über die Spalten Adr/MG/EM/Typ
         sowie Melder-/Gruppentext.
         """
-        col0 = '' if kind in ('melder', 'modul') else (name or '')
+        col0 = '' if kind in (const.KIND_MELDER, const.KIND_MODUL) else (name or '')
         self._tree.SetItemText(item, self._COL_NAME, col0)
         adr, gnr, mnr, typ, mtext, gtext = self._row_values(component_id, kind)
         self._tree.SetItemText(item, self._COL_ADR, adr)
@@ -1138,7 +1139,7 @@ class ComponentsPage(wx.Panel):
         self._set_row_columns(item, component_id, kind, name)
         # Wenn dieser Eingang von einem Netzteil referenziert wird, Netzteil-
         # Zeile ebenfalls neu setzen (gespiegelte Werte).
-        if kind == 'eingang':
+        if kind == const.KIND_EINGANG:
             try:
                 nid = self._db.get_linked_netzteil_id_for_eingang(
                     component_id
@@ -1152,7 +1153,7 @@ class ComponentsPage(wx.Panel):
                 if self._item_ok(nitem):
                     ncomp = self._db.get_component(nid)
                     nname = ncomp[3] if ncomp else ''
-                    self._set_row_columns(nitem, nid, 'netzteil', nname)
+                    self._set_row_columns(nitem, nid, const.KIND_NETZTEIL, nname)
 
     # Rückwärts-kompatibler Alias (wird intern noch verwendet).
     def _refresh_tree_label(self, component_id: int, kind: str) -> None:
@@ -1232,11 +1233,11 @@ class ComponentsPage(wx.Panel):
         (``MODUL_TYPE_SPECS[typ]['has_own_number']``). Hat der Modul-Typ
         keine eigene Nummer, werden die beiden Felder ausgeblendet.
         """
-        if kind == 'bmz':
+        if kind == const.KIND_BMZ:
             # Netzteil-Verknüpfung wird automatisch beim Anlegen einer BMZ
             # erzeugt und ist im Tree-Hyperlink sichtbar -- kein Editor nötig.
             props = [p for p in props if p[0] != 'netzteil_id']
-        if kind == 'netzteil':
+        if kind == const.KIND_NETZTEIL:
             # 'eingang_id' nur anzeigen, wenn das Netzteil keiner BMZ
             # zugeordnet ist (Verknüpfung ist exklusiv).
             linked_bmz: Optional[int] = None
@@ -1247,18 +1248,18 @@ class ComponentsPage(wx.Panel):
                     linked_bmz = None
             if linked_bmz is not None:
                 props = [p for p in props if p[0] != 'eingang_id']
-        if kind != 'modul':
+        if kind != const.KIND_MODUL:
             return list(props)
         # Aktuellen Modul-Typ aus den Properties auslesen.
         typ_value: Optional[str] = None
         for p in props:
-            if p[0] == 'typ':
+            if p[0] == const.KEY_TYP:
                 typ_value = p[2]
                 break
         spec = modul_type_spec(typ_value)
         if spec.get('has_own_number', True):
             return list(props)
-        return [p for p in props if p[0] not in ('gruppennummer', 'meldernummer')]
+        return [p for p in props if p[0] not in (const.KEY_GRUPPENNUMMER, const.KEY_MELDERNUMMER)]
 
     @staticmethod
     def _sync_linked_netzteil_from_bmz(db: ComponentsDB, bmz_id: int) -> None:
@@ -1368,7 +1369,7 @@ class ComponentsPage(wx.Panel):
         kind: Optional[str],
         component_id: Optional[int],
     ) -> set[str]:
-        if kind != 'netzteil' or component_id is None:
+        if kind != const.KIND_NETZTEIL or component_id is None:
             return set()
         try:
             linked_bmz = self._db.get_linked_bmz_id(component_id)
@@ -1407,7 +1408,7 @@ class ComponentsPage(wx.Panel):
         # "[GruppenNr]-[MelderNr] [Meldertext]" und nicht editierbar
         # (Umbenennen ergibt hier keinen Sinn — die Identifikation erfolgt
         # über Gruppen-/Meldernummer + Meldertext).
-        if kind in ('melder', 'modul'):
+        if kind in (const.KIND_MELDER, const.KIND_MODUL):
             _adr, gnr, mnr, _typ, mtext, _gtext = self._row_values(
                 component_id, kind,
             )
@@ -1482,18 +1483,18 @@ class ComponentsPage(wx.Panel):
         # Pro Komponente können mehrere Links erscheinen (z.B. zeigt ein
         # Modul den Link auf das verknüpfte Netzteil).
         partners: list[tuple[int, str]] = []
-        if kind == 'bmz':
+        if kind == const.KIND_BMZ:
             nid = self._db.get_linked_netzteil_id(component_id)
             if nid is not None:
                 partners.append((nid, 'Zum verknüpften Netzteil'))
-        elif kind == 'netzteil':
+        elif kind == const.KIND_NETZTEIL:
             bid = self._db.get_linked_bmz_id(component_id)
             if bid is not None:
                 partners.append((bid, 'Zur verknüpften BMZ'))
             eid = self._db.get_linked_eingang_id(component_id)
             if eid is not None:
                 partners.append((eid, 'Zum verknüpften Modul-Eingang'))
-        elif kind == 'eingang':
+        elif kind == const.KIND_EINGANG:
             nid = self._db.get_linked_netzteil_id_for_eingang(component_id)
             if nid is not None:
                 partners.append((nid, 'Zum verknüpften Netzteil'))
@@ -1517,17 +1518,17 @@ class ComponentsPage(wx.Panel):
         # Virtuelles Feld 'gruppentext' für Melder/Modul: Wert wird zentral
         # in zone_texts verwaltet (gemeinsam für alle Komponenten gleicher
         # Gruppe innerhalb der BMZ). Direkt nach 'gruppennummer' einsortieren.
-        if kind in ('melder', 'modul'):
+        if kind in (const.KIND_MELDER, const.KIND_MODUL):
             try:
                 gtext = self._db.get_zone_text_for_component(component_id) or ''
             except Exception:
                 gtext = ''
-            virtual = ('gruppentext', 'text', gtext, None, -1)
+            virtual = (const.KEY_GRUPPENTEXT, 'text', gtext, None, -1)
             inserted = False
             new_props = []
             for p in props:
                 new_props.append(p)
-                if not inserted and p[0] == 'gruppennummer':
+                if not inserted and p[0] == const.KEY_GRUPPENNUMMER:
                     new_props.append(virtual)
                     inserted = True
             if not inserted:
@@ -1545,7 +1546,7 @@ class ComponentsPage(wx.Panel):
             grid = self._add_form_field_grid(fields_sizer, rows=0)
 
             for key, dtype, value, choices, _pos in props:
-                if kind == 'netzteil' and key == _NETZTEIL_AKKU_SECTION_FIRST_KEY:
+                if kind == const.KIND_NETZTEIL and key == _NETZTEIL_AKKU_SECTION_FIRST_KEY:
                     line = wx.StaticLine(self._form_panel)
                     fields_sizer.Add(line, 0, wx.EXPAND | wx.ALL, 16)
                     grid = self._add_form_field_grid(fields_sizer, rows=0)
@@ -1568,29 +1569,29 @@ class ComponentsPage(wx.Panel):
             self._form_sizer.Add(fields_sizer, 0, wx.EXPAND | wx.ALL, 4)
 
         # Statistik-Block je nach Komponente
-        if kind == 'bmz':
+        if kind == const.KIND_BMZ:
             self._add_bmz_statistics(component_id)
-        elif kind == 'ring':
+        elif kind == const.KIND_RING:
             self._add_subcomponent_statistics(
                 component_id,
                 title='Statistik',
                 specs=self._ring_statistics_specs(component_id),
             )
-        elif kind == 'group':
+        elif kind == const.KIND_GROUP:
             comp = self._db.get_component(component_id)
             gname = (comp[3] if comp else '') or ''
             gname_low = gname.strip().lower()
-            if gname_low == 'melder':
+            if gname_low == const.KIND_MELDER:
                 self._add_subcomponent_statistics(
                     component_id,
                     title='Statistik – Melder',
-                    specs=[('Melder', 'melder', 'typ')],
+                    specs=[('Melder', const.KIND_MELDER, const.KEY_TYP)],
                 )
-            elif gname_low in ('module', 'modul'):
+            elif gname_low in ('module', const.KIND_MODUL):
                 self._add_subcomponent_statistics(
                     component_id,
                     title='Statistik – Module',
-                    specs=[('Module', 'modul', 'typ')],
+                    specs=[('Module', const.KIND_MODUL, const.KEY_TYP)],
                 )
 
         self._form_panel.Layout()
@@ -1609,7 +1610,7 @@ class ComponentsPage(wx.Panel):
     # ------------------------------------------------------------------
     def _collect_kind_with_typ(
         self, parent_id: int, target_kind: str,
-        prop_key: str = 'typ',
+        prop_key: str = const.KEY_TYP,
     ) -> list[tuple[int, Optional[str]]]:
         """Sammelt rekursiv alle Nachkommen mit ``kind == target_kind``.
 
@@ -1646,7 +1647,7 @@ class ComponentsPage(wx.Panel):
 
     def _is_esser_bmz(self, bmz_id: int) -> bool:
         for key, _dt, value, _choices, _pos in self._db.get_props(bmz_id):
-            if key == 'hersteller':
+            if key == const.KEY_HERSTELLER:
                 return str(value or '').strip().casefold() == 'esser'
         return False
 
@@ -1656,10 +1657,10 @@ class ComponentsPage(wx.Panel):
 
     def _ring_statistics_specs(self, ring_id: int) -> list[tuple[str, str, str]]:
         if self._is_component_in_esser_bmz(ring_id):
-            return [('Teilnehmer', 'melder', 'typ'),
-                    ('Teilnehmer', 'modul', 'typ')]
-        return [('Melder', 'melder', 'typ'),
-                ('Module', 'modul', 'typ')]
+            return [('Teilnehmer', const.KIND_MELDER, const.KEY_TYP),
+                    ('Teilnehmer', const.KIND_MODUL, const.KEY_TYP)]
+        return [('Melder', const.KIND_MELDER, const.KEY_TYP),
+                ('Module', const.KIND_MODUL, const.KEY_TYP)]
 
     def _build_bmz_statistics_data(
         self,
@@ -1670,7 +1671,7 @@ class ComponentsPage(wx.Panel):
         rings: list[tuple[int, str]] = [
             (cid, name)
             for cid, ckind, name, _pos in self._db.get_children(bmz_id)
-            if ckind == 'ring'
+            if ckind == const.KIND_RING
         ]
 
         # Pro Ring Melder/Modul (mit Typ) sammeln.
@@ -1678,9 +1679,9 @@ class ComponentsPage(wx.Panel):
         per_ring_modul: list[list[tuple[int, Optional[str]]]] = []
         for rid, _rname in rings:
             per_ring_melder.append(
-                self._collect_kind_with_typ(rid, 'melder'))
+                self._collect_kind_with_typ(rid, const.KIND_MELDER))
             per_ring_modul.append(
-                self._collect_kind_with_typ(rid, 'modul'))
+                self._collect_kind_with_typ(rid, const.KIND_MODUL))
 
         all_melder = [it for r in per_ring_melder for it in r]
         all_modul = [it for r in per_ring_modul for it in r]
@@ -1975,7 +1976,7 @@ class ComponentsPage(wx.Panel):
     def _bmz_context_for_current_component(self) -> tuple[Optional[str], Optional[str]]:
         current_id = getattr(self, '_current_id', None)
         current_kind = getattr(self, '_current_kind', None)
-        if current_kind == 'bmz':
+        if current_kind == const.KIND_BMZ:
             bmz_id = current_id
         else:
             try:
@@ -1985,8 +1986,8 @@ class ComponentsPage(wx.Panel):
         if bmz_id is None:
             return None, None
         return (
-            self._prop_value_for_component(bmz_id, 'hersteller'),
-            self._prop_value_for_component(bmz_id, 'modell'),
+            self._prop_value_for_component(bmz_id, const.KEY_HERSTELLER),
+            self._prop_value_for_component(bmz_id, const.KEY_MODELL),
         )
 
     def _context_combobox_presets(self, key: str) -> list[str]:
@@ -1994,9 +1995,9 @@ class ComponentsPage(wx.Panel):
         current_kind = getattr(self, '_current_kind', None)
         hersteller: Optional[str] = None
         bmz_modell: Optional[str] = None
-        if key == 'modell':
-            hersteller = self._prop_value_for_component(current_id, 'hersteller')
-        elif key == 'typ':
+        if key == const.KEY_MODELL:
+            hersteller = self._prop_value_for_component(current_id, const.KEY_HERSTELLER)
+        elif key == const.KEY_TYP:
             hersteller, bmz_modell = self._bmz_context_for_current_component()
         elif key == 'akku_typ':
             hersteller = self._prop_value_for_component(current_id, 'akku_hersteller')
@@ -2011,9 +2012,9 @@ class ComponentsPage(wx.Panel):
         if key not in _DEPENDENT_TEXT_COMBOBOX_KEYS:
             return False
         current_id = getattr(self, '_current_id', None)
-        if key == 'modell':
-            return bool(self._prop_value_for_component(current_id, 'hersteller'))
-        if key == 'typ':
+        if key == const.KEY_MODELL:
+            return bool(self._prop_value_for_component(current_id, const.KEY_HERSTELLER))
+        if key == const.KEY_TYP:
             hersteller, bmz_modell = self._bmz_context_for_current_component()
             return bool(hersteller or bmz_modell)
         if key == 'akku_typ':
@@ -2030,10 +2031,10 @@ class ComponentsPage(wx.Panel):
 
     def _refresh_dependent_text_comboboxes(self, changed_key: str) -> None:
         dependent_keys: tuple[str, ...] = ()
-        if changed_key == 'hersteller':
-            dependent_keys = ('modell', 'typ')
-        elif changed_key == 'modell':
-            dependent_keys = ('typ',)
+        if changed_key == const.KEY_HERSTELLER:
+            dependent_keys = (const.KEY_MODELL, const.KEY_TYP)
+        elif changed_key == const.KEY_MODELL:
+            dependent_keys = (const.KEY_TYP,)
         elif changed_key == 'akku_hersteller':
             dependent_keys = ('akku_typ',)
         for key in dependent_keys:
@@ -2258,8 +2259,8 @@ class ComponentsPage(wx.Panel):
         # Virtuelles Feld 'gruppentext': zentral in zone_texts speichern,
         # damit alle Komponenten (Melder/Modul) gleicher Gruppe innerhalb
         # der BMZ den gleichen Text teilen.
-        if (key == 'gruppentext'
-                and self._current_kind in ('melder', 'modul')):
+        if (key == const.KEY_GRUPPENTEXT
+                and self._current_kind in (const.KIND_MELDER, const.KIND_MODUL)):
             try:
                 self._db.set_zone_text_for_component(self._current_id, value)
             except Exception:
@@ -2272,7 +2273,7 @@ class ComponentsPage(wx.Panel):
             return
 
         # Sonderfall: Modul-Typ-Wechsel kann Eingänge/Ausgänge entfernen.
-        if self._current_kind == 'modul' and key == 'typ':
+        if self._current_kind == const.KIND_MODUL and key == const.KEY_TYP:
             old_typ = self._modul_typ(self._current_id)
             if old_typ != value:
                 if not self._confirm_modul_typ_change(value):
@@ -2292,39 +2293,39 @@ class ComponentsPage(wx.Panel):
 
         self._db.set_prop(self._current_id, key, value)
         self._refresh_dependent_text_comboboxes(key)
-        if self._current_kind == 'bmz' and key in _LINKED_NETZTEIL_BMZ_FIELDS:
+        if self._current_kind == const.KIND_BMZ and key in _LINKED_NETZTEIL_BMZ_FIELDS:
             self._sync_linked_netzteil_from_bmz(self._db, self._current_id)
         self._mark_dirty()
         # Bei Modulen: Änderung des Typs wirkt sich auf die Sichtbarkeit
         # von Gruppen-/Meldernummer aus -> Form neu aufbauen.
-        if self._current_kind == 'modul' and key == 'typ':
+        if self._current_kind == const.KIND_MODUL and key == const.KEY_TYP:
             cid = self._current_id
             wx.CallAfter(self._refresh_tree, cid)
         # Live-Refresh der Tree-Zeile für Melder/Modul/Eingang/Ausgang,
         # wenn sich die an den Spalten beteiligten Properties ändern.
-        elif (self._current_kind in ('melder', 'modul', 'eingang', 'ausgang')
-              and key in ('typ', 'gruppennummer', 'meldernummer',
-                          'hardwareadresse', 'meldertext')):
+        elif (self._current_kind in (const.KIND_MELDER, const.KIND_MODUL, const.KIND_EINGANG, const.KIND_AUSGANG)
+              and key in (const.KEY_TYP, const.KEY_GRUPPENNUMMER, const.KEY_MELDERNUMMER,
+                          const.KEY_HARDWAREADRESSE, const.KEY_MELDERTEXT)):
             self._refresh_tree_row(self._current_id, self._current_kind)
             sort_relevant = (
-                self._current_kind in ('melder', 'modul')
+                self._current_kind in (const.KIND_MELDER, const.KIND_MODUL)
                 and self._sort_column in (self._COL_ADR, self._COL_GNR)
-                and key in ('hardwareadresse', 'gruppennummer', 'meldernummer')
+                and key in (const.KEY_HARDWAREADRESSE, const.KEY_GRUPPENNUMMER, const.KEY_MELDERNUMMER)
             )
             if sort_relevant:
                 cid = self._current_id
                 wx.CallAfter(self._refresh_tree, cid, True)
             # Bei Änderung der Gruppennummer den zentral gespeicherten
             # Gruppentext der neuen Gruppe in das Eingabefeld übernehmen.
-            if key == 'gruppennummer':
+            if key == const.KEY_GRUPPENNUMMER:
                 cid = self._current_id
                 ck = self._current_kind
                 wx.CallAfter(self._show_form, cid, ck)
             # Title bei Melder/Modul live aktualisieren, da er aus
             # gruppennummer/meldernummer/meldertext gebaut wird.
-            elif (self._current_kind in ('melder', 'modul')
-                  and key in ('gruppennummer', 'meldernummer',
-                              'meldertext')):
+            elif (self._current_kind in (const.KIND_MELDER, const.KIND_MODUL)
+                  and key in (const.KEY_GRUPPENNUMMER, const.KEY_MELDERNUMMER,
+                              const.KEY_MELDERTEXT)):
                 _adr, gnr, mnr, _t, mtext, _g = self._row_values(
                     self._current_id, self._current_kind,
                 )
@@ -2342,10 +2343,10 @@ class ComponentsPage(wx.Panel):
         # Änderung der Modul-Verknüpfung am Netzteil: Tree-Zeile des
         # Netzteils neu aufbauen (gespiegelte Modul-Werte) und Form neu
         # rendern, damit die Hyperlinks aktualisiert werden.
-        elif self._current_kind == 'netzteil' and key == 'eingang_id':
-            self._refresh_tree_row(self._current_id, 'netzteil')
+        elif self._current_kind == const.KIND_NETZTEIL and key == 'eingang_id':
+            self._refresh_tree_row(self._current_id, const.KIND_NETZTEIL)
             cid = self._current_id
-            wx.CallAfter(self._show_form, cid, 'netzteil')
+            wx.CallAfter(self._show_form, cid, const.KIND_NETZTEIL)
         # Änderung an einem Eingang (Spaltenwerte) -> Netzteil-Zeile, die
         # den Eingang spiegelt, ist bereits in _refresh_tree_row abgedeckt.
 
@@ -2395,9 +2396,9 @@ class ComponentsPage(wx.Panel):
         context: dict[str, str] = {
             'komponentenart': KIND_LABEL.get(kind, kind),
         }
-        if kind == 'bmz':
+        if kind == const.KIND_BMZ:
             context['komponentenbereich'] = 'BMZ'
-        elif kind == 'netzteil':
+        elif kind == const.KIND_NETZTEIL:
             context['komponentenbereich'] = 'Netzteil'
         elif kind in _FIRE_DEPARTMENT_PERIPHERIE_KINDS:
             context['komponentenbereich'] = _SONSTIGES_ROOT_GROUP_NAME
@@ -2407,22 +2408,22 @@ class ComponentsPage(wx.Panel):
         props = self._component_props_dict(component_id)
         unknown: dict[str, str] = {}
 
-        hersteller = props.get('hersteller')
+        hersteller = props.get(const.KEY_HERSTELLER)
         if hersteller and self._is_unknown_preset_value(
                 hersteller,
-                component_preset_values('hersteller', kind)):
-            unknown['hersteller'] = hersteller
+                component_preset_values(const.KEY_HERSTELLER, kind)):
+            unknown[const.KEY_HERSTELLER] = hersteller
 
-        modell = props.get('modell')
+        modell = props.get(const.KEY_MODELL)
         if modell and self._is_unknown_preset_value(
                 modell,
-                component_preset_values('modell', kind, hersteller=hersteller)):
-            unknown['modell'] = modell
+                component_preset_values(const.KEY_MODELL, kind, hersteller=hersteller)):
+            unknown[const.KEY_MODELL] = modell
 
-        typ = props.get('typ')
+        typ = props.get(const.KEY_TYP)
         bmz_hersteller: Optional[str]
         bmz_modell: Optional[str]
-        if kind == 'bmz':
+        if kind == const.KIND_BMZ:
             bmz_hersteller = hersteller
             bmz_modell = modell
         else:
@@ -2431,16 +2432,16 @@ class ComponentsPage(wx.Panel):
             except Exception:
                 bmz_id = None
             bmz_props = self._component_props_dict(bmz_id) if bmz_id is not None else {}
-            bmz_hersteller = bmz_props.get('hersteller')
-            bmz_modell = bmz_props.get('modell')
+            bmz_hersteller = bmz_props.get(const.KEY_HERSTELLER)
+            bmz_modell = bmz_props.get(const.KEY_MODELL)
         if typ and self._is_unknown_preset_value(
                 typ,
                 component_preset_values(
-                    'typ', kind,
+                    const.KEY_TYP, kind,
                     hersteller=bmz_hersteller,
                     bmz_modell=bmz_modell,
                 )):
-            unknown['typ'] = typ
+            unknown[const.KEY_TYP] = typ
             if bmz_hersteller:
                 unknown['zugeordnet_hersteller'] = bmz_hersteller
             if bmz_modell:
@@ -2556,7 +2557,7 @@ class ComponentsPage(wx.Panel):
     def _import_nf3000(self, mdb: str) -> None:
         # Komponenten aus mdb auslesen (mit existierendem NF3000Config).
         try:
-            from atl.devices.Notifier_NF3000.db_reader import NF3000Config
+            from ..devices.Notifier_NF3000.db_reader import NF3000Config
         except Exception as exc:
             wx.MessageBox(
                 f'NF3000-Reader konnte nicht geladen werden:\n{exc}',
@@ -2568,7 +2569,7 @@ class ComponentsPage(wx.Panel):
         if not sheets or sheets == wx.ID_CANCEL or sheets == wx.NOT_FOUND:
             return
 
-        from atl.components.importers.nf3000 import import_panels
+        from ..components.importers.nf3000 import import_panels
 
         def merge_callback(
             bmz_name: str,
@@ -2591,7 +2592,7 @@ class ComponentsPage(wx.Panel):
 
     def _import_nf30(self, udf: str) -> None:
         try:
-            from atl.components.importers.nf30 import import_udf
+            from ..components.importers.nf30 import import_udf
         except Exception as exc:
             wx.MessageBox(
                 f'NF30-Importer konnte nicht geladen werden:\n{exc}',
@@ -2620,7 +2621,7 @@ class ComponentsPage(wx.Panel):
 
     def _import_morley(self, cpo: str) -> None:
         try:
-            from atl.components.importers.morley import import_cpo
+            from ..components.importers.morley import import_cpo
         except Exception as exc:
             wx.MessageBox(
                 f'Morley-Importer konnte nicht geladen werden:\n{exc}',
@@ -2649,7 +2650,7 @@ class ComponentsPage(wx.Panel):
 
     def _import_iq8(self, xml_file: str) -> None:
         try:
-            from atl.components.importers.iq8 import import_xml
+            from ..components.importers.iq8 import import_xml
         except Exception as exc:
             wx.MessageBox(
                 f'IQ8-Importer konnte nicht geladen werden:\n{exc}',
@@ -2685,8 +2686,8 @@ class ComponentsPage(wx.Panel):
         soll.
         """
         spec = modul_type_spec(new_typ)
-        cur_in = self._db.count_siblings_of_kind(self._current_id, 'eingang')
-        cur_out = self._db.count_siblings_of_kind(self._current_id, 'ausgang')
+        cur_in = self._db.count_siblings_of_kind(self._current_id, const.KIND_EINGANG)
+        cur_out = self._db.count_siblings_of_kind(self._current_id, const.KIND_AUSGANG)
         max_in = int(spec.get('max_inputs', 0))
         max_out = int(spec.get('max_outputs', 0))
         excess_in = max(0, cur_in - max_in)
@@ -2714,8 +2715,8 @@ class ComponentsPage(wx.Panel):
         max_in = int(spec.get('max_inputs', 0))
         max_out = int(spec.get('max_outputs', 0))
         children = self._db.get_children(modul_id)
-        ins = [c for c in children if c[1] == 'eingang']
-        outs = [c for c in children if c[1] == 'ausgang']
+        ins = [c for c in children if c[1] == const.KIND_EINGANG]
+        outs = [c for c in children if c[1] == const.KIND_AUSGANG]
         # Trim: überzählige entfernen.
         for c in ins[max_in:]:
             self._db.delete_component(c[0])
@@ -2726,13 +2727,13 @@ class ComponentsPage(wx.Panel):
         next_pos = len(self._db.get_children(modul_id))
         for i in range(len(ins[:max_in]), max_in):
             self._db.add_component(
-                'eingang', f'Eingang {i + 1}',
+                const.KIND_EINGANG, f'Eingang {i + 1}',
                 parent_id=modul_id, position=next_pos,
             )
             next_pos += 1
         for i in range(len(outs[:max_out]), max_out):
             self._db.add_component(
-                'ausgang', f'Ausgang {i + 1}',
+                const.KIND_AUSGANG, f'Ausgang {i + 1}',
                 parent_id=modul_id, position=next_pos,
             )
             next_pos += 1
@@ -2772,7 +2773,7 @@ class ComponentsPage(wx.Panel):
     # ------------------------------------------------------------------
     def _modul_typ(self, modul_id: int) -> Optional[str]:
         for k, _dt, v, _ch, _p in self._db.get_props(modul_id):
-            if k == 'typ':
+            if k == const.KEY_TYP:
                 return v
         return None
 
@@ -2785,22 +2786,22 @@ class ComponentsPage(wx.Panel):
         spec = modul_type_spec(self._modul_typ(modul_id))
         max_in = int(spec.get('max_inputs', 0))
         max_out = int(spec.get('max_outputs', 0))
-        cur_in = self._db.count_siblings_of_kind(modul_id, 'eingang')
-        cur_out = self._db.count_siblings_of_kind(modul_id, 'ausgang')
+        cur_in = self._db.count_siblings_of_kind(modul_id, const.KIND_EINGANG)
+        cur_out = self._db.count_siblings_of_kind(modul_id, const.KIND_AUSGANG)
         kinds: list[str] = []
         if cur_in < max_in:
-            kinds.append('eingang')
+            kinds.append(const.KIND_EINGANG)
         if cur_out < max_out:
-            kinds.append('ausgang')
+            kinds.append(const.KIND_AUSGANG)
         return kinds
 
     def _max_addable_count(self, parent_id: Optional[int],
                            parent_kind: Optional[str], kind: str) -> Optional[int]:
         """Maximale Anzahl, die für ``kind`` an dieser Stelle hinzugefügt
         werden darf (None = unbeschränkt)."""
-        if parent_kind == 'modul' and parent_id is not None and kind in ('eingang', 'ausgang'):
+        if parent_kind == const.KIND_MODUL and parent_id is not None and kind in (const.KIND_EINGANG, const.KIND_AUSGANG):
             spec = modul_type_spec(self._modul_typ(parent_id))
-            cap = int(spec.get('max_inputs' if kind == 'eingang' else 'max_outputs', 0))
+            cap = int(spec.get('max_inputs' if kind == const.KIND_EINGANG else 'max_outputs', 0))
             current = self._db.count_siblings_of_kind(parent_id, kind)
             return max(0, cap - current)
         return None
@@ -2812,7 +2813,7 @@ class ComponentsPage(wx.Panel):
         _cid, parent_id, kind, name, _pos = comp
         return (
             parent_id is None
-            and kind == 'group'
+            and kind == const.KIND_GROUP
             and _root_group_key(name) in _PROTECTED_ROOT_GROUP_NAMES
         )
 
@@ -2822,15 +2823,15 @@ class ComponentsPage(wx.Panel):
         canonical_name = _ROOT_GROUP_CANONICAL_NAMES.get(target_key, name)
         roots = self._db.get_roots()
         for cid, kind, root_name, _pos in roots:
-            if kind == 'group' and _root_group_key(root_name) == target_key:
+            if kind == const.KIND_GROUP and _root_group_key(root_name) == target_key:
                 if root_name != canonical_name:
                     self._db.rename_component(int(cid), canonical_name)
                 return int(cid)
-        return self._db.add_component('group', canonical_name, position=len(roots))
+        return self._db.add_component(const.KIND_GROUP, canonical_name, position=len(roots))
 
     def _parent_id_for_add(self, kind: str) -> Optional[int]:
         if self._current_id is not None:
-            if self._current_kind == 'group':
+            if self._current_kind == const.KIND_GROUP:
                 root_group_name = _ROOT_CONTAINER_BY_KIND.get(kind)
                 comp = self._db.get_component(self._current_id)
                 if root_group_name and comp and comp[1] is None:
@@ -2851,11 +2852,11 @@ class ComponentsPage(wx.Panel):
         if parent_kind is None:
             return list(_ROOT_ADDABLE_KINDS)
         kinds = list(_PARENT_KIND_TO_CHILD_KINDS.get(parent_kind, []))
-        if parent_kind == 'modul' and parent_id is not None:
+        if parent_kind == const.KIND_MODUL and parent_id is not None:
             # Anhand des Modul-Typs auf erlaubte Eingang-/Ausgang-Anzahl
             # beschränken.
             kinds = self._modul_addable_kinds(parent_id)
-        elif parent_kind == 'group':
+        elif parent_kind == const.KIND_GROUP:
             comp = self._db.get_component(parent_id) if parent_id else None
             gname = _root_group_key(comp[3] if comp else '')
             if comp and comp[1] is None and gname in _GROUP_NAME_TO_KINDS:
@@ -2883,14 +2884,14 @@ class ComponentsPage(wx.Panel):
         # Wurzelgruppe "Netzteile" suchen oder anlegen.
         g_nt: Optional[int] = None
         for cid, kind, name, _pos in self._db.get_roots():
-            if kind == 'group' and name == 'Netzteile':
+            if kind == const.KIND_GROUP and name == 'Netzteile':
                 g_nt = int(cid)
                 break
         if g_nt is None:
-            g_nt = self._db.add_component('group', 'Netzteile', position=0)
-        nt_pos = self._db.count_siblings_of_kind(g_nt, 'netzteil')
+            g_nt = self._db.add_component(const.KIND_GROUP, 'Netzteile', position=0)
+        nt_pos = self._db.count_siblings_of_kind(g_nt, const.KIND_NETZTEIL)
         nt_id = self._db.add_component(
-            'netzteil',
+            const.KIND_NETZTEIL,
             f'Netzteil {bmz_name}',
             parent_id=g_nt,
             position=nt_pos,
@@ -2912,7 +2913,7 @@ class ComponentsPage(wx.Panel):
             kind = dlg.get_kind()
             count = dlg.get_count()
             name_prefix = dlg.get_name()
-            modul_typ = dlg.get_modul_typ() if kind == 'modul' else None
+            modul_typ = dlg.get_modul_typ() if kind == const.KIND_MODUL else None
 
         parent_id = self._parent_id_for_add(kind)  # None = Root
         # Bei Modulen die Anzahl auf das durch den Modul-Typ erlaubte
@@ -2954,12 +2955,12 @@ class ComponentsPage(wx.Panel):
             )
             # Bei Modulen den gewählten Typ direkt persistieren und die
             # zum Typ passenden Eingänge/Ausgänge mit anlegen.
-            if kind == 'modul' and modul_typ:
-                self._db.set_prop(cid, 'typ', modul_typ)
+            if kind == const.KIND_MODUL and modul_typ:
+                self._db.set_prop(cid, const.KEY_TYP, modul_typ)
                 self._adjust_modul_children(cid, modul_typ)
             # Bei BMZ automatisch ein leeres Netzteil anlegen und fest
             # verknüpfen (kein expliziter Auswahl-Combobox in der UI nötig).
-            if kind == 'bmz':
+            if kind == const.KIND_BMZ:
                 self._auto_create_linked_netzteil(cid, name)
             if new_first_id is None:
                 new_first_id = cid
@@ -2990,13 +2991,13 @@ class ComponentsPage(wx.Panel):
         partner_id: Optional[int] = None
         partner_name: str = ''
         partner_kind: str = ''
-        if ckind == 'bmz':
+        if ckind == const.KIND_BMZ:
             partner_id = self._db.get_linked_netzteil_id(self._current_id)
             if partner_id is not None:
                 pcomp = self._db.get_component(partner_id)
                 partner_name = pcomp[3] if pcomp else ''
                 partner_kind = 'Netzteil'
-        elif ckind == 'netzteil':
+        elif ckind == const.KIND_NETZTEIL:
             partner_id = self._db.get_linked_bmz_id(self._current_id)
             if partner_id is not None:
                 pcomp = self._db.get_component(partner_id)
@@ -3019,12 +3020,12 @@ class ComponentsPage(wx.Panel):
         # Beim Löschen eines Moduls werden auch dessen Eingänge entfernt --
         # daher für alle Eingang-Kinder die Netzteil-Referenz aufräumen.
         ids_to_unlink: list[int] = []
-        if ckind == 'eingang':
+        if ckind == const.KIND_EINGANG:
             ids_to_unlink.append(self._current_id)
-        elif ckind == 'modul':
+        elif ckind == const.KIND_MODUL:
             try:
                 for c in self._db.get_children(self._current_id):
-                    if c[1] == 'eingang':
+                    if c[1] == const.KIND_EINGANG:
                         ids_to_unlink.append(int(c[0]))
             except Exception:
                 pass
@@ -3110,7 +3111,7 @@ class MaintenancePage(ComponentsPage):
 
     def __init__(self, parent: wx.Window):
         self._maintenance_session_id: Optional[int] = None
-        self._maintenance_mode: str = 'wartung'
+        self._maintenance_mode: str = const.MODE_WARTUNG
         self._maintenance_status: str = 'idle'
         self._maintenance_checkboxes: dict[tuple[int, str], wx.CheckBox] = {}
         self._maintenance_status_bitmaps: dict[tuple[str, str], wx.Bitmap] = {}
@@ -3285,9 +3286,9 @@ class MaintenancePage(ComponentsPage):
     def _selected_bmz_scope(self) -> list[int]:
         if self._current_id is not None:
             comp = self._db.get_component(self._current_id)
-            if comp and comp[2] == 'bmz':
+            if comp and comp[2] == const.KIND_BMZ:
                 return [self._current_id]
-        return [cid for cid, _parent, kind, _name, _pos in self._db.list_components('bmz')]
+        return [cid for cid, _parent, kind, _name, _pos in self._db.list_components(const.KIND_BMZ)]
 
     def _on_maintenance_start_stop(self, _event) -> None:
         _maint_lock_debug(
@@ -3793,13 +3794,13 @@ class MaintenancePage(ComponentsPage):
             return []
         result: list[int] = []
         for cid, _parent_id, kind, _name, _pos in self._db.list_components():
-            if kind not in ('melder', 'modul', 'eingang', 'ausgang'):
+            if kind not in (const.KIND_MELDER, const.KIND_MODUL, const.KIND_EINGANG, const.KIND_AUSGANG):
                 continue
-            comp_group = self._maintenance_component_number(cid, 'gruppennummer')
+            comp_group = self._maintenance_component_number(cid, const.KEY_GRUPPENNUMMER)
             if comp_group != group_value:
                 continue
             if detector_value is not None:
-                comp_detector = self._maintenance_component_number(cid, 'meldernummer')
+                comp_detector = self._maintenance_component_number(cid, const.KEY_MELDERNUMMER)
                 if comp_detector != detector_value:
                     continue
             result.append(cid)
@@ -4102,7 +4103,7 @@ class MaintenancePage(ComponentsPage):
         if not hasattr(self, '_unchecked_list'):
             return
         self._unchecked_list.DeleteAllItems()
-        show = self._maintenance_session_id is not None and self._maintenance_mode == 'wartung'
+        show = self._maintenance_session_id is not None and self._maintenance_mode == const.MODE_WARTUNG
         self._unchecked_panel.Show(show)
         if show:
             for row_idx, (_cid, name, gnr, mnr, text) in enumerate(
@@ -4134,7 +4135,7 @@ class MaintenanceAdminPage(wx.Panel):
         top = wx.BoxSizer(wx.HORIZONTAL)
         # 'group' ist ein reiner Container-Knoten (Gruppe) ohne eigene Felder
         # und wird in der Admin-Komponentenauswahl ausgeblendet.
-        self._kind_keys = [k for k in FIELD_SCHEMA.keys() if k != 'group']
+        self._kind_keys = [k for k in FIELD_SCHEMA.keys() if k != const.KIND_GROUP]
         self._kind_choice = wx.Choice(self, choices=[KIND_LABEL.get(k, k) for k in self._kind_keys])
         self._kind_choice.SetSelection(0)
         self._kind_choice.Bind(wx.EVT_CHOICE, lambda _e: self._load_rules())
@@ -4175,7 +4176,7 @@ class MaintenanceAdminPage(wx.Panel):
 
     def _maintenance_admin_lock_message(self, session: tuple[int, str, str, list[int]]) -> str:
         _session_id, mode, status, _bmz_ids = session
-        mode_label = 'Wartung' if mode == 'wartung' else 'Inspektion'
+        mode_label = 'Wartung' if mode == const.MODE_WARTUNG else 'Inspektion'
         status_label = 'aktiv' if status == 'running' else 'pausiert'
         return (
             f'Die Regelbearbeitung ist gesperrt, solange eine {mode_label} {status_label} ist. '
@@ -4478,7 +4479,7 @@ class _MaintenanceAutoRulesDialog(wx.Dialog):
     def _known_devices(self, rules: list[tuple[int, str, str, str, str, bool, int]]) -> list[str]:
         devices = {'*'}
         try:
-            from atl.devices import _discover_device_packages
+            from ..devices import _discover_device_packages
             devices.update(_discover_device_packages())
         except Exception:
             pass
@@ -4845,7 +4846,7 @@ class _AddComponentDialog(wx.Dialog):
         self._update_modul_typ_visibility()
 
     def _update_modul_typ_visibility(self) -> None:
-        show = (self.get_kind() == 'modul')
+        show = (self.get_kind() == const.KIND_MODUL)
         self._grid.Show(self._lbl_modul_typ, show)
         self._grid.Show(self._cb_modul_typ, show)
         self.Layout()
@@ -4889,7 +4890,7 @@ class _BMZImportDiffDialog(wx.Dialog):
             title=f'BMZ-Daten abgleichen: {bmz_name}',
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
-        from atl.components.importers.nf3000 import MERGE_EXISTING, MERGE_IMPORT
+        from ..components.importers.nf3000 import MERGE_EXISTING, MERGE_IMPORT
 
         self._merge_import = MERGE_IMPORT
         self._merge_existing = MERGE_EXISTING

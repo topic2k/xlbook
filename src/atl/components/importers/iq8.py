@@ -13,8 +13,9 @@ from typing import Callable, Optional
 
 from lxml import etree
 
-from atl.components.db import ComponentsDB
-from atl.devices.Esser_IQ8 import DEVICE_TYPES
+from ..db import ComponentsDB
+from ... import const
+from ...devices.Esser_IQ8 import DEVICE_TYPES
 
 from .nf3000 import (
     BMZDiffRow,
@@ -98,14 +99,14 @@ def _channel_snapshot(kind: str, item: etree._Element, number_tag: str, position
     channel_number = _int_or_none(item.findtext(number_tag))
     zone_number = _int_or_none(item.findtext('Number'))
     label = _text(item, 'Label')
-    fallback = 'Eingang' if kind == 'eingang' else 'Ausgang'
+    fallback = 'Eingang' if kind == const.KIND_EINGANG else 'Ausgang'
     name = label or f'{fallback} {channel_number or position + 1}'
     return ComponentSnapshot(
         kind, name, position=position,
         props=_prop_map(kind, {
-            'funktion': label,
-            'gruppennummer': zone_number,
-            'meldernummer': channel_number,
+            const.KEY_FUNKTION: label,
+            const.KEY_GRUPPENNUMMER: zone_number,
+            const.KEY_MELDERNUMMER: channel_number,
         })
     )
 
@@ -119,9 +120,9 @@ def build_import_snapshot(
     panel_type = str(panel.get('Type') or 'IQ8control').strip() or 'IQ8control'
     panel_number = _int_or_none(_text(panel, 'PanelNumber'))
     root = ComponentSnapshot(
-        'bmz', _bmz_name(panel, fallback_label), props=_prop_map('bmz', {
-            'hersteller': 'Esser',
-            'modell': panel_type,
+        const.KIND_BMZ, _bmz_name(panel, fallback_label), props=_prop_map(const.KIND_BMZ, {
+            const.KEY_HERSTELLER: 'Esser',
+            const.KEY_MODELL: panel_type,
         })
     )
     zones = zone_labels or {}
@@ -134,7 +135,7 @@ def build_import_snapshot(
         per_ring.setdefault(ring_number, []).append(device)
 
     for ring_pos, ring_number in enumerate(sorted(per_ring)):
-        ring = ComponentSnapshot('ring', f'Ring {ring_number}', position=ring_pos)
+        ring = ComponentSnapshot(const.KIND_RING, f'Ring {ring_number}', position=ring_pos)
         root.children.append(ring)
 
         devices = sorted(
@@ -154,42 +155,42 @@ def build_import_snapshot(
             if is_module:
                 name = label or f'Modul {address or device_pos + 1}'
                 node = ComponentSnapshot(
-                    'modul', name, position=device_pos,
-                    props=_prop_map('modul', {
-                        'typ': typ,
-                        'hardwareadresse': address,
-                        'gruppennummer': group_number,
-                        'meldernummer': detector_number if detector_number else address,
-                        'meldertext': label,
+                    const.KIND_MODUL, name, position=device_pos,
+                    props=_prop_map(const.KIND_MODUL, {
+                        const.KEY_TYP: typ,
+                        const.KEY_HARDWAREADRESSE: address,
+                        const.KEY_GRUPPENNUMMER: group_number,
+                        const.KEY_MELDERNUMMER: detector_number if detector_number else address,
+                        const.KEY_MELDERTEXT: label,
                     })
                 )
                 inputs = device.find('InputZones')
                 if inputs is not None:
                     for pos, item in enumerate(inputs):
-                        node.children.append(_channel_snapshot('eingang', item, 'InputNumber', pos))
+                        node.children.append(_channel_snapshot(const.KIND_EINGANG, item, 'InputNumber', pos))
                 controls = device.find('ControlZones')
                 if controls is not None:
                     offset = len(node.children)
                     for pos, item in enumerate(controls):
-                        node.children.append(_channel_snapshot('ausgang', item, 'OutputNumber', offset + pos))
+                        node.children.append(_channel_snapshot(const.KIND_AUSGANG, item, 'OutputNumber', offset + pos))
                 ring.children.append(node)
                 if group_number is not None and zones.get(group_number):
-                    zone_texts[('modul', group_number)] = zones[group_number]
+                    zone_texts[(const.KIND_MODUL, group_number)] = zones[group_number]
                 continue
 
             name = label or f'Melder {address or device_pos + 1}'
             ring.children.append(ComponentSnapshot(
-                'melder', name, position=device_pos,
-                props=_prop_map('melder', {
-                    'typ': typ,
-                    'hardwareadresse': address,
-                    'gruppennummer': group_number,
-                    'meldernummer': detector_number if detector_number else address,
-                    'meldertext': label,
+                const.KIND_MELDER, name, position=device_pos,
+                props=_prop_map(const.KIND_MELDER, {
+                    const.KEY_TYP: typ,
+                    const.KEY_HARDWAREADRESSE: address,
+                    const.KEY_GRUPPENNUMMER: group_number,
+                    const.KEY_MELDERNUMMER: detector_number if detector_number else address,
+                    const.KEY_MELDERTEXT: label,
                 })
             ))
             if group_number is not None and zones.get(group_number):
-                zone_texts[('melder', group_number)] = zones[group_number]
+                zone_texts[(const.KIND_MELDER, group_number)] = zones[group_number]
 
         ring.children.sort(key=lambda child: child.position)
     return root, zone_texts
@@ -215,7 +216,7 @@ def import_xml(
 ) -> dict:
     """Importiert eine Esser-IQ8-Topologie-`*.xml` in die Komponenten-DB."""
     stats = {
-        'bmz': 0, 'ringe': 0, 'melder': 0, 'module': 0,
+        const.KIND_BMZ: 0, 'ringe': 0, const.KIND_MELDER: 0, 'module': 0,
         'replaced': 0, 'unchanged': 0, 'unchanged_names': [],
     }
     snapshots = build_import_snapshots(xml_file)
@@ -228,7 +229,7 @@ def import_xml(
     for import_snapshot, import_zones in snapshots:
         bmz_name = import_snapshot.name
         panel_mode = mode
-        existing_bmz = _find_child(db, g_bmz, 'bmz', bmz_name)
+        existing_bmz = _find_child(db, g_bmz, const.KIND_BMZ, bmz_name)
         if existing_bmz is not None:
             if merge_callback is not None:
                 existing_snapshot, existing_zones = build_existing_snapshot(db, existing_bmz)
@@ -258,21 +259,21 @@ def import_xml(
                 stats['replaced'] += 1
             else:
                 idx = 2
-                while _find_child(db, g_bmz, 'bmz', f'{bmz_name} ({idx})') is not None:
+                while _find_child(db, g_bmz, const.KIND_BMZ, f'{bmz_name} ({idx})') is not None:
                     idx += 1
                 bmz_name = f'{bmz_name} ({idx})'
                 import_snapshot.name = bmz_name
 
-        nt_pos = db.count_siblings_of_kind(g_nt, 'netzteil')
+        nt_pos = db.count_siblings_of_kind(g_nt, const.KIND_NETZTEIL)
         nt_id = db.add_component(
-            'netzteil',
+            const.KIND_NETZTEIL,
             f'Netzteil {bmz_name}',
             parent_id=g_nt,
             position=nt_pos,
-            props=_props('netzteil', {}),
+            props=_props(const.KIND_NETZTEIL, {}),
         )
 
-        import_snapshot.position = db.count_siblings_of_kind(g_bmz, 'bmz')
+        import_snapshot.position = db.count_siblings_of_kind(g_bmz, const.KIND_BMZ)
         written, _bmz_id = _write_snapshot(
             db, import_snapshot, import_zones, nt_id, parent_id=g_bmz,
         )

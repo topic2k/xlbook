@@ -97,7 +97,7 @@ DEFAULT_MAINFRAME_SIZE = wx.Size(1124, 768)
 def _crash_test_worker(event_queue, process_name='TestWorker'):
     """Hilfsfunktion fuer echten Subprocess-Crash-Test. Muss auf Modul-Ebene liegen (spawn-Pickling)."""
     import sys
-    from atl.crash_handler import install_subprocess_crash_handler, send_subprocess_crash
+    from ..crash_handler import install_subprocess_crash_handler, send_subprocess_crash
     install_subprocess_crash_handler(event_queue, process_name)
     try:
         raise RuntimeError(f'Test-Crash im Subprozess (echt) [{process_name}]')
@@ -1750,7 +1750,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
     def _check_crash_recovery(self):
         """Prüft beim Start, ob seit dem letzten Lauf neue Crash-Dumps entstanden sind."""
         try:
-            from atl.crash_handler import get_new_crash_groups, record_startup, get_crash_dir
+            from ..crash_handler import get_new_crash_groups, record_startup, get_crash_dir
 
             groups = get_new_crash_groups()
 
@@ -2155,7 +2155,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
 
             # Anbieten, den Crash-Dump-Ordner zu leeren
             try:
-                from atl.crash_handler import get_crash_dir
+                from ..crash_handler import get_crash_dir
                 crash_dir = get_crash_dir()
                 files = [f for f in os.listdir(crash_dir) if os.path.isfile(os.path.join(crash_dir, f))]
                 if files:
@@ -2253,7 +2253,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
     def _on_subprocess_crash(self, event: SubprocessCrashEvent) -> None:
         """Zeigt einen Subprocess-Crash in Programm-Meldungen an und schreibt einen Crash-Dump."""
         try:
-            from atl.crash_handler import (
+            from ..crash_handler import (
                 _write_crash_file, _timestamp_str, get_crash_dir,
                 _dump_logctrl, _dump_service, _dump_device_info,
             )
@@ -2283,7 +2283,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
             msg_lines.append(f'Speicherort: {crash_dir}')
             msg_lines.append('=' * 72)
             full_msg = '\n'.join(msg_lines)
-            from atl import logger as atl_logger
+            from .. import logger as atl_logger
             atl_logger.log.critical(full_msg)
 
             def _post_link():
@@ -2925,7 +2925,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
     def _clear_crash_dumps(self, parent=None) -> bool:
         """Löscht alle Dateien im Crash-Dump-Ordner. Gibt True zurück wenn gelöscht wurde."""
         try:
-            from atl.crash_handler import get_crash_dir
+            from ..crash_handler import get_crash_dir
             crash_dir = get_crash_dir()
             if not os.path.isdir(crash_dir):
                 return False
@@ -3158,7 +3158,7 @@ class MainFrame(wx.Frame, UIToolbars, UINotebook, UIMenubar):
                     log.info("User accepted update download.")
                     # Anbieten, den Crash-Dump-Ordner vor dem Update zu leeren
                     try:
-                        from atl.crash_handler import get_crash_dir
+                        from ..crash_handler import get_crash_dir
                         crash_dir = get_crash_dir()
                         files = [f for f in os.listdir(crash_dir) if os.path.isfile(os.path.join(crash_dir, f))]
                         if files:

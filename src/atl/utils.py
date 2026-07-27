@@ -10,7 +10,7 @@ import sys
 
 import wx
 
-from atl import __app__, __version__
+from . import __app__, __version__
 
 
 def get_prog_dir():

@@ -47,7 +47,8 @@ WILDCARD_OPEN = (
 
 WILDCARD_SAVE = (
     "Excel 2007-2019 (*.xlsx)|*.xlsx;*.XLSX"
-    "|Excel 97-2003 (*.xls)|*.xls;*.XLS"
+    # xls (Excel 97-2003) wird bewusst nur gelesen, aber nicht geschrieben.
+    # "|Excel 97-2003 (*.xls)|*.xls;*.XLS"
     # "|ODF-Tabellendokument (*.ods)|*.ods;*.ODS"
     # "|CSV, TSV, SSV (*.csv, *.tsv, *.ssv)|*.csv;*.tsv;*.ssv;*.CSV;*.TSV;*.SSV"
 )
@@ -951,7 +952,11 @@ class ServiceFileCtrl(wx.Window):
 
     def save(self):
         if self._book.is_loaded() and self._book.is_changed():
-            if not self.config.last_servicefile:
+            last = self.config.last_servicefile
+            # xls-Dateien werden nur gelesen, nicht geschrieben -> immer als
+            # xlsx speichern ("Speichern unter" erzwingen, um Format/Namen
+            # festzulegen).
+            if not last or last.lower().endswith('.xls'):
                 self.save_as()
             else:
                 self.do_save()
@@ -990,10 +995,16 @@ class ServiceFileCtrl(wx.Window):
         )
         rc = dlg.ShowModal()
         self.config.last_path = dlg.GetDirectory()
-        self.config.last_servicefile = dlg.GetPath()
+        path = dlg.GetPath()
         dlg.Destroy()
         if rc != wx.ID_OK:
             return
+        # Wartungstabellen werden ausschließlich im xlsx-Format geschrieben;
+        # eine (versehentlich) andere Endung wird auf .xlsx normalisiert.
+        root, ext = os.path.splitext(path)
+        if ext.lower() != '.xlsx':
+            path = root + '.xlsx'
+        self.config.last_servicefile = path
         self.do_save()
 
     def if_unsaved_on_close(self):

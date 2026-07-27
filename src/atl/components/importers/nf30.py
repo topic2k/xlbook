@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from atl.components.db import ComponentsDB
-from atl.devices.Notifier_NF30.db_reader import NF30Config
+from ..db import ComponentsDB
+from ... import const
+from ...devices.Notifier_NF30.db_reader import NF30Config
 
 from .nf3000 import (
     BMZDiffRow,
@@ -64,50 +65,50 @@ def build_import_snapshot(
     bmz_name = _bmz_name(config, label or 'NF30')
     modell = _text(getattr(config, 'bmz_type', '')) or 'NF30'
     root = ComponentSnapshot(
-        'bmz', bmz_name, props=_prop_map('bmz', {
-            'hersteller': 'Notifier',
-            'modell': modell,
+        const.KIND_BMZ, bmz_name, props=_prop_map(const.KIND_BMZ, {
+            const.KEY_HERSTELLER: 'Notifier',
+            const.KEY_MODELL: modell,
         })
     )
-    ring = ComponentSnapshot('ring', 'Ring 1', position=0)
+    ring = ComponentSnapshot(const.KIND_RING, 'Ring 1', position=0)
     root.children.append(ring)
 
     sensors = list(getattr(config, 'sensors', []) or [])
     modules = list(getattr(config, 'modules', []) or [])
-    zone_texts = _group_texts(config, 'melder')
-    zone_texts.update(_group_texts(config, 'modul'))
+    zone_texts = _group_texts(config, const.KIND_MELDER)
+    zone_texts.update(_group_texts(config, const.KIND_MODUL))
 
     if sensors:
-        melder_group = ComponentSnapshot('group', 'Melder', position=0)
+        melder_group = ComponentSnapshot(const.KIND_GROUP, 'Melder', position=0)
         ring.children.append(melder_group)
         for pos, item in enumerate(sensors):
             address = _int_or_none(item.get('Adresse')) or (pos + 1)
             gruppe = _int_or_none(item.get('Gruppe'))
             melder_group.children.append(ComponentSnapshot(
-                'melder', _element_name(item, 'Melder', address), position=pos,
-                props=_prop_map('melder', {
-                    'typ': _text(item.get('Typ')),
-                    'hardwareadresse': address,
-                    'gruppennummer': gruppe,
-                    'meldernummer': address,
-                    'meldertext': _text(item.get('Beschreibung')),
+                const.KIND_MELDER, _element_name(item, 'Melder', address), position=pos,
+                props=_prop_map(const.KIND_MELDER, {
+                    const.KEY_TYP: _text(item.get('Typ')),
+                    const.KEY_HARDWAREADRESSE: address,
+                    const.KEY_GRUPPENNUMMER: gruppe,
+                    const.KEY_MELDERNUMMER: address,
+                    const.KEY_MELDERTEXT: _text(item.get('Beschreibung')),
                 })
             ))
 
     if modules:
-        modul_group = ComponentSnapshot('group', 'Module', position=1)
+        modul_group = ComponentSnapshot(const.KIND_GROUP, 'Module', position=1)
         ring.children.append(modul_group)
         for pos, item in enumerate(modules):
             address = _int_or_none(item.get('Adresse')) or (pos + 1)
             gruppe = _int_or_none(item.get('Gruppe'))
             modul_group.children.append(ComponentSnapshot(
-                'modul', _element_name(item, 'Modul', address), position=pos,
-                props=_prop_map('modul', {
-                    'typ': _text(item.get('Typ')),
-                    'hardwareadresse': address,
-                    'gruppennummer': gruppe,
-                    'meldernummer': address,
-                    'meldertext': _text(item.get('Beschreibung')),
+                const.KIND_MODUL, _element_name(item, 'Modul', address), position=pos,
+                props=_prop_map(const.KIND_MODUL, {
+                    const.KEY_TYP: _text(item.get('Typ')),
+                    const.KEY_HARDWAREADRESSE: address,
+                    const.KEY_GRUPPENNUMMER: gruppe,
+                    const.KEY_MELDERNUMMER: address,
+                    const.KEY_MELDERTEXT: _text(item.get('Beschreibung')),
                 })
             ))
 
@@ -122,7 +123,7 @@ def import_config(
 ) -> dict:
     """Importiert eine bereits gelesene NF30-Konfiguration in die Komponenten-DB."""
     stats = {
-        'bmz': 0, 'ringe': 0, 'melder': 0, 'module': 0,
+        const.KIND_BMZ: 0, 'ringe': 0, const.KIND_MELDER: 0, 'module': 0,
         'replaced': 0, 'unchanged': 0, 'unchanged_names': [],
     }
     if hasattr(config, 'is_valid') and not config.is_valid():
@@ -134,7 +135,7 @@ def import_config(
     g_bmz = _root_group(db, "BMZ's", position=1)
     panel_mode = mode
 
-    existing_bmz = _find_child(db, g_bmz, 'bmz', bmz_name)
+    existing_bmz = _find_child(db, g_bmz, const.KIND_BMZ, bmz_name)
     if existing_bmz is not None:
         if merge_callback is not None:
             existing_snapshot, existing_zones = build_existing_snapshot(db, existing_bmz)
@@ -164,21 +165,21 @@ def import_config(
             stats['replaced'] += 1
         else:
             idx = 2
-            while _find_child(db, g_bmz, 'bmz', f'{bmz_name} ({idx})') is not None:
+            while _find_child(db, g_bmz, const.KIND_BMZ, f'{bmz_name} ({idx})') is not None:
                 idx += 1
             bmz_name = f'{bmz_name} ({idx})'
             import_snapshot.name = bmz_name
 
-    nt_pos = db.count_siblings_of_kind(g_nt, 'netzteil')
+    nt_pos = db.count_siblings_of_kind(g_nt, const.KIND_NETZTEIL)
     nt_id = db.add_component(
-        'netzteil',
+        const.KIND_NETZTEIL,
         f'Netzteil {bmz_name}',
         parent_id=g_nt,
         position=nt_pos,
-        props=_props('netzteil', {}),
+        props=_props(const.KIND_NETZTEIL, {}),
     )
 
-    import_snapshot.position = db.count_siblings_of_kind(g_bmz, 'bmz')
+    import_snapshot.position = db.count_siblings_of_kind(g_bmz, const.KIND_BMZ)
     written, _bmz_id = _write_snapshot(
         db, import_snapshot, import_zones, nt_id, parent_id=g_bmz,
     )
