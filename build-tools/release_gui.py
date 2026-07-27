@@ -9,6 +9,7 @@ from release import (
     read_init, bump, perform_release, run,
     build_frozen_app,
     list_repo_versions, remove_bundle_version, ftp_upload_dir, ftp_delete_setup_files,
+    get_repo_dir_name,
     DEF_HOST, DEF_USER, DEF_PATH, DEF_PATH_BETA, DEF_SETUP_PATH, DEF_KEYSTORE_BETA,
     ReleaseTestError
 )
@@ -16,6 +17,18 @@ from release import (
 
 # Skript liegt in build-tools/; Projektwurzel ist eine Ebene darüber.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+# Dateibasierte Konfiguration (ersetzt wx.Config/Registry).
+CONFIG_PATH = PROJECT_ROOT / 'build-tools' / 'release_gui.ini'
+
+
+def _open_config() -> wx.FileConfig:
+    """Liefert eine wx.FileConfig, die in der lokalen INI-Datei CONFIG_PATH ablegt.
+
+    Hinweis: Vor dem Aufruf muss ein wx.App-Objekt existieren.
+    """
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    return wx.FileConfig(localFilename=str(CONFIG_PATH), style=wx.CONFIG_USE_LOCAL_FILE)
 
 
 def _pytest_env(project_root: Path) -> dict:
@@ -121,7 +134,7 @@ class ReleaseGui(wx.Frame):
     # ── Einstellungen speichern/laden ────────────────────────────────────────
 
     def _load_settings(self):
-        cfg = wx.Config('ReleaseGui')
+        cfg = _open_config()
         self.bump_choice.SetStringSelection(cfg.Read('bump_type', 'patch'))
         self.channel_choice.SetStringSelection(cfg.Read('channel', 'Stable'))
         self.dry_run_cb.SetValue(cfg.ReadBool('dry_run', False))
@@ -141,7 +154,7 @@ class ReleaseGui(wx.Frame):
         self.repo_channel_choice.SetStringSelection(cfg.Read('repo_channel', 'Stable'))
 
     def _save_settings(self):
-        cfg = wx.Config('ReleaseGui')
+        cfg = _open_config()
         cfg.Write('bump_type', self.bump_choice.GetStringSelection())
         cfg.Write('channel', self.channel_choice.GetStringSelection())
         cfg.WriteBool('dry_run', self.dry_run_cb.GetValue())
@@ -159,9 +172,10 @@ class ReleaseGui(wx.Frame):
         cfg.Write('ftp_setup_path', self.ftp_setup_ctrl.GetValue())
         cfg.Write('repo_keystore', self.repo_keystore_ctrl.GetValue())
         cfg.Write('repo_channel', self.repo_channel_choice.GetStringSelection())
+        cfg.Flush()
 
     def _restore_geometry(self):
-        cfg = wx.Config('ReleaseGui')
+        cfg = _open_config()
         x = cfg.ReadInt('win_x', -1)
         y = cfg.ReadInt('win_y', -1)
         w = cfg.ReadInt('win_w', 800)
@@ -180,13 +194,14 @@ class ReleaseGui(wx.Frame):
     def _save_geometry(self):
         if self.IsIconized() or self.IsMaximized():
             return
-        cfg = wx.Config('ReleaseGui')
+        cfg = _open_config()
         pos = self.GetPosition()
         size = self.GetSize()
         cfg.WriteInt('win_x', pos.x)
         cfg.WriteInt('win_y', pos.y)
         cfg.WriteInt('win_w', size.width)
         cfg.WriteInt('win_h', size.height)
+        cfg.Flush()
 
     def _on_close(self, event):
         self._save_geometry()
@@ -351,12 +366,24 @@ class ReleaseGui(wx.Frame):
         versions_sizer.Add(self.repo_versions_list, 1, wx.EXPAND | wx.RIGHT, 5)
         versions_btn_sizer = wx.BoxSizer(wx.VERTICAL)
         self.repo_refresh_btn = wx.Button(repo_box, label="Aktualisieren")
+        self.repo_refresh_btn.SetToolTip(
+            "Liest die im lokalen TUF-Repository vorhandenen Versionen neu ein "
+            "und aktualisiert die Liste (nutzt Kanal und Keystore-Pfad oben).")
         self.repo_refresh_btn.Bind(wx.EVT_BUTTON, self.OnRepoRefresh)
         versions_btn_sizer.Add(self.repo_refresh_btn, 0, wx.EXPAND | wx.BOTTOM, 5)
         self.repo_delete_btn = wx.Button(repo_box, label="Markierte löschen (lokal)")
+        self.repo_delete_btn.SetToolTip(
+            "Entfernt die markierten Versionen aus dem lokalen TUF-Repository. "
+            "Optional können bei gesetztem FTP-Passwort auch die zugehörigen "
+            "Setup-Dateien auf dem Server gelöscht werden. Das Repo wird dabei "
+            "NICHT per FTP synchronisiert.")
         self.repo_delete_btn.Bind(wx.EVT_BUTTON, self.OnRepoDelete)
         versions_btn_sizer.Add(self.repo_delete_btn, 0, wx.EXPAND | wx.BOTTOM, 5)
         self.repo_delete_sync_btn = wx.Button(repo_box, label="Löschen + Remote sync")
+        self.repo_delete_sync_btn.SetToolTip(
+            "Löscht die markierten Versionen lokal, synchronisiert anschließend das "
+            "Repository per FTP auf den Server und löscht optional die zugehörigen "
+            "Setup-Dateien. Erfordert ein FTP-Passwort im Tab 'FTP / Details'.")
         self.repo_delete_sync_btn.Bind(wx.EVT_BUTTON, self.OnRepoDeleteAndSync)
         versions_btn_sizer.Add(self.repo_delete_sync_btn, 0, wx.EXPAND | wx.BOTTOM, 5)
         versions_sizer.Add(versions_btn_sizer, 0, wx.ALIGN_TOP)
@@ -365,6 +392,10 @@ class ReleaseGui(wx.Frame):
         # FTP-Upload
         repo_ftp_sizer = wx.BoxSizer(wx.HORIZONTAL)
         self.repo_ftp_upload_btn = wx.Button(repo_box, label="Remote synchronisieren (FTP)")
+        self.repo_ftp_upload_btn.SetToolTip(
+            "Lädt das gesamte lokale TUF-Repository per FTP auf den Server hoch und "
+            "gleicht so den Remote-Stand mit dem lokalen ab. Nutzt die "
+            "FTP-Einstellungen aus dem Tab 'FTP / Details' (FTP-Passwort erforderlich).")
         self.repo_ftp_upload_btn.Bind(wx.EVT_BUTTON, self.OnRepoFtpUpload)
         repo_ftp_sizer.Add(self.repo_ftp_upload_btn, 0, wx.RIGHT, 10)
         repo_ftp_sizer.Add(wx.StaticText(repo_box, label="(nutzt FTP-Einstellungen aus 'FTP / Details')"), 0, wx.ALIGN_CENTER_VERTICAL)
@@ -652,7 +683,7 @@ class ReleaseGui(wx.Frame):
                             "Kein FTP-Passwort gesetzt (Tab 'FTP / Details'). Remote-Sync übersprungen.",
                             "Hinweis", wx.OK | wx.ICON_WARNING)
                     else:
-                        repo_dir = repo_root / 'tufup-repo'
+                        repo_dir = repo_root / get_repo_dir_name(repo_root)
                         ftp_host = self.ftp_host_ctrl.GetValue()
                         ftp_user = self.ftp_user_ctrl.GetValue()
                         ftp_path = self.ftp_path_ctrl.GetValue()
@@ -721,7 +752,7 @@ class ReleaseGui(wx.Frame):
             return
         keystore_val = self.repo_keystore_ctrl.GetValue()
         repo_root = Path(keystore_val).resolve().parent
-        repo_dir = repo_root / 'tufup-repo'
+        repo_dir = repo_root / get_repo_dir_name(repo_root)
         if not repo_dir.exists():
             wx.MessageBox(f"Repo-Verzeichnis nicht gefunden:\n{repo_dir}", "Fehler", wx.OK | wx.ICON_ERROR)
             return
@@ -747,10 +778,12 @@ if __name__ == '__main__':
     # Skript liegt in build-tools/, arbeitet aber immer relativ zur Projektwurzel.
     os.chdir(PROJECT_ROOT)
     if '--reset-geometry' in sys.argv:
-        cfg = wx.App()
-        c = wx.Config('ReleaseGui')
+        # wx.FileConfig benötigt ein wx.App-Objekt.
+        app = wx.App()
+        c = _open_config()
         for key in ('win_x', 'win_y', 'win_w', 'win_h'):
             c.DeleteEntry(key)
+        c.Flush()
         print("Fenster-Position und -Größe wurden zurückgesetzt.")
         sys.exit(0)
     load_config = '--no-config' not in sys.argv

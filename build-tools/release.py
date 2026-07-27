@@ -11,6 +11,7 @@ Usage (aus der Projektwurzel; das Skript liegt in build-tools/):
 
 import argparse
 import getpass
+import json
 import os
 import re
 import shutil
@@ -516,9 +517,27 @@ def patch_tufup(password: str | None) -> None:
     tufup.repo.make_gztar_archive = patched_make_gztar
 
 
+def get_repo_dir_name(repo_root: Path) -> str:
+    """Ermittelt den Namen des Repo-Verzeichnisses aus der .tufup-repo-config.
+
+    Fällt auf 'tufup-repo' zurück, falls keine Konfiguration gefunden wird.
+    """
+    config_path = repo_root / '.tufup-repo-config'
+    if config_path.exists():
+        try:
+            with open(config_path, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+            repo_dir = config.get('repo_dir')
+            if repo_dir:
+                return repo_dir
+        except Exception:
+            pass
+    return 'tufup-repo'
+
+
 def list_repo_versions(repo_root: Path, app_name: str) -> list[str]:
     """Listet alle Versionen im TUF-Repository auf (nur Archive, keine Patches)."""
-    targets_dir = repo_root / 'tufup-repo' / 'targets'
+    targets_dir = repo_root / get_repo_dir_name(repo_root) / 'targets'
     if not targets_dir.exists():
         return []
     versions = []
@@ -679,7 +698,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
         # Avoid "Overwrite? [n]/y" prompt by deleting existing archive if overwrite is True
         if overwrite:
             archive_name = f"{name}-{new}.tar.gz"
-            archive_path = repo_root / "tufup-repo" / "targets" / archive_name
+            archive_path = repo_root / get_repo_dir_name(repo_root) / "targets" / archive_name
             if archive_path.exists():
                 print(f">>> Lösche existierendes Archiv {archive_name} zum Überschreiben...")
                 archive_path.unlink()
@@ -730,7 +749,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
     # Optionally upload via FTP
     if upload:
         # 1. Repository upload
-        repo_dir = repo_root / "tufup-repo"
+        repo_dir = repo_root / get_repo_dir_name(repo_root)
         if not repo_dir.exists():
             print(f"WARNUNG: Repository-Verzeichnis {repo_dir} nicht gefunden!")
         else:

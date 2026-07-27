@@ -1,6 +1,10 @@
 # private
 playground/
 
+# Release-GUI: lokale dateibasierte Konfiguration (ersetzt Registry)
+build-tools/release_gui.ini
+build-tools/release_gui.config.json
+
 # IDE - PyCharm (JetBrains template + project-specific)
 # Maschinenspezifische / lokale Dateien werden ignoriert,
 # teilbare Einstellungen (Code-Styles, Run-Configs, Inspektionen) werden committet.
