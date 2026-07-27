@@ -8,8 +8,8 @@
       <excludeFolder url="file://$MODULE_DIR$/.venv" />
       <excludeFolder url="file://$MODULE_DIR$/.misc" />
     </content>
-    <orderEntry type="jdk" jdkName="uv (ATLogger4) (2)" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module" module-name="xlbook" exported="" />
+    <orderEntry type="jdk" jdkName="uv (ATLogger4) (2)" jdkType="Python SDK" />
   </component>
 </module>
