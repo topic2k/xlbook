@@ -1,4 +1,17 @@
 {
+  "4.0.150": [
+    "Unterstützung für das xlrd-Paket hinzugefügt.",
+    "String-Konstanten für Komponentenklassen und Eigenschaften zentralisiert. Bestehende Komponenten auf neue Konstanten migriert.",
+    "`feat(atl): Mehrkanal-Update-Prüfung und Beta-Option im Tray eingeführt`",
+    "`refactor(build-tools): Alle Build-/Release-Skripte in den Ordner 'build-tools/' verschoben`",
+    "feat(config): Unterstützung für Ereignis-Farben und erweiterte PDF-Metadaten hinzugefügt",
+    "feat(tests): Regressionstests für PDF-Ausrichtung, Spaltentitel und Metadaten hinzugefügt",
+    "feat(pdf_export): Unterstützung für Ereignis-Farben und erweiterte Metadaten im PDF-Export",
+    "feat(pdf_export): Umfangreiche Unterstützung für PDF-Schriftstile und Vorschau hinzugefügt",
+    "`feat(pdf_export): Rötliche Hervorhebung für Service-Ereignisse im PDF-Export hinzugefügt`",
+    "`chore(dependencies): Bibliotheken und Abhängigkeiten aktualisiert`",
+    "`feat(release_gui): Fensterposition und -größe werden nun gespeichert und wiederhergestellt`"
+  ],
   "4.0.149": [
     "`fix(atl): Fehlerbehandlung bei UnregisterClass und DestroyWindow verbessert`",
     "`fix(gui): Spaltennamen und Datenzuordnung in der Print-Ausgabe angepasst`",
