@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.16] - 2026-07-27
+
+### New Features
+
+- **Legacy `.xls` read support** — workbooks in the old binary `.xls` (BIFF) format can now be opened again via [xlrd](https://xlrd.readthedocs.io). `Book.read_book()` / `Book.load()` dispatch `.xls` files to the new `_read_xls` reader, which imports cell values and types (text, number, date, boolean) together with fonts, colours, alignment, borders and row/column sizes. Saving remains restricted to `.xlsx` (openpyxl) and `.ods` (odfdo) — `.xls` is read-only.
+
+### Bug Fixes
+
+- Fixed a hard `ModuleNotFoundError: No module named 'xlrd'` on import: `utils.py` still imported `xlrd` at module level even though the dependency had been dropped. `xlrd` is now a declared runtime dependency again.
+
 ## [0.6.7] - 2026-06-12
 
 ### New Features

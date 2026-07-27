@@ -22,6 +22,7 @@ Dieser Ordner enthält die Lizenztexte von **xlbook** sowie aller verwendeten Dr
 | [LICENSE-odfdo.txt](LICENSE-odfdo.txt) | odfdo | Apache-2.0 |
 | [LICENSE-openpyxl.txt](LICENSE-openpyxl.txt) | openpyxl | MIT |
 | [LICENSE-wxPython.txt](LICENSE-wxPython.txt) | wxPython | wxWindows Library Licence 3.1 |
+| [LICENSE-xlrd.txt](LICENSE-xlrd.txt) | xlrd | BSD-3-Clause |
 
 ## Entwicklungs-Abhängigkeiten
 
