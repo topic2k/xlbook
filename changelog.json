@@ -1,4 +1,5 @@
 {
+  "4.0.151": [],
   "4.0.150": [
     "Unterstützung für das xlrd-Paket hinzugefügt.",
     "String-Konstanten für Komponentenklassen und Eigenschaften zentralisiert. Bestehende Komponenten auf neue Konstanten migriert.",
