@@ -8,6 +8,7 @@ A spreadsheet/table widget for [wxPython](https://wxpython.org) that renders and
 - Supports cell formatting: borders, alignment, fonts, colours, number formats
 - Load and save `.xlsx` files via [openpyxl](https://openpyxl.readthedocs.io)
 - Load and save `.ods` files via [odfdo](https://github.com/jdum/odfdo)
+- Load (read-only) legacy `.xls` files via [xlrd](https://xlrd.readthedocs.io); saving is only supported as `.xlsx` or `.ods`
 - Multi-sheet support via `wx.lib.agw.aui.AuiNotebook`
 - Cell types: blank, text, number, date, boolean, formula
 
@@ -17,6 +18,7 @@ A spreadsheet/table widget for [wxPython](https://wxpython.org) that renders and
 - wxPython
 - openpyxl
 - odfdo
+- xlrd
 - lxml
 - defaultlist
 

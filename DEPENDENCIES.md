@@ -13,6 +13,7 @@
 | [odfdo](https://pypi.org/project/odfdo/) | ≥ 3.22.6 | Apache-2.0 | Permissiv | https://github.com/jdum/odfdo |
 | [openpyxl](https://pypi.org/project/openpyxl/) | ≥ 3.1.5 | MIT | Permissiv | https://openpyxl.readthedocs.io/ |
 | [wxPython](https://pypi.org/project/wxPython/) | ≥ 4.2.5 | wxWindows Library Licence | LGPL + Ausnahme¹ | https://wxpython.org/ |
+| [xlrd](https://pypi.org/project/xlrd/) | ≥ 2.0.1 | BSD-3-Clause | Permissiv | https://xlrd.readthedocs.io/ |
 
 ¹ Die wxWindows Library Licence basiert auf der LGPL, enthält jedoch eine ausdrückliche Ausnahme, die es erlaubt, abgeleitete Werke in binärer Form unter eigenen Bedingungen zu vertreiben – auch in proprietären Produkten.
 

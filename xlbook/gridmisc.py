@@ -191,7 +191,9 @@ class XLCellRenderer(XLBaseRenderer):
         y = rect.GetY()
         w = rect.GetWidth()
         h = rect.GetHeight()
-        if attr.HasAlignment():
+        if isinstance(attr, XLCellAttr):
+            h_align, v_align = attr.align_h, attr.align_v
+        elif attr.HasAlignment():
             h_align, v_align = attr.GetAlignment()
         else:
             h_align, v_align = grid.GetDefaultCellAlignment()
@@ -579,7 +581,18 @@ class XLValidator(wx.Validator):
         grid = self.GetWindow().GetParent()
         row = grid.GetGridCursorRow()
         col = grid.GetGridCursorCol()
+
+        # Aktiven Editor sauber beenden, bevor der Zellwert gesetzt wird.
+        try:
+            if grid.IsCellEditControlEnabled():
+                grid.DisableCellEditControl()
+        except RuntimeError:
+            pass
+
         grid.SetValueAutoType(row, col, wx.DateTime().Today())
+        grid.SetCellDtFormatStr(row, col, '%d.%m.%Y')
+        grid.GetParent().set_changed(True)
+        grid.ForceRefresh()
 
     def OnDelete(self):
         grid = self.GetWindow().GetParent()
