@@ -70,6 +70,11 @@ class Sheet(wx.grid.Grid):
 
         self.Bind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, self._on_left_click_autofilter)
 
+        # Größenänderung einer markierten Spalte/Zeile auf alle markierten
+        # Spalten/Zeilen übertragen (analog zu Excel).
+        self.Bind(wx.grid.EVT_GRID_COL_SIZE, self.OnColSize)
+        self.Bind(wx.grid.EVT_GRID_ROW_SIZE, self.OnRowSize)
+
 
     def delete(self, event=None):
         try:
@@ -81,6 +86,8 @@ class Sheet(wx.grid.Grid):
             self.Unbind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK, handler=self.OnGridPopupMenu)
             self.Unbind(wx.grid.EVT_GRID_LABEL_RIGHT_CLICK, handler=self.OnGridPopupMenu)
             self.Unbind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, handler=self._on_left_click_autofilter)
+            self.Unbind(wx.grid.EVT_GRID_COL_SIZE, handler=self.OnColSize)
+            self.Unbind(wx.grid.EVT_GRID_ROW_SIZE, handler=self.OnRowSize)
         except Exception:
             pass
         try:
@@ -781,6 +788,40 @@ class Sheet(wx.grid.Grid):
                 self.AutoSizeRow(row, setAsMin=False)
         else:
             self.AutoSizeRows(setAsMin=False)
+
+    def OnColSize(self, event):
+        """Überträgt eine geänderte Spaltenbreite auf alle markierten Spalten.
+
+        Wird eine Spalte, die Teil der aktuellen Spaltenauswahl ist, in der
+        Breite geändert, erhalten alle übrigen markierten Spalten dieselbe
+        Breite (analog zu Excel).
+        """
+        col = event.GetRowOrCol()
+        selected_cols = self.GetSelectedCols()
+        if col in selected_cols and len(selected_cols) > 1:
+            new_size = self.GetColSize(col)
+            for c in selected_cols:
+                if c != col:
+                    self.SetColSize(c, new_size)
+            self.ForceRefresh()
+        event.Skip()
+
+    def OnRowSize(self, event):
+        """Überträgt eine geänderte Zeilenhöhe auf alle markierten Zeilen.
+
+        Wird eine Zeile, die Teil der aktuellen Zeilenauswahl ist, in der Höhe
+        geändert, erhalten alle übrigen markierten Zeilen dieselbe Höhe (analog
+        zu Excel).
+        """
+        row = event.GetRowOrCol()
+        selected_rows = self.GetSelectedRows()
+        if row in selected_rows and len(selected_rows) > 1:
+            new_size = self.GetRowSize(row)
+            for r in selected_rows:
+                if r != row:
+                    self.SetRowSize(r, new_size)
+            self.ForceRefresh()
+        event.Skip()
 
     def OnMergeCells(self, r1, c1, r2, c2):
         nr = r2 - r1 + 1
