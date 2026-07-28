@@ -29,6 +29,22 @@ class XLCell(object):
     def attr(self, value):
         self._attr = value
 
+    def copy(self):
+        """Erzeugt eine tiefe Kopie der Zelle inklusive ihrer Attribute.
+
+        Wird von der Undo-/Redo-Mechanik genutzt, um vor und nach einer
+        Änderung einen Schnappschuss des Zellzustandes festzuhalten."""
+        cell = XLCell()
+        cell.type = self.type
+        cell.note = self.note
+        cell.value = self.value
+        cell.format_type = self.format_type
+        cell.format_str = self.format_str
+        cell.dt_format_str = self.dt_format_str
+        if self._attr is not None:
+            cell._attr = self._attr.copy()
+        return cell
+
 
 # noinspection PyPep8Naming
 class XLCellAttr(wx.grid.GridCellAttr):

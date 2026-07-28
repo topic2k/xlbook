@@ -33,8 +33,12 @@ GridXlColAppended, EVT_XLBOOK_COL_APPENDED = wx.lib.newevent.NewCommandEvent()
 BookCreated, EVT_XLBOOK_CREATED = wx.lib.newevent.NewCommandEvent()
 BookLoaded, EVT_XLBOOK_LOADED = wx.lib.newevent.NewCommandEvent()
 BookClosed, EVT_XLBOOK_CLOSED = wx.lib.newevent.NewCommandEvent()
+GridXlHistoryChanged, EVT_XLBOOK_HISTORY_CHANGED = wx.lib.newevent.NewCommandEvent()
 
 XLBOOK_ENABLE_POPUPMENU = 1
+
+# Maximale Anzahl an Rückgängig-/Wiederholen-Schritten pro Sheet.
+XLBOOK_UNDO_MAX_DEPTH = 100
 
 # Autofilter
 XLBOOK_AUTOFILTER_BTN_WIDTH = 16

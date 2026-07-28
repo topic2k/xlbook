@@ -5,6 +5,7 @@
 import datetime
 import logging
 import time
+from contextlib import contextmanager
 
 import openpyxl
 from openpyxl.cell.cell import MergedCell
@@ -21,6 +22,7 @@ from .gridmisc import XLDateEditor
 from .gridmisc import XLNumberEditor
 from .gridtable import XLTable
 from .sheet import Sheet
+from .undo import CellRegionCommand, snapshot_cells
 from .utils import DropTarget
 from .utils import get_dt_format_str_from_xl_format_str
 from .utils import get_xl_format_str_from_dt_format_str
@@ -1838,12 +1840,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid = self.GetCurrentPage()
         if not grid:
             return
-        if grid.IsSelection():
-            self._align_cells(grid, align_h, align_v)
-        else:
-            row = grid.GetGridCursorRow()
-            col = grid.GetGridCursorCol()
-            self._align_cell(grid, row, col, align_h, align_v)
+        with self._record_undo(grid, 'Ausrichtung ändern'):
+            if grid.IsSelection():
+                self._align_cells(grid, align_h, align_v)
+            else:
+                row = grid.GetGridCursorRow()
+                col = grid.GetGridCursorCol()
+                self._align_cell(grid, row, col, align_h, align_v)
         grid.Refresh()
 
     def _align_cell(self, grid, row, col, align_h, align_v):
@@ -1865,12 +1868,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid = self.GetCurrentPage()
         if not grid:
             return
-        if grid.IsSelection():
-            self._make_cells_bold(grid)
-        else:
-            row = grid.GetGridCursorRow()
-            col = grid.GetGridCursorCol()
-            self._make_cell_bold(grid, row, col)
+        with self._record_undo(grid, 'Fett'):
+            if grid.IsSelection():
+                self._make_cells_bold(grid)
+            else:
+                row = grid.GetGridCursorRow()
+                col = grid.GetGridCursorCol()
+                self._make_cell_bold(grid, row, col)
         grid.Refresh()
 
     def _make_cell_bold(self, grid, row, col):
@@ -1890,12 +1894,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid = self.GetCurrentPage()
         if not grid:
             return
-        if grid.IsSelection():
-            self._make_cells_italic(grid)
-        else:
-            row = grid.GetGridCursorRow()
-            col = grid.GetGridCursorCol()
-            self._make_cell_italic(grid, row, col)
+        with self._record_undo(grid, 'Kursiv'):
+            if grid.IsSelection():
+                self._make_cells_italic(grid)
+            else:
+                row = grid.GetGridCursorRow()
+                col = grid.GetGridCursorCol()
+                self._make_cell_italic(grid, row, col)
         grid.Refresh()
 
     def _make_cell_italic(self, grid, row, col):
@@ -1915,12 +1920,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid = self.GetCurrentPage()
         if not grid:
             return
-        if grid.IsSelection():
-            self._make_cells_underlined(grid)
-        else:
-            row = grid.GetGridCursorRow()
-            col = grid.GetGridCursorCol()
-            self._make_cell_underlined(grid, row, col)
+        with self._record_undo(grid, 'Unterstrichen'):
+            if grid.IsSelection():
+                self._make_cells_underlined(grid)
+            else:
+                row = grid.GetGridCursorRow()
+                col = grid.GetGridCursorCol()
+                self._make_cell_underlined(grid, row, col)
         grid.Refresh()
 
     def _make_cell_underlined(self, grid, row, col):
@@ -1937,12 +1943,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid = self.GetCurrentPage()
         if not grid:
             return
-        if grid.IsSelection():
-            self._make_cells_strikethrough(grid)
-        else:
-            row = grid.GetGridCursorRow()
-            col = grid.GetGridCursorCol()
-            self._make_cell_strikethrough(grid, row, col)
+        with self._record_undo(grid, 'Durchgestrichen'):
+            if grid.IsSelection():
+                self._make_cells_strikethrough(grid)
+            else:
+                row = grid.GetGridCursorRow()
+                col = grid.GetGridCursorCol()
+                self._make_cell_strikethrough(grid, row, col)
         grid.Refresh()
 
     def _make_cell_strikethrough(self, grid, row, col):
@@ -1959,12 +1966,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid = self.GetCurrentPage()
         if not grid:
             return
-        if grid.IsSelection():
-            self._set_font_cells(grid, font, color)
-        else:
-            row = grid.GetGridCursorRow()
-            col = grid.GetGridCursorCol()
-            self._set_font_cell(grid, row, col, font, color)
+        with self._record_undo(grid, 'Schrift ändern'):
+            if grid.IsSelection():
+                self._set_font_cells(grid, font, color)
+            else:
+                row = grid.GetGridCursorRow()
+                col = grid.GetGridCursorCol()
+                self._set_font_cell(grid, row, col, font, color)
         grid.Refresh()
 
     def _set_font_cell(self, grid, row, col, font, color):
@@ -2008,7 +2016,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid = self.GetCurrentPage()
         if not grid:
             return
-        self._set_selection_colour(grid, grid.SetCellBackgroundColour, color)
+        with self._record_undo(grid, 'Hintergrundfarbe ändern'):
+            self._set_selection_colour(grid, grid.SetCellBackgroundColour, color)
 
     def intern_selection_attrs(self):
         grid = self.GetCurrentPage()
@@ -2021,6 +2030,57 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
         self._walk_selection(grid, _intern)
         grid.Refresh()
+
+    def _selection_coords(self, grid):
+        """Ermittelt die von der aktuellen Auswahl betroffenen Koordinaten.
+
+        Spiegelt die Logik von :meth:`_walk_selection` wider (inkl. Cursor-
+        Fallback ohne Auswahl) und wird genutzt, um Formatierungsaktionen als
+        einen einzelnen Undo-Schritt aufzuzeichnen.
+        """
+        coords = set()
+        cols = grid.GetSelectedCols()
+        rows = grid.GetSelectedRows()
+        cells = grid.GetSelectedCells()
+        block_tl = grid.GetSelectionBlockTopLeft()
+        block_br = grid.GetSelectionBlockBottomRight()
+        col_cnt = grid.GetNumberCols()
+        row_cnt = grid.GetNumberRows()
+
+        if not any([cols, rows, cells, block_tl]):
+            coords.add((grid.GetGridCursorRow(), grid.GetGridCursorCol()))
+            return coords
+
+        for row in range(row_cnt):
+            for col in cols:
+                coords.add((row, col))
+        for row in rows:
+            for col in range(col_cnt):
+                coords.add((row, col))
+        for row, col in cells:
+            coords.add((row, col))
+        for nr in range(len(block_tl)):
+            row_start, col_start = block_tl[nr]
+            row_end, col_end = block_br[nr]
+            for row in range(row_start, row_end + 1):
+                for col in range(col_start, col_end + 1):
+                    coords.add((row, col))
+        return coords
+
+    @contextmanager
+    def _record_undo(self, grid, label):
+        """Kontextmanager: erfasst vor/nach dem Block einen Schnappschuss der
+        Auswahl und legt die Änderung als einen Undo-Schritt auf dem Sheet ab."""
+        coords = self._selection_coords(grid)
+        table = grid.GetTable()
+        before = snapshot_cells(table, coords)
+        try:
+            yield
+        finally:
+            mgr = getattr(grid, 'undo_manager', None)
+            if mgr is not None and coords:
+                after = snapshot_cells(table, coords)
+                mgr.push(CellRegionCommand(table, before, after, label=label))
 
     def _walk_selection(self, grid, func):
         cols = grid.GetSelectedCols()
@@ -2064,7 +2124,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         grid = self.GetCurrentPage()
         if not grid:
             return
-        self._set_selection_colour(grid, grid.SetCellTextColour, color)
+        with self._record_undo(grid, 'Textfarbe ändern'):
+            self._set_selection_colour(grid, grid.SetCellTextColour, color)
 
     def set_selection_border(self, border_side, line_style=XLBOOK_LINE_STYLE_THIN, color=wx.BLACK):
         grid = self.GetCurrentPage()
@@ -2077,7 +2138,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             attr.SetBorder(border_side, line_style, color)
             self.set_changed(True)
 
-        self._walk_selection(grid, _set_border)
+        with self._record_undo(grid, 'Rahmen ändern'):
+            self._walk_selection(grid, _set_border)
         grid.Refresh()
 
     def _set_selection_colour(self, grid, func, color):

@@ -13,6 +13,13 @@ from .defs import *
 from .celldlg import CellFormatDialog
 from .gridmisc import XLCellRenderer, XLValidator
 from .gridtable import XLTable, cell_type_from_format_type
+from .undo import (
+    UndoManager, CellRegionCommand, snapshot_cells,
+    snapshot_row, snapshot_col,
+    InsertRowsCommand, AppendRowsCommand, DeleteRowsCommand,
+    InsertColsCommand, AppendColsCommand, DeleteColsCommand,
+    MergeCellsCommand, UnmergeCellsCommand,
+)
 
 
 logger = logging.getLogger('xlbook.sheet')
@@ -60,6 +67,13 @@ class Sheet(wx.grid.Grid):
 
         self.merged_cells = {}  # (row, col) -> (num_rows, num_cols)
 
+        # Undo-/Redo-Historie (pro Sheet).
+        self.undo_manager = UndoManager(owner=self)
+        # Zwischenspeicher für den Vorher-Schnappschuss einer Inline-Bearbeitung.
+        self._pending_edit_before = None
+        self.Bind(wx.grid.EVT_GRID_CELL_CHANGING, self.OnCellChanging)
+        self.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self.OnCellChanged)
+
         # Autofilter state
         self._autofilter_enabled = False
         self._autofilter_row = 0  # Zeile, in der die Filter-Buttons erscheinen
@@ -88,6 +102,16 @@ class Sheet(wx.grid.Grid):
             self.Unbind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, handler=self._on_left_click_autofilter)
             self.Unbind(wx.grid.EVT_GRID_COL_SIZE, handler=self.OnColSize)
             self.Unbind(wx.grid.EVT_GRID_ROW_SIZE, handler=self.OnRowSize)
+            self.Unbind(wx.grid.EVT_GRID_CELL_CHANGING, handler=self.OnCellChanging)
+            self.Unbind(wx.grid.EVT_GRID_CELL_CHANGED, handler=self.OnCellChanged)
+        except Exception:
+            pass
+        # Undo-/Redo-Historie freigeben, damit keine XLCell-/XLCellAttr-Kopien
+        # das zerstörte Grid überleben.
+        try:
+            self._pending_edit_before = None
+            if getattr(self, 'undo_manager', None) is not None:
+                self.undo_manager.clear()
         except Exception:
             pass
         try:
@@ -273,6 +297,12 @@ class Sheet(wx.grid.Grid):
                             pass
                 return
 
+            # Undo-/Redo-Historie freigeben, bevor die Zell-Attribute abgeräumt
+            # werden – die Kopien im Verlauf halten sonst XLCellAttr am Leben.
+            self._pending_edit_before = None
+            if getattr(self, 'undo_manager', None) is not None:
+                self.undo_manager.clear()
+
             if self._table:
                 released = set()
                 for attr in self._table._orphan_attrs:
@@ -299,13 +329,62 @@ class Sheet(wx.grid.Grid):
         except Exception:
             pass
 
+    def OnCellChanging(self, event):
+        """Erfasst vor einer Inline-Bearbeitung den Zustand der Zelle."""
+        row = event.GetRow()
+        col = event.GetCol()
+        try:
+            self._pending_edit_before = snapshot_cells(self.GetTable(), [(row, col)])
+        except Exception:
+            self._pending_edit_before = None
+        event.Skip()
+
+    def OnCellChanged(self, event):
+        """Legt nach einer Inline-Bearbeitung ein Undo-Kommando ab."""
+        row = event.GetRow()
+        col = event.GetCol()
+        before = self._pending_edit_before
+        self._pending_edit_before = None
+        if before is not None:
+            after = snapshot_cells(self.GetTable(), [(row, col)])
+            self.undo_manager.push(
+                CellRegionCommand(self.GetTable(), before, after, label='Wert ändern')
+            )
+        event.Skip()
+
+    def do_undo(self, _event=None):
+        """Macht die letzte Änderung rückgängig und stellt den Cursor wieder her."""
+        if not self.undo_manager.can_undo():
+            return
+        self.undo_manager.undo()
+        self.ForceRefresh()
+
+    def do_redo(self, _event=None):
+        """Wiederholt die zuletzt rückgängig gemachte Änderung."""
+        if not self.undo_manager.can_redo():
+            return
+        self.undo_manager.redo()
+        self.ForceRefresh()
+
     def OnKeyUp(self, event):
         if not event.ControlDown():
             event.Skip()
             return
-        if event.GetKeyCode() == 67:
+        keycode = event.GetKeyCode()
+        if keycode == 67:
             # Strg-C
             self.OnCopy(event)
+        elif keycode == ord('Z'):
+            # Strg-Z = Rückgängig, Strg-Umschalt-Z = Wiederholen
+            if event.ShiftDown():
+                self.do_redo()
+            else:
+                self.do_undo()
+        elif keycode == ord('Y'):
+            # Strg-Y = Wiederholen
+            self.do_redo()
+        else:
+            event.Skip()
 
     def OnCopy(self, _):
 
@@ -408,6 +487,23 @@ class Sheet(wx.grid.Grid):
         col_label = self.GetColLabelValue(rc_col)
 
         menu = wx.Menu()
+
+        # Rückgängig / Wiederholen ganz oben im Menü.
+        undo_label = self.undo_manager.undo_label()
+        redo_label = self.undo_manager.redo_label()
+        mn_undo = menu.Append(
+            wx.ID_ANY,
+            ('Rückgängig: %s' % undo_label) if undo_label else 'Rückgängig'
+        )
+        mn_undo.Enable(self.undo_manager.can_undo())
+        self.Bind(wx.EVT_MENU, self.do_undo, mn_undo)
+        mn_redo = menu.Append(
+            wx.ID_ANY,
+            ('Wiederholen: %s' % redo_label) if redo_label else 'Wiederholen'
+        )
+        mn_redo.Enable(self.undo_manager.can_redo())
+        self.Bind(wx.EVT_MENU, self.do_redo, mn_redo)
+        menu.AppendSeparator()
 
         if rc_row > -1:  # im Bereich von Zeilen
             if selected_rows_count > 1:  # mehr als eine Zeile markiert
@@ -583,6 +679,9 @@ class Sheet(wx.grid.Grid):
         if not target_cells:
             target_cells.add((cursor_row, cursor_col))
 
+        # Vorher-Schnappschuss aller betroffenen Zellen für die Undo-Historie.
+        undo_before = snapshot_cells(self.GetTable(), target_cells)
+
         def _snapshot(row, col):
             """Erfasst die für den Format-Dialog relevanten Attribute einer
             Zelle als vergleichbares Tuple."""
@@ -722,18 +821,36 @@ class Sheet(wx.grid.Grid):
                 evt.SetEventObject(xlgrid)
                 wx.PostEvent(xlgrid, evt)
 
+            # Änderung als ein einzelnen Undo-Schritt ablegen.
+            undo_before_subset = {rc: undo_before[rc] for rc in changed_cells}
+            undo_after = snapshot_cells(self.GetTable(), changed_cells)
+            self.undo_manager.push(
+                CellRegionCommand(
+                    self.GetTable(), undo_before_subset, undo_after,
+                    label='Zellen formatieren'
+                )
+            )
+
         self.Refresh()
 
     def OnPaste(self, row, col, text):
+        before = snapshot_cells(self.GetTable(), [(row, col)])
         self.SetCellValue(row, col, text)
+        after = snapshot_cells(self.GetTable(), [(row, col)])
+        self.undo_manager.push(
+            CellRegionCommand(self.GetTable(), before, after, label='Einfügen')
+        )
 
     def OnInsertRow(self, rc_row, selected_rows):
         new_rows = selected_rows if selected_rows > 0 else 1
         self.InsertRows(rc_row, new_rows)
+        self.undo_manager.push(InsertRowsCommand(self, rc_row, new_rows))
 
     def OnAppendRow(self, selected_rows):
         new_rows = selected_rows if selected_rows > 0 else 1
+        pos = self.GetNumberRows()
         self.AppendRows(new_rows)
+        self.undo_manager.push(AppendRowsCommand(self, pos, new_rows))
 
     def OnDeleteRow(self, rc_row):
         if rc_row == -1:
@@ -741,20 +858,33 @@ class Sheet(wx.grid.Grid):
         delrows = self.GetSelectedRows()
         if not delrows:
             delrows = [rc_row]
-        delrows.sort(reverse=True)
-        for row in delrows:
+        # Inhalt der zu löschenden Zeilen sichern (aufsteigend nach Index),
+        # damit Undo sie mit ihrem ursprünglichen Inhalt wiederherstellen kann.
+        table = self.GetTable()
+        ncols = self.GetNumberCols()
+        delrows = sorted(set(delrows))
+        deleted = [(row, snapshot_row(table, row, ncols)) for row in delrows]
+        removed = []
+        for row in sorted(delrows, reverse=True):
             try:
                 self.DeleteRows(row, 1)
+                removed.append(row)
             except IndexError:
                 continue
+        if removed:
+            deleted = [(row, content) for row, content in deleted if row in removed]
+            self.undo_manager.push(DeleteRowsCommand(self, deleted))
 
     def OnInsertCol(self, rc_col, selected_cols):
         newcols = selected_cols if selected_cols > 0 else 1
         self.InsertCols(rc_col, newcols)
+        self.undo_manager.push(InsertColsCommand(self, rc_col, newcols))
 
     def OnAppendCol(self, selected_cols):
         newcols = selected_cols if selected_cols > 0 else 1
+        pos = self.GetNumberCols()
         self.AppendCols(newcols)
+        self.undo_manager.push(AppendColsCommand(self, pos, newcols))
 
     def OnDeleteCol(self, rc_col):
         if rc_col == -1:
@@ -762,12 +892,21 @@ class Sheet(wx.grid.Grid):
         delcols = self.GetSelectedCols()
         if not delcols:
             delcols = [rc_col]
-        delcols.sort(reverse=True)
-        for col in delcols:
+        # Inhalt der zu löschenden Spalten sichern (aufsteigend nach Index).
+        table = self.GetTable()
+        nrows = self.GetNumberRows()
+        delcols = sorted(set(delcols))
+        deleted = [(col, snapshot_col(table, col, nrows)) for col in delcols]
+        removed = []
+        for col in sorted(delcols, reverse=True):
             try:
                 self.DeleteCols(col, 1)
+                removed.append(col)
             except IndexError:
                 continue
+        if removed:
+            deleted = [(col, content) for col, content in deleted if col in removed]
+            self.undo_manager.push(DeleteColsCommand(self, deleted))
 
     def OnColAutosize(self, rc_col):
         if rc_col > -1:
@@ -829,6 +968,7 @@ class Sheet(wx.grid.Grid):
         self.SetCellSize(r1, c1, nr, nc)
         self.merged_cells[(r1, c1)] = (nr, nc)
         self.Refresh()
+        self.undo_manager.push(MergeCellsCommand(self, r1, c1, nr, nc))
 
     def OnUnmergeCells(self, row, col):
         if (row, col) not in self.merged_cells:
@@ -836,6 +976,7 @@ class Sheet(wx.grid.Grid):
         nr, nc = self.merged_cells.pop((row, col))
         self.SetCellSize(row, col, 1, 1)
         self.Refresh()
+        self.undo_manager.push(UnmergeCellsCommand(self, row, col, nr, nc))
 
     def AddCell(self, row, col):
         self.GetTable().AddCell(row, col)

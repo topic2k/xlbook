@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.18] - 2026-07-28
+
+### New Features
+
+- **Resize applies to whole selection** — when multiple columns (or rows) are selected and one of the selected columns/rows is resized, the new width/height is now applied to all selected columns/rows, matching Excel's behaviour. Implemented via new `Sheet.OnColSize`/`Sheet.OnRowSize` handlers bound to `EVT_GRID_COL_SIZE`/`EVT_GRID_ROW_SIZE`.
+
 ## [0.6.17] - 2026-07-28
 
 ### Bug Fixes

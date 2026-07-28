@@ -232,7 +232,10 @@ class XLTable(wx.grid.GridTableBase):
         if rows < 1:
             return False
         for row in range(pos, pos + num_rows):
-            self.cells.pop(pos)
+            try:
+                self.cells.pop(pos)
+            except IndexError:
+                pass
         self.NotifyRowDeleted(pos, num_rows)
         return True
 
