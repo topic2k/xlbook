@@ -1809,7 +1809,14 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     cell_type = grid_data.GetType(row, col)
                     if cell_type == XLBOOK_CELL_DATE:
                         val = grid_data.GetValueAsDateTime(row, col)
-                        cell.value = wx.wxdate2pydate(val)
+                        if isinstance(val, wx.DateTime):
+                            cell.value = wx.wxdate2pydate(val) if val.IsValid() else None
+                        elif isinstance(val, (datetime.datetime, datetime.date, datetime.time)):
+                            cell.value = val
+                        elif val:
+                            cell.value = str(val)
+                        else:
+                            cell.value = None
                     elif cell_type == XLBOOK_CELL_NUMBER:
                         cell.value = float(grid_data.GetValue(row, col))
                     elif cell_type == XLBOOK_CELL_BOOLEAN:
