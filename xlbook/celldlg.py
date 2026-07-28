@@ -29,6 +29,7 @@ _FORMAT_TYPE_NAMES = [
     ("Uhrzeit", XLBOOK_FORMAT_TIME),
     ("Zahl", XLBOOK_FORMAT_NUMBER),
     ("Allgemein", XLBOOK_FORMAT_GENERAL),
+    ("Benutzerdefiniert", XLBOOK_FORMAT_CUSTOM),
 ]
 
 # Vordefinierte Formatstrings für Datum und Uhrzeit (Excel-Syntax)
@@ -255,6 +256,9 @@ class _FormatPanel(wx.Panel):
 
         # Initialen Zustand setzen
         self._update_presets(cur_fmt)
+        # Das Formatstring-Feld ist nur aktiv, wenn sein Wert verwendet wird
+        # ("Benutzerdefiniert" oder Preset "(benutzerdefiniert)").
+        self._update_fmt_str_enabled()
 
     def _update_presets(self, fmt_type):
         presets = _FORMAT_PRESETS.get(fmt_type)
@@ -283,6 +287,27 @@ class _FormatPanel(wx.Panel):
         self._type_pristine = False
         fmt_type = self.get_format_type()
         self._update_presets(fmt_type)
+        self._update_fmt_str_enabled()
+
+    def _update_fmt_str_enabled(self):
+        """Das Formatstring-TextCtrl darf nur aktiv sein, wenn sein Wert auch
+        als Formatstring verwendet wird: entweder weil als Zellformat
+        "Benutzerdefiniert" gewählt ist, oder weil im Preset-Dropdown der
+        Eintrag "(benutzerdefiniert)" ausgewählt ist."""
+        self._fmt_str.Enable(self._should_use_custom_str())
+
+    def _is_custom_preset_selected(self):
+        """True, wenn für den aktuellen Zelltyp Presets angezeigt werden und
+        darin der Eintrag "(benutzerdefiniert)" (Index 0) gewählt ist."""
+        presets = _FORMAT_PRESETS.get(self.get_format_type())
+        if not presets:
+            return False
+        return self._preset_choice.GetSelection() == 0
+
+    def _should_use_custom_str(self):
+        """True, wenn der Wert des Formatstring-TextCtrls als Formatstring
+        verwendet werden soll."""
+        return self.is_custom_format() or self._is_custom_preset_selected()
 
     def _on_preset_changed(self, _event):
         self._str_pristine = False
@@ -292,6 +317,9 @@ class _FormatPanel(wx.Panel):
         if idx > 0 and (idx - 1) < len(presets):
             _, fmt_str = presets[idx - 1]
             self._fmt_str.SetValue(fmt_str)
+        # Bei "(benutzerdefiniert)" (Index 0) das TextCtrl aktivieren, sonst
+        # deaktivieren.
+        self._update_fmt_str_enabled()
 
     def _on_str_changed(self, _event):
         self._str_pristine = False
@@ -300,13 +328,19 @@ class _FormatPanel(wx.Panel):
         return not self._type_pristine
 
     def is_format_str_changed(self):
-        return not self._str_pristine
+        # Wenn der Formatstring verwendet werden soll (Zellformat
+        # "Benutzerdefiniert" oder Preset "(benutzerdefiniert)"), wird der Wert
+        # des TextCtrls immer angewendet, auch wenn er nicht editiert wurde.
+        return (not self._str_pristine) or self._should_use_custom_str()
 
     def get_format_type(self):
         idx = self._fmt_choice.GetSelection()
         if idx < 0:
             return XLBOOK_FORMAT_TEXT
         return _FORMAT_TYPE_NAMES[idx][1]
+
+    def is_custom_format(self):
+        return self.get_format_type() == XLBOOK_FORMAT_CUSTOM
 
     def get_format_str(self):
         return self._fmt_str.GetValue()
