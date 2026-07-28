@@ -14,6 +14,7 @@ from .xlcell import XLCell, XLCellAttr
 from .defs import *
 from .gridmisc import XLCellRenderer, XLDateEditor, XLTimeEditor, XLNumberEditor
 from .utils import format_value, get_xl_format_str_from_dt_format_str, get_dt_format_str_from_xl_format_str
+from .utils import wx_datetime_from_xl_datetime
 
 
 logger = logging.getLogger('xlbook.gridtable')
@@ -304,9 +305,24 @@ class XLTable(wx.grid.GridTableBase):
             wx.PostEvent(xlgrid, evt)
 
     def SetType(self, row, col, cell_type):
+        old_value = self.cells[row][col].value
         self.cells[row][col].type = cell_type
         attr = self.EnsureOwnAttr(row, col)
         if cell_type == XLBOOK_CELL_DATE:
+            # Wenn der bisherige Wert eine Excel-Seriennummer (Zahl) ist,
+            # in ein wx.DateTime umwandeln. Andernfalls wuerde der Datums-
+            # Renderer '### Datum ###' anzeigen und der Datepicker mit dem
+            # heutigen Datum oeffnen, statt das eigentliche Datum zu zeigen.
+            if isinstance(old_value, (int, float)) and not isinstance(old_value, bool):
+                try:
+                    dt = wx_datetime_from_xl_datetime(old_value, 0)
+                    if dt.IsValid():
+                        self.cells[row][col].value = dt
+                        self.cells[row][col].dt_format_str = get_dt_format_str_from_xl_format_str(
+                            dt, self.cells[row][col].format_str
+                        )
+                except (ValueError, OverflowError, TypeError):
+                    pass
             # TODO: prüfen ob schon ein gültiger DTFormatStr vorhanden ist, dann diesen nutzen
             # dt_format = '%d.%m.%Y'
             # self.SetDtFormatStr(row, col, '%x')
