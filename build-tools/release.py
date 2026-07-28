@@ -35,6 +35,16 @@ VERSION_RE = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.MULTILINE)
 CHANNEL_RE = re.compile(r'^__channel__\s*=\s*["\']([^"\']+)["\']', re.MULTILINE)
 APP_RE = re.compile(r'^__app__\s*=\s*["\']([^"\']+)["\']', re.MULTILINE)
 URI_RE = re.compile(r'^__uri__\s*=\s*r?["\']([^"\']+)["\']', re.MULTILINE)
+
+# xlbook-Submodul-Handling für das Changelog:
+# - Automatische "xlbook aktualisiert auf <hash>"-Commits (erzeugt von
+#   build-tools/update_xlbook.ps1) gehören NICHT in die ATLogger-Änderungsliste.
+# - Stattdessen werden die tatsächlichen xlbook-Änderungen als eigener
+#   Unterabschnitt (eingeleitet durch XLBOOK_SECTION_HEADER) angehängt.
+XLBOOK_SUBMODULE_PATH = 'libs/xlbook'
+XLBOOK_MARKER_RE = re.compile(r'^xlbook aktualisiert auf\b', re.IGNORECASE)
+XLBOOK_SECTION_HEADER = 'xlbook-Änderungen:'
+
 ISCC = r'c:\Program Files (x86)\Inno Setup 6\iscc.exe'
 DEF_HOST = 'host249.alfahosting-server.de'
 DEF_USER = 'web1010'
@@ -74,6 +84,63 @@ def get_git_commits(since_tag: str | None = None) -> list[str]:
         return [l.split(' ', 1)[1] for l in lines if ' ' in l]
     except (subprocess.CalledProcessError, FileNotFoundError):
         return []
+
+
+def split_xlbook_commits(commits: list[str]) -> tuple[list[str], list[str]]:
+    """Trennt ATLogger-Commits von automatischen xlbook-Submodul-Zeiger-Commits.
+
+    Rückgabe: (atlogger_commits, xlbook_marker_commits). Die Marker-Commits
+    (z. B. "xlbook aktualisiert auf 1161cf6") stammen aus update_xlbook.ps1 und
+    gehören nicht in die ATLogger-Änderungsliste.
+    """
+    main_commits: list[str] = []
+    xlbook_markers: list[str] = []
+    for c in commits:
+        if XLBOOK_MARKER_RE.match(c.strip()):
+            xlbook_markers.append(c)
+        else:
+            main_commits.append(c)
+    return main_commits, xlbook_markers
+
+
+def get_submodule_pointer(ref: str, submodule_path: str = XLBOOK_SUBMODULE_PATH) -> str | None:
+    """Liefert den commit-Hash, auf den der Submodul-Zeiger bei ``ref`` verweist."""
+    try:
+        res = subprocess.run(
+            ['git', 'rev-parse', f'{ref}:{submodule_path}'],
+            capture_output=True, text=True, check=True,
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+    return res.stdout.strip() or None
+
+
+def get_xlbook_commit_messages(old_ref: str | None, new_ref: str | None,
+                               submodule_path: str = XLBOOK_SUBMODULE_PATH) -> list[str]:
+    """Betreffs der xlbook-Commits zwischen zwei Submodul-Ständen (ohne Merges)."""
+    if not old_ref or not new_ref or old_ref == new_ref:
+        return []
+    try:
+        res = subprocess.run(
+            ['git', '-C', submodule_path, 'log', '--no-merges', '--format=%s',
+             f'{old_ref}..{new_ref}'],
+            capture_output=True, text=True, check=True, encoding='utf-8',
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return []
+    return [l.strip() for l in res.stdout.strip().split('\n') if l.strip()]
+
+
+def get_xlbook_changes(since_ref: str | None, new_ref: str = 'HEAD') -> list[str]:
+    """xlbook-Änderungen zwischen ``since_ref`` und ``new_ref``.
+
+    Vergleicht den Submodul-Zeiger von ``libs/xlbook`` bei beiden Refs. Hat sich
+    der Zeiger nicht geändert (oder lässt er sich nicht ermitteln), wird eine
+    leere Liste zurückgegeben.
+    """
+    old_ptr = get_submodule_pointer(since_ref) if since_ref else None
+    new_ptr = get_submodule_pointer(new_ref)
+    return get_xlbook_commit_messages(old_ptr, new_ptr)
 
 
 def create_git_tag(version: str, dry_run: bool = False) -> None:
@@ -132,7 +199,8 @@ def git_commit(version: str, files: list[Path], dry_run: bool = False, no_verify
         return False
 
 
-def update_changelog_json(version: str, commits: list[str], dry_run: bool = False) -> Path:
+def update_changelog_json(version: str, commits: list[str], dry_run: bool = False,
+                          xlbook_changes: list[str] | None = None) -> Path:
     cl_path = Path('changelog.json')
     data = {}
     if cl_path.exists():
@@ -142,9 +210,20 @@ def update_changelog_json(version: str, commits: list[str], dry_run: bool = Fals
         except Exception:
             data = {}
 
-    # Only add if there are commits or version is new
-    if commits or version not in data:
-        data[version] = commits
+    # Automatische xlbook-Submodul-Zeiger-Commits gehören nicht in die
+    # ATLogger-Änderungsliste – defensiv herausfiltern.
+    main_commits, _ = split_xlbook_commits(commits)
+
+    # Änderungsliste zusammenbauen: zuerst die ATLogger-Commits, danach ein
+    # eigener xlbook-Abschnitt (nur, wenn sich das xlbook-Submodul geändert hat).
+    entries = list(main_commits)
+    if xlbook_changes:
+        entries.append(XLBOOK_SECTION_HEADER)
+        entries.extend(xlbook_changes)
+
+    # Only add if there are entries or version is new
+    if entries or version not in data:
+        data[version] = entries
 
     # Sort keys descending by version (rough sort, should be enough for simple versioning)
     import json
@@ -635,10 +714,19 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
 
     # Git info for changelog
     commits = []
+    xlbook_changes = []
     if changelog:
         last_tag = get_git_tag()
-        commits = get_git_commits(last_tag)
+        raw_commits = get_git_commits(last_tag)
+        # xlbook-Submodul-Zeiger-Commits aus der ATLogger-Liste heraushalten und
+        # stattdessen die echten xlbook-Änderungen als eigenen Abschnitt sammeln.
+        commits, xlbook_markers = split_xlbook_commits(raw_commits)
+        xlbook_changes = get_xlbook_changes(last_tag)
         print(f'>>> Found {len(commits)} commits since {last_tag or "beginning"}')
+        if xlbook_markers:
+            print(f'>>> {len(xlbook_markers)} xlbook-Submodul-Commit(s) aus der ATLogger-Liste ausgelassen')
+        if xlbook_changes:
+            print(f'>>> Found {len(xlbook_changes)} xlbook change(s) since {last_tag or "beginning"}')
 
     write_version(new, channel=channel)
     print(f'Updated __version__ and __channel__ in {INIT_FILE}')
@@ -647,7 +735,7 @@ def perform_release(part: str, dry_run: bool = False, tufup: bool = False, uploa
 
     # Changelog
     if changelog:
-        cl_file = update_changelog_json(new, commits, dry_run=dry_run)
+        cl_file = update_changelog_json(new, commits, dry_run=dry_run, xlbook_changes=xlbook_changes)
         if cl_file and cl_file.exists():
             files_to_commit.append(cl_file)
 

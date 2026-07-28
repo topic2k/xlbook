@@ -114,6 +114,17 @@ uv run python build-tools/release.py --channel beta --tufup --upload
 -   `--overwrite`: Überschreibt eine bereits existierende Version im `tufup`-Repository.
 -   `--dry-run`: Zeigt nur die neue Version an, ohne Dateien zu ändern.
 
+### xlbook-Änderungen im Changelog
+Das `xlbook`-Submodul (`libs/xlbook`) wird über `build-tools/update_xlbook.ps1` aktualisiert; dabei entstehen im ATLogger-Repo automatische Commits der Form `xlbook aktualisiert auf <hash>`. Diese Submodul-Zeiger-Commits sind für Endnutzer nicht aussagekräftig und werden bei der Changelog-Erstellung **nicht** in die ATLogger-Änderungsliste übernommen.
+
+Stattdessen ermittelt `release.py` bei jedem Release, ob sich der `libs/xlbook`-Zeiger seit dem letzten Tag geändert hat. Ist das der Fall, werden die **echten** xlbook-Commit-Betreffs (ohne Merge-Commits) als eigener Abschnitt an die Versions-Einträge angehängt, eingeleitet durch die Kopfzeile `xlbook-Änderungen:`. Die Datenstruktur bleibt dabei eine flache Liste von Strings pro Version (kompatibel zu App-Dialogen und `www/*/index.html`).
+
+Zum nachträglichen Umstellen bereits vorhandener Changelog-Einträge dient `build-tools/backfill_xlbook_changelog.py` (verarbeitet die drei jüngsten Versionen; idempotent):
+```bash
+uv run python build-tools/backfill_xlbook_changelog.py --dry-run   # nur anzeigen
+uv run python build-tools/backfill_xlbook_changelog.py             # anwenden
+```
+
 ---
 
 ## 5. Update-Mechanismus in der App

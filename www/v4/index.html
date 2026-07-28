@@ -131,7 +131,7 @@
 </footer>
 
 <script>
-    const INDEX_VERSION = "1.7.1";
+    const INDEX_VERSION = "1.7.2";
 
     function formatReleaseDate(value) {
         if (!value) {
@@ -291,14 +291,29 @@
 
                 let changesHtml = '';
                 if (changes && Array.isArray(changes) && changes.length > 0) {
-                    changesHtml = `
-                        <div class="changelog">
-                            <h3>Änderungen:</h3>
+                    // Kopfzeile des xlbook-Abschnitts (siehe build-tools/release.py:
+                    // XLBOOK_SECTION_HEADER). Ab diesem Marker werden die Einträge als
+                    // eigener, hervorgehobener Abschnitt dargestellt – wie "Änderungen:".
+                    const XLBOOK_SECTION_HEADER = 'xlbook-Änderungen:';
+                    const xlbookIndex = changes.indexOf(XLBOOK_SECTION_HEADER);
+                    const mainChanges = xlbookIndex === -1 ? changes : changes.slice(0, xlbookIndex);
+                    const xlbookChanges = xlbookIndex === -1 ? [] : changes.slice(xlbookIndex + 1);
+
+                    const renderSection = (title, items) => items.length === 0 ? '' : `
+                            <h3>${title}</h3>
                             <ul>
-                                ${changes.map(change => `<li>${change}</li>`).join('')}
-                            </ul>
+                                ${items.map(change => `<li>${change}</li>`).join('')}
+                            </ul>`;
+
+                    const sectionsHtml = renderSection('Änderungen:', mainChanges)
+                        + renderSection(XLBOOK_SECTION_HEADER, xlbookChanges);
+
+                    if (sectionsHtml) {
+                        changesHtml = `
+                        <div class="changelog">${sectionsHtml}
                         </div>
                     `;
+                    }
                 }
 
                 card.innerHTML = `
