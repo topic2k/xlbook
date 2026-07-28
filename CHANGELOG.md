@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.17] - 2026-07-28
+
+### Bug Fixes
+
+- Fixed a crash (`wxAssertionError: "Missing default cell attribute"` in `wxGridCellAttr::GetAlignment()`) that occurred after closing the cell format dialog with OK. `XLCellAttr` now always sets a valid wx-level alignment (in `__init__` and `copy()`), so `GetAlignment()` no longer asserts on attributes that have no default cell attribute attached (e.g. the per-cell copies created by `EnsureOwnAttr`).
+- Fixed a crash (`wxAssertionError: "any pushed event handlers must have been removed"`) when closing a book/sheet via `Book.close()` → `DeletePage()`. `Sheet.delete()` now pops any stray event handler still pushed onto the grid (e.g. a lingering cell-editor event handler) before the page window is destroyed, while preserving wxGrid's own internal handler.
+- Fixed a follow-up variant of the same crash that occurred specifically after editing a date cell and then closing the workbook without saving: the cached `XLDateEditor`'s `DatePickerCtrl` (a *child* window of the grid) still carried a pushed event handler at teardown. `Sheet.delete()` now recursively pops stray pushed event handlers from all descendant windows of the grid, not just from the grid itself.
+- Fixed another variant of the same crash surfacing as `wxAssertionError: "cannot pop the wxWindow itself"` (`wxWindowBase::PopEventHandler`) during `Book.close()` → `DeletePage()`. The handler-cleanup loops in `Sheet.delete()` detected the bottom of the event-handler stack via a Python `is` identity check, which is unreliable because wxPython wraps the same C++ object in a new proxy on each call; this caused the window's / wxGrid's own internal handler to be over-popped (so `~wxGrid` then failed popping it). The loops now detect the stack bottom via `GetNextHandler()` instead of identity, preserving wxGrid's internal handler.
+- Fixed the access violation (`exit code -1073741819` / `0xC0000005`) that crashed the application when a date cell was edited (date picker activated) and the workbook was then closed. Root cause: wxGrid caches the cell editor together with its control (e.g. the `XLDateEditor`'s `DatePickerCtrl`), and the event handler pushed onto that control during editing is only removed by wxGrid's own `wxGridCellEditor::DestroyControl` — which runs *too late*, after the window hierarchy has already destroyed the control (assertion "any pushed event handlers must have been removed" / access violation). Additionally, the editors' `Destroy()` overrides called `RemoveEventHandler` manually, causing a *double* pop with the base class ("cannot pop the wxWindow itself" / access violation). The fix: (1) `XLBoolEditor`/`XLDateEditor`/`XLTimeEditor`/`XLNumberEditor` no longer remove the pushed handler manually — the base `DestroyControl` pops it exactly once; and (2) `Sheet.delete()` now destroys all cached editor controls via wxGrid's own machinery (`_destroy_cached_editors()`) while the grid and its controls are still alive, so the handler is removed and the control freed before teardown. This also resolves the deeper variant that crashed when two different date cells had been edited before closing.
+
 ## [0.6.16] - 2026-07-27
 
 ### New Features
