@@ -1117,16 +1117,126 @@ def _release_tray_mutex(handle) -> None:
         logger.exception('Konnte Tray-Mutex nicht freigeben.')
 
 
+def _tray_log_path() -> str:
+    """Pfad der Tray-Logdatei (im lokalen Benutzer-Datenverzeichnis).
+
+    Wird unabhängig von einer laufenden ``wx.App`` bestimmt, damit das Logging
+    bereits vor dem Erstellen der App eingerichtet werden kann. Fällt auf das
+    Temp-Verzeichnis zurück, falls ``%LOCALAPPDATA%`` nicht verfügbar ist.
+    """
+    base = os.environ.get('LOCALAPPDATA') or os.environ.get('APPDATA')
+    if base:
+        log_dir = os.path.join(base, __app__)
+    else:
+        import tempfile
+        log_dir = os.path.join(tempfile.gettempdir(), __app__)
+    return os.path.join(log_dir, f'{__app__}Tray.log')
+
+
+def _configure_logging(debug: bool) -> Optional[str]:
+    """Richtet das Logging ein.
+
+    Bei aktiviertem ``--debug`` wird zusätzlich zum Stream-Handler ein
+    rotierender ``FileHandler`` konfiguriert, damit die Ausgabe auch bei der
+    gefrorenen (konsolenlosen) Variante persistent verfügbar ist. Gibt den Pfad
+    der Logdatei zurück (oder ``None``, falls keine Datei angelegt wurde).
+    """
+    level = logging.DEBUG if debug else logging.INFO
+    fmt = '%(asctime)s - %(levelname)s - %(name)s - %(message)s'
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    log_path: Optional[str] = None
+    if debug:
+        try:
+            from logging.handlers import RotatingFileHandler
+
+            log_path = _tray_log_path()
+            os.makedirs(os.path.dirname(log_path), exist_ok=True)
+            handlers.append(
+                RotatingFileHandler(
+                    log_path, maxBytes=1_000_000, backupCount=3, encoding='utf-8'
+                )
+            )
+        except Exception:
+            log_path = None
+    logging.basicConfig(level=level, format=fmt, handlers=handlers)
+    if debug and log_path:
+        logger.info('Debug-Logging aktiv – Logdatei: %s', log_path)
+    return log_path
+
+
+def _open_log_folder(log_path: str) -> None:
+    """Öffnet den Ordner der Logdatei im Explorer und markiert die Datei.
+
+    Nutzt ``explorer /select,`` unter Windows (hebt die Datei hervor); fällt
+    ansonsten auf ``os.startfile`` bzw. plattformspezifische Öffner zurück.
+    """
+    try:
+        folder = os.path.dirname(log_path) or '.'
+        if sys.platform == 'win32':
+            if os.path.exists(log_path):
+                subprocess.Popen(['explorer', '/select,', os.path.normpath(log_path)])
+            else:
+                os.startfile(folder)  # type: ignore[attr-defined]
+        elif sys.platform == 'darwin':
+            subprocess.Popen(['open', folder])
+        else:
+            subprocess.Popen(['xdg-open', folder])
+    except Exception:
+        logger.exception('Log-Ordner konnte nicht geöffnet werden.')
+
+
+def _notify_debug_log_path(log_path: str) -> None:
+    """Zeigt beim Start mit ``--debug`` einen kurzen Hinweis auf die Logdatei.
+
+    In der gefrorenen (konsolenlosen) Variante ist ``sys.stderr`` nicht sichtbar,
+    daher wird der Hinweis zusätzlich als nativer Windows-Toast angezeigt. Der
+    Toast enthält eine Schaltfläche, um den Ordner der Logdatei zu öffnen.
+    """
+    def _do():
+        try:
+            from win11toast import toast as w11toast
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            icon_path = os.path.join(base_dir, 'images', 'Newsfire.ico')
+            icon = (
+                {'placement': 'appLogoOverride', 'src': icon_path}
+                if os.path.exists(icon_path) else None
+            )
+
+            clicked: list = []
+
+            def on_click(args):
+                clicked.append(args)
+
+            w11toast(
+                f'{__app__} Updater – Debug aktiv',
+                f'Debug-Log wird gespeichert unter:\n{log_path}',
+                icon=icon, app_id=APP_USER_MODEL_ID,
+                buttons=[
+                    {'activationType': 'protocol',
+                     'arguments': 'http:open_log_folder',
+                     'content': 'Ordner öffnen'},
+                ],
+                on_click=on_click,
+                tag=TOAST_TAG_INFO, group=TOAST_GROUP,
+            )
+
+            action = clicked[0] if clicked else None
+            if isinstance(action, dict):
+                action = action.get('arguments')
+            if action == 'http:open_log_folder':
+                _open_log_folder(log_path)
+        except Exception:
+            logger.exception('Debug-Log-Hinweis konnte nicht angezeigt werden.')
+    threading.Thread(target=_do, daemon=True).start()
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     """Einstiegspunkt für die Tray-Anwendung."""
     import argparse
     parser = argparse.ArgumentParser(description='ATLogger Tray-Dienst')
     parser.add_argument('--debug', action='store_true', help='Debug-Logging aktivieren')
     args = parser.parse_args(argv)
-    logging.basicConfig(
-        level=logging.DEBUG if args.debug else logging.INFO,
-        format='%(asctime)s - %(levelname)s - %(name)s - %(message)s',
-    )
+    log_path = _configure_logging(args.debug)
     if not _WX_AVAILABLE:
         logger.error('wxPython ist nicht verfügbar – Tray-Dienst kann nicht starten.')
         return 1
@@ -1142,6 +1252,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     _set_app_user_model_id()
     try:
         app = _ensure_app()
+        # Bei --debug einen sichtbaren Hinweis auf den Speicherort der Logdatei
+        # anzeigen (in der gefrorenen Variante ist stderr nicht sichtbar).
+        if args.debug and log_path:
+            _notify_debug_log_path(log_path)
         # TaskBarIcon am Leben halten, solange die App läuft.
         app._tray_icon = UpdateTaskBarIcon()  # type: ignore[attr-defined]
         app.MainLoop()
