@@ -1,4 +1,17 @@
 {
+  "4.0.153": [
+    "xlbook aktualisiert auf 1161cf6",
+    "xlbook aktualisiert auf 4d9d723",
+    "xlbook aktualisiert auf 3996895",
+    "`test(subprocess-crash-handler): Verbesserte Queue-Tests mit Timeout für zuverlässigere Ergebnisse`",
+    "`feat(build-tools): Verbesserte Aktualisierung von xlbook mit Konsistenzprüfungen`",
+    "xlbook aktualisiert auf 837df17",
+    "`test(logging): Unit-Tests für Debug-Logging und Logdateipfad hinzugefügt`",
+    "`feat(logging): Hilfsfunktion für Logdateipfad und Debug-Log-Hinweis mit Toast-Benachrichtigung hinzugefügt`",
+    "`feat(logging): Debug-Logging mit rotierender Dateiunterstützung und Explorer-Integration hinzugefügt`",
+    "Konfiguration bereinigt: Entfernte veraltete VCS-Zuordnung und SDK-Eintrag.",
+    "feat(build-tools): Flexible Repo-Verzeichnis-Auswahl implementiert"
+  ],
   "4.0.152": [],
   "4.0.151": [],
   "4.0.150": [
