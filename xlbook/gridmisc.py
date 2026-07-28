@@ -332,18 +332,17 @@ class XLBoolEditor(wx.grid.GridCellEditor):
             self._chkbox.PushEventHandler(evt_handler)
 
     def Destroy(self):
-        # Den gepushten Event-Handler vor der Control-Zerstörung entfernen.
-        # Sonst schlägt ~wxWindowBase mit "any pushed event handlers must have
-        # been removed" fehl, wenn der gecachte Editor erst beim Page-/Grid-
-        # Destroy aufgelöst wird. Wichtig: nicht in EndEdit entfernen (löst
-        # später "cannot pop the wxWindow itself" aus) und nicht zusätzlich
-        # via EVT_WINDOW_DESTROY (Race mit Control-Zerstörung -> AV).
-        if self._handler and self._chkbox:
-            try:
-                self._chkbox.RemoveEventHandler(self._handler)
-            except Exception:
-                pass
-            self._handler = None
+        # WICHTIG: Den in Create() gepushten Event-Handler hier NICHT manuell
+        # entfernen. Die Basisklasse (wxGridCellEditor::DestroyControl) pop't
+        # den obersten Handler des Controls genau einmal (mit Löschen) und
+        # zerstört anschließend das Control. Ein zusätzliches manuelles
+        # RemoveEventHandler führt zu einem doppelten Pop ("cannot pop the
+        # wxWindow itself") bzw. – falls das Control zu diesem Zeitpunkt bereits
+        # zerstört wurde – zu einer Access Violation. Damit der Handler beim
+        # Fenster-Destroy nicht als "nicht entfernt" gilt, muss der gecachte
+        # Editor rechtzeitig (solange Grid + Control noch leben) zerstört
+        # werden – das erledigt Sheet.delete() via _destroy_cached_editors().
+        self._handler = None
         wx.grid.GridCellEditor.Destroy(self)
 
     def SetSize(self, rect):
@@ -392,13 +391,8 @@ class XLDateEditor(wx.grid.GridCellEditor):
             self._dtpicker.PushEventHandler(evt_handler)
 
     def Destroy(self):
-        # Siehe Hinweis in XLBoolEditor.Destroy.
-        if self._handler and self._dtpicker:
-            try:
-                self._dtpicker.RemoveEventHandler(self._handler)
-            except Exception:
-                pass
-            self._handler = None
+        # Siehe Hinweis in XLBoolEditor.Destroy: Handler NICHT manuell entfernen.
+        self._handler = None
         wx.grid.GridCellEditor.Destroy(self)
 
     def SetSize(self, rect):
@@ -457,13 +451,8 @@ class XLTimeEditor(wx.grid.GridCellEditor):
             self._timeCtrl.PushEventHandler(evt_handler)
 
     def Destroy(self):
-        # Siehe Hinweis in XLBoolEditor.Destroy.
-        if self._handler and self._timeCtrl:
-            try:
-                self._timeCtrl.RemoveEventHandler(self._handler)
-            except Exception:
-                pass
-            self._handler = None
+        # Siehe Hinweis in XLBoolEditor.Destroy: Handler NICHT manuell entfernen.
+        self._handler = None
         wx.grid.GridCellEditor.Destroy(self)
 
     def SetSize(self, rect):
@@ -515,13 +504,8 @@ class XLNumberEditor(wx.grid.GridCellEditor):
             self._nmbCtrl.PushEventHandler(evt_handler)
 
     def Destroy(self):
-        # Siehe Hinweis in XLBoolEditor.Destroy.
-        if self._handler and self._nmbCtrl:
-            try:
-                self._nmbCtrl.RemoveEventHandler(self._handler)
-            except Exception:
-                pass
-            self._handler = None
+        # Siehe Hinweis in XLBoolEditor.Destroy: Handler NICHT manuell entfernen.
+        self._handler = None
         wx.grid.GridCellEditor.Destroy(self)
 
     def SetSize(self, rect):

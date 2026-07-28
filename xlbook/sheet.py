@@ -93,6 +93,49 @@ class Sheet(wx.grid.Grid):
                 self.DisableCellEditControl()
         except RuntimeError:
             pass
+        # Gecachte Zell-Editoren rechtzeitig und sauber zerstören, SOLANGE das
+        # Grid und die Editor-Controls noch leben. wxGrid cached pro Attribut
+        # einen Editor samt Control (z. B. das DatePickerCtrl des XLDateEditor);
+        # der beim Editieren gepushte Event-Handler bleibt dabei am Control
+        # hängen. Wird das Grid anschließend über die Fensterhierarchie zerstört
+        # (DeletePage -> wnd.Destroy()), wird das Control-Kindfenster zerstört,
+        # OHNE dass wxGrid den gepushten Handler vorher entfernt -> Assertion
+        # "any pushed event handlers must have been removed" bzw. – wenn der
+        # Editor erst danach aufgelöst wird und dann auf das bereits zerstörte
+        # Control zugreift – eine Access Violation. Indem wir die Editoren hier
+        # über wxGrids eigene Maschinerie (editor.Destroy() -> DestroyControl)
+        # zerstören, wird der Handler genau einmal entfernt und das Control
+        # sauber freigegeben, bevor die Fensterhierarchie abgebaut wird.
+        try:
+            self._destroy_cached_editors()
+        except Exception:
+            pass
+        # Etwaige zusätzlich auf dem Grid selbst liegende (gepushte) Event-
+        # Handler entfernen – defensiv, für den seltenen Fall eines
+        # zurückgebliebenen Fremd-Handlers. Der interne wxGrid-Handler (direkt
+        # oberhalb des Grids selbst) muss erhalten bleiben, weil wxGrid ihn
+        # selbst in seinem Destruktor entfernt. Bewusst NICHT über Identität
+        # (nxt is self) prüfen: wxPython umhüllt dasselbe C++-Objekt bei jedem
+        # Aufruf in ein neues Proxy-Objekt, wodurch "is" fehlschlägt.
+        try:
+            while True:
+                top = self.GetEventHandler()
+                nxt = top.GetNextHandler()
+                if nxt is None:
+                    break
+                if nxt.GetNextHandler() is None:
+                    break
+                self.PopEventHandler(False)
+        except Exception:
+            pass
+        # Defensiv: etwaige verbliebene gepushte Handler auf Kind-Fenstern
+        # entfernen (Editor-Controls sind zu diesem Zeitpunkt bereits über
+        # _destroy_cached_editors() sauber zerstört, sodass hier nur noch
+        # Fremd-Handler auf sonstigen Kindfenstern behandelt werden).
+        try:
+            self._pop_child_pushed_handlers(self)
+        except Exception:
+            pass
         # Autofilter zurücksetzen: ausgeblendete Zeilen wieder einblenden,
         # damit der Grid in einem konsistenten Zustand zerstört wird.
         try:
@@ -104,6 +147,110 @@ class Sheet(wx.grid.Grid):
             pass
         if event:
             event.Skip()
+
+    def _pop_child_pushed_handlers(self, window):
+        # Rekursiv alle gepushten Event-Handler von den Kindfenstern entfernen.
+        # Für das übergebene Fenster selbst wird NICHTS gepop't (dessen Handler
+        # werden – falls nötig – von der aufrufenden Logik bzw. von wxGrid
+        # behandelt); nur bei den Nachfahren wird der Handler-Stack bis auf das
+        # Fenster selbst zurückgesetzt.
+        try:
+            children = list(window.GetChildren())
+        except Exception:
+            children = []
+        for child in children:
+            try:
+                while True:
+                    top = child.GetEventHandler()
+                    # Das unterste Handler-Objekt des Stacks ist das Fenster
+                    # selbst; es hat keinen Next-Handler. NICHT über die
+                    # Identität (top is child) prüfen: wxPython umhüllt dasselbe
+                    # C++-Objekt bei jedem Aufruf in ein NEUES Proxy-Objekt, so
+                    # dass "is" fehlschlägt und PopEventHandler dann das Fenster
+                    # selbst zu poppen versucht (Assertion "cannot pop the
+                    # wxWindow itself"). Deshalb über GetNextHandler() == None
+                    # abbrechen.
+                    if top.GetNextHandler() is None:
+                        break
+                    child.PopEventHandler(False)
+            except Exception:
+                pass
+            self._pop_child_pushed_handlers(child)
+
+    def _destroy_cached_editors(self):
+        # Zerstört alle gecachten Zell-Editoren, die aktuell ein lebendes
+        # Control besitzen, über wxGrids eigene Maschinerie (editor.Destroy()
+        # -> DestroyControl). Dadurch wird der beim Editieren gepushte Event-
+        # Handler genau EINMAL vom Control entfernt und das Control-Kindfenster
+        # sauber zerstört, SOLANGE das Grid noch lebt. Wird das erst beim Abbau
+        # der Fensterhierarchie erledigt, schlägt der Fenster-Destruktor mit
+        # "any pushed event handlers must have been removed" fehl bzw. es kommt
+        # später beim Zugriff auf ein bereits zerstörtes Control zu einer
+        # Access Violation.
+        try:
+            nrows = self.GetNumberRows()
+            ncols = self.GetNumberCols()
+        except Exception:
+            return
+        if nrows <= 0 or ncols <= 0:
+            return
+        # Schnell-Test: Nur wenn überhaupt ein Editor-Control als (Nachfahren-)
+        # Kindfenster existiert, lohnt sich das (potenziell teure) Durchlaufen
+        # aller Zellen. Ohne vorheriges Editieren gibt es keine Editor-Controls.
+        if not self._has_live_editor_controls():
+            return
+        seen = set()
+        for row in range(nrows):
+            for col in range(ncols):
+                try:
+                    editor = self.GetCellEditor(row, col)
+                except Exception:
+                    continue
+                if editor is None:
+                    continue
+                try:
+                    if id(editor) not in seen:
+                        ctrl = None
+                        try:
+                            ctrl = editor.GetControl()
+                        except Exception:
+                            ctrl = None
+                        if ctrl is not None:
+                            seen.add(id(editor))
+                            try:
+                                editor.Destroy()
+                            except Exception:
+                                pass
+                finally:
+                    try:
+                        editor.DecRef()
+                    except Exception:
+                        pass
+
+    def _has_live_editor_controls(self):
+        # True, sobald irgendwo unterhalb des Grids ein Editor-Control (z. B.
+        # DatePickerCtrl, CheckBox, TimeCtrl, NumCtrl) als Fenster existiert.
+        editor_types = (wx.adv.DatePickerCtrl, wx.CheckBox)
+        editor_type_names = ('TimeCtrl', 'NumCtrl')
+
+        def scan(window):
+            try:
+                children = list(window.GetChildren())
+            except Exception:
+                return False
+            for child in children:
+                if isinstance(child, editor_types):
+                    return True
+                if child.__class__.__name__ in editor_type_names:
+                    return True
+                if scan(child):
+                    return True
+            return False
+
+        try:
+            return scan(self)
+        except Exception:
+            return False
 
     def release_data(self, dec_ref=True):
         try:
