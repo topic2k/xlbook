@@ -2,6 +2,7 @@
 """Smoke-Test: Subprocess-Crash-Benachrichtigung via event_queue."""
 
 import multiprocessing
+import queue
 import sys
 import time
 
@@ -65,8 +66,13 @@ class TestSendSubprocessCrash:
             raise ValueError("Test-Fehler")
         except ValueError:
             send_subprocess_crash(q, 'UnitTestProc', sys.exc_info())
-        assert not q.empty()
-        obj = q.get_nowait()
+        # multiprocessing.Queue nutzt einen Hintergrund-Feeder-Thread; direkt nach
+        # put_nowait() kann q.empty()/get_nowait() das Element noch nicht sehen.
+        # Deshalb blockierend mit Timeout lesen (schlägt fehl, falls nichts ankommt).
+        try:
+            obj = q.get(timeout=5)
+        except queue.Empty:
+            pytest.fail("send_subprocess_crash hat kein SubprocessCrashEvent gesendet")
         assert isinstance(obj, SubprocessCrashEvent)
         assert obj.process_name == 'UnitTestProc'
         assert 'ValueError' in obj.traceback_text
@@ -95,9 +101,13 @@ class TestInstallSubprocessCrashHandler:
         p.start()
         p.join(timeout=15)
 
-        # Die Queue muss ein SubprocessCrashEvent enthalten
-        assert not q.empty(), "Keine Nachricht in der Queue – Crash-Handler hat nicht funktioniert"
-        obj = q.get_nowait()
+        # Die Queue muss ein SubprocessCrashEvent enthalten. Blockierend mit
+        # Timeout lesen, da der Feeder-Thread der Queue das Element evtl. noch
+        # nicht vollständig übergeben hat, wenn join() zurückkehrt.
+        try:
+            obj = q.get(timeout=5)
+        except queue.Empty:
+            pytest.fail("Keine Nachricht in der Queue – Crash-Handler hat nicht funktioniert")
         assert isinstance(obj, SubprocessCrashEvent), f"Unerwarteter Typ: {type(obj)}"
         assert obj.process_name == 'TestWorker'
         assert 'RuntimeError' in obj.traceback_text
@@ -111,7 +121,10 @@ class TestInstallSubprocessCrashHandler:
         p.start()
         p.join(timeout=15)
 
-        obj = q.get_nowait()
+        try:
+            obj = q.get(timeout=5)
+        except queue.Empty:
+            pytest.fail("Keine Nachricht in der Queue – Subprozess hat nichts gesendet")
         # Es soll ein normales 'ok' ankommen, kein Crash-Event
         assert obj == 'ok'
         assert q.empty(), "Unerwartete weitere Nachrichten in der Queue"
