@@ -288,6 +288,37 @@ class UnmergeCellsCommand(Command):
         self._sheet.Refresh()
 
 
+class ResizeCommand(Command):
+    """Rückgängig machbare Änderung von Zeilenhöhen bzw. Spaltenbreiten.
+
+    ``axis`` ist ``'row'`` oder ``'col'``. ``before`` und ``after`` sind
+    ``{index -> size}``-Dictionaries der betroffenen Zeilen/Spalten. ``undo()``
+    stellt die Vorher-, ``redo()`` die Nachher-Größen wieder her.
+    """
+
+    def __init__(self, sheet, axis, before, after, label=''):
+        super().__init__(label)
+        self._sheet = sheet
+        self._axis = axis
+        self._before = dict(before)
+        self._after = dict(after)
+
+    def _apply(self, sizes):
+        if self._axis == 'row':
+            for index, size in sizes.items():
+                self._sheet.SetRowSize(index, size)
+        else:
+            for index, size in sizes.items():
+                self._sheet.SetColSize(index, size)
+        self._sheet.ForceRefresh()
+
+    def undo(self):
+        self._apply(self._before)
+
+    def redo(self):
+        self._apply(self._after)
+
+
 class UndoManager(object):
     """Verwaltet die Undo-/Redo-Historie eines Sheets.
 

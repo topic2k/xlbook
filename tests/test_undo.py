@@ -6,7 +6,22 @@ import pytest
 
 from xlbook import Book, XLCell, UndoManager
 from xlbook.defs import XLBOOK_UNDO_MAX_DEPTH, EVT_XLBOOK_HISTORY_CHANGED
-from xlbook.undo import Command, CellRegionCommand, snapshot_cells, restore_cells
+from xlbook.undo import (
+    Command, CellRegionCommand, ResizeCommand, snapshot_cells, restore_cells,
+)
+
+
+class _FakeSizeEvent:
+    """Minimales EVT_GRID_*_SIZE-Ersatzobjekt für die Größen-Tests."""
+
+    def __init__(self, index):
+        self._index = index
+
+    def GetRowOrCol(self):
+        return self._index
+
+    def Skip(self):
+        pass
 
 
 def _make_sheet():
@@ -474,5 +489,117 @@ class TestLabelsAndEvents:
         grid.release_data(dec_ref=False)
         assert grid.undo_manager.can_undo() is False
         assert grid.undo_manager.can_redo() is False
+
+        frame.Close()
+
+
+class TestResizeUndo:
+
+    def test_col_size_command_direct(self, wx_app):
+        frame, book, grid, table = _make_sheet()
+        w1, w2 = grid.GetColSize(1), grid.GetColSize(2)
+
+        cmd = ResizeCommand(
+            grid, 'col', {1: w1, 2: w2}, {1: w1 + 30, 2: w2 + 30},
+            label='Spaltenbreite ändern',
+        )
+        grid.undo_manager.push(cmd)
+        cmd.redo()
+        assert grid.GetColSize(1) == w1 + 30
+        assert grid.GetColSize(2) == w2 + 30
+
+        grid.do_undo()
+        assert grid.GetColSize(1) == w1
+        assert grid.GetColSize(2) == w2
+
+        grid.do_redo()
+        assert grid.GetColSize(1) == w1 + 30
+        assert grid.GetColSize(2) == w2 + 30
+
+        frame.Close()
+
+    def test_row_size_command_direct(self, wx_app):
+        frame, book, grid, table = _make_sheet()
+        h1 = grid.GetRowSize(1)
+
+        cmd = ResizeCommand(
+            grid, 'row', {1: h1}, {1: h1 + 25}, label='Zeilenhöhe ändern',
+        )
+        grid.undo_manager.push(cmd)
+        cmd.redo()
+        assert grid.GetRowSize(1) == h1 + 25
+
+        grid.do_undo()
+        assert grid.GetRowSize(1) == h1
+
+        grid.do_redo()
+        assert grid.GetRowSize(1) == h1 + 25
+
+        frame.Close()
+
+    def test_col_drag_resize_undo_redo(self, wx_app):
+        frame, book, grid, table = _make_sheet()
+        orig = grid.GetColSize(2)
+
+        # Vorher-Schnappschuss (wie beim Mausklick auf die Kopfleiste), dann
+        # die vom Ziehen bewirkte neue Breite und schließlich das Size-Event.
+        grid._col_sizes_before = {
+            c: grid.GetColSize(c) for c in range(grid.GetNumberCols())
+        }
+        grid.SetColSize(2, orig + 40)
+        grid.OnColSize(_FakeSizeEvent(2))
+
+        assert grid.undo_manager.can_undo() is True
+        assert grid.undo_manager.undo_label() == 'Spaltenbreite ändern'
+
+        grid.do_undo()
+        assert grid.GetColSize(2) == orig
+
+        grid.do_redo()
+        assert grid.GetColSize(2) == orig + 40
+
+        frame.Close()
+
+    def test_row_drag_resize_undo_redo(self, wx_app):
+        frame, book, grid, table = _make_sheet()
+        orig = grid.GetRowSize(3)
+
+        grid._row_sizes_before = {
+            r: grid.GetRowSize(r) for r in range(grid.GetNumberRows())
+        }
+        grid.SetRowSize(3, orig + 15)
+        grid.OnRowSize(_FakeSizeEvent(3))
+
+        assert grid.undo_manager.can_undo() is True
+        assert grid.undo_manager.undo_label() == 'Zeilenhöhe ändern'
+
+        grid.do_undo()
+        assert grid.GetRowSize(3) == orig
+
+        grid.do_redo()
+        assert grid.GetRowSize(3) == orig + 15
+
+        frame.Close()
+
+    def test_resize_without_change_records_nothing(self, wx_app):
+        frame, book, grid, table = _make_sheet()
+
+        # Schnappschuss ablegen, aber keine tatsächliche Größenänderung.
+        grid._col_sizes_before = {
+            c: grid.GetColSize(c) for c in range(grid.GetNumberCols())
+        }
+        grid.OnColSize(_FakeSizeEvent(2))
+        assert grid.undo_manager.can_undo() is False
+
+        frame.Close()
+
+    def test_resize_without_snapshot_records_nothing(self, wx_app):
+        frame, book, grid, table = _make_sheet()
+
+        # Kein Vorher-Schnappschuss (z. B. programmatische Änderung) -> kein Undo.
+        grid._col_sizes_before = None
+        grid.SetColSize(2, grid.GetColSize(2) + 50)
+        grid.OnColSize(_FakeSizeEvent(2))
+        assert grid.undo_manager.can_undo() is False
 
         frame.Close()

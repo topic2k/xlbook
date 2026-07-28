@@ -19,6 +19,7 @@ from .undo import (
     InsertRowsCommand, AppendRowsCommand, DeleteRowsCommand,
     InsertColsCommand, AppendColsCommand, DeleteColsCommand,
     MergeCellsCommand, UnmergeCellsCommand,
+    ResizeCommand,
 )
 
 
@@ -88,6 +89,15 @@ class Sheet(wx.grid.Grid):
         # Spalten/Zeilen übertragen (analog zu Excel).
         self.Bind(wx.grid.EVT_GRID_COL_SIZE, self.OnColSize)
         self.Bind(wx.grid.EVT_GRID_ROW_SIZE, self.OnRowSize)
+
+        # Vor dem Ziehen einer Zeilen-/Spaltengrenze wird beim Mausklick auf die
+        # Kopfleiste ein Schnappschuss der aktuellen Größen abgelegt. Das
+        # EVT_GRID_*_SIZE-Event liefert nur die neue Größe; die alte Größe wird
+        # so für den Undo-Schritt zwischengespeichert.
+        self._col_sizes_before = None
+        self._row_sizes_before = None
+        self.GetGridColLabelWindow().Bind(wx.EVT_LEFT_DOWN, self._on_col_label_left_down)
+        self.GetGridRowLabelWindow().Bind(wx.EVT_LEFT_DOWN, self._on_row_label_left_down)
 
 
     def delete(self, event=None):
@@ -913,36 +923,113 @@ class Sheet(wx.grid.Grid):
             cols = self.GetSelectedCols()
             if not cols:
                 cols = [rc_col]
+        else:
+            cols = list(range(self.GetNumberCols()))
+        before = {c: self.GetColSize(c) for c in cols}
+        if rc_col > -1:
             for col in cols:
                 self.AutoSizeColumn(col, setAsMin=False)
         else:
             self.AutoSizeColumns(setAsMin=False)
+        after = {c: self.GetColSize(c) for c in cols}
+        self._push_resize_command('col', before, after, 'Spaltenbreite anpassen')
 
     def OnRowAutosize(self, rc_row):
         if rc_row > -1:
             rows = self.GetSelectedRows()
             if not rows:
                 rows = [rc_row]
+        else:
+            rows = list(range(self.GetNumberRows()))
+        before = {r: self.GetRowSize(r) for r in rows}
+        if rc_row > -1:
             for row in rows:
                 self.AutoSizeRow(row, setAsMin=False)
         else:
             self.AutoSizeRows(setAsMin=False)
+        after = {r: self.GetRowSize(r) for r in rows}
+        self._push_resize_command('row', before, after, 'Zeilenhöhe anpassen')
+
+    def _on_col_label_left_down(self, event):
+        """Legt beim Mausklick auf die Spaltenkopfleiste einen Schnappschuss der
+        aktuellen Spaltenbreiten ab (Vorher-Zustand für den Undo-Schritt)."""
+        try:
+            self._col_sizes_before = {
+                c: self.GetColSize(c) for c in range(self.GetNumberCols())
+            }
+        except Exception:
+            self._col_sizes_before = None
+        event.Skip()
+
+    def _on_row_label_left_down(self, event):
+        """Legt beim Mausklick auf die Zeilenkopfleiste einen Schnappschuss der
+        aktuellen Zeilenhöhen ab (Vorher-Zustand für den Undo-Schritt)."""
+        try:
+            self._row_sizes_before = {
+                r: self.GetRowSize(r) for r in range(self.GetNumberRows())
+            }
+        except Exception:
+            self._row_sizes_before = None
+        event.Skip()
+
+    def _push_resize_command(self, axis, before, after, label):
+        """Legt aus Vorher-/Nachher-Größen einen Undo-Schritt ab.
+
+        Nur tatsächlich geänderte Zeilen/Spalten werden aufgenommen; ist nichts
+        geändert, wird kein Kommando erzeugt.
+        """
+        changed_before = {}
+        changed_after = {}
+        for index, old in before.items():
+            new = after.get(index)
+            if new is not None and new != old:
+                changed_before[index] = old
+                changed_after[index] = new
+        if changed_before:
+            self.undo_manager.push(
+                ResizeCommand(self, axis, changed_before, changed_after, label=label)
+            )
+
+    def _record_size_change(self, axis, indices):
+        """Zeichnet eine per Maus ausgelöste Größenänderung als Undo-Schritt auf.
+
+        Die Vorher-Größen stammen aus dem beim Mausklick auf die Kopfleiste
+        abgelegten Schnappschuss.
+        """
+        before_all = self._col_sizes_before if axis == 'col' else self._row_sizes_before
+        # Schnappschuss nur einmal je Ziehvorgang verwenden.
+        if axis == 'col':
+            self._col_sizes_before = None
+        else:
+            self._row_sizes_before = None
+        if not before_all:
+            return
+        get_size = self.GetColSize if axis == 'col' else self.GetRowSize
+        before = {idx: before_all[idx] for idx in indices if idx in before_all}
+        after = {idx: get_size(idx) for idx in indices}
+        label = 'Spaltenbreite ändern' if axis == 'col' else 'Zeilenhöhe ändern'
+        self._push_resize_command(axis, before, after, label)
 
     def OnColSize(self, event):
         """Überträgt eine geänderte Spaltenbreite auf alle markierten Spalten.
 
         Wird eine Spalte, die Teil der aktuellen Spaltenauswahl ist, in der
         Breite geändert, erhalten alle übrigen markierten Spalten dieselbe
-        Breite (analog zu Excel).
+        Breite (analog zu Excel). Die Änderung wird als ein Undo-Schritt
+        aufgezeichnet.
         """
         col = event.GetRowOrCol()
         selected_cols = self.GetSelectedCols()
         if col in selected_cols and len(selected_cols) > 1:
             new_size = self.GetColSize(col)
+            affected = list(selected_cols)
             for c in selected_cols:
                 if c != col:
                     self.SetColSize(c, new_size)
             self.ForceRefresh()
+        else:
+            affected = [col]
+        self._record_size_change('col', affected)
         event.Skip()
 
     def OnRowSize(self, event):
@@ -950,16 +1037,20 @@ class Sheet(wx.grid.Grid):
 
         Wird eine Zeile, die Teil der aktuellen Zeilenauswahl ist, in der Höhe
         geändert, erhalten alle übrigen markierten Zeilen dieselbe Höhe (analog
-        zu Excel).
+        zu Excel). Die Änderung wird als ein Undo-Schritt aufgezeichnet.
         """
         row = event.GetRowOrCol()
         selected_rows = self.GetSelectedRows()
         if row in selected_rows and len(selected_rows) > 1:
             new_size = self.GetRowSize(row)
+            affected = list(selected_rows)
             for r in selected_rows:
                 if r != row:
                     self.SetRowSize(r, new_size)
             self.ForceRefresh()
+        else:
+            affected = [row]
+        self._record_size_change('row', affected)
         event.Skip()
 
     def OnMergeCells(self, r1, c1, r2, c2):
