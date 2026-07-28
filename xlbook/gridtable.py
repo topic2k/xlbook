@@ -13,11 +13,54 @@ from defaultlist import defaultlist
 from .xlcell import XLCell, XLCellAttr
 from .defs import *
 from .gridmisc import XLCellRenderer, XLDateEditor, XLTimeEditor, XLNumberEditor
-from .utils import format_value, get_xl_format_str_from_dt_format_str, get_dt_format_str_from_xl_format_str
-from .utils import wx_datetime_from_xl_datetime
+from .utils import format_value, format_number, get_xl_format_str_from_dt_format_str, get_dt_format_str_from_xl_format_str
+from .utils import wx_datetime_from_xl_datetime, xl_serial_from_wx_datetime
 
 
 logger = logging.getLogger('xlbook.gridtable')
+
+
+def cell_type_from_format_type(format_type, format_str=''):
+    """Bildet einen Formattyp (``XLBOOK_FORMAT_*``) auf den passenden Zelltyp
+    (``XLBOOK_CELL_*``) ab.
+
+    Wird beim Anwenden des Dialogs "Zelle(n) formatieren" benoetigt, damit ein
+    Formatwechsel den Zelltyp (und damit Editor/Renderer sowie die
+    Wertumwandlung) konsistent nachzieht. Bisher wurde der Zelltyp nur bei
+    Datum/Uhrzeit gesetzt, weshalb eine von Datum auf Text zurueckgestellte
+    Zelle weiterhin den Datepicker oeffnete.
+
+    Rueckgabe ``None`` bedeutet "Zelltyp unveraendert lassen" (z.B. bei
+    unbekanntem Format).
+    """
+    if format_type in (XLBOOK_FORMAT_DATE, XLBOOK_FORMAT_TIME):
+        return XLBOOK_CELL_DATE
+    if format_type == XLBOOK_FORMAT_NUMBER:
+        return XLBOOK_CELL_NUMBER
+    if format_type == XLBOOK_FORMAT_TEXT:
+        return XLBOOK_CELL_TEXT
+    if format_type == XLBOOK_FORMAT_GENERAL:
+        # "Allgemein" -> Wert als Text darstellen (kein spezielles Format).
+        return XLBOOK_CELL_TEXT
+    if format_type == XLBOOK_FORMAT_CUSTOM:
+        return _guess_cell_type_from_format_str(format_str)
+    return None
+
+
+def _guess_cell_type_from_format_str(format_str):
+    """Errät anhand eines (benutzerdefinierten) Excel-Formatstrings den
+    passenden Zelltyp: Datums-/Zeit-Tokens -> DATE, Ziffern-Tokens -> NUMBER,
+    sonst TEXT."""
+    if not format_str:
+        return XLBOOK_CELL_TEXT
+    s = format_str.split(';', 1)[0].upper()
+    if s.strip() in ('@', ''):
+        return XLBOOK_CELL_TEXT
+    if any(tok in s for tok in ('Y', 'D', 'H', 'S', 'M')):
+        return XLBOOK_CELL_DATE
+    if any(tok in s for tok in ('0', '#', '?')):
+        return XLBOOK_CELL_NUMBER
+    return XLBOOK_CELL_TEXT
 
 
 # noinspection PyPep8Naming
@@ -305,8 +348,10 @@ class XLTable(wx.grid.GridTableBase):
             wx.PostEvent(xlgrid, evt)
 
     def SetType(self, row, col, cell_type):
-        old_value = self.cells[row][col].value
-        self.cells[row][col].type = cell_type
+        cell = self.cells[row][col]
+        old_type = cell.type
+        old_value = cell.value
+        cell.type = cell_type
         attr = self.EnsureOwnAttr(row, col)
         if cell_type == XLBOOK_CELL_DATE:
             # Wenn der bisherige Wert eine Excel-Seriennummer (Zahl) ist,
@@ -317,9 +362,9 @@ class XLTable(wx.grid.GridTableBase):
                 try:
                     dt = wx_datetime_from_xl_datetime(old_value, 0)
                     if dt.IsValid():
-                        self.cells[row][col].value = dt
-                        self.cells[row][col].dt_format_str = get_dt_format_str_from_xl_format_str(
-                            dt, self.cells[row][col].format_str
+                        cell.value = dt
+                        cell.dt_format_str = get_dt_format_str_from_xl_format_str(
+                            dt, cell.format_str
                         )
                 except (ValueError, OverflowError, TypeError):
                     pass
@@ -329,7 +374,7 @@ class XLTable(wx.grid.GridTableBase):
             # dt_format = self.cells[row][col].dt_format_str
             # if self.GetFormatStr(row, col) == u'@':
             # self.SetFormatStr(row, col, 'DD/MM/YYYY')
-            if self.cells[row][col].format_type == XLBOOK_FORMAT_TIME:
+            if cell.format_type == XLBOOK_FORMAT_TIME:
                 attr.SetEditor(XLTimeEditor())
             else:
                 attr.SetEditor(XLDateEditor())
@@ -340,12 +385,66 @@ class XLTable(wx.grid.GridTableBase):
             attr.SetEditor(None)
             # attr.SetRenderer(XLBoolRenderer(self.GetView(), row, col))
         elif cell_type == XLBOOK_CELL_NUMBER:
+            # Wert konsistent zum neuen Typ halten: ein Datum wird in seine
+            # Excel-Seriennummer, Text wird (soweit moeglich) in eine Zahl
+            # gewandelt. Sonst laege z.B. ein wx.DateTime in einer Zahl-Zelle
+            # und format_number() wuerde beim Rendern abstuerzen.
+            if old_type != XLBOOK_CELL_NUMBER:
+                cell.value = self._coerce_to_number(old_type, old_value)
+            attr.SetReadOnly(False)
             attr.SetEditor(XLNumberEditor())
             attr.SetRenderer(None)
         elif cell_type in (XLBOOK_CELL_EMPTY, XLBOOK_CELL_BLANK, XLBOOK_CELL_TEXT, XLBOOK_CELL_ERROR):
+            # Beim Wechsel zu Text den bisherigen Wert entsprechend seiner
+            # bisherigen Formatierung in einen String wandeln. Insbesondere
+            # muss ein Datum gemaess seinem (Datums-)Formatstring als Text
+            # dargestellt werden, damit die Zelle danach ein Textfeld statt
+            # des Datepickers oeffnet und der Datumswert erhalten bleibt.
+            if old_type != cell_type and not isinstance(old_value, str):
+                cell.value = self._coerce_to_text(old_type, old_value, cell)
+            attr.SetReadOnly(False)
             attr.SetEditor(None)
             attr.SetRenderer(XLCellRenderer())
-            pass
+
+    @staticmethod
+    def _coerce_to_number(old_type, old_value):
+        """Wandelt einen bisherigen Zellwert fuer eine Zahl-Zelle um."""
+        if isinstance(old_value, bool):
+            return 1 if old_value else 0
+        if isinstance(old_value, (int, float)):
+            return old_value
+        if isinstance(old_value, wx.DateTime):
+            try:
+                return xl_serial_from_wx_datetime(old_value, 0)
+            except (ValueError, OverflowError, TypeError):
+                return 0
+        if isinstance(old_value, str):
+            s = old_value.strip()
+            if not s:
+                return 0
+            try:
+                return float(s.replace(',', '.'))
+            except ValueError:
+                return 0
+        return 0
+
+    @staticmethod
+    def _coerce_to_text(old_type, old_value, cell):
+        """Wandelt einen bisherigen Zellwert fuer eine Text-Zelle in einen
+        String um (Datum -> per dt_format_str, Zahl -> per format_str)."""
+        if old_value in (None, ''):
+            return ''
+        if isinstance(old_value, wx.DateTime):
+            if old_value.IsValid():
+                return old_value.Format(cell.dt_format_str)
+            return ''
+        if old_type == XLBOOK_CELL_NUMBER and isinstance(old_value, (int, float)) \
+                and not isinstance(old_value, bool):
+            try:
+                return format_number(old_value, cell.format_str)[0]
+            except (ValueError, IndexError, TypeError):
+                return str(old_value)
+        return str(old_value)
 
     def SetFormatStr(self, row, col, format_str):
         self.cells[row][col].format_str = format_str

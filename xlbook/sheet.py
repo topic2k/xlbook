@@ -12,7 +12,7 @@ import wx.grid
 from .defs import *
 from .celldlg import CellFormatDialog
 from .gridmisc import XLCellRenderer, XLValidator
-from .gridtable import XLTable
+from .gridtable import XLTable, cell_type_from_format_type
 
 
 logger = logging.getLogger('xlbook.sheet')
@@ -623,8 +623,15 @@ class Sheet(wx.grid.Grid):
             # Format – nur schreiben, wenn der Benutzer das Feld angefasst hat.
             if fmt_type_changed:
                 self.GetTable().SetFormatType(row, col, fmt_type)
-                if fmt_type in (XLBOOK_FORMAT_DATE, XLBOOK_FORMAT_TIME):
-                    self.GetTable().SetType(row, col, XLBOOK_CELL_DATE)
+                # Zelltyp konsistent zum gewaehlten Format nachziehen. Frueher
+                # wurde der Typ nur bei Datum/Uhrzeit gesetzt, wodurch z.B. eine
+                # von Datum auf Text zurueckgestellte Zelle weiterhin den
+                # Datepicker oeffnete und der Datumswert nicht in Text gewandelt
+                # wurde. cell_type_from_format_type() liefert None, wenn der Typ
+                # unveraendert bleiben soll.
+                new_cell_type = cell_type_from_format_type(fmt_type, fmt_str)
+                if new_cell_type is not None:
+                    self.GetTable().SetType(row, col, new_cell_type)
             if fmt_str_changed:
                 self.GetTable().SetFormatStr(row, col, fmt_str)
 

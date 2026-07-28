@@ -2,6 +2,7 @@
 
 # Copyright (C) 2023 Torsten Pieper <t.pieper@alarm-tec.de>
 
+import datetime
 import logging
 import re
 from colorsys import hls_to_rgb
@@ -26,7 +27,13 @@ def format_value(cell):
     # logger.debug('format string xl: %s' % format_str)
 
     if cell_type == XLBOOK_CELL_NUMBER:
-        text = format_number(cell.value, cell.format_str)[0]
+        # Defensiv: Sollte in einer Zahl-Zelle doch ein nicht-numerischer Wert
+        # liegen (z.B. nach einem Typwechsel), nicht abstuerzen, sondern den
+        # Wert als String darstellen.
+        try:
+            text = format_number(cell.value, cell.format_str)[0]
+        except (ValueError, TypeError, IndexError):
+            text = '' if cell.value in (None, '') else str(cell.value)
     elif cell_type == XLBOOK_CELL_ERROR:
         text = '### CELL_ERROR ###'
     elif cell_type == XLBOOK_CELL_DATE:
@@ -42,7 +49,18 @@ def format_value(cell):
             text = '### Datum ###'
     else:
         # XLBOOK_CELL_EMPTY, XLBOOK_CELL_TEXT, XLBOOK_CELL_BLANK
-        text = cell.value
+        # Defensiv: Text-Zellen muessen einen String liefern. Falls (z.B. durch
+        # einen Typwechsel) noch ein Nicht-String-Wert vorliegt, wird er hier
+        # in einen String umgewandelt, statt ihn roh an den Renderer zu geben.
+        value = cell.value
+        if isinstance(value, str):
+            text = value
+        elif value in (None, ''):
+            text = ''
+        elif isinstance(value, wx.DateTime):
+            text = value.Format(cell.dt_format_str)
+        else:
+            text = str(value)
     return text
 
 
@@ -52,6 +70,27 @@ def wx_datetime_from_xl_datetime(value, datemode):
     dt = wx.DateTime().FromDMY(t[2], t[1] - 1, t[0], t[3], t[4], t[5])
     # logger.debug('wxDT von xlDT : %s' % dt)
     return dt
+
+
+def xl_serial_from_wx_datetime(dt, datemode=0):
+    """Wandelt ein :class:`wx.DateTime` in die Excel-Seriennummer (Tage seit
+    dem 30.12.1899 bei ``datemode=0``) um. Gegenstueck zu
+    :func:`wx_datetime_from_xl_datetime`.
+
+    Wird beim Typwechsel Datum -> Zahl benoetigt, damit der Datumswert nicht
+    als ``wx.DateTime``-Objekt in einer Zahl-Zelle liegen bleibt.
+    """
+    if not (isinstance(dt, wx.DateTime) and dt.IsValid()):
+        raise ValueError('kein gueltiges wx.DateTime')
+    epoch = datetime.datetime(1904, 1, 1) if datemode else datetime.datetime(1899, 12, 30)
+    py_dt = datetime.datetime(
+        dt.GetYear(), dt.GetMonth() + 1, dt.GetDay(),
+        dt.GetHour(), dt.GetMinute(), dt.GetSecond(),
+    )
+    delta = py_dt - epoch
+    serial = delta.days + delta.seconds / 86400.0
+    # Ganze Tage ohne Uhrzeitanteil als int zurueckgeben (schoenere Anzeige).
+    return int(serial) if float(serial).is_integer() else serial
 
 
 def format_date(dt, format_str):
