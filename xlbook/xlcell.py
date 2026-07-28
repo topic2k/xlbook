@@ -58,6 +58,11 @@ class XLCellAttr(wx.grid.GridCellAttr):
         self.border_diag_up = False
         self.border_diag_down = False
         self.SetKind(wx.grid.GridCellAttr.Cell)
+        # Ausrichtung auch auf wx-Ebene setzen, damit HasAlignment() stets True
+        # ist. Andernfalls wirft wxGridCellAttr::GetAlignment() die Assertion
+        # "Missing default cell attribute", wenn das Attribut keine gesetzte
+        # Ausrichtung und kein Default-Attr hat.
+        self.SetAlignment(self.align_h, self.align_v)
 
     @staticmethod
     def _colour_key(colour):
@@ -105,6 +110,10 @@ class XLCellAttr(wx.grid.GridCellAttr):
             pass
         attr.align_h = self.align_h
         attr.align_v = self.align_v
+        # Ausrichtung auch auf wx-Ebene übernehmen (siehe __init__), sonst geht
+        # die per SetAlignment() gesetzte Ausrichtung beim Kopieren verloren und
+        # GetAlignment() schlägt fehl.
+        attr.SetAlignment(self.align_h, self.align_v)
         attr.indent_level = self.indent_level
         attr.rotation = self.rotation
         attr.shrink_to_fit = self.shrink_to_fit
