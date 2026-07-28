@@ -13,6 +13,9 @@ multiprocessing.freeze_support()
 # import sys
 # sys.frozen = True
 
+import os
+import threading
+
 from atl import __app__, __copyright__, __vendor__, __vendor_full__, __version__
 from atl.cli import cli_args
 from atl.single_instance import acquire_single_instance
@@ -66,6 +69,56 @@ class ATLogger(InspectableApp):
         return self.GetTopWindow().get_config()
 
 
+def _notify_debug_log_path(log_path):
+    """Zeigt beim Start mit ``--debug`` einen kurzen Hinweis auf die Logdatei.
+
+    In der gefrorenen (konsolenlosen) Variante ist ``sys.stderr`` nicht sichtbar,
+    daher wird der Hinweis zusätzlich als nativer Windows-Toast angezeigt. Der
+    Toast enthält eine Schaltfläche, um den Ordner der Logdatei zu öffnen.
+    """
+    from atl import tray_app
+
+    def _do():
+        try:
+            from win11toast import toast as w11toast
+            base_dir = os.path.join(os.path.dirname(os.path.abspath(tray_app.__file__)))
+            icon_path = os.path.join(base_dir, 'images', 'Newsfire.ico')
+            icon = (
+                {'placement': 'appLogoOverride', 'src': icon_path}
+                if os.path.exists(icon_path) else None
+            )
+
+            clicked = []
+
+            def on_click(args):
+                clicked.append(args)
+
+            w11toast(
+                f'{__app__} – Debug aktiv',
+                f'Debug-Log wird gespeichert unter:\n{log_path}',
+                icon=icon, app_id=tray_app.APP_USER_MODEL_ID,
+                buttons=[
+                    {'activationType': 'protocol',
+                     'arguments': 'http:open_log_folder',
+                     'content': 'Ordner öffnen'},
+                ],
+                on_click=on_click,
+                tag=tray_app.TOAST_TAG_INFO, group=tray_app.TOAST_GROUP,
+            )
+
+            action = clicked[0] if clicked else None
+            if isinstance(action, dict):
+                action = action.get('arguments')
+            if action == 'http:open_log_folder':
+                tray_app._open_log_folder(log_path)
+        except Exception:
+            logging.getLogger(__name__).exception(
+                'Debug-Log-Hinweis konnte nicht angezeigt werden.'
+            )
+
+    threading.Thread(target=_do, daemon=True).start()
+
+
 def main():
 
     if getattr(cli_args, 'background_service', False):
@@ -102,6 +155,15 @@ def main():
             root.setLevel(logging.DEBUG)
         except Exception:
             pass
+        # Sichtbaren Hinweis auf den Speicherort der Logdatei anzeigen (in der
+        # gefrorenen Variante ist stderr nicht sichtbar).
+        try:
+            from atl.logger import get_log_file_path
+            _notify_debug_log_path(get_log_file_path())
+        except Exception:
+            logging.getLogger(__name__).exception(
+                'Debug-Log-Hinweis konnte nicht ermittelt werden.'
+            )
     logging.info(f'ATLogger {__version__} gestartet')
     win = MainFrame()
     if single_instance.server is not None:

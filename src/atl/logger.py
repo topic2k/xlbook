@@ -55,6 +55,19 @@ def get_logger():
     return logger
 
 
+def get_log_file_path():
+    """Ermittelt den Pfad der ATLogger-Logdatei.
+
+    Entspricht dem von :func:`init_file_logging` verwendeten Pfad: entweder der
+    über ``--debug-log <pfad>`` explizit angegebene Pfad oder
+    ``get_data_dir()\\ATLogger.log`` im lokalen Benutzer-Datenverzeichnis.
+    """
+    if isinstance(cli_args.debug_log, str):
+        return cli_args.debug_log
+    from .utils import get_data_dir
+    return os.path.join(get_data_dir(), 'ATLogger.log')
+
+
 def init_file_logging():
     if not cli_args.debug_log and LOGLEVEL not in (logging.DEBUG, logging.INFO):
         return
@@ -72,12 +85,7 @@ def init_file_logging():
     formatter = logging.Formatter(fmt)
 
     try:
-        if isinstance(cli_args.debug_log, str):
-            log_file = cli_args.debug_log
-        else:
-            from .utils import get_data_dir
-            log_dir = get_data_dir()
-            log_file = os.path.join(log_dir, 'ATLogger.log')
+        log_file = get_log_file_path()
         # Maximal 5MB pro Datei, 3 Backups
         fh = logging.handlers.RotatingFileHandler(
             log_file, maxBytes=5*1024*1024, backupCount=3, encoding='utf-8'
