@@ -34,6 +34,10 @@ def format_value(cell):
         #     cell.dt_format_str, cell.format_str, cell.format_type)
         if isinstance(cell.value, wx.DateTime):
             text = cell.value.Format(cell.dt_format_str)
+        elif cell.value in (None, ''):
+            # Leere Zellen bleiben leer, auch wenn sie als Datum formatiert
+            # wurden (statt '### Datum ###' anzuzeigen).
+            text = ''
         else:
             text = '### Datum ###'
     else:
