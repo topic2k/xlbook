@@ -4,6 +4,7 @@
 
 import datetime
 import logging
+import os
 import time
 from contextlib import contextmanager
 
@@ -881,10 +882,36 @@ class Book(wx.lib.agw.aui.AuiNotebook):
     def save(self, filename):
         if not filename:
             return
-        if filename.endswith('.ods'):
+        lower = filename.lower()
+        if lower.endswith('.ods'):
             self._save_ods(filename)
+        elif lower.endswith(('.csv', '.tsv', '.ssv')):
+            self._save_csv(filename)
         else:
             self._save_xlsx(filename)
+
+    def _save_csv(self, filename):
+        """Exportiert das aktuell sichtbare Blatt als CSV (,), TSV (Tab) oder SSV (;)."""
+        import csv
+
+        delimiter = {'.tsv': '\t', '.ssv': ';'}.get(os.path.splitext(filename)[1].lower(), ',')
+        gridsheet = self.GetCurrentPage()
+        if gridsheet is None:
+            return
+        n_rows = gridsheet.GetNumberRows()
+        n_cols = gridsheet.GetNumberCols()
+        rows = [
+            [str(gridsheet.GetCellValue(row, col) or '') for col in range(n_cols)]
+            for row in range(n_rows)
+        ]
+        # leere Zeilen/Spalten am Ende abschneiden
+        while rows and not any(rows[-1]):
+            rows.pop()
+        last_col = max((max((i for i, v in enumerate(r) if v), default=-1) for r in rows), default=-1)
+        with open(filename, 'w', newline='', encoding='utf-8-sig') as fh:
+            writer = csv.writer(fh, delimiter=delimiter, quoting=csv.QUOTE_ALL)
+            for r in rows:
+                writer.writerow(r[:last_col + 1])
 
     def _read_ods(self, filename, select=True):
         from odfdo import Document as OdfdoDocument
