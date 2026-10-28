@@ -63,6 +63,20 @@ def _guess_cell_type_from_format_str(format_str):
     return XLBOOK_CELL_TEXT
 
 
+def _cell_type_from_value(value):
+    if value in (None, ''):
+        return XLBOOK_CELL_EMPTY
+    if isinstance(value, bool):
+        return XLBOOK_CELL_BOOLEAN
+    if isinstance(value, str):
+        return XLBOOK_CELL_TEXT
+    if isinstance(value, (float, int)):
+        return XLBOOK_CELL_NUMBER
+    if isinstance(value, wx.DateTime):
+        return XLBOOK_CELL_DATE
+    return XLBOOK_CELL_EMPTY
+
+
 # noinspection PyPep8Naming
 class XLTable(wx.grid.GridTableBase):
 
@@ -319,18 +333,8 @@ class XLTable(wx.grid.GridTableBase):
 
     def SetValueAutoType(self, row, col, value):
         # TODO: format_str beachten
-        new_type = XLBOOK_CELL_EMPTY
-
-        if isinstance(value, str):
-            new_type = XLBOOK_CELL_TEXT
-        elif isinstance(value, (float, int)):
-            new_type = XLBOOK_CELL_NUMBER
-        elif isinstance(value, wx.DateTime):
-            new_type = XLBOOK_CELL_DATE
-        elif isinstance(value, bool):
-            new_type = XLBOOK_CELL_BOOLEAN
-        elif value in (None, ''):
-            new_type = XLBOOK_CELL_EMPTY
+        new_type = _cell_type_from_value(value)
+        if new_type == XLBOOK_CELL_EMPTY and value in (None, ''):
             value = ''
 
         try:
@@ -341,6 +345,11 @@ class XLTable(wx.grid.GridTableBase):
         self.SetValue(row, col, value)
 
     def SetValue(self, row, col, value):
+        cell = self.cells[row][col]
+        if cell.type in (XLBOOK_CELL_EMPTY, XLBOOK_CELL_BLANK) and value not in (None, ''):
+            new_type = _cell_type_from_value(value)
+            if new_type != XLBOOK_CELL_EMPTY:
+                self.SetType(row, col, new_type)
         self.cells[row][col].value = value
 
         sheet = self.GetView()

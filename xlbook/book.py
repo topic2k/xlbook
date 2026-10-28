@@ -1556,9 +1556,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         col += 1
                         continue
 
-                    value = grid_data.GetValue(row, col)
-                    wx_attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
                     xlbook_cell = grid_data.GetCell(row, col)
+                    value = (
+                        xlbook_cell.value
+                        if xlbook_cell.type == XLBOOK_CELL_BOOLEAN
+                        else grid_data.GetValue(row, col)
+                    )
+                    wx_attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
                     grid_hal, grid_val = _get_grid_attr_alignment(wx_attr)
                     sname = _get_or_create_style(wx_attr, xlbook_cell, grid_hal, grid_val)
 
@@ -1822,7 +1826,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     elif cell_type == XLBOOK_CELL_NUMBER:
                         cell.value = float(grid_data.GetValue(row, col))
                     elif cell_type == XLBOOK_CELL_BOOLEAN:
-                        cell.value = bool(grid_data.GetValue(row, col))
+                        cell.value = bool(grid_data.GetCell(row, col).value)
                     elif cell_type == XLBOOK_CELL_TEXT:
                         cell.value = str(grid_data.GetValue(row, col))
 
