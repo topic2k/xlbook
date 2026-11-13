@@ -1712,6 +1712,7 @@ class Book(ManagedAuiNotebook):
             logger.error("Could not save ODS settings.xml: %s", e)
 
         doc.save(filename)
+        self.set_changed(False)
 
     def _save_xlsx(self, filename):
 
