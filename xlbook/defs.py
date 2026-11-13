@@ -8,15 +8,15 @@ import wx.lib.newevent
 
 
 DEFAULT_BACKGROUNDCOLOUR = wx.WHITE
-wxlocale = wx.GetLocale()
-if not wxlocale:
-    app = wx.GetApp()
-    if not app:
-        app = wx.App()
-    wxlocale = wx.Locale(wx.LANGUAGE_DEFAULT, wx.LOCALE_LOAD_DEFAULT)
-LOCALE_DATE_FORMAT = wxlocale.GetInfo(wx.LOCALE_SHORT_DATE_FMT, wx.LOCALE_CAT_DATE)
-LOCALE_SEP = wxlocale.GetInfo(wx.LOCALE_THOUSANDS_SEP, wx.LOCALE_CAT_NUMBER)
-LOCALE_DECIMAL_POINT = wxlocale.GetInfo(wx.LOCALE_DECIMAL_POINT, wx.LOCALE_CAT_NUMBER)
+LOCALE_DATE_FORMAT = wx.Locale.GetOSInfo(
+    wx.LOCALE_SHORT_DATE_FMT, wx.LOCALE_CAT_DATE
+)
+LOCALE_SEP = wx.Locale.GetOSInfo(
+    wx.LOCALE_THOUSANDS_SEP, wx.LOCALE_CAT_NUMBER
+)
+LOCALE_DECIMAL_POINT = wx.Locale.GetOSInfo(
+    wx.LOCALE_DECIMAL_POINT, wx.LOCALE_CAT_NUMBER
+)
 
 EVT_XLBOOK_SHEET_CHANGED = wx.lib.agw.aui.EVT_AUINOTEBOOK_PAGE_CHANGED
 EVT_XLBOOK_TAB_RIGHT_UP = wx.lib.agw.aui.EVT_AUINOTEBOOK_TAB_RIGHT_UP
