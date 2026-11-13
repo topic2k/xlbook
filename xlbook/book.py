@@ -18,6 +18,7 @@ import wx.lib.agw.aui
 
 from .xlcell import XLCell
 from .xlcell import XLCellAttr
+from .aui_lifecycle import ManagedAuiNotebook
 from .defs import *
 from .gridmisc import XLDateEditor
 from .gridmisc import XLNumberEditor
@@ -53,7 +54,7 @@ def _elapsed_ms(start):
     return (time.perf_counter() - start) * 1000
 
 
-class Book(wx.lib.agw.aui.AuiNotebook):
+class Book(ManagedAuiNotebook):
 
     def __init__(self, parent, wxid=wx.ID_ANY, size=wx.DefaultSize,
                  name='XLBook: Main Notebook', filename=None, xlstyle=XLBOOK_ENABLE_POPUPMENU):
@@ -230,6 +231,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         logger.info('Book.load start: %s', filename)
         try:
             if self.read_book(filename, select=select):
+                self.set_changed(False)
                 self._book_loaded(filename)
                 logger.info('Book.load done: %.1f ms, pages=%s', _elapsed_ms(start), self.GetPageCount())
                 return
@@ -371,6 +373,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
         start = time.perf_counter()
         new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
         table = new_sheet.GetTable()
+        table._suppress_change_events = True
 
         align_h = {
             None: wx.ALIGN_INVALID,
@@ -519,12 +522,12 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 t = pyxl_cell.value
                 wx_dt = wx.DateTime().FromHMS(t.hour, t.minute, t.second, t.microsecond // 1000)
                 return wx_dt, XLBOOK_CELL_DATE, XLBOOK_FORMAT_TIME
+            if isinstance(pyxl_cell.value, bool):
+                return pyxl_cell.value, XLBOOK_CELL_BOOLEAN, XLBOOK_FORMAT_UNKNOWN
             if isinstance(pyxl_cell.value, str):
                 return pyxl_cell.value, XLBOOK_CELL_TEXT, XLBOOK_FORMAT_UNKNOWN
             if isinstance(pyxl_cell.value, (float, int)):
                 return pyxl_cell.value, XLBOOK_CELL_NUMBER, XLBOOK_FORMAT_UNKNOWN
-            if isinstance(pyxl_cell.value, bool):
-                return pyxl_cell.value, XLBOOK_CELL_BOOLEAN, XLBOOK_FORMAT_UNKNOWN
             if pyxl_cell.value in (None, ''):
                 return '', XLBOOK_CELL_EMPTY, XLBOOK_FORMAT_UNKNOWN
             return pyxl_cell.value, XLBOOK_CELL_EMPTY, XLBOOK_FORMAT_UNKNOWN
@@ -538,8 +541,9 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     continue
                 processed_cells += 1
                 new_cell = None
+                has_value = cell.value is not None and cell.value != ''
                 if (
-                        cell.value
+                        has_value
                         or cell.font
                         or cell.fill
                         or cell.alignment
@@ -558,18 +562,13 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                     new_cell: XLCell = new_sheet.GetCell(row_idx, col_idx)
                     value, cell_type, format_type = get_cell_value_type(cell)
                     new_cell.format_str = cell.number_format
-                    if cell.value:
+                    if has_value:
                         dt = value if isinstance(value, wx.DateTime) else wx.DateTime().Now()
                         new_cell.dt_format_str = get_dt_format_str_from_xl_format_str(dt, cell.number_format)
                         new_cell.value = value
                         new_cell.type = cell_type
                         new_cell.format_type = format_type
                     table.SetSharedAttr(row_idx, col_idx, get_typed_style_attr(cell, new_cell.type, new_cell.format_type))
-                if cell.value:
-                    xlgrid = new_sheet.GetParent()
-                    evt = GridXlCellChanged(row=row_idx, col=col_idx, value=new_cell.value, id=0)
-                    evt.SetEventObject(xlgrid)
-                    wx.PostEvent(xlgrid, evt)
         for attr in style_attr_cache.values():
             try:
                 while attr.GetRefCount() > 0:
@@ -625,6 +624,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 col_width_count += 1
         logger.info('Book._read_xlsx_sheet "%s" column widths: %.1f ms, count=%s', wb_sheet.title, _elapsed_ms(step), col_width_count)
         logger.info('Book._read_xlsx_sheet "%s" done: %.1f ms', wb_sheet.title, _elapsed_ms(start))
+        table._suppress_change_events = False
         return new_sheet
 
     def _read_xls(self, filename, select=True):
@@ -667,6 +667,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
 
     def _read_xls_sheet(self, rb_sheet):
         new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
+        table = new_sheet.GetTable()
+        table._suppress_change_events = True
 
         for row in range(rb_sheet.nrows):
             for col in range(rb_sheet.ncols):
@@ -702,6 +704,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                 else:
                     logger.warning('No width for col %d', col)
 
+        table._suppress_change_events = False
         return new_sheet
 
     def _read_xls_cell(self, rb_sheet, row, col, colinfo, new_sheet):
@@ -1066,6 +1069,8 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             sheet_start = time.perf_counter()
             ods_sheet = doc.body.get_sheet(sheet_idx)
             new_sheet = Sheet(parent=self, xlgrid_style=self.xlstyle)
+            table = new_sheet.GetTable()
+            table._suppress_change_events = True
             
             style_attr_cache = {}
 
@@ -1283,6 +1288,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
             logger.info('Book._read_ods sheet "%s" column widths: %.1f ms, count=%s', ods_sheet.name, _elapsed_ms(widths_start), col_width_count)
 
             append_start = time.perf_counter()
+            table._suppress_change_events = False
             self.append_sheet(new_sheet, ods_sheet.name, select=select)
             logger.info('Book._read_ods append_sheet "%s": %.1f ms', ods_sheet.name, _elapsed_ms(append_start))
             logger.info('Book._read_ods sheet "%s" done: %.1f ms', ods_sheet.name, _elapsed_ms(sheet_start))
@@ -1584,24 +1590,24 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         continue
 
                     xlbook_cell = grid_data.GetCell(row, col)
-                    value = (
-                        xlbook_cell.value
-                        if xlbook_cell.type == XLBOOK_CELL_BOOLEAN
-                        else grid_data.GetValue(row, col)
-                    )
+                    value = xlbook_cell.value
+                    cell_type = xlbook_cell.type
                     wx_attr = grid_data.GetAttr(row, col, wx.grid.GridCellAttr.Any)
-                    grid_hal, grid_val = _get_grid_attr_alignment(wx_attr)
-                    sname = _get_or_create_style(wx_attr, xlbook_cell, grid_hal, grid_val)
+                    try:
+                        grid_hal, grid_val = _get_grid_attr_alignment(wx_attr)
+                        sname = _get_or_create_style(wx_attr, xlbook_cell, grid_hal, grid_val)
+                    finally:
+                        wx_attr.DecRef()
 
-                    if isinstance(value, wx.DateTime) and value.IsValid():
+                    if cell_type == XLBOOK_CELL_DATE and isinstance(value, wx.DateTime) and value.IsValid():
                         import datetime
                         dt = wx.wxdate2pydate(value)
                         tc = Cell(style=sname, cell_type='date', value=dt)
-                    elif isinstance(value, bool):
-                        tc = Cell(style=sname, cell_type='boolean', value=value)
-                    elif isinstance(value, (int, float)):
-                        tc = Cell(style=sname, cell_type='float', value=value)
-                    elif value:
+                    elif cell_type == XLBOOK_CELL_BOOLEAN:
+                        tc = Cell(style=sname, cell_type='boolean', value=bool(value))
+                    elif cell_type == XLBOOK_CELL_NUMBER:
+                        tc = Cell(style=sname, cell_type='float', value=float(value))
+                    elif cell_type == XLBOOK_CELL_TEXT and value != '':
                         tc = Cell(style=sname, cell_type='string', value=str(value))
                     else:
                         tc = Cell(style=sname)
@@ -1837,6 +1843,7 @@ class Book(wx.lib.agw.aui.AuiNotebook):
                         left=left_side, right=right_side, top=top_side, bottom=bottom_side, diagonal=diag_side,
                         diagonalUp=diag_up, diagonalDown=diag_down
                     )
+                    attr.DecRef()
 
                     cell.number_format = get_xl_format_str_from_dt_format_str(grid_data.GetFormatStr(row, col))
                     cell_type = grid_data.GetType(row, col)

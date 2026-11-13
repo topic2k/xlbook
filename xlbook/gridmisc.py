@@ -163,11 +163,13 @@ class XLBoolRenderer(XLBaseRenderer):
 
         _gridData = self._parent.GetTable()
         attr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Any)
-        self.DrawBG(grid, attr, dc, rect, row, col, isSelected)
-
-        self._chkbox.SetPosition((x + 4, y + 2))
-        value = _gridData.GetValue(row, col)
-        self._chkbox.SetValue(value)
+        try:
+            self.DrawBG(grid, attr, dc, rect, row, col, isSelected)
+            self._chkbox.SetPosition((x + 4, y + 2))
+            value = _gridData.GetValue(row, col)
+            self._chkbox.SetValue(value)
+        finally:
+            attr.DecRef()
 
     def GetBestSize(self, grid, attr, dc, row, col):
         return self._chkbox.GetBestSize()
@@ -182,40 +184,43 @@ class XLCellRenderer(XLBaseRenderer):
         """Zeichnet den Text einer Zelle; clip=False lässt Overflow zu."""
         _gridData = grid.GetTable()
         attr: XLCellAttr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
-        dc.SetFont(attr.GetFont())
-        text = _gridData.GetValueAsString(row, col)
-        if not isinstance(text, str):
-            text = str(text)
-        tw, th = dc.GetTextExtent(text)
-        x = rect.GetX()
-        y = rect.GetY()
-        w = rect.GetWidth()
-        h = rect.GetHeight()
-        if isinstance(attr, XLCellAttr):
-            h_align, v_align = attr.align_h, attr.align_v
-        elif attr.HasAlignment():
-            h_align, v_align = attr.GetAlignment()
-        else:
-            h_align, v_align = grid.GetDefaultCellAlignment()
-        if h_align == XLBOOK_ALIGN_RIGHT:
-            x += w - tw - 1
-        elif h_align == XLBOOK_ALIGN_CENTER:
-            x += w / 2 - tw / 2
-        else:
-            x += 1
-        if v_align == XLBOOK_ALIGN_CENTER:
-            y += h / 2 - th / 2
-        elif v_align == XLBOOK_ALIGN_BOTTOM:
-            y += h - th
-        else:
-            y += 1
-        dc.SetTextForeground(attr.GetTextColour())
-        if not clip:
-            dc.DrawText(text, int(x), int(y))
-        else:
-            dc.SetClippingRegion(rect)
-            dc.DrawText(text, int(x), int(y))
-            dc.DestroyClippingRegion()
+        try:
+            dc.SetFont(attr.GetFont())
+            text = _gridData.GetValueAsString(row, col)
+            if not isinstance(text, str):
+                text = str(text)
+            tw, th = dc.GetTextExtent(text)
+            x = rect.GetX()
+            y = rect.GetY()
+            w = rect.GetWidth()
+            h = rect.GetHeight()
+            if isinstance(attr, XLCellAttr):
+                h_align, v_align = attr.align_h, attr.align_v
+            elif attr.HasAlignment():
+                h_align, v_align = attr.GetAlignment()
+            else:
+                h_align, v_align = grid.GetDefaultCellAlignment()
+            if h_align == XLBOOK_ALIGN_RIGHT:
+                x += w - tw - 1
+            elif h_align == XLBOOK_ALIGN_CENTER:
+                x += w / 2 - tw / 2
+            else:
+                x += 1
+            if v_align == XLBOOK_ALIGN_CENTER:
+                y += h / 2 - th / 2
+            elif v_align == XLBOOK_ALIGN_BOTTOM:
+                y += h - th
+            else:
+                y += 1
+            dc.SetTextForeground(attr.GetTextColour())
+            if not clip:
+                dc.DrawText(text, int(x), int(y))
+            else:
+                dc.SetClippingRegion(rect)
+                dc.DrawText(text, int(x), int(y))
+                dc.DestroyClippingRegion()
+        finally:
+            attr.DecRef()
 
     @staticmethod
     def _draw_autofilter_button(dc, rect, active=False):
@@ -258,52 +263,55 @@ class XLCellRenderer(XLBaseRenderer):
     def Draw(self, grid: wx.grid.Grid, attr, dc, rect, row, col, is_selected):
         _gridData = grid.GetTable()
         attr: XLCellAttr = _gridData.GetAttr(row, col, wx.grid.GridCellAttr.Cell)
-        self.DrawBG(grid, attr, dc, rect, row, col, is_selected)
+        try:
+            self.DrawBG(grid, attr, dc, rect, row, col, is_selected)
 
-        own_text = _gridData.GetValueAsString(row, col)
-        if not isinstance(own_text, str):
-            own_text = str(own_text)
-        # Autofilter-Dreieck zeichnen, falls aktiv und Filter-Zeile
-        af_active = (
-            getattr(grid, '_autofilter_enabled', False)
-            and row == getattr(grid, '_autofilter_row', 0)
-        )
-        # Eigenen Text zeichnen; bei Overflow die Clip-Region bis zur nächsten
-        # nicht-leeren Zelle rechts erweitern.
-        w = rect.GetWidth()
-        dc.SetFont(attr.GetFont())
-        tw, _ = dc.GetTextExtent(own_text)
-        if af_active:
-            # Reservierte Breite für Button beim Overflow-Check abziehen,
-            # damit der Button nicht überzeichnet wird.
-            w_eff = w - XLBOOK_AUTOFILTER_BTN_WIDTH
-            if tw > w_eff:
-                tw = w_eff  # Overflow trotzdem in Grenzen halten
-        if tw > w and grid.GetCellOverflow(row, col):
-            # Clip-Breite bis zur nächsten nicht-leeren Zelle rechts ermitteln
-            num_cols = grid.GetNumberCols()
-            clip_right = rect.x + rect.width
-            right_col = col + 1
-            while right_col < num_cols:
-                right_text = _gridData.GetValueAsString(row, right_col)
-                if right_text:
-                    break  # nicht-leere Zelle: Overflow endet hier
-                right_rect = grid.CellToRect(row, right_col)
-                clip_right = right_rect.x + right_rect.width
-                if clip_right >= rect.x + tw:
-                    break  # Text passt bereits rein
-                right_col += 1
-            clip_rect = wx.Rect(rect.x, rect.y, clip_right - rect.x, rect.height)
-            dc.SetClippingRegion(clip_rect)
-            self._draw_cell_text(grid, dc, rect, row, col, clip=False)
-            dc.DestroyClippingRegion()
-        else:
-            self._draw_cell_text(grid, dc, rect, row, col, clip=True)
+            own_text = _gridData.GetValueAsString(row, col)
+            if not isinstance(own_text, str):
+                own_text = str(own_text)
+            # Autofilter-Dreieck zeichnen, falls aktiv und Filter-Zeile
+            af_active = (
+                getattr(grid, '_autofilter_enabled', False)
+                and row == getattr(grid, '_autofilter_row', 0)
+            )
+            # Eigenen Text zeichnen; bei Overflow die Clip-Region bis zur nächsten
+            # nicht-leeren Zelle rechts erweitern.
+            w = rect.GetWidth()
+            dc.SetFont(attr.GetFont())
+            tw, _ = dc.GetTextExtent(own_text)
+            if af_active:
+                # Reservierte Breite für Button beim Overflow-Check abziehen,
+                # damit der Button nicht überzeichnet wird.
+                w_eff = w - XLBOOK_AUTOFILTER_BTN_WIDTH
+                if tw > w_eff:
+                    tw = w_eff  # Overflow trotzdem in Grenzen halten
+            if tw > w and grid.GetCellOverflow(row, col):
+                # Clip-Breite bis zur nächsten nicht-leeren Zelle rechts ermitteln
+                num_cols = grid.GetNumberCols()
+                clip_right = rect.x + rect.width
+                right_col = col + 1
+                while right_col < num_cols:
+                    right_text = _gridData.GetValueAsString(row, right_col)
+                    if right_text:
+                        break  # nicht-leere Zelle: Overflow endet hier
+                    right_rect = grid.CellToRect(row, right_col)
+                    clip_right = right_rect.x + right_rect.width
+                    if clip_right >= rect.x + tw:
+                        break  # Text passt bereits rein
+                    right_col += 1
+                clip_rect = wx.Rect(rect.x, rect.y, clip_right - rect.x, rect.height)
+                dc.SetClippingRegion(clip_rect)
+                self._draw_cell_text(grid, dc, rect, row, col, clip=False)
+                dc.DestroyClippingRegion()
+            else:
+                self._draw_cell_text(grid, dc, rect, row, col, clip=True)
 
-        if af_active:
-            col_filters = getattr(grid, '_col_filters', {})
-            is_filtered = col in col_filters and col_filters.get(col)
-            self._draw_autofilter_button(dc, rect, active=bool(is_filtered))
+            if af_active:
+                col_filters = getattr(grid, '_col_filters', {})
+                is_filtered = col in col_filters and col_filters.get(col)
+                self._draw_autofilter_button(dc, rect, active=bool(is_filtered))
+        finally:
+            attr.DecRef()
 
     def GetBestSize(self, grid, attr, dc, row, col):
         grid_data = grid.GetTable()

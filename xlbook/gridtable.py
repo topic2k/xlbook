@@ -88,7 +88,14 @@ class XLTable(wx.grid.GridTableBase):
         self._orphan_attrs = []
         self._rows_count = 0
         self._cols_count = 0
+        self._suppress_change_events = False
         self.book = book
+
+    def _post_change_event(self, target, event):
+        if self._suppress_change_events:
+            return
+        event.SetEventObject(target)
+        wx.PostEvent(target, event)
 
     def _register_attr_owner(self, attr):
         self._attr_owners[id(attr)] = self._attr_owners.get(id(attr), 0) + 1
@@ -150,9 +157,7 @@ class XLTable(wx.grid.GridTableBase):
         msg = wx.grid.GridTableMessage(self, wx.grid.GRIDTABLE_NOTIFY_COLS_DELETED, pos, num_cols)
         sheet.ProcessTableMessage(msg)
 
-        evt = GridXlColDeleted(pos=pos, num_cols=num_cols, id=0)
-        evt.SetEventObject(sheet)
-        wx.PostEvent(sheet, evt)
+        self._post_change_event(sheet, GridXlColDeleted(pos=pos, num_cols=num_cols, id=0))
 
     def AppendCols(self, num_cols=1):
         self._AppendOrInsertCols(sys.maxsize, num_cols)
@@ -163,9 +168,7 @@ class XLTable(wx.grid.GridTableBase):
         msg = wx.grid.GridTableMessage(self, wx.grid.GRIDTABLE_NOTIFY_COLS_APPENDED, num_cols)
         sheet.ProcessTableMessage(msg)
 
-        evt = GridXlColAppended(num_cols=num_cols, id=0)
-        evt.SetEventObject(sheet)
-        wx.PostEvent(sheet, evt)
+        self._post_change_event(sheet, GridXlColAppended(num_cols=num_cols, id=0))
 
     def InsertCols(self, pos=0, num_cols=1):
         self._AppendOrInsertCols(pos, num_cols)
@@ -215,18 +218,14 @@ class XLTable(wx.grid.GridTableBase):
         msg = wx.grid.GridTableMessage(self, wx.grid.GRIDTABLE_NOTIFY_ROWS_INSERTED, pos, num_rows)
         sheet.ProcessTableMessage(msg)
 
-        evt = GridXlRowInserted(pos=pos, num_rows=num_rows, id=0)
-        evt.SetEventObject(sheet)
-        wx.PostEvent(sheet, evt)
+        self._post_change_event(sheet, GridXlRowInserted(pos=pos, num_rows=num_rows, id=0))
 
     def NotifyColInserted(self, pos, num_cols):
         sheet = self.GetView()
         msg = wx.grid.GridTableMessage(self, wx.grid.GRIDTABLE_NOTIFY_COLS_INSERTED, pos, num_cols)
         sheet.ProcessTableMessage(msg)
 
-        evt = GridXlColInserted(pos=pos, num_cols=num_cols, id=0)
-        evt.SetEventObject(sheet)
-        wx.PostEvent(sheet, evt)
+        self._post_change_event(sheet, GridXlColInserted(pos=pos, num_cols=num_cols, id=0))
 
     def AppendRows(self, num_rows=1):
         self._append_or_insert_rows(sys.maxsize, num_rows)
@@ -237,20 +236,17 @@ class XLTable(wx.grid.GridTableBase):
         msg = wx.grid.GridTableMessage(self, wx.grid.GRIDTABLE_NOTIFY_ROWS_APPENDED, num_rows)
         sheet.ProcessTableMessage(msg)
 
-        evt = GridXlRowAppended(num_rows=num_rows, id=0)
-        evt.SetEventObject(sheet)
-        wx.PostEvent(sheet, evt)
+        self._post_change_event(sheet, GridXlRowAppended(num_rows=num_rows, id=0))
 
     def DeleteRows(self, pos=0, num_rows=1):
         rows = self.GetNumberRows()
-        if rows < 1:
+        if num_rows <= 0 or pos < 0 or pos >= rows:
             return False
-        for row in range(pos, pos + num_rows):
-            try:
-                self.cells.pop(pos)
-            except IndexError:
-                pass
-        self.NotifyRowDeleted(pos, num_rows)
+        deleted_rows = min(num_rows, rows - pos)
+        for _ in range(deleted_rows):
+            self.cells.pop(pos)
+        self._rows_count -= deleted_rows
+        self.NotifyRowDeleted(pos, deleted_rows)
         return True
 
     def NotifyRowDeleted(self, pos, num_rows):
@@ -258,9 +254,7 @@ class XLTable(wx.grid.GridTableBase):
         msg = wx.grid.GridTableMessage(self, wx.grid.GRIDTABLE_NOTIFY_ROWS_DELETED, pos, num_rows)
         sheet.ProcessTableMessage(msg)
 
-        evt = GridXlRowDeleted(pos=pos, num_rows=num_rows, id=0)
-        evt.SetEventObject(sheet)
-        wx.PostEvent(sheet, evt)
+        self._post_change_event(sheet, GridXlRowDeleted(pos=pos, num_rows=num_rows, id=0))
 
     def SetAttr(self, attr, row, col):
         old_attr = self.cells[row][col].attr
@@ -327,9 +321,7 @@ class XLTable(wx.grid.GridTableBase):
         sheet = self.GetView()
         if sheet:
             xlgrid = sheet.GetParent()
-            evt = GridXlCellChanged(row=row, col=col, value='', id=0)
-            evt.SetEventObject(xlgrid)
-            wx.PostEvent(xlgrid, evt)
+            self._post_change_event(xlgrid, GridXlCellChanged(row=row, col=col, value='', id=0))
 
     def SetValueAutoType(self, row, col, value):
         # TODO: format_str beachten
@@ -355,9 +347,7 @@ class XLTable(wx.grid.GridTableBase):
         sheet = self.GetView()
         if sheet:
             xlgrid = sheet.GetParent()
-            evt = GridXlCellChanged(row=row, col=col, value=value, id=0)
-            evt.SetEventObject(xlgrid)
-            wx.PostEvent(xlgrid, evt)
+            self._post_change_event(xlgrid, GridXlCellChanged(row=row, col=col, value=value, id=0))
 
     def SetType(self, row, col, cell_type):
         cell = self.cells[row][col]
