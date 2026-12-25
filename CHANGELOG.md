@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.7.4] - 2026-12-25
+## [0.7.5] - 2026-12-25
 
 first release
 
