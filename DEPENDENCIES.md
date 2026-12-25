@@ -9,7 +9,7 @@
 | Paket | Version (Mindest) | Lizenz | Lizenztyp | Quelle / Projekt |
 |---|---|---|---|---|
 | [defaultlist](https://pypi.org/project/defaultlist/) | ≥ 1.2.0 | MIT | Permissiv | https://github.com/c0fec0de/defaultlist |
-| [lxml](https://pypi.org/project/lxml/) | – | BSD-3-Clause | Permissiv | https://lxml.de/ |
+| [lxml](https://pypi.org/project/lxml/) | ≥ 6.1.0, < 6.2.0 | BSD-3-Clause | Permissiv | https://lxml.de/ |
 | [odfdo](https://pypi.org/project/odfdo/) | ≥ 3.22.6 | Apache-2.0 | Permissiv | https://github.com/jdum/odfdo |
 | [openpyxl](https://pypi.org/project/openpyxl/) | ≥ 3.1.5 | MIT | Permissiv | https://openpyxl.readthedocs.io/ |
 | [wxPython](https://pypi.org/project/wxPython/) | ≥ 4.2.5 | wxWindows Library Licence | LGPL + Ausnahme¹ | https://wxpython.org/ |
