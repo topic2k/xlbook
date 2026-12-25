@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.4] - 2026-12-25
+
+### Improvements
+
+- Pinned the `astral-sh/setup-uv` GitHub Action to `v10.4.2` for CI and release workflows.
+
 ## [0.7.3] - 2026-12-25
 
 ### Bug Fixes
