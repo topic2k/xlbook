@@ -10,7 +10,7 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 authors = [
-  { name="Torsten Pieper", email="topic2k@atlogger.de" },
+  { name="topic2k", email="topic2k@atlogger.de" },
 ]
 keywords = ["wxpython", "spreadsheet", "excel", "grid"]
 classifiers = [

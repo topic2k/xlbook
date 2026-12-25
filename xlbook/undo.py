@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-# Copyright (C) 2024 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2024 topic2k <topic2k@atlogger.de>
 
 """Rückgängig-/Wiederholen-Mechanik (Undo/Redo) für xlbook.
 

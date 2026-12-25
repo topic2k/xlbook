@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-# Copyright (C) 2023 Torsten Pieper <t.pieper@alarm-tec.de>
+# Copyright (C) 2023 topic2k <topic2k@atlogger.de>
 
 import logging
 import sys

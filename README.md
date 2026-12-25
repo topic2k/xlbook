@@ -67,4 +67,4 @@ MIT — see `pyproject.toml` for details.
 
 ## Author
 
-Torsten Pieper
+topic2k
