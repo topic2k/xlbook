@@ -32,16 +32,17 @@ updates:
     pull-request-branch-name:
       separator: "/"
 
-  # Enable security vulnerability alerts
-  - package-ecosystem: "pip"
+  # Keep GitHub Actions up to date
+  - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+      day: "monday"
+      time: "03:00"
     open-pull-requests-limit: 5
     reviewers:
       - "topic2k"
     labels:
-      - "security"
       - "dependencies"
     commit-message:
-      prefix: "security:"
+      prefix: "chore(deps):"

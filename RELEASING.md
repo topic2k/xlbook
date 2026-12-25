@@ -1,174 +1,69 @@
 # Releasing xlbook
 
-## Prerequisites
+## GitHub Actions
 
-### 1. PyPI account & API token
+The workflows in `.github/workflows/` run the test suite on Windows with Python 3.11–3.14. Windows runners are used because the tests create wxPython windows. The release workflow reuses these tests and builds the wheel and source distribution once; it verifies the metadata, archive contents, and an isolated wheel installation before passing the same artifacts to the publishing jobs.
 
-- Create an account on [PyPI](https://pypi.org) (and optionally [TestPyPI](https://test.pypi.org) for test uploads).
-- Generate an **API token** under *Account settings → API tokens*.
-- Store the token in a `UV_PUBLISH_TOKEN` environment variable, or pass it via `--token` flag:
+- `CI` runs on every branch push and pull request.
+- Manually run `Release` with **Actions → Release → Run workflow** to publish to TestPyPI.
+- Pushing a `v<version>` tag runs tests and the build, publishes to PyPI, then creates a GitHub Release with the verified distributions attached.
 
-  ```powershell
-  $env:UV_PUBLISH_TOKEN = "pypi-your-api-token-here"   # PowerShell
-  ```
+The version is read from `xlbook/__init__.py` without importing the package (which initializes wx). A release tag such as `v0.7.3` must exactly match `__version__ == '0.7.3'`. TestPyPI runs do not create tags or publish to PyPI.
 
-  ```bash
-  export UV_PUBLISH_TOKEN="pypi-your-api-token-here"   # Linux/macOS
-  ```
+## One-time repository setup
 
-### 2. Install uv
+Follow the [GitHub, TestPyPI and PyPI setup checklist (German)](GITHUB_PYPI_SETUP.md) for the exact settings and a first test upload.
 
-```
-pip install uv
-```
+Configure Trusted Publishing (OIDC) instead of storing PyPI API tokens in GitHub:
 
-Or via the official installer (recommended):
+1. In the GitHub repository, create environments named exactly `testpypi` and `pypi`. Restrict `testpypi` deployments to the default branch and `pypi` deployments to `v*` tags. Add required reviewers to `pypi` if production publication should require approval. Protect the `v*` tag pattern with a repository ruleset and limit who may create release tags.
+2. In TestPyPI, configure a trusted publisher for owner `topic2k`, repository `xlbook`, workflow `release.yml`, environment `testpypi`. Use **Manage → Publishing** for an existing project or a pending publisher under **Account settings → Publishing** for a new project.
+3. Configure the equivalent trusted publisher on PyPI, using environment `pypi`.
+4. Keep Actions workflow permissions read-only by default. The workflows grant `id-token: write` only to the relevant publish job and `contents: write` only to the GitHub Release job.
 
-```powershell
-# Windows (PowerShell)
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
+No `UV_PUBLISH_TOKEN` GitHub secret is needed. The GitHub environment names, workflow filename, repository owner, and repository name must match the Trusted Publisher settings exactly.
 
-```bash
-# Linux/macOS
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
+## Release procedure
 
-### 3. Complete `pyproject.toml` metadata (before first release)
+1. Update `__version__` in `xlbook/__init__.py` and the relevant changelog entry. Use a new version that has not already been published to the corresponding index; PyPI does not allow replacing an existing release file.
+2. Run the tests and package build locally:
 
-PyPI requires/recommends several fields that are not yet in `pyproject.toml`.
-Add them once, before the first public release:
+   ```powershell
+   uv sync --locked --group dev
+   uv run --locked pytest
+   uv build
+   uvx --from twine twine check (Get-ChildItem dist -File | Where-Object { $_.Extension -eq ".whl" -or $_.Name.EndsWith(".tar.gz") } | ForEach-Object { $_.FullName })
+   ```
 
-```toml
-[project]
-name = "xlbook"
-dynamic = ["version"]
-description = "spreadsheet widget based on wxPython"
-readme = "README.md"
-license = { text = "MIT" }          # adjust to your actual licence
-requires-python = ">=3.9"
-authors = [
-  { name = "Torsten Pieper", email = "topic2k@atlogger.de" },
-]
-keywords = ["wxpython", "spreadsheet", "excel", "grid"]
-classifiers = [
-    "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-]
-dependencies = [
-    "defaultlist",
-    "lxml",
-    "openpyxl",
-    "wxPython",
-]
+3. Optionally run `Release` manually on the default branch to upload to TestPyPI. For a smoke test, run these commands from the repository root on Windows with a fresh environment. Replace `0.7.3` with the uploaded version. Install dependencies from PyPI and only the `xlbook` wheel from TestPyPI:
 
-[project.urls]
-Homepage = "https://github.com/topic2k/xlbook"   # adjust URL
-```
+   ```powershell
+   uv venv --python 3.11 .venv-testpypi
+   $python = '.\.venv-testpypi\Scripts\python.exe'
+   uv pip install --python $python --index-url https://pypi.org/simple/ -r pyproject.toml
+   uv pip install --python $python --index-url https://test.pypi.org/simple/ --no-deps --only-binary=:all: xlbook==0.7.3
+   & $python -I -c "import xlbook; print(xlbook.__version__, xlbook.__file__)"
+   ```
 
-Also create a `README.md` in the project root if it does not exist yet.
+   Check that the version matches and the import comes from `.venv-testpypi`, not the source checkout.
 
----
+4. After confirming the candidate, push a matching version tag from the tested commit:
 
-## Schnellweg: Release-Skript
+   ```powershell
+   git tag v0.7.3
+   git push origin v0.7.3
+   ```
 
-Das Skript `release.ps1` automatisiert den gesamten Release-Prozess (Tests, Build, Veröffentlichung, Git-Tag):
+   This is the production release trigger. CI runs again, checks the tag against the package version, and publishes the newly built and verified files to PyPI before creating the GitHub Release.
+
+## Local helper
+
+`release.ps1` runs tests and builds both distributions. By default, and with `-BuildOnly`, it does not upload anything. `-TestPyPI` is an optional local upload that requires `$env:UV_PUBLISH_TOKEN`; it never creates or pushes a Git tag. Prefer the GitHub Actions manual run for TestPyPI so the tested artifact and audit trail remain in the workflow.
 
 ```powershell
-.\release.ps1                  # Baut und veröffentlicht auf PyPI
-.\release.ps1 -TestPyPI        # Baut und veröffentlicht auf TestPyPI
-.\release.ps1 -BuildOnly       # Baut nur, ohne zu veröffentlichen
+.\release.ps1
+.\release.ps1 -BuildOnly
+.\release.ps1 -TestPyPI
 ```
 
-Voraussetzung: `$env:UV_PUBLISH_TOKEN` muss gesetzt sein (siehe oben).
-
----
-
-## Release workflow (manuell)
-
-### Step 1 – Bump the version
-
-Edit `xlbook/__init__.py` and increment `__version__`:
-
-```python
-__version__ = '0.4.6'   # was 0.4.5
-```
-
-Follow [Semantic Versioning](https://semver.org):
-- **patch** (`0.4.5 → 0.4.6`): bug fixes, no API changes
-- **minor** (`0.4.5 → 0.5.0`): new backwards-compatible features
-- **major** (`0.4.5 → 1.0.0`): breaking changes
-
-### Step 2 – Run the tests
-
-```
-uv run pytest
-```
-
-All tests must be green before building.
-
-### Step 3 – Clean old build artefacts
-
-```powershell
-Remove-Item -Recurse -Force dist, *.egg-info   # PowerShell
-```
-
-### Step 4 – Build the wheel (and sdist)
-
-```
-uv build
-```
-
-This creates both a source distribution and a wheel in `dist/`:
-
-```
-dist/
-  xlbook-0.4.6.tar.gz
-  xlbook-0.4.6-py3-none-any.whl
-```
-
-To build only the wheel:
-
-```
-uv build --wheel
-```
-
-### Step 5 – (Optional) Test upload to TestPyPI
-
-```
-uv publish --publish-url https://test.pypi.org/legacy/
-```
-
-Install from TestPyPI to verify:
-
-```
-uv pip install --index-url https://test.pypi.org/simple/ xlbook
-```
-
-### Step 6 – Publish to PyPI
-
-```
-uv publish
-```
-
-### Step 7 – Tag the release in git
-
-```
-git tag v0.4.6
-git push origin v0.4.6
-```
-
----
-
-## Checklist
-
-- [ ] `__version__` bumped in `xlbook/__init__.py`
-- [ ] All tests green (`uv run pytest`)
-- [ ] `pyproject.toml` metadata complete (first release only)
-- [ ] `dist/` cleaned
-- [ ] `uv build` successful, wheel present in `dist/`
-- [ ] (Optional) TestPyPI upload verified
-- [ ] `uv publish` to PyPI
-- [ ] Git tag pushed (`git tag vX.Y.Z && git push origin vX.Y.Z`)
+Do not push a release tag immediately after a local TestPyPI upload as a way to trigger a second upload. Only push a `v<version>` tag when the version is ready for production PyPI.

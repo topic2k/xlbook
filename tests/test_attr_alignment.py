@@ -2,14 +2,7 @@
 # Copyright (C) 2026 Junie
 
 import wx
-import pytest
 from xlbook import XLCellAttr
-
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 
 def test_fresh_attr_get_alignment(wx_app):

@@ -44,37 +44,27 @@ Tests live in `tests/`.
 
 Run a specific file:
 ```
-uv run pytest tests/test_cell.py -v
+uv run pytest tests/test_attr_alignment.py -v
 ```
 
 ### Writing new tests
 
-- Tests that exercise `xlbook.cell` or `xlbook.defs` **do not need a real wx window**, but they do need a `wx.App` instance to exist before any `wx.grid.GridCellAttr` subclass is instantiated.  
-  Use a module-scoped fixture:
-  ```python
-  import wx, pytest
-
-  @pytest.fixture(scope='module')
-  def wx_app():
-      app = wx.App()
-      yield app
-  ```
-  Pass `wx_app` as a parameter to every test method that creates `Cell` or `XLCellAttr` objects.
+- Tests that exercise `xlbook.xlcell` or `xlbook.defs` **do not need a real wx window**, but they do need a `wx.App` instance to exist before any `wx.grid.GridCellAttr` subclass is instantiated. Use the shared `wx_app` fixture from `tests/conftest.py` and pass it to every test that creates `XLCell` or `XLCellAttr` objects.
 
 - Tests that exercise `Book` or `Sheet` require a full wx event loop and a real (or virtual) display; these are integration tests and should be kept separate from unit tests.
 
-- Follow the existing class-based grouping pattern (`TestCellDefaults`, `TestXLCellAttrBorder`, …).
+- Follow the existing test organization and naming pattern; for example, see `tests/test_attr_alignment.py`.
 
-### Example test (already in `tests/test_cell.py`)
+### Example test (in `tests/test_attr_alignment.py`)
 
 ```python
-from xlbook.xlcell import XLCell
-from xlbook.defs import XLBOOK_CELL_BLANK
+from xlbook import XLCellAttr
 
 
-def test_type_is_blank(wx_app):
-  c = XLCell()
-  assert c.type == XLBOOK_CELL_BLANK
+def test_fresh_attr_get_alignment(wx_app):
+    a = XLCellAttr()
+    assert a.HasAlignment()
+    h, v = a.GetAlignment()
 ```
 
 ## Code Style
@@ -89,7 +79,7 @@ def test_type_is_blank(wx_app):
 ## Architecture Notes
 
 - **`xlbook/defs.py`** – all constants, event types, and locale-dependent globals. A `wx.App` is created at import time (`app = wx.App()`), so importing any xlbook module initialises wx.
-- **`xlbook/cell.py`** – `Cell` (plain data object) and `XLCellAttr` (subclass of `wx.grid.GridCellAttr` with extra border/alignment fields).
+- **`xlbook/xlcell.py`** – `XLCell` (plain data object) and `XLCellAttr` (subclass of `wx.grid.GridCellAttr` with extra border/alignment fields).
 - **`xlbook/book.py`** – `Book` subclasses `wx.lib.agw.aui.AuiNotebook`; handles load/save (`.xlsx` via openpyxl only) and all formatting operations.
 - **`xlbook/sheet.py`** / **`xlbook/gridtable.py`** – per-sheet grid widget and its backing `wx.grid.GridTableBase`.
 

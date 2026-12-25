@@ -4,7 +4,6 @@
 import os
 
 import wx
-import pytest
 
 from xlbook import Book
 from xlbook.defs import (
@@ -19,12 +18,6 @@ from xlbook.defs import (
 )
 
 SAMPLE_XLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'sample.xls')
-
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 
 def _read_sample(book):

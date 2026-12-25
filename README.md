@@ -1,5 +1,7 @@
 # xlbook
 
+[![CI](https://github.com/topic2k/xlbook/actions/workflows/ci.yml/badge.svg)](https://github.com/topic2k/xlbook/actions/workflows/ci.yml)
+
 A spreadsheet/table widget for [wxPython](https://wxpython.org) that renders and interacts with spreadsheet data as faithfully as possible to Microsoft Excel's appearance and behaviour.
 
 ## Features
@@ -14,7 +16,7 @@ A spreadsheet/table widget for [wxPython](https://wxpython.org) that renders and
 
 ## Requirements
 
-- Python ≥ 3.9
+- Python ≥ 3.11
 - wxPython
 - openpyxl
 - odfdo
@@ -40,22 +42,24 @@ uv pip install -e .
 import wx
 import xlbook
 
-app = wx.App()
-book = xlbook.Book(None)
-book.load('myfile.xlsx')
-book.Show()
+app = wx.GetApp() or wx.App()
+frame = wx.Frame(None)
+book = xlbook.Book(frame)
+book.create()
+book.add_sheet('Data', nrows=5, ncols=5)
+frame.Show()
 app.MainLoop()
 ```
 
 ## Development
 
-Run the tests:
+Run the tests locally; GitHub Actions also tests supported Python versions on every push and pull request:
 
 ```
 uv run pytest
 ```
 
-For release instructions, see [RELEASING.md](RELEASING.md).
+Maintainers: [GitHub and PyPI setup checklist (German)](https://github.com/topic2k/xlbook/blob/HEAD/GITHUB_PYPI_SETUP.md) · [TestPyPI and PyPI release instructions](https://github.com/topic2k/xlbook/blob/HEAD/RELEASING.md).
 
 ## License
 

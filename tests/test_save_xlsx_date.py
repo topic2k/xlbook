@@ -16,7 +16,6 @@ import os
 import tempfile
 
 import openpyxl
-import pytest
 import wx
 
 from xlbook import Book
@@ -25,12 +24,6 @@ from xlbook.defs import (
     XLBOOK_CELL_EMPTY,
     XLBOOK_FORMAT_DATE,
 )
-
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 
 def _make_book():

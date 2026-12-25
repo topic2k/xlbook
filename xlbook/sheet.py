@@ -99,6 +99,8 @@ class Sheet(wx.grid.Grid):
         self._row_sizes_before = None
         self.GetGridColLabelWindow().Bind(wx.EVT_LEFT_DOWN, self._on_col_label_left_down)
         self.GetGridRowLabelWindow().Bind(wx.EVT_LEFT_DOWN, self._on_row_label_left_down)
+        self._base_event_handlers = {}
+        self._remember_event_handlers()
 
 
     def delete(self, event=None):
@@ -152,6 +154,7 @@ class Sheet(wx.grid.Grid):
             self._destroy_cached_editors()
         except Exception:
             pass
+        self._remove_pushed_event_handlers()
         # Autofilter zurücksetzen: ausgeblendete Zeilen wieder einblenden,
         # damit der Grid in einem konsistenten Zustand zerstört wird.
         try:
@@ -239,6 +242,38 @@ class Sheet(wx.grid.Grid):
             return scan(self)
         except Exception:
             return False
+
+    def _remember_event_handlers(self):
+        windows = [self]
+        while windows:
+            window = windows.pop()
+            try:
+                self._base_event_handlers[siplib.unwrapinstance(window)] = \
+                    siplib.unwrapinstance(window.GetEventHandler())
+                windows.extend(window.GetChildren())
+            except Exception:
+                pass
+
+    def _remove_pushed_event_handlers(self):
+        windows = [self]
+        while windows:
+            window = windows.pop()
+            try:
+                windows.extend(window.GetChildren())
+            except Exception:
+                pass
+            while True:
+                try:
+                    handler = window.GetEventHandler()
+                    window_key = siplib.unwrapinstance(window)
+                    base_handler = self._base_event_handlers.get(window_key, window_key)
+                    if siplib.unwrapinstance(handler) == base_handler:
+                        break
+                    if handler.GetNextHandler() is None:
+                        break
+                    window.PopEventHandler(True)
+                except Exception:
+                    break
 
     def release_data(self, dec_ref=True):
         try:

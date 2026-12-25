@@ -3,15 +3,8 @@
 
 import wx
 import wx.adv
-import pytest
 from xlbook import Book
 from xlbook.defs import XLBOOK_CELL_DATE
-
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 
 def _find_datepickers(window, acc):
@@ -56,7 +49,9 @@ def test_close_with_stray_pushed_handler_on_child(wx_app):
 
     # Simulate the cached date-editor control: a child window of the grid that
     # still carries a pushed event handler at teardown time.
-    child = wx.Window(grid)
+    parent = wx.Window(grid)
+    parent.PushEventHandler(wx.EvtHandler())
+    child = wx.Window(parent)
     child.PushEventHandler(wx.EvtHandler())
     assert child.GetEventHandler() is not child
 

@@ -2,13 +2,7 @@
 # Copyright (C) 2024 Junie
 
 import wx
-import pytest
 from xlbook import Book, XLCell, XLCellAttr
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 def test_intern_selection_attrs(wx_app):
     frame = wx.Frame(None)

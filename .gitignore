@@ -29,29 +29,8 @@ $RECYCLE.BIN/
 ### NotepadPP template
 # Notepad++ backups #
 *.bak
-### JetBrains template (PyCharm — selektiv)
-# Maschinenspezifische / lokale Dateien werden ignoriert,
-# teilbare Einstellungen (Code-Styles, Run-Configs, Inspektionen) werden committet.
-.idea/workspace.xml
-.idea/tasks.xml
-.idea/usage.statistics.xml
-.idea/shelf/
-.idea/aws.xml
-.idea/dataSources/
-.idea/dataSources.ids
-.idea/dataSources.xml
-.idea/dataSources.local.xml
-.idea/sqlDataSources.xml
-.idea/dynamic.xml
-.idea/uiDesigner.xml
-.idea/gradle.xml
-.idea/libraries/
-.idea/mongoSettings.xml
-.idea/.gitignore
-# HTTP-Client: Umgebungsdateien mit Secrets nicht committen
-.idea/httpRequests/http-client.env.json
-.idea/httpRequests/http-client.private.env.json
-.idea/httpRequests/*.json
+### JetBrains IDEs
+.idea/
 # Weitere JetBrains-IDEs
 *.iml
 *.ipr
@@ -122,4 +101,6 @@ target/
 /.tgitconfig
 
 # Created by .ignore support plugin (hsz.mobi)
+/.tmp/
 /tmp/
+/.junie/

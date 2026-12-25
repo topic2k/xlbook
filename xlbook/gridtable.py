@@ -243,7 +243,8 @@ class XLTable(wx.grid.GridTableBase):
         if num_rows <= 0 or pos < 0 or pos >= rows:
             return False
         deleted_rows = min(num_rows, rows - pos)
-        for _ in range(deleted_rows):
+        stored_rows = min(deleted_rows, max(0, len(self.cells) - pos))
+        for _ in range(stored_rows):
             self.cells.pop(pos)
         self._rows_count -= deleted_rows
         self.NotifyRowDeleted(pos, deleted_rows)

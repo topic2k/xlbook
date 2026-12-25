@@ -11,7 +11,6 @@ Wert in der Zelle hinterlassen.
 """
 
 import wx
-import pytest
 
 from xlbook import Book
 from xlbook.utils import format_value
@@ -28,12 +27,6 @@ from xlbook.defs import (
     XLBOOK_FORMAT_CUSTOM,
     XLBOOK_FORMAT_UNKNOWN,
 )
-
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 
 def _table():

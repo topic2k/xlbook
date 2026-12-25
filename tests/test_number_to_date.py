@@ -2,7 +2,6 @@
 # Copyright (C) 2026 Junie
 
 import wx
-import pytest
 
 from xlbook import Book
 from xlbook.utils import format_value
@@ -12,12 +11,6 @@ from xlbook.defs import (
     XLBOOK_CELL_EMPTY,
     XLBOOK_FORMAT_DATE,
 )
-
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 
 def test_number_to_date_conversion(wx_app):

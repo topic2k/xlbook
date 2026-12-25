@@ -2,17 +2,10 @@
 # Copyright (C) 2024 Junie
 
 import wx
-import pytest
 
 from xlbook.celldlg import _FormatPanel, _FORMAT_TYPE_NAMES
 from xlbook.defs import XLBOOK_FORMAT_CUSTOM, XLBOOK_FORMAT_TEXT, XLBOOK_FORMAT_DATE
 from xlbook.xlcell import XLCell
-
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 
 def _custom_index():

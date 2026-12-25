@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "spreadsheet widget based on wxPython"
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
   { name="Torsten Pieper", email="topic2k@atlogger.de" },
 ]
@@ -21,15 +21,18 @@ classifiers = [
 ]
 dependencies = [
     "defaultlist>=1.2.0",
-    "lxml~=6.1.0",
-    "odfdo>=3.22.6",
+    "lxml~=6.2.1",
+    "odfdo>=3.28.0",
     "openpyxl>=3.1.5",
-    "wxPython>=4.2.5",
-    "xlrd>=2.0.1",
+    "wxPython>=4.4.0",
+    "xlrd>=2.0.2",
 ]
 
 [project.urls]
 Homepage = "https://github.com/topic2k/xlbook"
+Documentation = "https://github.com/topic2k/xlbook"
+Source = "https://github.com/topic2k/xlbook"
+Issues = "https://github.com/topic2k/xlbook/issues"
 
 [dependency-groups]
 dev = [
@@ -45,8 +48,17 @@ path = "xlbook/__init__.py"
 [tool.hatch.build.targets.sdist]
 include = [
     "/xlbook",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+]
+exclude = [
+    "**/.idea/**",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["xlbook"]
+exclude = [
+    "**/.idea/**",
+]
 

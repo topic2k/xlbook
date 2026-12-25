@@ -2,7 +2,6 @@
 # Copyright (C) 2024 Junie
 
 import wx
-import pytest
 
 from xlbook import Book, XLCell, UndoManager
 from xlbook.defs import XLBOOK_UNDO_MAX_DEPTH, EVT_XLBOOK_HISTORY_CHANGED
@@ -30,12 +29,6 @@ def _make_sheet():
     book.add_sheet('Test', 10, 10)
     grid = book.GetCurrentPage()
     return frame, book, grid, grid.GetTable()
-
-
-@pytest.fixture(scope='module')
-def wx_app():
-    app = wx.App()
-    yield app
 
 
 class _RecordingCommand(Command):
@@ -310,6 +303,20 @@ class TestStructuralUndo:
 
         grid.do_redo()
         assert grid.GetNumberRows() == n0 + 1
+
+        frame.Close()
+
+    def test_delete_rows_across_unmaterialized_rows(self, wx_app):
+        frame, book, grid, table = _make_sheet()
+        table.SetValueAutoType(0, 0, 'keep')
+        table.SetValueAutoType(1, 0, 'delete')
+        assert len(table.cells) == 2
+
+        assert table.DeleteRows(1, 20) is True
+        assert grid.GetNumberRows() == 1
+        assert len(table.cells) == 1
+        assert table.GetValue(0, 0) == 'keep'
+        assert table.DeleteRows(1, 1) is False
 
         frame.Close()
 
