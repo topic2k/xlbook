@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.3] - 2026-12-25
+
+### Bug Fixes
+
+- Fixed AUI notebook and grid/cell lifecycle cleanup so pages, callbacks and grid resources are released cleanly during teardown.
+- Fixed the workbook modified state not being cleared after a successful `.ods` save.
+- Fixed locale detection during startup without an active `wx.App` by reading the operating-system locale settings directly.
+
+### Compatibility
+
+- The minimum supported Python version is now 3.11; runtime dependency requirements were updated, including `lxml~=6.2.1`.
+
 ## [0.7.2] - 2026-10-28
 
 ### New Features

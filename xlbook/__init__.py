@@ -7,4 +7,4 @@ from .xlcell import XLCell, XLCellAttr
 from .undo import UndoManager
 
 __author__ = 'topic2k'
-__version__ = '0.7.2'
+__version__ = '0.7.3'
