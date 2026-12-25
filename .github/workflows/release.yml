@@ -58,6 +58,43 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
 
+      - name: Extract changelog entry for GitHub release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $env:XLBOOK_RELEASE_VERSION = "${{ steps.package.outputs.version }}"
+          $extractCode = @'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ["XLBOOK_RELEASE_VERSION"]
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          heading_pattern = re.compile(
+              rf"^## \[{re.escape(version)}\](?:[ \t]+-[ \t]+\d{{4}}-\d{{2}}-\d{{2}})?[ \t]*$",
+              re.MULTILINE,
+          )
+          matches = list(heading_pattern.finditer(changelog))
+          if len(matches) != 1:
+              raise SystemExit(
+                  f"Expected exactly one CHANGELOG.md section for version {version!r}; found {len(matches)}."
+              )
+
+          section_start = matches[0].end()
+          next_heading = re.search(r"^##[ \t]+", changelog[section_start:], re.MULTILINE)
+          section_end = section_start + next_heading.start() if next_heading else len(changelog)
+          release_notes = changelog[section_start:section_end].strip()
+          if not release_notes:
+              raise SystemExit(f"CHANGELOG.md section for version {version!r} is empty.")
+
+          with open("release-notes.md", "w", encoding="utf-8", newline="\n") as release_file:
+              release_file.write(release_notes + "\n")
+          '@
+          $extractCode | python -
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not extract the release notes from CHANGELOG.md."
+          }
+
       - name: Install locked dependencies
         run: uv sync --locked --group dev --no-install-project
 
@@ -134,6 +171,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload GitHub release notes
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+          retention-days: 14
+
   publish-testpypi:
     name: Publish to TestPyPI
     if: github.event_name == 'workflow_dispatch'
@@ -193,8 +239,15 @@ jobs:
           name: python-distributions
           path: dist
 
+      - name: Download changelog entry
+        uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: release-notes
+
       - name: Create release and attach distributions
         uses: softprops/action-gh-release@v3
         with:
-          generate_release_notes: true
+          body_path: release-notes/release-notes.md
+          generate_release_notes: false
           files: dist/*

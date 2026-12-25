@@ -8,7 +8,7 @@ The workflows in `.github/workflows/` run the test suite on Windows with Python 
 - Manually run `Release` with **Actions → Release → Run workflow** to publish to TestPyPI.
 - Pushing a `v<major>.<minor>.<patch>` tag with three numeric sections runs tests and the build, publishes to PyPI, then creates a GitHub Release with the verified distributions attached.
 
-The version is read from `xlbook/__init__.py` without importing the package (which initializes wx). A release tag such as `v0.7.3` must exactly match `__version__ == '0.7.3'`. TestPyPI runs do not create tags or publish to PyPI.
+The version is read from `xlbook/__init__.py` without importing the package (which initializes wx). A release tag such as `v0.7.3` must exactly match `__version__ == '0.7.3'`. For a tag release, the workflow uses only the matching `CHANGELOG.md` section as the GitHub Release text, without its version heading; a missing, duplicated, or empty section stops the build before any PyPI upload. TestPyPI runs do not create tags or publish to PyPI.
 
 ## One-time repository setup
 
@@ -25,7 +25,7 @@ No `UV_PUBLISH_TOKEN` GitHub secret is needed. The GitHub environment names, wor
 
 ## Release procedure
 
-1. Update `__version__` in `xlbook/__init__.py` and the relevant changelog entry. Use a new version that has not already been published to the corresponding index; PyPI does not allow replacing an existing release file.
+1. Update `__version__` in `xlbook/__init__.py` and add a non-empty changelog entry headed `## [<version>]` (optionally followed by ` - YYYY-MM-DD`), for example `## [0.7.3] - 2026-12-25`. The workflow copies the entry body up to the next level-two heading into the GitHub Release; it omits the version heading and does not append generated release notes. Use a new version that has not already been published to the corresponding index; PyPI does not allow replacing an existing release file.
 2. Run the tests and package build locally:
 
    ```powershell
@@ -54,7 +54,7 @@ No `UV_PUBLISH_TOKEN` GitHub secret is needed. The GitHub environment names, wor
    git push origin v0.7.3
    ```
 
-   This is the production release trigger. CI runs again, checks the tag against the package version, and publishes the newly built and verified files to PyPI before creating the GitHub Release.
+   This is the production release trigger. CI runs again, checks the tag against the package version and validates the changelog entry, then publishes the newly built and verified files to PyPI before creating the GitHub Release with that entry as its text.
 
 ## Local helper
 
