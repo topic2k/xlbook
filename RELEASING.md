@@ -6,7 +6,7 @@ The workflows in `.github/workflows/` run the test suite on Windows with Python 
 
 - `CI` runs on every branch push and pull request.
 - Manually run `Release` with **Actions → Release → Run workflow** to publish to TestPyPI.
-- Pushing a `v<version>` tag runs tests and the build, publishes to PyPI, then creates a GitHub Release with the verified distributions attached.
+- Pushing a `v<major>.<minor>.<patch>` tag with three numeric sections runs tests and the build, publishes to PyPI, then creates a GitHub Release with the verified distributions attached.
 
 The version is read from `xlbook/__init__.py` without importing the package (which initializes wx). A release tag such as `v0.7.3` must exactly match `__version__ == '0.7.3'`. TestPyPI runs do not create tags or publish to PyPI.
 
@@ -16,7 +16,7 @@ Follow the [GitHub, TestPyPI and PyPI setup checklist (German)](GITHUB_PYPI_SETU
 
 Configure Trusted Publishing (OIDC) instead of storing PyPI API tokens in GitHub:
 
-1. In the GitHub repository, create environments named exactly `testpypi` and `pypi`. Restrict `testpypi` deployments to the default branch and `pypi` deployments to `v*` tags. Add required reviewers to `pypi` if production publication should require approval. Protect the `v*` tag pattern with a repository ruleset and limit who may create release tags.
+1. In the GitHub repository, create environments named exactly `testpypi` and `pypi`. Restrict `testpypi` deployments to the default branch and `pypi` deployments to tags matching `v[0-9]*.[0-9]*.[0-9]*`. Add required reviewers to `pypi` if production publication should require approval. Protect the same tag pattern with a repository ruleset and limit who may create release tags. These GitHub settings use `fnmatch`, so the pattern is an approximation; the workflow filter accepts only `v[0-9]+.[0-9]+.[0-9]+` and checks that the tag exactly matches the package version.
 2. In TestPyPI, configure a trusted publisher for owner `topic2k`, repository `xlbook`, workflow `release.yml`, environment `testpypi`. Use **Manage → Publishing** for an existing project or a pending publisher under **Account settings → Publishing** for a new project.
 3. Configure the equivalent trusted publisher on PyPI, using environment `pypi`.
 4. Keep Actions workflow permissions read-only by default. The workflows grant `id-token: write` only to the relevant publish job and `contents: write` only to the GitHub Release job.

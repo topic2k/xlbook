@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.2] - 2026-10-28
+
+### New Features
+
+- **Delimited-text export** — `Book.save()` can export the current sheet as `.csv`, `.tsv` or `.ssv`, selecting the delimiter from the file extension and trimming trailing empty rows and columns.
+
+## [0.7.1] - 2026-10-28
+
+### New Features
+
+- **Undo and redo** — added undo/redo support for workbook operations, including row and column resize actions.
+
+### Improvements
+
+- **Cell-type conversion** — reworked automatic cell-type detection and value conversion to handle changes between dates, text and numbers more consistently.
+
 ## [0.6.18] - 2026-07-28
 
 ### New Features
@@ -29,6 +45,54 @@ All notable changes to this project will be documented in this file.
 ### Bug Fixes
 
 - Fixed a hard `ModuleNotFoundError: No module named 'xlrd'` on import: `utils.py` still imported `xlrd` at module level even though the dependency had been dropped. `xlrd` is now a declared runtime dependency again.
+
+## [0.6.15] - 2026-07-22
+
+### Bug Fixes
+
+- Fixed alignment handling for `XLCellAttr`: horizontal and vertical alignment values are now read directly from the attribute fields instead of relying on wx-level `GetAlignment()` behavior.
+
+## [0.6.14] - 2026-07-06
+
+### Notes
+
+- Version bump only; no application-code changes are recorded for this release in the repository history.
+
+## [0.6.13] - 2026-06-24
+
+### Bug Fixes
+
+- Added a `wx.BLACK` fallback for missing or invalid colour mappings in `pyxl_color2wx_colour`.
+
+## [0.6.12] - 2026-06-24
+
+### Bug Fixes
+
+- Cell editors are now closed before setting a cell value and updating its formatting, avoiding stale editor state during updates.
+
+## [0.6.11] - 2026-06-22
+
+### New Features
+
+- Added `Sheet.SetCellBackgroundColour` and optimized `SetRowBackgroundColour` to apply background colours to individual cells and rows more efficiently.
+
+## [0.6.10] - 2026-06-22
+
+### New Features
+
+- Added `Book.add_colour` to register custom colours in the workbook colour map.
+
+## [0.6.9] - 2026-06-22
+
+### Bug Fixes
+
+- Added fallbacks for missing cell-alignment keys in `sheet.py`, preventing errors when alignment data is incomplete.
+
+## [0.6.8] - 2026-06-22
+
+### Improvements
+
+- Worksheet names are now sanitized to meet Excel's naming constraints and truncated to the 31-character limit.
 
 ## [0.6.7] - 2026-06-12
 
